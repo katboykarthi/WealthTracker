@@ -12,12 +12,13 @@ const projectId = "demo-wealthtracker";
 assert.equal(process.env.FIRESTORE_EMULATOR_HOST, "127.0.0.1:8189", "Run npm --prefix qa run firestore");
 assert.equal(process.env.GCLOUD_PROJECT, projectId);
 const root = path.resolve(__dirname, "..");
-const outfile = path.join(root, "artifacts/v2/emulator/profile.cjs");
+const outdir = path.join(root, "artifacts/v2/emulator");
 buildSync({
-  entryPoints: [path.join(root, "src/services/database/profile.js")],
-  bundle: true, packages: "external", platform: "node", outfile,
+  entryPoints: ["profile", "capacity"].map(name => path.join(root, "src/services/database", name + ".js")),
+  bundle: true, packages: "external", platform: "node", outdir, outExtension: { ".js": ".cjs" },
 });
-const { writeChanges, readTracker } = require(outfile);
+const { writeChanges, readTracker } = require(path.join(outdir, "profile.cjs"));
+const { profileSize } = require(path.join(outdir, "capacity.cjs"));
 const apps = [];
 function client(uid) {
   const app = initializeApp({ projectId }, "test" + apps.length);
@@ -102,6 +103,34 @@ async function run() {
   assert.deepEqual(final.goals, [fallback]);
   assert.deepEqual(final.snapshots, [snapshot]);
   console.log("Passed fractional holding, snapshot and atomic linked goal deletion checks.");
+
+  const mixed = {
+    assets: Array.from({ length: 350 }, (_, i) => ({ ...position, id: "lot-" + i, name: "Synthetic stock " + i,
+      holdingImport: { batchId: "00000000-0000-4000-8000-000000000000", importedAt: "2026-12-23T16:15:00.000Z", account: "Broker" } })),
+    liabilities: Array.from({ length: 6 }, (_, i) => ({ id: i, name: "Loan", principal: 18000, value: 15000, emi: 800, interest: 10 })),
+    goals: Array.from({ length: 12 }, (_, i) => ({ ...goal, id: i, linkedAssetId: "lot-" + i })),
+    snapshots: Array.from({ length: 120 }, (_, i) => ({ ...snapshot, id: i, timestamp: new Date(2026, 0, i + 1).toISOString() })),
+    incomes: sample.slice(0, 200).map((row, i) => ({ ...row, id: "income/" + i, name: "Synthetic payment" })),
+  };
+  await write(alice, final, mixed);
+  const before = await read(otherDevice);
+  const estimate = profileSize(own.path, before);
+  const submit = changes => writeChanges(alice, own, before, changes, () => true, { importing: true });
+  const extra = sample.map((row, i) => ({ ...row, id: "extra/" + i, name: "Monthly purchase ₹" }));
+  const selection = n => ({
+    incomes: [...before.incomes, { id: "extra/in", amount: 12.5 }],
+    expenses: [...before.expenses, ...extra.slice(0, n)],
+  });
+  const rejected = profileSize(own.path, { ...before, ...selection(1500) });
+  await assert.rejects(submit(selection(1500)), { code: "tracker-capacity", bytes: rejected });
+  assert.deepEqual(await read(otherDevice), before);
+  await submit(selection(25));
+  await submit(selection(25)); // repeat after a simulated lost response
+  const reduced = await read(otherDevice);
+  assert.deepEqual(reduced.expenses, selection(25).expenses);
+  assert.deepEqual(reduced.incomes, selection(25).incomes);
+  assert.deepEqual(reduced.assets, mixed.assets);
+  console.log("Mixed profile estimate in bytes:", { estimate, rejected, reduced: profileSize(own.path, reduced) });
 }
 
 run().catch(error => { console.error(error); process.exitCode = 1; })

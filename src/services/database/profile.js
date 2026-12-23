@@ -1,5 +1,6 @@
 import { runTransaction, serverTimestamp } from "firebase/firestore";
 import { validTargets } from "../../features/allocation/targets";
+import { checkImportCapacity } from "./capacity";
 
 const groups = ["assets", "liabilities", "incomes", "expenses", "goals", "snapshots"];
 
@@ -26,7 +27,7 @@ function equal(a, b) {
 
 // Compare only the groups being written. A conflicting group blocks the full
 // batch, including both sides of a statement. Identical replays are safe.
-export async function writeChanges(db, ref, baseline, changes, active) {
+export async function writeChanges(db, ref, baseline, changes, active, { importing = false } = {}) {
   if (Object.hasOwn(changes, "allocationTargets") && !validTargets(changes.allocationTargets)) {
     throw Error("Invalid allocation");
   }
@@ -43,10 +44,13 @@ export async function writeChanges(db, ref, baseline, changes, active) {
       if (!equal(current[key], baseline[key])) {
         throw Object.assign(Error("The saved data changed"), {
           code: "tracker-conflict", field: key, latest: current[key],
+          ...(importing && { refresh: Object.fromEntries(Object.keys(changes).map(field => [field, current[field]])) }),
         });
       }
       patch[key] = value;
     }
-    if (Object.keys(patch).length) transaction.update(ref, { ...patch, updatedAt: serverTimestamp() });
+    if (!Object.keys(patch).length) return;
+    if (importing) checkImportCapacity(ref.path ?? ref, raw, patch);
+    transaction.update(ref, { ...patch, updatedAt: serverTimestamp() });
   });
 }
