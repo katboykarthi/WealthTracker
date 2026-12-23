@@ -54,7 +54,7 @@ export function useImportReview(entries, buildBatch, onConfirm) {
       if (failure.code === "tracker-conflict") {
         // Keep exclusions. Never apply a previous approval to a changed match.
         const previous = new Set(selected.map(row => row.line));
-        setChoices(new Map(entries.filter(row => !previous.has(row.line)).map(row => [row.line, false])));
+        setChoices(new Map(entries.filter(row => row.duplicate || !previous.has(row.line)).map(row => [row.line, false])));
         setAutomatic(true);
         attempt.current = null;
       }

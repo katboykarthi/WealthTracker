@@ -65,7 +65,19 @@ async function checkStatement(page, width, out, errors, checks) {
   await button("Income & Expenses").click();
   await upload();
   await button("Import 3").waitFor();
+  const choices = dialog.getByRole("checkbox");
+  await choices.nth(1).uncheck();
+  await page.evaluate(() => sessionStorage.setItem("fixture.import", "conflict"));
+  await button("Import 2").click();
+  await dialog.getByRole("alert").filter({ hasText: /Cloud records changed/ }).waitFor();
+  await dialog.getByText(/1 possible duplicate/).waitFor();
+  assert.equal(await choices.nth(0).isChecked(), false);
+  assert.equal(await choices.nth(1).isChecked(), false);
+  assert.equal(await choices.nth(2).isChecked(), true);
+  assert(await button("Import 1").isEnabled());
   await button("Cancel").click();
+  await button("Undo").click();
+  await button("Undo import").click();
 
   await button("Assets").click();
   const holdings = page.getByRole("dialog", { name: "Review holdings" });
