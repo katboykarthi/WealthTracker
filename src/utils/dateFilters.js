@@ -34,8 +34,8 @@ export function getDateRangeForFilter(filterKey) {
 }
 
 export function getDateRangeForMonth(monthValue) {
-  const [year, month] = String(monthValue || "").split("-").map(Number);
-  if (!year || !month) return null;
+  if (!/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(monthValue)) return null;
+  const [year, month] = monthValue.split("-").map(Number);
   return { start: new Date(year, month - 1, 1), end: new Date(year, month, 0) };
 }
 
@@ -43,7 +43,7 @@ export function getDateRangeForMonth(monthValue) {
 export function parseEntryDate(entry) {
   // Use the exact day for statement entries while preserving explicit reporting
   // months on older records whose timestamps can fall in a different month.
-  if (entry.month && (!/^\d{4}-\d{2}-\d{2}$/.test(entry.date) || !entry.date.startsWith(entry.month + "-"))) {
+  if (getDateRangeForMonth(entry.month) && (!/^\d{4}-\d{2}-\d{2}$/.test(entry.date) || !entry.date.startsWith(entry.month + "-"))) {
     const [y, m] = entry.month.split("-").map(Number);
     return new Date(y, m - 1, 1);
   }
@@ -108,7 +108,7 @@ export function buildMonthlyTrendData(incomes, expenses, range) {
       const d = parseEntryDate(e);
       if (!d) return;
       if (range && (d < range.start || d > range.end)) return;
-      const label = d.toLocaleString("default", { month: "short", year: "2-digit" });
+      const label = d.toLocaleString("en-IN", { month: "short", year: "numeric" });
       if (!monthMap[label]) monthMap[label] = { month: label, income: 0, expense: 0, _ts: d.getTime() };
       monthMap[label][key] += e.amount || 0;
     });

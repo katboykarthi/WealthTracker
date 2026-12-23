@@ -10,7 +10,6 @@ import styled from "@emotion/styled";
 import { keyframes } from "@emotion/react";
 import { cardStyle as sharedCardStyle, serifFontFamily } from "../../styles";
 import { useIsMobile } from "../../hooks/useWindowSize";
-import LiquidGlassCard from "../LiquidGlassCard";
 
 // ─── Design tokens ────────────────────────────────────────────────────────────
 
@@ -50,11 +49,6 @@ export function getPaginatedRows(rows, page, pageLength = TABLE_PAGE_LENGTH) {
 export const surfaceIn = keyframes`
   from { opacity: 0; transform: translateY(10px); }
   to   { opacity: 1; transform: translateY(0);    }
-`;
-
-export const toastIn = keyframes`
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: translateY(0);   }
 `;
 
 // ─── Toast helper ─────────────────────────────────────────────────────────────
@@ -528,153 +522,3 @@ export const EmptyBlock = styled.div({
   color: "var(--md-sys-color-on-surface-variant)",
   fontSize: TYPE_SCALE.meta,
 });
-
-export const ToastStack = styled.div({
-  position: "fixed",
-  right: 12,
-  bottom: 12,
-  zIndex: 180,
-});
-
-export const ToastChip = styled.div(({ $type }) => ({
-  minWidth: 220,
-  maxWidth: 320,
-  borderRadius: 10,
-  border: "1px solid transparent",
-  background:
-    $type === "error"
-      ? "rgba(220,38,38,0.92)"
-      : $type === "success"
-      ? "rgba(22,163,74,0.92)"
-      : "rgba(15,23,42,0.9)",
-  color: "#fff",
-  padding: "10px 12px",
-  fontSize: TYPE_SCALE.meta,
-  fontWeight: 600,
-  boxShadow: "0 10px 24px rgba(2,6,23,0.28)",
-  animation: `${toastIn} 140ms ease`,
-}));
-
-// ─── Summary card (used on NetWorth page) ─────────────────────────────────────
-
-export function SummaryCard({ icon, label, value, sub, color, negative }) {
-  return (
-    <LiquidGlassCard style={{ display: "flex", gap: 16, alignItems: "flex-start", height: "100%" }}>
-      <div style={{
-        width: 44, height: 44, borderRadius: 12,
-        background: `${color}15`,
-        display: "flex", alignItems: "center", justifyContent: "center",
-        fontSize: 20, flexShrink: 0,
-      }}>
-        {icon}
-      </div>
-      <div>
-        <div style={{ fontSize: TYPE_SCALE.micro, fontWeight: 700, color: "var(--md-sys-color-on-surface-variant)", letterSpacing: 0.8, marginBottom: 4 }}>
-          {label}
-        </div>
-        <div style={{ fontSize: TYPE_SCALE.h1, fontWeight: 700, color: negative ? "var(--error)" : "var(--text-color)" }}>
-          {value}
-        </div>
-        <div style={{ fontSize: TYPE_SCALE.meta, color: "var(--md-sys-color-on-surface-variant)", marginTop: 2 }}>{sub}</div>
-      </div>
-    </LiquidGlassCard>
-  );
-}
-
-// ─── Delete-selected button ───────────────────────────────────────────────────
-// Reused on Assets, Liabilities, Income, Expenses, Goals pages.
-
-export function DeleteSelectedButton({ count, onDelete, isMobile, buttonStyles: btnStyle }) {
-  return (
-    <button
-      onClick={onDelete}
-      disabled={count === 0}
-      style={{
-        ...btnStyle,
-        background: "var(--md-sys-color-error-container)",
-        color: "var(--md-sys-color-on-error-container)",
-        padding: "8px 12px",
-        fontSize: 12,
-        width: isMobile ? "100%" : "auto",
-        opacity: count === 0 ? 0.55 : 1,
-        cursor: count === 0 ? "not-allowed" : "pointer",
-      }}
-    >
-      Delete Selected ({count})
-    </button>
-  );
-}
-
-// ─── Date filter pill row (Income / Expenses / Insights pages) ────────────────
-
-export const MONEY_DATE_FILTERS = [
-  { key: "this_month", label: "This Month" },
-  { key: "last_month", label: "Last Month" },
-  { key: "3m",         label: "3M"         },
-  { key: "6m",         label: "6M"         },
-  { key: "12m",        label: "12M"        },
-  { key: "all",        label: "All"        },
-];
-
-export function DateFilterBar({ dateFilter, setDateFilter, selectedMonth, setSelectedMonth, monthOptions, isMobile }) {
-  return (
-    <div style={{
-      display: "grid",
-      gridTemplateColumns: isMobile ? "1fr" : "minmax(0,1fr) minmax(220px,240px)",
-      gap: 12, marginBottom: 16, alignItems: "start",
-    }}>
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-        {MONEY_DATE_FILTERS.map((f) => {
-          const active = selectedMonth === "all" && dateFilter === f.key;
-          return (
-            <button
-              key={f.key}
-              onClick={() => { setDateFilter(f.key); setSelectedMonth("all"); }}
-              style={{
-                padding: "6px 16px", fontSize: 13, borderRadius: 99, cursor: "pointer",
-                border: "1px solid transparent",
-                background: active ? "var(--md-sys-color-secondary-container)" : "var(--md-sys-color-surface-container-high)",
-                color: active ? "var(--md-sys-color-on-secondary-container)" : "var(--md-sys-color-on-surface-variant)",
-                fontWeight: active ? 700 : 400,
-                transition: "all 0.2s",
-              }}
-            >
-              {f.label}
-            </button>
-          );
-        })}
-      </div>
-      <div>
-        <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 0.8, textTransform: "uppercase", color: "var(--md-sys-color-on-surface-variant)", marginBottom: 6 }}>
-          View Month
-        </div>
-        <Select value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)}>
-          {monthOptions.map((opt) => (
-            <option key={opt.value} value={opt.value}>{opt.label}</option>
-          ))}
-        </Select>
-      </div>
-    </div>
-  );
-}
-
-// ─── Stat tile (used on Assets / Income / Insights) ──────────────────────────
-
-export function StatTile({ label, value, color, icon }) {
-  return (
-    <div style={{
-      background: "var(--md-sys-color-surface-container-low)",
-      border: "1px solid var(--md-sys-color-outline-variant)",
-      borderRadius: 20, padding: "14px 18px",
-      display: "flex", alignItems: "center", gap: 12,
-    }}>
-      <div style={{ fontSize: 24 }}>{icon}</div>
-      <div>
-        <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 1, color: "var(--md-sys-color-on-surface-variant)", marginBottom: 3 }}>
-          {label}
-        </div>
-        <div style={{ fontWeight: 700, fontSize: 16, color }}>{value}</div>
-      </div>
-    </div>
-  );
-}
