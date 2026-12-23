@@ -46,6 +46,23 @@
 }
 .wt-form-row { grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); }
 .wt-form-actions { justify-content: flex-end; }
+.wt-finance-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--md-sys-color-surface-container-high);
+  font: var(--type-label);
+}
+.wt-finance-preview > div {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.wt-finance-preview strong { font: var(--type-title); margin-inline-start: auto; }
 .wt-gain { color: var(--md-sys-color-gain); }
 .wt-loss { color: var(--md-sys-color-loss); }
 .wt-meter { display: grid; gap: var(--space-1); }

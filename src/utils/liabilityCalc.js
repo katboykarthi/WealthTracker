@@ -1,12 +1,11 @@
-/**
- * Liability calculation helpers
- * All functions gracefully handle missing fields (old records).
- */
+import { paymentSchedule } from "../features/wealth/amortization";
+import { decimal, minor } from "../features/wealth/amounts";
 
 // The recorded balance remains authoritative until the user updates it.
 // The monthly installment projection is not evidence of a payment.
 export function recordedBalance(loan) {
-  return Number(loan?.value ?? loan?.principal) || 0;
+  const amount = minor(decimal(loan?.value ?? loan?.principal));
+  return amount === null ? null : amount / 100;
 }
 
 /** Returns the number of whole months between two date strings / Date objects. */
@@ -20,49 +19,18 @@ export function monthsBetween(start, end) {
   );
 }
 
-/**
- * Calculates the current outstanding balance using the EMI-reduction method.
- * Falls back to liability.value if EMI fields are absent (legacy records).
- *
- * @param {object} liability
- * @returns {number} outstanding amount in ₹
- */
-export function calcOutstanding(liability) {
-  const { principal, emi, startDate } = liability ?? {};
-  const p = Number(principal) || 0;
-  const e = Number(emi) || 0;
-
-  // Legacy record — no EMI data
-  if (!p || !e || !startDate) return recordedBalance(liability);
-
-  const today = new Date();
-  const start = new Date(startDate);
-  if (isNaN(start)) return recordedBalance(liability);
-
-  const paidMonths = Math.max(
-    0,
-    (today.getFullYear() - start.getUTCFullYear()) * 12 +
-      (today.getMonth() - start.getUTCMonth())
-  );
-  return Math.max(0, p - paidMonths * e);
+// Keep legacy balance-only loans usable without inventing a schedule.
+export function calcOutstanding(liability, day) {
+  if (!liability?.principal || !Number(liability.emi) || !liability.startDate) return recordedBalance(liability);
+  return paymentSchedule(liability, day).outstanding ?? null;
 }
 
 /**
  * Returns the auto-calculated end date (YYYY-MM-DD) from principal and EMI.
  * Returns null if inputs are invalid.
  */
-export function calcEndDate(principal, emi, startDate) {
-  const p = Number(principal);
-  const e = Number(emi);
-  if (!(p > 0) || !(e > 0) || !startDate) return null;
-  const months = Math.ceil(p / e);
-  const start = new Date(startDate);
-  if (isNaN(start)) return null;
-  // Clamp, for example, a January 31 start to February's last day.
-  const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + months + 1, 0));
-  if (!Number.isFinite(end.getTime()) || end.getUTCFullYear() > 9999) return null;
-  end.setUTCDate(Math.min(start.getUTCDate(), end.getUTCDate()));
-  return end.toISOString().slice(0, 10);
+export function calcEndDate(principal, emi, startDate, interest = 0) {
+  return paymentSchedule({ principal, emi, startDate, interest }).endDate ?? null;
 }
 
 /**
@@ -101,5 +69,6 @@ export function calcPctPaid(liability) {
   const p = Number(liability?.principal) || Number(liability?.value) || 0;
   if (!p) return 0;
   const outstanding = calcOutstanding(liability);
+  if (outstanding === null) return null;
   return Math.min(100, Math.max(0, Math.round(((p - outstanding) / p) * 100)));
 }

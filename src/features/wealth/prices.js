@@ -1,4 +1,4 @@
-import { calendarDay, localDay } from "./deposits";
+import { calendarDay, localDay } from "./calendar";
 import { sameNumber } from "./amounts";
 
 const pricedTypes = new Set(["stocks", "mutual_funds", "gold", "crypto"]);

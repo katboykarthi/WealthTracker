@@ -1,0 +1,46 @@
+import { parsePaise } from "../../utils/amounts";
+import { decimal } from "./amounts";
+import { anniversary, calendarDay, localDay } from "./calendar";
+
+// Limit work for a malformed or exceptionally small EMI. Never return a
+// partial schedule as a payoff estimate.
+const maxMonths = 1200;
+
+export function paymentSchedule({ principal, emi, startDate, interest }, day = localDay()) {
+  const original = parsePaise(principal);
+  const instalment = parsePaise(emi);
+  const rate = decimal(interest === "" ? 0 : interest ?? 0);
+  const start = calendarDay(startDate);
+  if (!original || !instalment || !rate || !start || start.getUTCFullYear() < 100 || !calendarDay(day)) {
+    return { error: "Check the principal, monthly EMI, annual rate and start date." };
+  }
+  const rows = [];
+  let balance = original;
+  let outstanding = original;
+  let totalInterest = 0;
+  for (let month = 1; month <= maxMonths; month++) {
+    const due = anniversary(start, month);
+    if (due.getUTCFullYear() > 9999) return { error: "The payoff date is outside the supported calendar." };
+    const date = due.toISOString().slice(0, 10);
+    // A nominal annual percentage divided into 12 equal monthly periods.
+    // Multiply before division so exact half-paise ties round up.
+    const charge = rate.times(balance).div(1200).toDecimalPlaces(0).toNumber();
+    if (charge >= instalment) return { error: "The EMI must exceed the first month’s interest to reduce principal." };
+    const reduction = Math.min(balance, instalment - charge);
+    balance -= reduction;
+    totalInterest += charge;
+    if (!Number.isSafeInteger(original + totalInterest)) {
+      return { error: "Total scheduled payments are outside the supported range." };
+    }
+    if (date <= day) outstanding = balance;
+    rows.push({
+      date, payment: (reduction + charge) / 100, interest: charge / 100,
+      principal: reduction / 100, balance: balance / 100,
+    });
+    if (balance === 0) return {
+      rows, outstanding: outstanding / 100, endDate: date,
+      totalInterest: totalInterest / 100, totalPayments: (original + totalInterest) / 100,
+    };
+  }
+  return { error: "The estimate would exceed 1,200 monthly payments." };
+}

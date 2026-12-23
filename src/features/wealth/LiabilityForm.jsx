@@ -1,20 +1,25 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { LIABILITY_TYPES } from "../../constants";
 import { Button, SelectField, TextField } from "../../design-system/components/Controls";
 import { formatBalance } from "../../utils/formatting";
-import { calcOutstanding, calcEndDate, recordedBalance } from "../../utils/liabilityCalc";
+import { recordedBalance } from "../../utils/liabilityCalc";
+import { paymentSchedule } from "./amortization";
+import { decimal, storedDecimal } from "./amounts";
+import { LoanPreview } from "./LoanSchedule";
 import { sanitizeInput } from "../../utils/security";
 import { parsePaise } from "../../utils/amounts";
 
-export default function LiabilityForm({ record, currency, onSave, onCancel }) {
+export default function LiabilityForm({ record, currency, day, onSave, onCancel }) {
   const [principal, setPrincipal] = useState(String(record?.principal ?? record?.value ?? ""));
   const [emi, setEmi] = useState(String(record?.emi ?? ""));
   const [startDate, setStart] = useState(record?.startDate || "");
-  const [endDate, setEnd] = useState(record?.endDate || "");
-  const [balance, setBalance] = useState(record ? String(recordedBalance(record)) : "");
+  const [interest, setInterest] = useState(String(record?.interest ?? ""));
+  const [endDate, setEnd] = useState(record?.endDateEstimated ? "" : record?.endDate || "");
+  const [balance, setBalance] = useState(String(recordedBalance(record) ?? ""));
   const [error, setError] = useState("");
-  const estimate = calcOutstanding({ principal, emi, startDate });
-  const projectedEnd = calcEndDate(principal, emi, startDate);
+  const schedule = useMemo(() => principal && Number(emi) > 0 && startDate
+    ? paymentSchedule({ principal, emi, interest, startDate }, day) : null, [principal, emi, interest, startDate, day]);
+  const estimate = schedule ? schedule.outstanding : recordedBalance({ principal });
   const code = record?.currency || currency;
   const type = record?.type || (record ? "other" : LIABILITY_TYPES[0].id);
 
@@ -25,21 +30,25 @@ export default function LiabilityForm({ record, currency, onSave, onCancel }) {
     const selected = LIABILITY_TYPES.find(t => t.id === data.get("type"));
     const original = parsePaise(principal);
     const payment = parsePaise(emi || "0");
+    const rate = decimal(interest || "0");
     const remaining = balance === "" ? null : parsePaise(balance);
     if (!name) return setError("Enter a loan name.");
+    if (!rate) return setError("Enter a valid nonnegative annual rate.");
     if (!original || payment === null || (balance !== "" && remaining === null)) {
       return setError("Enter a positive principal and valid amounts with up to two decimal places.");
     }
     if (endDate && startDate && endDate < startDate) return setError("End date must follow the start date.");
+    if (remaining === null && estimate == null) return setError("Enter the outstanding balance or correct the loan terms.");
     const keepType = record && data.get("type") === type;
     onSave({
       ...record, id: record?.id ?? Date.now(), name, currency: code,
       type: keepType ? record.type ?? type : selected.id,
       label: keepType && record.label ? record.label : selected.label,
       icon: keepType && record.icon ? record.icon : selected.icon,
-      principal: original / 100, emi: payment / 100, interest: Number(data.get("interest")),
-      startDate, endDate: endDate || projectedEnd || "",
-      value: remaining === null ? Math.max(0, Math.round(estimate * 100)) / 100 : remaining / 100,
+      principal: original / 100, emi: payment / 100, interest: storedDecimal(rate),
+      startDate, endDate: endDate || schedule?.endDate || "",
+      endDateEstimated: Boolean(!endDate && schedule?.endDate),
+      value: remaining === null ? estimate : remaining / 100,
     });
   }
 
@@ -51,8 +60,8 @@ export default function LiabilityForm({ record, currency, onSave, onCancel }) {
           {!LIABILITY_TYPES.some(t => t.id === type) && <option value={type}>{record?.label || type}</option>}
           {LIABILITY_TYPES.map(t => <option value={t.id} key={t.id}>{t.label}</option>)}
         </SelectField>
-        <TextField label="Annual interest (%)" name="interest" type="number" min="0" step="any"
-          defaultValue={record?.interest} placeholder="Optional" />
+        <TextField label="Annual interest (%)" type="number" min="0" step="any"
+          value={interest} onChange={event => setInterest(event.target.value)} placeholder="0 if blank" />
       </div>
       <div className="wt-form-row">
         <TextField label={"Principal (" + code + ")"} inputMode="decimal" required value={principal}
@@ -62,13 +71,14 @@ export default function LiabilityForm({ record, currency, onSave, onCancel }) {
       </div>
       <div className="wt-form-row">
         <TextField label="Start date" type="date" value={startDate} onChange={event => setStart(event.target.value)} />
-        <TextField label="End date" type="date" value={endDate} onChange={event => setEnd(event.target.value)}
-          hint={!endDate && projectedEnd ? "Estimated end " + projectedEnd : undefined} />
+        <TextField label="End date" type="date" value={endDate} onChange={event => setEnd(event.target.value)} />
       </div>
+      {schedule?.error && <span className="wt-loss" role="status">{schedule.error} You can still save a lender balance.</span>}
+      {schedule?.rows && <LoanPreview schedule={schedule} currency={code} />}
       <TextField label={"Outstanding balance (" + code + ")"} inputMode="decimal" value={balance}
         placeholder={formatBalance(estimate, code)} onChange={event => setBalance(event.target.value)}
-        hint={"Leave blank to use " + formatBalance(estimate, code) +
-          ". The estimate subtracts one EMI per elapsed calendar month and ignores interest. Enter your lender’s balance for an accurate net worth."} />
+        hint={estimate == null ? "Enter your lender’s balance." : "Leave blank to save " + formatBalance(estimate, code) +
+          (schedule ? " from the estimate." : " from the principal.") + " Net worth uses the saved amount until you update it."} />
       {error && <span className="wt-loss" role="alert">{error}</span>}
       <div className="wt-form-actions">
         <Button variant="text" onClick={onCancel}>Cancel</Button>

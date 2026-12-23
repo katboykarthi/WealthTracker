@@ -87,6 +87,7 @@ export function renderAppRoute({
       return (
         <LiabilitiesPage
           liabilities={liabilities}
+          day={wealth.day}
           currency={currency}
           onAdd={addLiability}
           onUpdate={updateLiability}
