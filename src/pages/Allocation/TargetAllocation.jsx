@@ -16,7 +16,7 @@ const Title = styled.h3({
   margin: 0,
   fontSize: 18,
   fontWeight: 700,
-  color: "rgba(255,255,255,0.95)",
+  color: "var(--md-sys-color-on-surface)",
   display: "flex",
   alignItems: "center",
   gap: 10,
@@ -27,23 +27,23 @@ const Pill = styled.span({
   fontWeight: 700,
   padding: "3px 10px",
   borderRadius: 99,
-  background: "rgba(56,189,248,0.18)",
-  color: "#38bdf8",
+  background: "var(--md-sys-color-secondary-container)",
+  color: "var(--md-sys-color-on-secondary-container)",
   letterSpacing: 0.4,
 });
 
 const ChevronBtn = styled.button(({ $expanded }) => ({
-  background: "rgba(255,255,255,0.08)",
-  border: "1px solid rgba(255,255,255,0.15)",
+  background: "var(--md-sys-color-surface-container-highest)",
+  border: "1px solid var(--md-sys-color-outline-variant)",
   borderRadius: 10,
-  color: "rgba(255,255,255,0.7)",
+  color: "var(--md-sys-color-on-surface-variant)",
   padding: "6px 14px",
   fontSize: 16,
   fontWeight: 600,
   cursor: "pointer",
   transition: "background 0.2s, transform 0.3s cubic-bezier(0.22,1,0.36,1)",
   transform: $expanded ? "rotate(0deg)" : "rotate(-90deg)",
-  "&:hover": { background: "rgba(255,255,255,0.14)" },
+  "&:hover": { background: "var(--md-sys-color-surface-container-highest)" },
 }));
 
 const TotalBadge = styled.span(({ $valid }) => ({
@@ -53,7 +53,7 @@ const TotalBadge = styled.span(({ $valid }) => ({
   borderRadius: 99,
   flexShrink: 0,
   background: $valid ? "rgba(34,197,94,0.18)" : "rgba(239,68,68,0.18)",
-  color: $valid ? "#22c55e" : "#ef4444",
+  color: $valid ? "var(--md-sys-color-on-surface)" : "var(--md-sys-color-error)",
   border: `1px solid ${$valid ? "rgba(34,197,94,0.35)" : "rgba(239,68,68,0.35)"}`,
 }));
 
@@ -73,7 +73,7 @@ const SegmentedBar = styled.div({
   borderRadius: 8,
   overflow: "hidden",
   display: "flex",
-  background: "rgba(255,255,255,0.06)",
+  background: "var(--md-sys-color-surface-container-highest)",
 });
 
 const Segment = styled.div(({ $color, $pct }) => ({
@@ -90,13 +90,14 @@ const Segment = styled.div(({ $color, $pct }) => ({
   fontWeight: 700,
   color: "#fff",
   textShadow: "0 1px 3px rgba(0,0,0,0.5)",
-  padding: "0 4px",
+  padding: 0,
+  "@media (max-width: 900px)": { fontSize: 0 },
 }));
 
 // ── Collapsible body ─────────────────────────────────────────
 
 const CollapsibleBody = styled.div(({ $expanded }) => ({
-  maxHeight: $expanded ? 800 : 0,
+  maxHeight: $expanded ? 1300 : 0,
   overflow: "hidden",
   transition: "max-height 0.4s cubic-bezier(0.22,1,0.36,1)",
   marginTop: $expanded ? 14 : 0,
@@ -106,11 +107,16 @@ const CollapsibleBody = styled.div(({ $expanded }) => ({
 
 const Row = styled.div({
   display: "grid",
-  gridTemplateColumns: "18px 140px minmax(0,2.2fr) 64px",
+  gridTemplateColumns: "18px minmax(100px, 140px) minmax(40px, 2.2fr) 64px",
+  "@media (max-width: 520px)": {
+    gridTemplateColumns: "16px minmax(0,1fr) 60px",
+    rowGap: 6,
+    paddingBlock: 12,
+  },
   gap: 12,
   alignItems: "center",
   padding: "7px 0",
-  borderBottom: "1px solid rgba(255,255,255,0.06)",
+  borderBottom: "1px solid var(--md-sys-color-outline-variant)",
   "&:last-of-type": { borderBottom: "none" },
 });
 
@@ -124,7 +130,7 @@ const ColorSwatch = styled.div(({ $color }) => ({
 
 const CatLabel = styled.span({
   fontSize: 13,
-  color: "rgba(255,255,255,0.85)",
+  color: "var(--md-sys-color-on-surface)",
   fontWeight: 500,
   whiteSpace: "nowrap",
   overflow: "hidden",
@@ -132,10 +138,12 @@ const CatLabel = styled.span({
 });
 
 const SliderTrack = styled.div({
+  "@media (max-width: 520px)": { gridRow: 2, gridColumn: "1 / -1", marginBlock: 7 },
+  "&:focus-within": { outline: "2px solid var(--md-sys-color-primary)", outlineOffset: 4 },
   position: "relative",
   height: 6,
   borderRadius: 99,
-  background: "rgba(255,255,255,0.1)",
+  background: "var(--md-sys-color-surface-container-highest)",
   cursor: "pointer",
 });
 
@@ -153,9 +161,10 @@ const SliderFill = styled.div(({ $color, $pct }) => ({
 
 const RangeInput = styled.input({
   position: "absolute",
-  inset: 0,
+  top: "50%",
+  transform: "translateY(-50%)",
   width: "100%",
-  height: "100%",
+  height: 28,
   opacity: 0,
   cursor: "pointer",
   margin: 0,
@@ -166,9 +175,9 @@ const PctInput = styled.input({
   width: "100%",
   padding: "5px 6px",
   borderRadius: 8,
-  border: "1px solid rgba(255,255,255,0.15)",
-  background: "rgba(255,255,255,0.06)",
-  color: "rgba(255,255,255,0.92)",
+  border: "1px solid var(--md-sys-color-outline-variant)",
+  background: "var(--md-sys-color-surface-container-highest)",
+  color: "var(--md-sys-color-on-surface)",
   fontSize: 13,
   fontWeight: 700,
   textAlign: "center",
@@ -188,29 +197,28 @@ const Actions = styled.div({
 const SaveBtn = styled.button({
   padding: "10px 22px",
   borderRadius: 12,
-  border: "1px solid rgba(56,189,248,0.35)",
-  background:
-    "linear-gradient(135deg, rgba(56,189,248,0.28) 0%, rgba(14,165,233,0.18) 100%)",
-  color: "#fff",
+  border: "none",
+  background: "var(--md-sys-color-primary)",
+  color: "var(--md-sys-color-on-primary)",
   fontWeight: 700,
   fontSize: 13,
   cursor: "pointer",
   backdropFilter: "blur(12px)",
   transition: "all 0.25s",
-  "&:hover": { background: "rgba(56,189,248,0.35)" },
+  "&:hover": { boxShadow: "var(--elevation-1)" },
 });
 
 const ResetBtn = styled.button({
   padding: "10px 22px",
   borderRadius: 12,
-  border: "1px solid rgba(255,255,255,0.15)",
-  background: "rgba(255,255,255,0.06)",
-  color: "rgba(255,255,255,0.75)",
+  border: "1px solid var(--md-sys-color-outline-variant)",
+  background: "var(--md-sys-color-surface-container-highest)",
+  color: "var(--md-sys-color-on-surface-variant)",
   fontWeight: 600,
   fontSize: 13,
   cursor: "pointer",
   transition: "all 0.25s",
-  "&:hover": { background: "rgba(255,255,255,0.12)" },
+  "&:hover": { background: "var(--md-sys-color-surface-container-highest)" },
 });
 
 // ── 100%-locked redistribution logic ─────────────────────────
@@ -301,6 +309,7 @@ export default function TargetAllocation({ targets, onChange, onReset, onSave })
         <ChevronBtn
           $expanded={isExpanded}
           onClick={() => setIsExpanded((p) => !p)}
+          aria-expanded={isExpanded}
           aria-label={isExpanded ? "Collapse" : "Expand"}
         >
           ▼
@@ -325,7 +334,7 @@ export default function TargetAllocation({ targets, onChange, onReset, onSave })
       </BarWrap>
 
       {/* ── Collapsible slider section ── */}
-      <CollapsibleBody $expanded={isExpanded}>
+      <CollapsibleBody $expanded={isExpanded} inert={!isExpanded}>
         {ALLOCATION_CATEGORIES.map((cat) => (
           <Row key={cat.id}>
             <ColorSwatch $color={cat.color} />
@@ -333,6 +342,7 @@ export default function TargetAllocation({ targets, onChange, onReset, onSave })
             <SliderTrack>
               <SliderFill $color={cat.color} $pct={targets[cat.id] || 0} />
               <RangeInput
+                aria-label={`${cat.label} target percentage`}
                 type="range"
                 min={0}
                 max={100}
@@ -341,6 +351,7 @@ export default function TargetAllocation({ targets, onChange, onReset, onSave })
               />
             </SliderTrack>
             <PctInput
+              aria-label={`${cat.label} exact percentage`}
               type="number"
               min={0}
               max={100}

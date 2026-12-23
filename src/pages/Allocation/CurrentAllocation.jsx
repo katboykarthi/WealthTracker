@@ -17,7 +17,7 @@ const Title = styled.h3({
   margin: "0 0 4px",
   fontSize: 18,
   fontWeight: 700,
-  color: "rgba(255,255,255,0.95)",
+  color: "var(--md-sys-color-on-surface)",
 });
 
 const AlertBanner = styled.div({
@@ -66,20 +66,20 @@ const LegendDot = styled.div(({ $c }) => ({
 const LegendLabel = styled.span({
   flex: 1,
   fontSize: 12,
-  color: "rgba(255,255,255,0.65)",
+  color: "var(--md-sys-color-on-surface-variant)",
 });
 
 const LegendValue = styled.span({
   fontSize: 12,
   fontWeight: 700,
-  color: "rgba(255,255,255,0.9)",
+  color: "var(--md-sys-color-on-surface)",
   minWidth: 48,
   textAlign: "right",
 });
 
 const Separator = styled.div({
   height: 1,
-  background: "rgba(255,255,255,0.08)",
+  background: "var(--md-sys-color-surface-container-highest)",
   margin: "6px 0 14px",
 });
 
@@ -88,7 +88,7 @@ const SectionLabel = styled.div({
   fontWeight: 700,
   letterSpacing: 0.8,
   textTransform: "uppercase",
-  color: "rgba(255,255,255,0.45)",
+  color: "var(--md-sys-color-on-surface-variant)",
   marginBottom: 10,
 });
 
@@ -96,8 +96,8 @@ const SectionLabel = styled.div({
 const TableWrap = styled.div({
   overflowX: "auto",
   borderRadius: 12,
-  border: "1px solid rgba(255,255,255,0.08)",
-  background: "rgba(255,255,255,0.03)",
+  border: "1px solid var(--md-sys-color-outline-variant)",
+  background: "var(--md-sys-color-surface-container-low)",
 });
 
 const Table = styled.table({
@@ -113,17 +113,17 @@ const Th = styled.th({
   fontWeight: 700,
   letterSpacing: 0.6,
   textTransform: "uppercase",
-  color: "rgba(255,255,255,0.5)",
-  borderBottom: "1px solid rgba(255,255,255,0.08)",
-  background: "rgba(255,255,255,0.03)",
+  color: "var(--md-sys-color-on-surface-variant)",
+  borderBottom: "1px solid var(--md-sys-color-outline-variant)",
+  background: "var(--md-sys-color-surface-container-low)",
   whiteSpace: "nowrap",
 });
 
 const Td = styled.td(({ $right }) => ({
   padding: "9px 10px",
-  borderBottom: "1px solid rgba(255,255,255,0.05)",
+  borderBottom: "1px solid var(--md-sys-color-outline-variant)",
   fontSize: 13,
-  color: "rgba(255,255,255,0.88)",
+  color: "var(--md-sys-color-on-surface)",
   whiteSpace: "nowrap",
   textAlign: $right ? "right" : "left",
 }));
@@ -131,7 +131,7 @@ const Td = styled.td(({ $right }) => ({
 const ExpandBtn = styled.button({
   background: "none",
   border: "none",
-  color: "rgba(255,255,255,0.5)",
+  color: "var(--md-sys-color-on-surface-variant)",
   cursor: "pointer",
   fontSize: 14,
   padding: "0 4px",
@@ -145,18 +145,18 @@ const ActionBtn = styled.button(({ $type }) => ({
   fontWeight: 700,
   cursor: "pointer",
   padding: 0,
-  color: $type === "reduce" ? "#f97316" : $type === "add" ? "#38bdf8" : "rgba(255,255,255,0.5)",
+  color: $type === "reduce" ? "#f97316" : $type === "add" ? "#38bdf8" : "var(--md-sys-color-on-surface-variant)",
 }));
 
 const SubRow = styled.tr({
-  background: "rgba(255,255,255,0.02)",
+  background: "var(--md-sys-color-surface-container-low)",
 });
 
 // ── Mobile card layout ───────────────────────────────────────
 
 const MobileCard = styled.div({
-  background: "rgba(255,255,255,0.04)",
-  border: "1px solid rgba(255,255,255,0.08)",
+  background: "var(--md-sys-color-surface-container-low)",
+  border: "1px solid var(--md-sys-color-outline-variant)",
   borderRadius: 12,
   padding: "12px 14px",
   marginBottom: 8,
@@ -176,7 +176,7 @@ const MobileCardName = styled.div({
   gap: 8,
   fontWeight: 600,
   fontSize: 13,
-  color: "rgba(255,255,255,0.9)",
+  color: "var(--md-sys-color-on-surface)",
   flex: 1,
   minWidth: 0,
   overflow: "hidden",
@@ -195,13 +195,13 @@ const MobileGapBadge = styled.span(({ $type }) => ({
       ? "rgba(249,115,22,0.15)"
       : $type === "under"
       ? "rgba(56,189,248,0.15)"
-      : "rgba(255,255,255,0.06)",
+      : "var(--md-sys-color-surface-container-highest)",
   color:
     $type === "over"
       ? "#f97316"
       : $type === "under"
       ? "#38bdf8"
-      : "rgba(255,255,255,0.5)",
+      : "var(--md-sys-color-on-surface-variant)",
 }));
 
 const MobileStatsGrid = styled.div({
@@ -221,13 +221,13 @@ const MobileStatLabel = styled.span({
   fontWeight: 600,
   textTransform: "uppercase",
   letterSpacing: 0.4,
-  color: "rgba(255,255,255,0.4)",
+  color: "var(--md-sys-color-on-surface-variant)",
 });
 
 const MobileStatValue = styled.span({
   fontSize: 12,
   fontWeight: 700,
-  color: "rgba(255,255,255,0.85)",
+  color: "var(--md-sys-color-on-surface)",
 });
 
 const MobileActionRow = styled.div({
@@ -244,7 +244,7 @@ const MobileSubAsset = styled.div({
   alignItems: "center",
   padding: "4px 0 4px 18px",
   fontSize: 11,
-  color: "rgba(255,255,255,0.55)",
+  color: "var(--md-sys-color-on-surface-variant)",
 });
 
 // ── Component ────────────────────────────────────────────────
@@ -296,7 +296,7 @@ export default function CurrentAllocation({ assets, targets, currency, isMobile 
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
               <Pie
-                data={pieData.length > 0 ? pieData : [{ name: "Empty", value: 1, color: "rgba(255,255,255,0.1)" }]}
+                data={pieData.length > 0 ? pieData : [{ name: "Empty", value: 1, color: "var(--md-sys-color-surface-container-highest)" }]}
                 dataKey="value"
                 nameKey="name"
                 cx="50%"
@@ -305,7 +305,7 @@ export default function CurrentAllocation({ assets, targets, currency, isMobile 
                 outerRadius={isMobile ? 75 : 85}
                 strokeWidth={0}
               >
-                {(pieData.length > 0 ? pieData : [{ color: "rgba(255,255,255,0.1)" }]).map((d, i) => (
+                {(pieData.length > 0 ? pieData : [{ color: "var(--md-sys-color-surface-container-highest)" }]).map((d, i) => (
                   <Cell key={i} fill={d.color} />
                 ))}
               </Pie>
@@ -313,17 +313,17 @@ export default function CurrentAllocation({ assets, targets, currency, isMobile 
                 formatter={(v) => formatCurrency(v, currency)}
                 contentStyle={{
                   background: "rgba(10,15,30,0.92)",
-                  border: "1px solid rgba(255,255,255,0.15)",
+                  border: "1px solid var(--md-sys-color-outline-variant)",
                   borderRadius: 10,
                   fontSize: 12,
                   color: "#fff",
                 }}
               />
               {/* Center text */}
-              <text x="50%" y="46%" style={{ fill: "rgba(255,255,255,0.92)", fontSize: isMobile ? 14 : 16, fontWeight: 700, textAnchor: "middle", dominantBaseline: "central" }}>
+              <text x="50%" y="46%" style={{ fill: "var(--md-sys-color-on-surface)", fontSize: isMobile ? 14 : 16, fontWeight: 700, textAnchor: "middle", dominantBaseline: "central" }}>
                 {formatIndianCompact(totalValue)}
               </text>
-              <text x="50%" y="58%" style={{ fill: "rgba(255,255,255,0.5)", fontSize: 10, fontWeight: 600, textAnchor: "middle", dominantBaseline: "central" }}>
+              <text x="50%" y="58%" style={{ fill: "var(--md-sys-color-on-surface-variant)", fontSize: 10, fontWeight: 600, textAnchor: "middle", dominantBaseline: "central" }}>
                 Total
               </text>
             </PieChart>
@@ -392,10 +392,10 @@ export default function CurrentAllocation({ assets, targets, currency, isMobile 
                     <button
                       onClick={() => toggle(row.id)}
                       style={{
-                        background: "rgba(255,255,255,0.06)",
-                        border: "1px solid rgba(255,255,255,0.1)",
+                        background: "var(--md-sys-color-surface-container-highest)",
+                        border: "1px solid var(--md-sys-color-outline-variant)",
                         borderRadius: 8,
-                        color: "rgba(255,255,255,0.5)",
+                        color: "var(--md-sys-color-on-surface-variant)",
                         fontSize: 11,
                         fontWeight: 600,
                         padding: "4px 10px",
@@ -419,7 +419,7 @@ export default function CurrentAllocation({ assets, targets, currency, isMobile 
                 {isExpanded && catAssets.map((a) => (
                   <MobileSubAsset key={a.id}>
                     <span>{a.name}</span>
-                    <span style={{ fontWeight: 600, color: "rgba(255,255,255,0.7)" }}>
+                    <span style={{ fontWeight: 600, color: "var(--md-sys-color-on-surface-variant)" }}>
                       {formatCurrency(a.value, currency)}
                     </span>
                   </MobileSubAsset>
@@ -480,7 +480,7 @@ export default function CurrentAllocation({ assets, targets, currency, isMobile 
                       <Td
                         style={{
                           color:
-                            row.gapPct > 0 ? "#f97316" : row.gapPct < 0 ? "#38bdf8" : "rgba(255,255,255,0.5)",
+                            row.gapPct > 0 ? "#f97316" : row.gapPct < 0 ? "#38bdf8" : "var(--md-sys-color-on-surface-variant)",
                           fontWeight: 700,
                         }}
                       >
@@ -495,7 +495,7 @@ export default function CurrentAllocation({ assets, targets, currency, isMobile 
                       catAssets.map((a) => (
                         <SubRow key={a.id}>
                           <Td></Td>
-                          <Td style={{ paddingLeft: 32, fontSize: 12, color: "rgba(255,255,255,0.6)" }}>
+                          <Td style={{ paddingLeft: 32, fontSize: 12, color: "var(--md-sys-color-on-surface-variant)" }}>
                             {a.name}
                           </Td>
                           <Td style={{ fontSize: 12 }}>

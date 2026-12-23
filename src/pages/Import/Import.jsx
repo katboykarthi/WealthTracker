@@ -6,14 +6,15 @@ import { parseHdfcStatementFile, buildImportedHdfcEntries } from "../../services
 
 function PillToggle({ options, selected, onChange }) {
   return (
-    <div style={{ display: "inline-flex", background: "rgba(0,0,0,0.3)", borderRadius: 8, padding: 4 }}>
+    <div style={{ display: "inline-flex", background: "var(--md-sys-color-surface-container-high)", borderRadius: 8, padding: 4 }}>
       {options.map((opt) => (
         <button
           key={opt.value}
+          aria-pressed={selected === opt.value}
           onClick={() => onChange(opt.value)}
           style={{
-            background: selected === opt.value ? "rgba(255,255,255,0.15)" : "transparent",
-            color: selected === opt.value ? "#fff" : "rgba(255,255,255,0.6)",
+            background: selected === opt.value ? "var(--md-sys-color-secondary-container)" : "transparent",
+            color: selected === opt.value ? "var(--md-sys-color-on-secondary-container)" : "var(--md-sys-color-on-surface-variant)",
             border: "none",
             borderRadius: 6,
             padding: "6px 14px",
@@ -36,6 +37,15 @@ function Dropzone({ accept, onDropFile, title, subtitle }) {
 
   return (
     <div
+      role="button"
+      aria-label={title}
+      tabIndex={0}
+      onKeyDown={event => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          fileInput.current?.click();
+        }
+      }}
       onDragOver={(e) => { e.preventDefault(); setIsDrag(true); }}
       onDragLeave={() => setIsDrag(false)}
       onDrop={(e) => {
@@ -46,12 +56,12 @@ function Dropzone({ accept, onDropFile, title, subtitle }) {
       }}
       onClick={() => fileInput.current?.click()}
       style={{
-        border: `2px dashed ${isDrag ? "#38bdf8" : "rgba(255,255,255,0.15)"}`,
+        border: `2px dashed ${isDrag ? "#38bdf8" : "var(--md-sys-color-outline)"}`,
         borderRadius: 12,
         padding: "40px 20px",
         textAlign: "center",
         cursor: "pointer",
-        background: isDrag ? "rgba(56, 189, 248, 0.05)" : "rgba(255, 255, 255, 0.02)",
+        background: isDrag ? "rgba(56, 189, 248, 0.05)" : "var(--md-sys-color-surface-container)",
         transition: "all 0.2s ease"
       }}
     >
@@ -61,8 +71,8 @@ function Dropzone({ accept, onDropFile, title, subtitle }) {
         e.target.value = '';
       }} />
       <div style={{ fontSize: 32, marginBottom: 12 }}>{isDrag ? "📂" : "📥"}</div>
-      <div style={{ fontSize: 15, fontWeight: 600, color: "#e2e8f0", marginBottom: 4 }}>{title}</div>
-      <div style={{ fontSize: 13, color: "rgba(255,255,255,0.5)" }}>{subtitle}</div>
+      <div style={{ fontSize: 15, fontWeight: 600, color: "var(--md-sys-color-on-surface)", marginBottom: 4 }}>{title}</div>
+      <div style={{ fontSize: 13, color: "var(--md-sys-color-on-surface-variant)" }}>{subtitle}</div>
     </div>
   );
 }
@@ -129,10 +139,10 @@ export default function ImportPage({
           onClick={() => setActiveTab('wealth')} 
           style={{ 
             ...buttonStyles.primary, 
-            background: activeTab === 'wealth' ? buttonStyles.primary.background : "rgba(255,255,255,0.05)",
-            border: activeTab === 'wealth' ? buttonStyles.primary.border : "1px solid rgba(255,255,255,0.1)",
+            background: activeTab === 'wealth' ? buttonStyles.primary.background : "var(--md-sys-color-surface-container-highest)",
+            border: activeTab === 'wealth' ? buttonStyles.primary.border : "1px solid var(--md-sys-color-outline-variant)",
             boxShadow: activeTab === 'wealth' ? buttonStyles.primary.boxShadow : "none",
-            color: activeTab === 'wealth' ? "#fff" : "rgba(255,255,255,0.6)"
+            color: activeTab === 'wealth' ? "var(--md-sys-color-on-primary)" : "var(--md-sys-color-on-surface-variant)"
           }}
         >
           Assets
@@ -141,17 +151,17 @@ export default function ImportPage({
           onClick={() => setActiveTab('money')} 
           style={{ 
             ...buttonStyles.primary, 
-            background: activeTab === 'money' ? buttonStyles.primary.background : "rgba(255,255,255,0.05)",
-            border: activeTab === 'money' ? buttonStyles.primary.border : "1px solid rgba(255,255,255,0.1)",
+            background: activeTab === 'money' ? buttonStyles.primary.background : "var(--md-sys-color-surface-container-highest)",
+            border: activeTab === 'money' ? buttonStyles.primary.border : "1px solid var(--md-sys-color-outline-variant)",
             boxShadow: activeTab === 'money' ? buttonStyles.primary.boxShadow : "none",
-            color: activeTab === 'money' ? "#fff" : "rgba(255,255,255,0.6)"
+            color: activeTab === 'money' ? "var(--md-sys-color-on-primary)" : "var(--md-sys-color-on-surface-variant)"
           }}
         >
           Income & Expenses
         </button>
       </div>
 
-      <div style={{ background: "rgba(255,255,255,0.02)", borderRadius: "16px", border: "1px solid rgba(255,255,255,0.05)", padding: isMobile ? 20 : 32, paddingBottom: 40 }}>
+      <div style={{ background: "var(--md-sys-color-surface-container-low)", borderRadius: "16px", border: "1px solid var(--md-sys-color-outline-variant)", padding: isMobile ? 20 : 32, paddingBottom: 40 }}>
         {activeTab === 'wealth' && (
           <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
             <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 16 }}>
@@ -170,8 +180,8 @@ export default function ImportPage({
             </div>
 
             {wealthSource === 'broker' && (
-              <div style={{ background: "rgba(14, 165, 233, 0.05)", padding: "12px 16px", borderRadius: 8, fontSize: 13, color: "rgba(255,255,255,0.8)", border: "1px solid rgba(14, 165, 233, 0.2)" }}>
-                <strong style={{ color: "#38bdf8" }}>{wealthMode === 'update' ? 'Update by Name mode: ' : 'Append mode: '}</strong>
+              <div style={{ background: "rgba(14, 165, 233, 0.05)", padding: "12px 16px", borderRadius: 8, fontSize: 13, color: "var(--md-sys-color-on-surface)", border: "1px solid rgba(14, 165, 233, 0.2)" }}>
+                <strong style={{ color: "var(--md-sys-color-primary)" }}>{wealthMode === 'update' ? 'Update by Name mode: ' : 'Append mode: '}</strong>
                 {wealthMode === 'update' 
                   ? "Assets whose names match existing ones will have their value, quantity, and price updated. Assets not in this file are left untouched, and new names are added as fresh entries." 
                   : "All assets in the file will be added as new entries. Existing assets remain untouched."}
@@ -179,7 +189,7 @@ export default function ImportPage({
             )}
 
             <div>
-              <h3 style={{ margin: "0 0 16px 0", color: "#fff", fontSize: 18 }}>Upload holdings file</h3>
+              <h3 style={{ margin: "0 0 16px 0", color: "var(--md-sys-color-on-surface)", fontSize: 18 }}>Upload holdings file</h3>
               {wealthSource === 'broker' ? (
                 <Dropzone 
                   accept=".xls,.xlsx" 
@@ -199,10 +209,10 @@ export default function ImportPage({
 
             {wealthSource === 'broker' && (
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <div style={{ fontSize: 14, color: "rgba(255,255,255,0.7)" }}>We work out the broker from the file, across supported platforms.</div>
+                <div style={{ fontSize: 14, color: "var(--md-sys-color-on-surface-variant)" }}>We work out the broker from the file, across supported platforms.</div>
                 <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 8 }}>
-                  <span style={{ fontSize: 13, color: "rgba(255,255,255,0.5)", fontWeight: 600, textTransform: "uppercase" }}>Broker</span>
-                  <div style={{ background: "rgba(255,255,255,0.1)", padding: "6px 12px", borderRadius: 6, fontSize: 13, color: "#fff", fontWeight: 500, display: "flex", alignItems: "center", gap: 6 }}>
+                  <span style={{ fontSize: 13, color: "var(--md-sys-color-on-surface-variant)", fontWeight: 600, textTransform: "uppercase" }}>Broker</span>
+                  <div style={{ background: "var(--md-sys-color-surface-container-highest)", padding: "6px 12px", borderRadius: 6, fontSize: 13, color: "var(--md-sys-color-on-surface)", fontWeight: 500, display: "flex", alignItems: "center", gap: 6 }}>
                     📈 Angel One (Currently Supported)
                   </div>
                 </div>
@@ -222,7 +232,7 @@ export default function ImportPage({
             </div>
 
             <div>
-              <h3 style={{ margin: "0 0 16px 0", color: "#fff", fontSize: 18 }}>Upload statement</h3>
+              <h3 style={{ margin: "0 0 16px 0", color: "var(--md-sys-color-on-surface)", fontSize: 18 }}>Upload statement</h3>
               {moneySource === 'bank' ? (
                 <Dropzone 
                   accept=".csv,.xls,.xlsx" 
@@ -242,10 +252,10 @@ export default function ImportPage({
 
             {moneySource === 'bank' && (
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <div style={{ fontSize: 14, color: "rgba(255,255,255,0.7)" }}>We work out the bank from the file, across supported banks.</div>
+                <div style={{ fontSize: 14, color: "var(--md-sys-color-on-surface-variant)" }}>We work out the bank from the file, across supported banks.</div>
                 <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 8 }}>
-                  <span style={{ fontSize: 13, color: "rgba(255,255,255,0.5)", fontWeight: 600, textTransform: "uppercase" }}>Bank</span>
-                  <div style={{ background: "rgba(255,255,255,0.1)", padding: "6px 12px", borderRadius: 6, fontSize: 13, color: "#fff", fontWeight: 500, display: "flex", alignItems: "center", gap: 6 }}>
+                  <span style={{ fontSize: 13, color: "var(--md-sys-color-on-surface-variant)", fontWeight: 600, textTransform: "uppercase" }}>Bank</span>
+                  <div style={{ background: "var(--md-sys-color-surface-container-highest)", padding: "6px 12px", borderRadius: 6, fontSize: 13, color: "var(--md-sys-color-on-surface)", fontWeight: 500, display: "flex", alignItems: "center", gap: 6 }}>
                     🏦 HDFC Bank (Currently Supported)
                   </div>
                 </div>
@@ -256,27 +266,27 @@ export default function ImportPage({
       </div>
 
       <div style={{ marginTop: 40 }}>
-        <h3 style={{ color: "#fff", fontSize: 16, margin: "0 0 16px 0", display: "flex", alignItems: "center", gap: 8 }}>
+        <h3 style={{ color: "var(--md-sys-color-on-surface)", fontSize: 16, margin: "0 0 16px 0", display: "flex", alignItems: "center", gap: 8 }}>
           🕒 Recent imports
         </h3>
         {recentImports.length === 0 ? (
-          <div style={{ padding: "24px", textAlign: "center", color: "rgba(255,255,255,0.4)", fontSize: 14, background: "rgba(255,255,255,0.02)", borderRadius: 12, border: "1px dashed rgba(255,255,255,0.1)" }}>
+          <div style={{ padding: "24px", textAlign: "center", color: "var(--md-sys-color-on-surface-variant)", fontSize: 14, background: "var(--md-sys-color-surface-container-low)", borderRadius: 12, border: "1px dashed var(--md-sys-color-outline-variant)" }}>
             none yet
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {recentImports.map((imp) => (
-              <div key={imp.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px", background: "rgba(255,255,255,0.03)", borderRadius: 12, border: "1px solid rgba(255,255,255,0.05)" }}>
+              <div key={imp.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px", background: "var(--md-sys-color-surface-container-low)", borderRadius: 12, border: "1px solid var(--md-sys-color-outline-variant)" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                   <div style={{ fontSize: 20 }}>{imp.type === 'wealth' ? '📈' : '🏦'}</div>
                   <div>
-                    <div style={{ color: "#fff", fontSize: 14, fontWeight: 500 }}>{imp.title}</div>
-                    <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 12, marginTop: 2 }}>
+                    <div style={{ color: "var(--md-sys-color-on-surface)", fontSize: 14, fontWeight: 500 }}>{imp.title}</div>
+                    <div style={{ color: "var(--md-sys-color-on-surface-variant)", fontSize: 12, marginTop: 2 }}>
                       {imp.date.toLocaleTimeString()} · {imp.type === 'wealth' ? 'Broker' : 'Bank'}
                     </div>
                   </div>
                 </div>
-                <div style={{ color: "#38bdf8", fontSize: 13, fontWeight: 600 }}>
+                <div style={{ color: "var(--md-sys-color-primary)", fontSize: 13, fontWeight: 600 }}>
                   +{imp.count} items
                 </div>
               </div>

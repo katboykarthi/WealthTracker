@@ -27,10 +27,10 @@ export default function AssetAllocation({ assets, currency, isMobile = false }) 
     <PageSection $isMobile={isMobile}>
       <PageHeader $isMobile={isMobile}>
         <div>
-          <h2 style={{ fontFamily: serifFontFamily, fontSize: 28, color: "rgba(255,255,255,0.95)", marginBottom: 4 }}>
+          <h2 style={{ fontFamily: serifFontFamily, fontSize: 28, color: "var(--md-sys-color-on-surface)", marginBottom: 4 }}>
             Asset Allocation
           </h2>
-          <p style={{ color: "rgba(255,255,255,0.65)", fontSize: 14 }}>
+          <p style={{ color: "var(--md-sys-color-on-surface-variant)", fontSize: 14 }}>
             Set targets, track actual allocation, and rebalance your portfolio.
           </p>
         </div>
