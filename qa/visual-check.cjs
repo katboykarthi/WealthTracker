@@ -7,9 +7,11 @@ const { AxeBuilder } = require("@axe-core/playwright");
 
 const { checkAppearance, audit } = require("./appearance.cjs");
 const { checkStatement } = require("./import.cjs");
+const { checkFinance } = require("./finance.cjs");
 const root = path.resolve(__dirname, "..");
 const baseline = process.argv.includes("--baseline");
-const out = path.join(root, "artifacts", "v2", baseline ? "before" : "current");
+const financeOnly = process.argv.includes("--finance");
+const out = path.join(root, "artifacts", "v2", financeOnly ? "finance" : baseline ? "before" : "current");
 const widths = [320, 360, 390, 412, 768, 1024, 1440, 1920];
 const sections = {
   Overview: ["Dashboard"], Wealth: ["Assets", "Liabilities", "Net Worth"],
@@ -23,6 +25,21 @@ const fixture = `
     useEffect(() => {
       if (gate) return;
       state.setPhase("app");
+      const scenario = new URLSearchParams(window.location.search).get("records");
+      if (scenario === "empty") return;
+      if (scenario === "many") {
+        const date = new Date().toLocaleDateString("sv-SE");
+        state.setAssets(Array.from({ length: 12 }, (_, i) => ({
+          id: i + 1, typeId: "cash", name: "Example long name " + i + " " + "a".repeat(55),
+          currency: "INR", value: 999999999999 - i,
+        })));
+        state.setIncomes([{ id: "import/1", date: "2023-12-19", name: "Consulting", amount: 123.45,
+          statement: { account: "Sample bank", reference: "123" } }, { id: 5, date, name: "Pay", amount: 2000 }]);
+        state.setExpenses([{ id: "import/2", name: "Meals", date: "2023-12-21", amount: 105.99 }]);
+        state.setSnapshots([{ id: "1", date: "2023-10-11", value: 1000 }, { id: "2", date: "2023-11-11", value: -500 },
+          { id: "3", date: "2023-12-11", value: 1200 }]);
+        return;
+      }
       state.setAssets([{ id: 1, name: "Example savings", typeId: "cash", value: 45000, currency: "INR" }]);
       state.setLiabilities([{ id: 2, name: "Example loan", value: 12000, currency: "INR" }]);
       const date = new Date().toLocaleDateString("sv-SE");
@@ -79,6 +96,16 @@ async function run() {
       const types = { ".css": "text/css", ".js": "text/javascript" };
       return route.fulfill({ body: file, contentType: types[path.extname(url.pathname)] || "text/html" });
     });
+    if (!baseline) {
+      const finance = {};
+      await checkFinance(context, out, errors, finance);
+      await fs.writeFile(path.join(out, "finance.json"), JSON.stringify(finance, null, 2));
+      console.log("Finance scans:", Object.keys(finance).length);
+      if (financeOnly) {
+        if (errors.length) throw Error(errors.join("\n"));
+        return;
+      }
+    }
     for (const width of widths) {
       const page = await context.newPage();
       page.on("pageerror", error => { errors.push(error.message); console.error(error.message); });
@@ -138,9 +165,11 @@ async function run() {
         }
         const dashboardTab = label => page.getByRole("tab", { name: label, exact: true });
         await dashboardTab("Overview").press("ArrowRight");
-        await page.getByRole("textbox", { name: "Search holdings" }).fill("Example");
+        await page.getByRole("searchbox", { name: "Search holdings" }).fill("Example");
+        if (width === 390 || width === 1440) await audit(page, "holdings", errors, result.themes);
         await dashboardTab("Holdings").press("End");
         await page.getByRole("heading", { name: "Cash flow entries" }).waitFor();
+        if (width === 390 || width === 1440) await audit(page, "cash-flow", errors, result.themes);
         await dashboardTab("Cash flow").press("Home");
         await page.locator('#dashboard-view-overview[aria-selected="true"]').waitFor();
         await page.getByRole("heading", { name: /Net worth ·/ }).evaluate(el => el.closest("#section-view").scrollTop = 0);
@@ -156,6 +185,9 @@ async function run() {
             if (pages.length > 1) await page.getByRole("tab", { name: label, exact: true }).click();
             await page.waitForTimeout(700);
             await page.screenshot({ path: path.join(out, width + "-" + label.replace(" ", "") + ".png") });
+            if (!baseline && (["Wealth", "Money"].includes(section) || label === "Goals")) {
+              await audit(page, label, errors, result.themes);
+            }
             if (!baseline && label === "Import") {
               await checkStatement(page, width, out, errors, result.themes);
             }
