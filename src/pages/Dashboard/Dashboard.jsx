@@ -16,21 +16,18 @@ import { ASSET_TYPES } from "../../constants";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { recordedBalance } from "../../utils/liabilityCalc";
 import { buildSnapshotChartData, formatBalance } from "../../utils/formatting";
-import {
-  TYPE_SCALE,
-  Select, EmptyBlock,
-  TableWrap, DataTable, TableHead, TableCell, TableResultsText,
-  MobileDataList, MobileRecordCard,
-  DataTablePagination, Toolbar, Field,
-  getPaginatedRows, getTotalPages,
-} from "../../components/shared/ui";
+import { EmptyBlock } from "../../components/shared/ui";
+import { RecordBrowser, Records, recordSorts } from "../../design-system/components/Records";
+import { goalProgress } from "../../features/goals/progress";
+
+const sorts = recordSorts(asset => asset.value);
 
 const PanelCard = ({ children, className }) => (
   <section className={"wt-panel " + className}>{children}</section>
 );
 
-const PanelTitle = styled.h2({ margin: "0 0 8px", fontSize: TYPE_SCALE.h2, lineHeight: 1.2, color: "var(--md-sys-color-on-surface)" });
-const PanelHint  = styled.div({ fontSize: TYPE_SCALE.meta, color: "var(--md-sys-color-on-surface-variant)", marginBottom: 14 });
+const PanelTitle = styled.h2({ margin: "0 0 8px", font: "var(--type-title)", color: "var(--md-sys-color-on-surface)" });
+const PanelHint  = styled.div({ font: "var(--type-caption)", color: "var(--md-sys-color-on-surface-variant)", marginBottom: 14 });
 
 const tooltipStyle = {
   contentStyle: { background: "var(--md-sys-color-surface-container-high)", borderColor: "var(--md-sys-color-outline-variant)", borderRadius: 16 },
@@ -46,20 +43,15 @@ const TAB_ITEMS = [
 export default function Dashboard({
   assets, liabilities, incomes, expenses, goals,
   currency, snapshots, onSnapshot, onAddAsset,
-  isMobile, onToast, onNavigate,
+  onToast, onNavigate,
 }) {
   const dashboardRef = useRef(null);
   const reducedMotion = useReducedMotion();
 
   const [activeTab,         setActiveTab]         = useState("overview");
-  const [assetSearch,       setAssetSearch]       = useState("");
-  const [assetFilter,       setAssetFilter]       = useState("all");
-  const [assetSort,         setAssetSort]         = useState("value_desc");
   const [showSnapshotModal, setShowSnapshotModal] = useState(false);
   const [showAddModal,      setShowAddModal]      = useState(false);
   const [selectedType,      setSelectedType]      = useState("stocks");
-  const [holdingsPage,      setHoldingsPage]      = useState(1);
-  const [cashflowPage,      setCashflowPage]      = useState(1);
 
   // ── Derived values ─────────────────────────────────────────────────────────
   const totalAssets      = assets.reduce((s, a) => s + a.value, 0);
@@ -82,43 +74,15 @@ export default function Dashboard({
     })).filter(slice => slice.value > 0);
   }, [assets]);
 
-  const tableAssets = useMemo(() => {
-    const q = assetSearch.trim().toLowerCase();
-    let rows = assets.filter((a) => {
-      if (assetFilter !== "all" && a.typeId !== assetFilter) return false;
-      return !q || String(a.name || "").toLowerCase().includes(q);
-    });
-    return [...rows].sort((a, b) => {
-      if (assetSort === "value_asc")  return a.value - b.value;
-      if (assetSort === "value_desc") return b.value - a.value;
-      if (assetSort === "name_desc")  return String(b.name || "").localeCompare(String(a.name || ""));
-      return String(a.name || "").localeCompare(String(b.name || ""));
-    });
-  }, [assets, assetSearch, assetFilter, assetSort]);
-
   const combinedCashflow = useMemo(() => {
     const rows = [
-      ...incomes.map((e) => ({ id: `inc-${e.id}`, date: e.date || "-", type: "Income",  name: e.name || "Income",  amount: e.amount || 0, currency: e.currency || currency, color: "var(--md-sys-color-income)" })),
-      ...expenses.map((e) => ({ id: `exp-${e.id}`, date: e.date || "-", type: "Expense", name: e.name || "Expense", amount: e.amount || 0, currency: e.currency || currency, color: "var(--md-sys-color-expense)" })),
+      ...incomes.map((e) => ({ id: `inc-${e.id}`, date: e.date || e.month || "—", type: "Income",  name: e.name || "Income",  amount: e.amount || 0, currency: e.currency || currency, color: "var(--md-sys-color-income)" })),
+      ...expenses.map((e) => ({ id: `exp-${e.id}`, date: e.date || e.month || "—", type: "Expense", name: e.name || "Expense", amount: e.amount || 0, currency: e.currency || currency, color: "var(--md-sys-color-expense)" })),
     ];
     return rows.sort((a, b) => b.amount - a.amount);
   }, [incomes, expenses, currency]);
 
   const snapshotChartData = useMemo(() => buildSnapshotChartData(snapshots), [snapshots]);
-  const pagedTableAssets  = useMemo(() => getPaginatedRows(tableAssets,     holdingsPage), [tableAssets,     holdingsPage]);
-  const pagedCashflowRows = useMemo(() => getPaginatedRows(combinedCashflow, cashflowPage), [combinedCashflow, cashflowPage]);
-
-  // ── Page-guard effects ─────────────────────────────────────────────────────
-  useEffect(() => { setHoldingsPage(1); }, [assetSearch, assetFilter, assetSort]);
-  useEffect(() => {
-    const total = getTotalPages(tableAssets.length);
-    if (holdingsPage > total) setHoldingsPage(total);
-  }, [tableAssets.length, holdingsPage]);
-  useEffect(() => {
-    const total = getTotalPages(combinedCashflow.length);
-    if (cashflowPage > total) setCashflowPage(total);
-  }, [combinedCashflow.length, cashflowPage]);
-
   // ── GSAP entrance animation ────────────────────────────────────────────────
   useEffect(() => {
     if (reducedMotion || !dashboardRef.current) return;
@@ -208,7 +172,7 @@ export default function Dashboard({
                   </ResponsiveContainer>
                   <div style={{ display: "grid", gap: 7 }}>
                     {allocationData.map((slice) => (
-                      <div key={slice.name} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: TYPE_SCALE.meta }}>
+                      <div key={slice.name} style={{ display: "flex", alignItems: "center", gap: 8, font: "var(--type-caption)" }}>
                         <span style={{ width: 9, height: 9, borderRadius: 99, background: slice.color }} />
                         <span style={{ flex: 1, color: "var(--md-sys-color-on-surface-variant)" }}>{slice.name}</span>
                         <strong>{formatCurrency(slice.value, currency)}</strong>
@@ -239,16 +203,11 @@ export default function Dashboard({
               {goals && goals.length > 0 ? (
                 <div style={{ display: "grid", gap: 12, marginTop: 8 }}>
                   {goals.slice(0, 3).map((goal) => {
-                    let current = goal.manualCurrent ?? goal.current ?? 0;
-                    if (goal.trackBy === "asset" && goal.linkedAssetId) {
-                      const asset = assets.find((a) => a.id === goal.linkedAssetId);
-                      if (asset) current = asset.value;
-                    }
-                    const pct = goal.target > 0 ? Math.max(0, Math.min((current / goal.target) * 100, 100)) : 0;
+                    const { current, percent: pct } = goalProgress(goal, assets);
                     return (
                       <div key={goal.id} style={{ background: "var(--md-sys-color-surface-container)", borderRadius: 16, padding: "12px 14px", border: "1px solid var(--md-sys-color-outline-variant)" }}>
                         <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
-                          <div style={{ fontSize: 14, fontWeight: 600, color: "var(--md-sys-color-on-surface)" }}>{goal.icon} {goal.name}</div>
+                          <div style={{ fontSize: 14, fontWeight: 600, color: "var(--md-sys-color-on-surface)" }}><Icon name="target" size={18} /> {goal.name}</div>
                           <div style={{ fontSize: 12, color: "var(--md-sys-color-on-surface-variant)", fontWeight: 700 }}>{pct.toFixed(0)}%</div>
                         </div>
                         <Progress label={goal.name} value={pct} />
@@ -278,127 +237,31 @@ export default function Dashboard({
           <PanelCard className="dashboard-anim">
             <PanelTitle>Holdings</PanelTitle>
             <PanelHint>Search, filter and sort your holdings.</PanelHint>
-            <Toolbar $isMobile={isMobile}>
-              <Field aria-label="Search holdings" value={assetSearch} onChange={(e) => setAssetSearch(e.target.value)} placeholder="Search by asset name" />
-              <Select aria-label="Asset type" value={assetFilter} onChange={(e) => setAssetFilter(e.target.value)}>
-                <option value="all">All Types</option>
-                {ASSET_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-              </Select>
-              <Select aria-label="Sort holdings" value={assetSort} onChange={(e) => setAssetSort(e.target.value)}>
-                <option value="value_desc">Sort: Value High-Low</option>
-                <option value="value_asc">Sort: Value Low-High</option>
-                <option value="name_asc">Sort: Name A-Z</option>
-                <option value="name_desc">Sort: Name Z-A</option>
-              </Select>
-            </Toolbar>
-            <TableResultsText>Showing {pagedTableAssets.length} of {tableAssets.length} holdings</TableResultsText>
-            {tableAssets.length === 0 ? (
-              <EmptyBlock>No holdings match your current filters.</EmptyBlock>
-            ) : (
-              <>
-                {isMobile ? (
-                  <MobileDataList>
-                    {pagedTableAssets.map((asset) => {
-                      const type = ASSET_TYPES.find((t) => t.id === asset.typeId);
-                      return (
-                        <MobileRecordCard
-                          key={asset.id}
-                          title={asset.name}
-                          subtitle={type?.label || "Other"}
-                          badge={asset.currency || currency}
-                          fields={[
-                            { label: "Category", value: type?.label || "Other" },
-                            { label: "Value",    value: formatCurrency(asset.value, asset.currency || currency) },
-                          ]}
-                        />
-                      );
-                    })}
-                  </MobileDataList>
-                ) : (
-                  <TableWrap>
-                    <DataTable>
-                      <thead>
-                        <tr>
-                          <TableHead style={{ width: "34%" }}>Asset</TableHead>
-                          <TableHead style={{ width: "26%" }}>Category</TableHead>
-                          <TableHead style={{ width: "20%" }}>Currency</TableHead>
-                          <TableHead style={{ width: "20%" }}>Value</TableHead>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {pagedTableAssets.map((asset) => {
-                          const type = ASSET_TYPES.find((t) => t.id === asset.typeId);
-                          return (
-                            <tr key={asset.id}>
-                              <TableCell title={asset.name}>{asset.name}</TableCell>
-                              <TableCell>{type?.label || "Other"}</TableCell>
-                              <TableCell>{asset.currency || currency}</TableCell>
-                              <TableCell>{formatCurrency(asset.value, asset.currency || currency)}</TableCell>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </DataTable>
-                  </TableWrap>
-                )}
-                <DataTablePagination totalRows={tableAssets.length} currentPage={holdingsPage} onPageChange={setHoldingsPage} />
-              </>
-            )}
+            <RecordBrowser label="holdings" records={assets} sorts={sorts}
+              filter={{ label: "Asset type", options: ASSET_TYPES, value: row => row.typeId }}
+              columns={[
+                { label: "Asset", render: row => row.name },
+                { label: "Category", render: row => ASSET_TYPES.find(type => type.id === row.typeId)?.label || "Other" },
+                { label: "Currency", render: row => row.currency || currency },
+                { label: "Value", numeric: true, render: row => formatBalance(row.value, row.currency || currency) },
+              ]} />
           </PanelCard>
         )}
 
-        {/* ── Cashflow tab ─────────────────────────────────────────────────── */}
         {activeTab === "cashflow" && (
-          <div className="dashboard-anim">
-            <PanelCard className="dashboard-anim">
-              <PanelTitle>Cash flow entries</PanelTitle>
-              <PanelHint>All income and expense records.</PanelHint>
-              {combinedCashflow.length === 0 ? (
-                <EmptyBlock>Add income and expense entries to view cashflow.</EmptyBlock>
-              ) : (
-                <>
-                  <TableResultsText>Showing {pagedCashflowRows.length} of {combinedCashflow.length} cashflow items</TableResultsText>
-                  {isMobile ? (
-                    <MobileDataList>
-                      {pagedCashflowRows.map((entry) => (
-                        <MobileRecordCard
-                          key={entry.id} title={entry.name} subtitle={entry.date || "-"} badge={entry.type}
-                          fields={[
-                            { label: "Type",   value: entry.type, valueStyle: { color: entry.color } },
-                            { label: "Amount", value: formatCurrency(entry.amount, entry.currency) },
-                          ]}
-                        />
-                      ))}
-                    </MobileDataList>
-                  ) : (
-                    <TableWrap>
-                      <DataTable>
-                        <thead>
-                          <tr>
-                            <TableHead style={{ width: "35%" }}>Name</TableHead>
-                            <TableHead style={{ width: "21%" }}>Type</TableHead>
-                            <TableHead style={{ width: "19%" }}>Date</TableHead>
-                            <TableHead style={{ width: "25%" }}>Amount</TableHead>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {pagedCashflowRows.map((entry) => (
-                            <tr key={entry.id}>
-                              <TableCell title={entry.name}>{entry.name}</TableCell>
-                              <TableCell><span style={{ color: entry.color, fontWeight: 700, fontSize: TYPE_SCALE.meta }}>{entry.type}</span></TableCell>
-                              <TableCell>{entry.date || "-"}</TableCell>
-                              <TableCell>{formatCurrency(entry.amount, entry.currency)}</TableCell>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </DataTable>
-                    </TableWrap>
-                  )}
-                  <DataTablePagination totalRows={combinedCashflow.length} currentPage={cashflowPage} onPageChange={setCashflowPage} />
-                </>
-              )}
-            </PanelCard>
-          </div>
+          <PanelCard className="dashboard-anim">
+            <PanelTitle>Cash flow entries</PanelTitle>
+            <PanelHint>All income and expense records.</PanelHint>
+            {combinedCashflow.length === 0
+              ? <EmptyBlock>Add income and expense entries to view cash flow.</EmptyBlock>
+              : <Records label="Cash flow entries" rows={combinedCashflow}
+                  columns={[
+                    { label: "Name", render: row => row.name },
+                    { label: "Type", render: row => <strong style={{ color: row.color }}>{row.type}</strong> },
+                    { label: "Date", render: row => row.date },
+                    { label: "Amount", numeric: true, render: row => formatBalance(row.amount, row.currency) },
+                  ]} />}
+          </PanelCard>
         )}
 
       </div>
