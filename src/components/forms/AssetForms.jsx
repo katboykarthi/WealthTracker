@@ -3,9 +3,10 @@ import { Button, SelectField, TextField } from "../../design-system/components/C
 import BasicAssetForm from "../../features/wealth/BasicAssetForm";
 import { InvestmentForm, Notes, NumericField, PnlPreview, PriceLookup } from "../../features/wealth/InvestmentForm";
 import { sanitizeInput } from "../../utils/security";
-import { editPosition, positionFields } from "../../features/wealth/amounts";
+import { decimal, editPosition, positionFields, sameNumber } from "../../features/wealth/amounts";
 import FixedDepositForm from "../../features/wealth/FixedDepositForm";
-import { cacheObservation, navObservation, priceFields } from "../../features/wealth/prices";
+import { cacheObservation, navObservation, priceFields, priceInfo } from "../../features/wealth/prices";
+import { localDay } from "../../features/wealth/calendar";
 import { getCachedPrice, setCachedPrice } from "../../services/priceService";
 import { NSE_STOCKS } from "../../data/nseStocks";
 
@@ -42,13 +43,16 @@ function StocksForm({ onSave, onCancel, editData }) {
   ).slice(0, 8);
 
   const selectStock = (stock) => {
+    if (symbol && (symbol !== stock.symbol || exchange !== stock.exchange)) setCmp("");
     setStockName(stock.name);
     setSymbol(stock.symbol);
     setExchange(stock.exchange);
     setShowSuggestions(false);
   };
 
-  const position = editPosition(editData, shares, cmp, avgPrice);
+  const original = (editData?.symbol || "") === symbol && (editData?.exchange || "NSE") === exchange
+    ? editData : { currency: editData?.currency };
+  const position = editPosition(original, shares, cmp, avgPrice);
   const save = () => {
     const sanitizedName = sanitizeInput(stockName, "text");
     if (!sanitizedName || !position) return setError(!sanitizedName ? "Enter the stock name." : invalidPosition);
@@ -62,7 +66,7 @@ function StocksForm({ onSave, onCancel, editData }) {
       avgPrice: position.average,
       cmp: position.price,
       ...positionFields(position),
-      ...saveQuote(editData, position.price, observation, symbol, exchange),
+      ...saveQuote(original, position.price, observation, symbol, exchange),
       currency: editData?.currency || "INR",
       notes: sanitizeInput(notes, "text"),
     });
@@ -85,8 +89,11 @@ function StocksForm({ onSave, onCancel, editData }) {
         )}
       </div>
       <div className="wt-form-row">
-        <TextField label="Symbol" value={symbol} onChange={e => setSymbol(e.target.value.toUpperCase())} />
-        <SelectField label="Exchange" value={exchange} onChange={e => setExchange(e.target.value)}>
+        <TextField label="Symbol" value={symbol} onChange={e => {
+          if (symbol && cmp) setCmp("");
+          setSymbol(e.target.value.toUpperCase());
+        }} />
+        <SelectField label="Exchange" value={exchange} onChange={e => { setExchange(e.target.value); setCmp(""); }}>
           <option>NSE</option><option>BSE</option>
         </SelectField>
       </div>
@@ -145,10 +152,15 @@ function MutualFundForm({ onSave, onCancel, editData }) {
     navRequest.current = controller;
     setNavStatus("Fetching NAV…");
     fetch("https://api.mfapi.in/mf/" + encodeURIComponent(schemeCode) + "/latest", { signal: controller.signal })
-      .then(response => response.json())
+      .then(response => {
+        if (!response.ok) throw Error();
+        return response.json();
+      })
       .then(data => {
         const nav = data?.data?.[0]?.nav;
-        if (!(Number(nav) > 0)) throw Error();
+        if (!decimal(nav)?.gt(0) || (data.meta?.scheme_code != null && String(data.meta.scheme_code) !== schemeCode)) {
+          throw Error();
+        }
         if (!controller.signal.aborted) {
           const observation = navObservation(data.data[0].date);
           setCurrentNav(String(nav), observation);
@@ -163,13 +175,14 @@ function MutualFundForm({ onSave, onCancel, editData }) {
 
   function search(name) {
     navRequest.current?.abort();
+    if (schemeCode) setCurrentNav("");
     setSchemeCode("");
     setRequestedScheme("");
     setNavStatus("");
     setFundName(name);
     setResults([]);
     setQuery(name.trim());
-    setStatus(name.trim().length >= 3 ? "Searching…" : "");
+    setStatus(unit === "₹" && name.trim().length >= 3 ? "Searching…" : "");
   }
 
   function selectFund(fund) {
@@ -183,7 +196,11 @@ function MutualFundForm({ onSave, onCancel, editData }) {
     setResults([]);
   }
 
-  const position = editPosition(editData, units, currentNav, avgNav);
+  const original = (editData?.schemeCode || editData?.symbol || "") === schemeCode
+    ? editData : { currency: editData?.currency };
+  const position = editPosition(original, units, currentNav, avgNav);
+  const previousNav = editData && sameNumber(currentNav, original?.cmp)
+    ? priceInfo(editData, localDay())?.text : null;
 
   const buildPayload = () => {
     const sanitizedName = sanitizeInput(fundName, "text");
@@ -202,7 +219,7 @@ function MutualFundForm({ onSave, onCancel, editData }) {
       avgNav: position.average,
       cmp: position.price,
       ...positionFields(position),
-      ...saveQuote(editData, position.price, navSource, schemeCode, "MUTUALFUND"),
+      ...saveQuote(original, position.price, navSource, schemeCode, "MUTUALFUND"),
       currency: editData?.currency || "INR",
       notes: sanitizeInput(notes, "text"),
     };
@@ -243,7 +260,7 @@ function MutualFundForm({ onSave, onCancel, editData }) {
       </div>
       <NumericField label={"Current NAV (" + unit + ")"} value={currentNav} required
         set={value => { navRequest.current?.abort(); setRequestedScheme(""); setNavStatus(""); setCurrentNav(value); }} />
-      {schemeCode && <span role="status" className="wt-caption">Scheme #{schemeCode} · {navStatus || "Manual NAV"}</span>}
+      {schemeCode && <span role="status" className="wt-caption">Scheme #{schemeCode} · {navStatus || previousNav || "Manual NAV"}</span>}
       {schemeCode && !requestedScheme && (!editData?.currency || editData.currency === "INR") &&
         <Button variant="tonal" onClick={() => setRequestedScheme(schemeCode)}>Refresh NAV</Button>}
       {position && <span className="wt-caption">{units} units × {currentNav} NAV</span>}
@@ -274,13 +291,14 @@ function GoldForm({ onSave, onCancel, editData }) {
 
   // Derived
   const isPhysical = holdingType === "physical";
+  const original = editData?.holdingType === holdingType && editData?.metalType === metalType
+    ? editData : { currency: editData?.currency };
   const position = isPhysical
-    ? editPosition(editData, weightGrams, pricePerGram, "", { totalCost: physicalInvested })
-    : editPosition(editData, units, livePrice, avgBuyPrice);
+    ? editPosition(original, weightGrams, pricePerGram, "", { totalCost: physicalInvested })
+    : editPosition(original, units, livePrice, avgBuyPrice);
 
   const save = () => {
     if (!position) return setError(invalidPosition);
-    const sameType = editData?.holdingType === holdingType && editData?.metalType === metalType;
     onSave({
       id: editData?.id ?? Date.now(),
       typeId: "gold",
@@ -292,7 +310,7 @@ function GoldForm({ onSave, onCancel, editData }) {
       avgPrice: isPhysical ? null : position.average,
       cmp: isPhysical ? null : position.price,
       ...positionFields(position),
-      ...saveQuote(sameType ? editData : null, position.price, isPhysical ? gramSource : quoteSource,
+      ...saveQuote(original, position.price, isPhysical ? gramSource : quoteSource,
         gfSymbol, isPhysical ? "GRAM" : "COMMODITY"),
       currency: editData?.currency || "INR", notes: sanitizeInput(notes, "text"),
     });
@@ -301,7 +319,11 @@ function GoldForm({ onSave, onCancel, editData }) {
   return (
     <InvestmentForm onCancel={onCancel} editing={editData} save={save} error={error}>
       <div className="wt-form-row">
-        <SelectField label="Metal" value={metalType} onChange={e => setMetalType(e.target.value)}>
+        <SelectField label="Metal" value={metalType} onChange={e => {
+          setMetalType(e.target.value);
+          setPricePerGram("");
+          setLivePrice("");
+        }}>
           {METAL_TYPES.map(metal => <option key={metal}>{metal}</option>)}
         </SelectField>
         <SelectField label="Holding type" value={holdingType} onChange={e => setHoldingType(e.target.value)}>
@@ -353,7 +375,8 @@ function CryptoForm({ onSave, onCancel, editData }) {
   const [livePrice, setLivePrice, quoteSource] = useQuote(editData?.cmp);
   const [notes, setNotes] = useState(editData?.notes || "");
 
-  const position = editPosition(editData, quantity, livePrice, avgBuyPrice);
+  const original = (editData?.symbol || "") === symbol ? editData : { currency: editData?.currency };
+  const position = editPosition(original, quantity, livePrice, avgBuyPrice);
 
   const selectCoin = (coin) => {
     setCoinName(coin.name);
@@ -374,7 +397,7 @@ function CryptoForm({ onSave, onCancel, editData }) {
       units: position.quantity, avgPrice: position.average,
       cmp: position.price,
       ...positionFields(position),
-      ...saveQuote(editData, position.price, quoteSource, symbol, "CRYPTO"),
+      ...saveQuote(original, position.price, quoteSource, symbol, "CRYPTO"),
       currency: editData?.currency || "INR",
       notes: sanitizeInput(notes, "text"),
     });
@@ -392,7 +415,10 @@ function CryptoForm({ onSave, onCancel, editData }) {
       </div>
       <div className="wt-form-row">
         <TextField label="Coin name" required value={coinName} onChange={e => setCoinName(e.target.value)} />
-        <TextField label="Symbol" value={symbol} onChange={e => setSymbol(e.target.value.toUpperCase())} />
+        <TextField label="Symbol" value={symbol} onChange={e => {
+          if (symbol && livePrice) setLivePrice("");
+          setSymbol(e.target.value.toUpperCase());
+        }} />
       </div>
       <div className="wt-form-row">
         <NumericField label="Quantity" value={quantity} set={setQuantity} required />
