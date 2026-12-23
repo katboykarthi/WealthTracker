@@ -61,6 +61,22 @@ Open the local [comparison page](../qa/compare.html) in a browser to inspect the
 
 Real Google sign-in, Firestore rules and restore, offline conflict resolution, production environment, full keyboard and screen reader checks, landscape, custom palette contrast, all dialog states, touch devices, long lists, broker file variants, external market contracts, deployment, service worker and integrations remain open. Test any future backend against an emulator or an isolated test project before a production rollout.
 
+## Wealth, Money and Goals
+
+24 December 2026. Tested application code through `fe784df` with the isolated harness in `a009150`. The full command above also runs `qa/finance.cjs`. Use `node qa/visual-check.cjs --finance` for a focused run with output under `artifacts/v2/finance`. Full runs write `report.json` and `finance.json` under `artifacts/v2/current`. Browser fixtures replace auth and cloud sync. Fund search and NAV requests are fulfilled in memory with synthetic responses. External network traffic stays blocked.
+
+| Check | Evidence |
+|---|---|
+| Lint and unit tests | Clean lint. Seven suites and 127 tests passed with TZ=Asia/Kolkata. The finance, goals, cash record and statement suites also passed all 67 tests with TZ=America/Los_Angeles. |
+| Build | CI production build in a fresh external directory. Main JS 367.72 kB and CSS 6.47 kB gzip. No fixture hostname, synthetic fund or gallery button text found in shipped JS and CSS. The existing Browserslist and fs.F_OK notices remain. |
+| Wealth | Chrome added and edited savings, saved a loan with a balance different from the EMI projection, changed the name, and compared the result with the dashboard and a saved snapshot. Empty and populated history, including negative values, rendered. Checked keyboard stock selection, simulated NAV lookup and Save & add. |
+| Money | Chrome rejected sub-paise amounts, edited notes, cancelled and confirmed deletion, preserved an imported day and account name, then moved an expense across a year boundary. The monthly table reconciled ₹123.45 less ₹105.99 to ₹17.46. |
+| Goals | Linked a ₹12,500.75 asset to a ₹25,001.50 target. Both the Goals view and the dashboard showed 50%. Tests cover exact and legacy links, zero balances, missing assets and local month-end deadlines. |
+| Layout and keyboard | Eight navigation widths, 390 and 1440 px workflow runs, 320 px AMOLED investment forms, dark charts, synthetic long names and amounts, 844 × 390 landscape entry and a 200% CSS zoom overflow check. Selected 11 of 12 assets across two pages. Cancel retained selection. Confirmation left one record. A first run flagged an unfocusable review list. The fix was verified with Tab and End. |
+| Accessibility and images | The full run reported zero violations in 54 main and 33 finance axe scans. Inspected mobile and desktop screen captures. The 69 current PNGs stay local. All 80 pairs decoded at the selected width in the [comparison viewer](../qa/compare.html), including the previous local set in `phase3`. |
+
+These tests use synthetic records, reduced motion and desktop Chrome. They do not verify live providers, deployed Firestore permissions, multi-device editing, actual browser zoom, assistive technology, real touch devices or financial model completeness. See [the audit](AUDIT.md#wealth-money-and-goals-follow-up) for calculation boundaries.
+
 ## Release and rollback
 
 1. Use the [phase checklist](PROGRESS.md). Keep development commits on the rebuild branch. Review rules and data migration evidence before enabling writes to a new schema. Verify real project settings privately. Example fallback values only show that a string exists.

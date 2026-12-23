@@ -7,7 +7,7 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 - [x] 1. Discovery and risk reduction. Audit source, public documentation, architecture, build, calculations and visual baseline.
 - [ ] 2. Foundation (core implemented). Complete the remaining controls and migrate legacy components and page-local icons.
 - [ ] 3. Application shell (implemented in synthetic sessions). Real sign-in, device accessibility and navigation history remain open.
-- [ ] 4. Existing screens (underway). Dashboard and HDFC review updated. Continue through all ten routes and validate legacy calculations.
+- [ ] 4. Existing screens (underway). Dashboard, Wealth, Money, Goals and HDFC review updated. Complete Allocation, the rest of Import and legacy calculation verification.
 - [ ] 5. Financial expansion. Ledger, accounts, portfolio, planning, imports, market data, automation and sharing.
 - [ ] 6. Advanced integrations. Consent-based AI providers, MCP, PWA and offline support.
 - [ ] 7. Quality. Cleanup, security, accessibility, visual coverage and performance.
@@ -50,11 +50,21 @@ Resumed at `63a75b5ac5bcaba1fd4c8035f88d9cc849b8556b` with two unpushed commits 
 - [x] [Statement review](IMPORTS.md) replaces HDFC name-based overwrites with append-only selection and batch undo. Invalid dates stay unposted. Excel processing loads on demand. No historical records or deployed rules were changed.
 - [x] [Verification](VERIFICATION.md#foundation-shell-and-statement-review) covers 92 tests, lint, production build, 57 current synthetic captures, eight widths, 36 axe scans and 54 local comparison pairs.
 
-### Resume with screen migration and data integrity
+## 2026-12-24
+
+Resumed at `e2498b2` after fetching origin and checking the clean development branch. Preserved the earlier screenshots locally under `artifacts/v2/phase3`. See the [current checks](VERIFICATION.md#wealth-money-and-goals) and [calculation decisions](AUDIT.md#wealth-money-and-goals-follow-up).
+
+- [x] `50cd2fa` adds responsive tables and cards, a labeled keyboard-scrollable deletion review, filters, chart and amount helpers.
+- [x] `50e6669` rebuilds Assets, the generic and five specialized investment editors, Liabilities and Net Worth. Totals and snapshots use the recorded balance. The separate EMI estimate excludes interest.
+- [x] `b43c0a7` unifies Income, Expenses and Insights. Editing notes preserves original statement dates and IDs. Changing the reporting month explicitly moves the entry to the first of that month.
+- [x] `fe784df` moves dashboard lists and Goals to the same records view. Goal progress resolves old string links to numeric asset IDs, with a manual fallback when the asset is unavailable.
+- [x] `a009150` adds synthetic browser scenarios, including linked goals, fund lookup fixtures, cross-page deletion and cross-month editing. Lint and CI build passed. Seven suites passed 127 tests. Chrome recorded 69 current captures, 87 axe scans without reported violations and 80 verified local comparison pairs.
+
+### Resume with Allocation, Import and data integrity
 
 1. Fetch origin and check status on `rebuild/wealthtracker-v2`. Read [the design system](DESIGN_SYSTEM.md), [audit](AUDIT.md) and master sections 7–19, 32–41. Keep checks and generated files outside the tracked build.
-2. Finish the legacy financial screens. Prioritize Assets, Liabilities, Net Worth, Income, Expenses and Insights. Replace fixed chart and summary colors, emoji and unlabeled filters. Use shared fields, dialogs, progress and keyboard controls. Verify long balances, real chart states, empty records, keyboard flow, zoom, landscape and reduced motion. Add screen-level regression tests before removing the compatibility styles.
+2. Finish Allocation and Import. In `src/pages/Allocation/AssetAllocation.jsx`, Save is a stub. Preserve target editing, reset, gap calculations and insights. Persist valid totals per owner with explicit save state, hydration guards, error handling and tests. Continue the shared form, table, chart and keyboard patterns on the remaining screens. Keep Angel One and HDFC workflows available.
 3. Verify owner isolation and simultaneous edits against an isolated Firestore emulator. Prevent competing edits to one array from silently replacing records. Test document size before expanding import workloads. Add durable import history, account identities, transfer review and broker lot matching. HDFC undo currently lasts only until leaving the page.
-4. Cross-check debt and goal balances between the dashboard and details. Complete allocation persistence. Remaining shared components include menu, slider, chip, accessible chart alternatives and table patterns. Real OAuth and production Firebase configuration still need isolated verification.
+4. Test remaining calculation edge cases including accrued deposit value, stale prices, fractional holdings, precision, loan amortization and linked asset removal. Savings progress remains manual. Verify physical devices, browser zoom, screen readers, RTL, navigation history and real OAuth in isolation. Shared menu, slider and chip work remains.
 
 The ledger, remaining financial expansion, market providers, sharing, AI, MCP, PWA, security review, PR, merge and deployment remain pending. Main and production have not changed.
