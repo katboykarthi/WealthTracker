@@ -1,14 +1,20 @@
-@import url('https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..800&family=Roboto:wght@400;500;700&display=swap');
+@font-face {
+  font-family: 'Roboto Flex';
+  font-weight: 100 1000;
+  font-style: normal;
+  font-display: swap;
+  src: url('@fontsource-variable/roboto-flex/files/roboto-flex-latin-wght-normal.woff2') format('woff2');
+}
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #root { margin: 0; padding: 0; }
-body { font-family: Roboto Flex, Roboto, Inter, system-ui, sans-serif; font-feature-settings: 'tnum' 1, 'ss01' 1; }
+body { font-family: var(--font-family); font-optical-sizing: auto; }
 button, input, select, textarea { font: inherit; }
 button { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--md-sys-color-primary); outline-offset: 2px; }
 button:not(:disabled) { cursor: pointer; }
 button:active:not(:disabled) { transform: scale(.97); }
 input:focus, select:focus, textarea:focus { border-color: var(--md-sys-color-primary) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--md-sys-color-primary) 22%, transparent) !important; }
-input::placeholder { color: var(--md-sys-color-on-surface-variant); opacity: .76; }
+input::placeholder { color: var(--md-sys-color-on-surface-variant); opacity: 1; }
 option { color: var(--md-sys-color-on-surface); background: var(--md-sys-color-surface-container); }
 .money, [data-money] { font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 .expressive-card { position: relative; background: var(--md-sys-color-surface-container-low); border: 1px solid var(--md-sys-color-outline-variant); border-radius: 24px; color: var(--md-sys-color-on-surface); box-shadow: var(--elevation-1); transition: background var(--motion-medium) ease, transform var(--motion-short) var(--motion-emphasized), box-shadow var(--motion-short) ease; }

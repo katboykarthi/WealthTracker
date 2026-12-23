@@ -1,0 +1,33 @@
+.wt-tabs {
+  display: flex;
+  gap: var(--gap-join);
+  flex: none;
+  max-inline-size: 100%;
+  padding: var(--space-1);
+  border-radius: var(--radius-group);
+  background: var(--md-sys-color-surface-container);
+  overflow-x: auto;
+}
+.wt-tabs > button {
+  flex: 1;
+  min-block-size: 44px;
+  color: var(--md-sys-color-on-surface-variant);
+  border: none;
+  background: transparent;
+  font: var(--type-label);
+  white-space: nowrap;
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-sm);
+  transition: background var(--motion-effect), color var(--motion-effect), border-radius var(--motion-fast);
+}
+.wt-tabs > button:hover { background: var(--md-sys-color-surface-container-highest); }
+.wt-tabs > [aria-selected="true"] {
+  font-weight: 720;
+  color: var(--md-sys-color-on-secondary-container);
+  background: var(--md-sys-color-secondary-container);
+  border-radius: var(--radius-full);
+}
+.wt-tabs > button:focus-visible { outline-offset: -3px; }
+@media (max-width: 360px) {
+  .wt-tabs > button { font-size: .8125rem; padding-inline: var(--space-2); }
+}
