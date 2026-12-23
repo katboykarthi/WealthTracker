@@ -42,7 +42,7 @@ export function generateInsights(rows) {
   const largest = [...rows].sort((a, b) => a.gapPct - b.gapPct)[0];
   if (largest.gapPct < -2) {
     insights.push({ title: "Largest shortfall",
-      detail: largest.label + " is " + percent(-largest.gapPct) + " percentage points below target." });
+      detail: "The " + largest.label + " share is " + percent(-largest.gapPct) + " percentage points below target." });
   }
   for (const row of rows.filter(item => item.currPct > 40)) {
     insights.push({ title: row.label + " concentration",

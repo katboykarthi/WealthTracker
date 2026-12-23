@@ -236,6 +236,8 @@ async function checkFinance(context, out, errors, checks) {
       await allocation();
       await check("allocation-" + mode, true);
       const category = page.getByRole("button", { name: /^Cash & Savings/ });
+      assert(await category.locator(".wt-mix-dot").isVisible());
+      await page.locator(".wt-portfolio-ring").getByText("12", { exact: true }).waitFor();
       await category.press("Enter");
       await dialog.getByRole("button", { name: "Next" }).click();
       await dialog.getByText(/Example long name 11/).waitFor();
