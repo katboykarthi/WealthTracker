@@ -45,7 +45,20 @@ export function parseEntryDate(entry) {
     const [y, m] = entry.month.split("-").map(Number);
     return new Date(y, m - 1, 1);
   }
-  if (entry.date) return new Date(entry.date);
+  if (entry.date) {
+    // A statement date is a local calendar day. Parsing YYYY-MM-DD as a UTC
+    // instant moves it across day boundaries relative to our local filters.
+    const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(entry.date);
+    if (day) {
+      const [, year, month, date] = day.map(Number);
+      const local = new Date(year, month - 1, date);
+      if (local.getFullYear() !== year || local.getMonth() !== month - 1 || local.getDate() !== date) return null;
+      return local;
+    }
+    const instant = new Date(entry.date);
+    if (!Number.isFinite(instant.getTime())) return null;
+    return new Date(instant.getFullYear(), instant.getMonth(), instant.getDate());
+  }
   return null;
 }
 
