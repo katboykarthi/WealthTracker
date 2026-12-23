@@ -13,7 +13,7 @@ export function groupAssetsByCategory(assets = []) {
 export function mapAssetsToCategories(assets) {
   const groups = groupAssetsByCategory(assets);
   return Object.fromEntries(categories.map(({ id }) =>
-    [id, groups[id].reduce((sum, asset) => sum + Number(asset.value), 0)]));
+    [id, groups[id].reduce((sum, asset) => sum + (asset.amountMinor ?? Math.round(Number(asset.value) * 100)), 0) / 100]));
 }
 
 export function computeGaps(targets, actualValues, totalValue) {

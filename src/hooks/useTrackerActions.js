@@ -1,19 +1,23 @@
 import { useCallback } from "react";
-import { recordedBalance } from "../utils/liabilityCalc";
+import { useWealth } from "../features/wealth/useWealth";
+import { linkedAsset } from "../features/goals/progress";
 import { ASSET_TYPES } from "../constants";
 
 export function useTrackerActions({
   assets,
   liabilities,
+  currency = "INR",
   setAssets,
   setLiabilities,
   setIncomes,
   setExpenses,
+  setGoals,
   setSnapshots,
   setActiveNav,
   setAssetComposerRequest,
   pushToast,
 }) {
+  const wealth = useWealth(assets, liabilities, currency);
   const addAsset = useCallback((asset) => {
     setAssets((prev) => [...prev, asset]);
   }, [setAssets]);
@@ -25,7 +29,16 @@ export function useTrackerActions({
 
   const deleteAsset = useCallback((id) => {
     setAssets((prev) => prev.filter((asset) => asset.id !== id));
-  }, [setAssets]);
+    setGoals(previous => {
+      let changed = false;
+      const next = previous.map(goal => {
+        if (linkedAsset(goal, assets)?.id !== id) return goal;
+        changed = true;
+        return { ...goal, linkedAssetDeleted: true };
+      });
+      return changed ? next : previous;
+    });
+  }, [assets, setAssets, setGoals]);
 
   const addLiability = useCallback((liability) => {
     setLiabilities((prev) => [...prev, liability]);
@@ -86,9 +99,10 @@ export function useTrackerActions({
   }, [setAssets]);
 
   const takeSnapshot = useCallback((navigateToNetWorth = false) => {
-    const totalAssets = assets.reduce((sum, asset) => sum + asset.value, 0);
-    const totalLiabilities = liabilities.reduce((sum, liability) => sum + recordedBalance(liability), 0);
-    const total = totalAssets - totalLiabilities;
+    if (wealth.netWorth === null) {
+      pushToast("Check asset and liability amounts before taking a snapshot.", "error");
+      return;
+    }
     const now = new Date();
     const today = now.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "2-digit" });
     setSnapshots((prev) => [
@@ -97,14 +111,18 @@ export function useTrackerActions({
         id: `snapshot-${now.getTime()}`,
         timestamp: now.toISOString(),
         date: today,
-        value: total,
+        value: wealth.netWorth,
+        currency: wealth.currency,
+        excluded: wealth.excluded,
+        estimatedCount: wealth.estimatedCount,
+        reviewCount: wealth.reviewCount,
       },
     ]);
     if (navigateToNetWorth) {
       setActiveNav("networth");
     }
     pushToast("Snapshot saved.", "success");
-  }, [assets, liabilities, setSnapshots, setActiveNav, pushToast]);
+  }, [wealth, setSnapshots, setActiveNav, pushToast]);
 
   const openAssetComposer = useCallback((typeId = "stocks") => {
     const resolvedTypeId = ASSET_TYPES.some((type) => type.id === typeId) ? typeId : "stocks";
@@ -113,6 +131,7 @@ export function useTrackerActions({
   }, [setAssetComposerRequest, setActiveNav]);
 
   return {
+    wealth,
     addAsset,
     updateAsset,
     deleteAsset,

@@ -40,6 +40,7 @@ export function useTrackerRuntime() {
   } = useTrackerState();
 
   const {
+    wealth,
     addAsset,
     updateAsset,
     deleteAsset,
@@ -58,6 +59,7 @@ export function useTrackerRuntime() {
     takeSnapshot,
     openAssetComposer,
   } = useTrackerActions({
+    currency,
     assets,
     liabilities,
     setAssets,
@@ -150,6 +152,7 @@ export function useTrackerRuntime() {
     assetComposerRequest,
     setAssetComposerRequest,
     headerScrolled,
+    wealth,
     addAsset,
     updateAsset,
     deleteAsset,

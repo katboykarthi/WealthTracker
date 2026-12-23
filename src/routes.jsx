@@ -19,6 +19,7 @@ import ImportPage      from "./pages/Import/Import";
 export function renderAppRoute({
   activeNav,
   assets,
+  wealth,
   liabilities,
   incomes,
   expenses,
@@ -55,8 +56,7 @@ export function renderAppRoute({
     case "dashboard":
       return (
         <Dashboard
-          assets={assets}
-          liabilities={liabilities}
+          wealth={wealth}
           incomes={incomes}
           expenses={expenses}
           goals={goals}
@@ -72,7 +72,8 @@ export function renderAppRoute({
     case "assets":
       return (
         <AssetsPage
-          assets={assets}
+          holdings={wealth.holdings}
+          goals={goals}
           currency={currency}
           onAdd={addAsset}
           onUpdate={updateAsset}
@@ -96,8 +97,7 @@ export function renderAppRoute({
     case "networth":
       return (
         <NetWorthPage
-          assets={assets}
-          liabilities={liabilities}
+          wealth={wealth}
           currency={currency}
           snapshots={snapshots}
           onSnapshot={() => takeSnapshot(true)}
@@ -107,7 +107,7 @@ export function renderAppRoute({
     case "goals":
       return (
         <GoalsPage
-          assets={assets}
+          assets={wealth.holdings}
           goals={goals}
           setGoals={setGoals}
           currency={currency}
@@ -117,7 +117,7 @@ export function renderAppRoute({
     case "allocation":
       return (
         <AssetAllocation
-          assets={assets}
+          assets={wealth.holdings}
           currency={currency}
           allocation={allocation}
         />

@@ -3,7 +3,7 @@ import styled from "@emotion/styled";
 import Icon from "../../design-system/Icon";
 import { Button, ConnectedGroup, Progress } from "../../design-system/components/Controls";
 import { FinancialRow } from "../../design-system/components/FinancialRow";
-import { Modal, BottomSheet } from "../../design-system/components/Modal";
+import { BottomSheet } from "../../design-system/components/Modal";
 import { TabList } from "../../design-system/components/Tabs";
 import TrendChart from "../../design-system/components/TrendChart";
 import "./dashboard.css";
@@ -14,7 +14,8 @@ import {
 } from "recharts";
 import { ASSET_TYPES } from "../../constants";
 import { formatCurrency } from "../../utils/formatCurrency";
-import { recordedBalance } from "../../utils/liabilityCalc";
+import { SnapshotDialog, ValuationNotes } from "../../features/wealth/ValuationNotes";
+import { snapshotTrend } from "../../features/wealth/valuation";
 import { buildSnapshotChartData, formatBalance } from "../../utils/formatting";
 import { EmptyBlock } from "../../components/shared/ui";
 import { RecordBrowser, Records, recordSorts } from "../../design-system/components/Records";
@@ -41,7 +42,7 @@ const TAB_ITEMS = [
 ];
 
 export default function Dashboard({
-  assets, liabilities, incomes, expenses, goals,
+  wealth, incomes, expenses, goals,
   currency, snapshots, onSnapshot, onAddAsset,
   onToast, onNavigate,
 }) {
@@ -54,25 +55,24 @@ export default function Dashboard({
   const [selectedType,      setSelectedType]      = useState("stocks");
 
   // ── Derived values ─────────────────────────────────────────────────────────
-  const totalAssets      = assets.reduce((s, a) => s + a.value, 0);
-  const totalLiabilities = liabilities.reduce((s, l) => s + recordedBalance(l), 0);
-  const netWorth         = totalAssets - totalLiabilities;
-  const debtRatio        = totalAssets > 0 ? (totalLiabilities / totalAssets) * 100 : 0;
+  const { assets, liabilities, totalAssets, totalLiabilities, netWorth } = wealth;
+  const debtRatio = totalAssets > 0 && totalLiabilities != null ? totalLiabilities / totalAssets * 100 : null;
   const totalIncome      = incomes.reduce((s, i) => s + i.amount, 0);
   const totalExpenses    = expenses.reduce((s, e) => s + e.amount, 0);
   const savingsRate      = totalIncome > 0 ? ((totalIncome - totalExpenses) / totalIncome) * 100 : 0;
   const today            = new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
   const allocationData = useMemo(() => {
+    if (totalAssets === null) return [];
     const values = new Map();
     for (const asset of assets) {
       const type = ASSET_TYPES.some(t => t.id === asset.typeId) ? asset.typeId : "other";
-      values.set(type, (values.get(type) || 0) + asset.value);
+      values.set(type, (values.get(type) || 0) + asset.amountMinor);
     }
     return ASSET_TYPES.map((type, index) => ({
-      name: type.label, value: values.get(type.id) || 0, color: "var(--md-sys-color-chart" + index + ")",
+      name: type.label, value: (values.get(type.id) || 0) / 100, color: "var(--md-sys-color-chart" + index + ")",
     })).filter(slice => slice.value > 0);
-  }, [assets]);
+  }, [assets, totalAssets]);
 
   const combinedCashflow = useMemo(() => {
     const rows = [
@@ -82,7 +82,7 @@ export default function Dashboard({
     return rows.sort((a, b) => b.amount - a.amount);
   }, [incomes, expenses, currency]);
 
-  const snapshotChartData = useMemo(() => buildSnapshotChartData(snapshots), [snapshots]);
+  const snapshotChartData = useMemo(() => snapshotTrend(buildSnapshotChartData(snapshots), currency), [snapshots, currency]);
   // ── GSAP entrance animation ────────────────────────────────────────────────
   useEffect(() => {
     if (reducedMotion || !dashboardRef.current) return;
@@ -96,10 +96,6 @@ export default function Dashboard({
   }, [reducedMotion]);
 
   // ── Handlers ───────────────────────────────────────────────────────────────
-  const handleSnapshot = () => {
-    setShowSnapshotModal(false);
-    onSnapshot();
-  };
   const openAssetFromModal = () => {
     setShowAddModal(false);
     onToast?.(`Opening ${ASSET_TYPES.find((t) => t.id === selectedType)?.label || "asset"} flow.`, "info");
@@ -116,18 +112,19 @@ export default function Dashboard({
           <span>{today}</span>
         </div>
         <div className="wt-actions">
-          <Button icon="snapshot" onClick={() => setShowSnapshotModal(true)}>Take snapshot</Button>
+          <Button icon="snapshot" disabled={netWorth === null} onClick={() => setShowSnapshotModal(true)}>Take snapshot</Button>
           <Button icon="add" variant="tonal" onClick={() => setShowAddModal(true)}>Add asset</Button>
         </div>
       </section>
+      <ValuationNotes wealth={wealth} />
       <div className="wt-summary dashboard-anim">
         <ConnectedGroup>
-          <FinancialRow label="Total assets" icon="wallet" tone="success" value={formatCurrency(totalAssets, currency)}
+          <FinancialRow label="Total assets" icon="wallet" tone="success" value={formatBalance(totalAssets, currency)}
             detail={assets.length + (assets.length === 1 ? " item" : " items") + " tracked"} />
-          <FinancialRow label="Total liabilities" icon="card" tone="error" value={formatCurrency(totalLiabilities, currency)}
+          <FinancialRow label="Total liabilities" icon="card" tone="error" value={formatBalance(totalLiabilities, currency)}
             detail={liabilities.length + (liabilities.length === 1 ? " record" : " records")} />
           <FinancialRow label="Savings rate" icon="savings" tone={savingsRate >= 35 ? "success" : "warning"}
-            value={savingsRate.toFixed(1) + "%"} detail={"Debt ratio " + debtRatio.toFixed(1) + "%"} />
+            value={savingsRate.toFixed(1) + "%"} detail={debtRatio === null ? "Debt ratio unavailable" : "Debt ratio " + debtRatio.toFixed(1) + "%"} />
         </ConnectedGroup>
       </div>
       <TabList id="dashboard-view" label="Dashboard views" tabs={TAB_ITEMS} active={activeTab} onSelect={setActiveTab} />
@@ -138,12 +135,12 @@ export default function Dashboard({
             {/* Net worth history */}
             <PanelCard className="dashboard-anim">
               <PanelTitle>Net worth history</PanelTitle>
-              <PanelHint>Based on saved snapshots.</PanelHint>
-              {snapshots.length < 2 ? (
+              <PanelHint>Based on saved {currency} snapshots.</PanelHint>
+              {snapshotChartData.length < 2 ? (
                 <div className="wt-dashboard-empty">
                   <Icon name="timeline" size={40} />
-                  <span>{snapshots.length ? "Save one more snapshot to see your trend." : "Save two snapshots to see how your net worth changes."}</span>
-                  <Button variant="tonal" onClick={() => setShowSnapshotModal(true)}>Save a snapshot</Button>
+                  <span>{snapshotChartData.length ? "Save one more snapshot to see your trend." : "Save two snapshots to see how your net worth changes."}</span>
+                  <Button variant="tonal" disabled={netWorth === null} onClick={() => setShowSnapshotModal(true)}>Save a snapshot</Button>
                 </div>
               ) : (
                 <>
@@ -159,7 +156,7 @@ export default function Dashboard({
               <PanelTitle>Allocation</PanelTitle>
               <PanelHint>Holdings by asset class.</PanelHint>
               {allocationData.length === 0 ? (
-                <EmptyBlock>Add assets to populate allocation.</EmptyBlock>
+                <EmptyBlock>{totalAssets == null ? "Check asset values to see allocation." : "Add assets to populate allocation."}</EmptyBlock>
               ) : (
                 <>
                   <ResponsiveContainer width="100%" height={180}>
@@ -203,7 +200,7 @@ export default function Dashboard({
               {goals && goals.length > 0 ? (
                 <div style={{ display: "grid", gap: 12, marginTop: 8 }}>
                   {goals.slice(0, 3).map((goal) => {
-                    const { current, percent: pct } = goalProgress(goal, assets);
+                    const { asset, current, percent: pct } = goalProgress(goal, wealth.holdings, currency);
                     return (
                       <div key={goal.id} style={{ background: "var(--md-sys-color-surface-container)", borderRadius: 16, padding: "12px 14px", border: "1px solid var(--md-sys-color-outline-variant)" }}>
                         <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
@@ -211,6 +208,7 @@ export default function Dashboard({
                           <div style={{ fontSize: 12, color: "var(--md-sys-color-on-surface-variant)", fontWeight: 700 }}>{pct.toFixed(0)}%</div>
                         </div>
                         <Progress label={goal.name} value={pct} />
+                        {goal.trackBy === "asset" && !asset && <span className="wt-caption">Using fallback balance</span>}
                         <div style={{ fontSize: 11, color: "var(--md-sys-color-on-surface-variant)", marginTop: 6, display: "flex", justifyContent: "space-between", fontWeight: 600 }}>
                           <span>{formatCurrency(current, currency)}</span>
                           <span>{formatCurrency(goal.target, currency)}</span>
@@ -237,10 +235,10 @@ export default function Dashboard({
           <PanelCard className="dashboard-anim">
             <PanelTitle>Holdings</PanelTitle>
             <PanelHint>Search, filter and sort your holdings.</PanelHint>
-            <RecordBrowser label="holdings" records={assets} sorts={sorts}
+            <RecordBrowser label="holdings" records={wealth.holdings} sorts={sorts}
               filter={{ label: "Asset type", options: ASSET_TYPES, value: row => row.typeId }}
               columns={[
-                { label: "Asset", render: row => row.name },
+                { label: "Asset", render: row => <>{row.name}<span className="wt-caption">{row.note}</span></> },
                 { label: "Category", render: row => ASSET_TYPES.find(type => type.id === row.typeId)?.label || "Other" },
                 { label: "Currency", render: row => row.currency || currency },
                 { label: "Value", numeric: true, render: row => formatBalance(row.value, row.currency || currency) },
@@ -265,16 +263,8 @@ export default function Dashboard({
         )}
 
       </div>
-      {showSnapshotModal && (
-        <Modal title="Save net worth snapshot?" onDismiss={() => setShowSnapshotModal(false)} actions={
-          <>
-            <Button variant="text" onClick={() => setShowSnapshotModal(false)}>Cancel</Button>
-            <Button onClick={handleSnapshot}>Save snapshot</Button>
-          </>
-        }>
-          Add {formatBalance(netWorth, currency)} to your net worth history for {today}.
-        </Modal>
-      )}
+      {showSnapshotModal && <SnapshotDialog wealth={wealth} onSave={onSnapshot}
+        onDismiss={() => setShowSnapshotModal(false)} />}
       {showAddModal && (
         <BottomSheet title="Choose asset type" onDismiss={() => setShowAddModal(false)} actions={
           <>

@@ -37,6 +37,23 @@ const fixture = `
       state.setPhase("app");
       const scenario = new URLSearchParams(window.location.search).get("records");
       if (scenario === "empty") return;
+      if (scenario === "invalid-amount") {
+        state.setAssets([{ id: 1, name: "Unreadable", typeId: "cash", value: "unavailable" }]);
+        return;
+      }
+      if (scenario === "valuation") {
+        state.setAssets([
+          { id: 1, name: "Sample FD", typeId: "fd", value: 10000, principal: 10000,
+            startDate: "2020-01-31", tenureMonths: 12, rate: 8 },
+          { id: 2, name: "Sample shares", typeId: "stocks", value: 1.005, shares: 0.5,
+            cmp: 2.01, invested: 0, pnl: 1.005, priceUpdatedAt: "2020-02-15T12:00:00.000Z" },
+          { id: 3, name: "Foreign cash", typeId: "cash", value: 999, currency: "USD" },
+        ]);
+        state.setLiabilities([{ id: 4, name: "Local debt", value: 0.33 }, { id: 5, name: "Foreign debt", value: 60, currency: "USD" }]);
+        state.setGoals([{ id: 6, name: "Linked deposit", trackBy: "asset", linkedAssetId: 1, target: 21648.64 }]);
+        state.setSnapshots([{ id: "original", value: 503.17, date: "2020-01-01" }]);
+        return;
+      }
       if (scenario === "mixed") {
         state.setAssets([{ id: 1, name: "Foreign", currency: "USD", value: 999, typeId: "cash" },
           { id: 2, name: "Local", currency: "INR", value: 200, typeId: "gold" }]);

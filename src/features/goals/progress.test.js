@@ -22,6 +22,12 @@ test("a missing link keeps an explicit zero fallback and manual savings use thei
   expect(goalProgress(goal, [{ ...asset, value: 0 }]).current).toBe(0);
 });
 
+test("a foreign or invalid exact match uses the fallback without substituting a different asset", () => {
+  for (const row of [{ id: "22", currency: "USD", value: 600 }, { id: "22", value: null }]) {
+    expect(goalProgress(goal, [asset, row], "INR")).toMatchObject({ asset: null, current: 0, percent: 0 });
+  }
+});
+
 test("the bar stops at 100% but the actual amount remains visible", () => {
   expect(goalProgress(goal, [{ ...asset, value: 500 }])).toMatchObject({
     percent: 100, remaining: 0, current: 500, status: "Achieved",

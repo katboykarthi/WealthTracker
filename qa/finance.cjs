@@ -34,6 +34,97 @@ async function checkFinance(context, out, errors, checks) {
   };
 
   try {
+    for (const [width, theme] of [[390, "light"], [1440, "dark"], [320, "amoled"]]) {
+      await load(width, "valuation", theme);
+      await page.locator(".wt-balance").getByText("₹10,825", { exact: true }).waitFor();
+      await button("Take snapshot").click();
+      await dialog.getByText(/2 records in other currencies excluded/).waitFor();
+      await check("snapshot-note", true);
+      await button("Save snapshot").click();
+      await button("Wealth").click();
+      const summary = page.locator(".wt-summary");
+      await summary.getByText("₹10,825.33", { exact: true }).waitFor();
+      await summary.getByText("+₹824.32", { exact: true }).waitFor();
+      await summary.getByText("1 of 2 with cost").waitFor();
+      await table.getByText(/Estimated at maturity/).waitFor();
+      const stale = table.getByText(/Recorded price .* stale/);
+      await stale.waitFor();
+      await check("valuation", true);
+      if (width !== 320) {
+        await page.getByText("Snapshot saved.").waitFor({ state: "hidden" });
+        await shot("Valuations");
+      }
+      await button("Edit Sample shares").click();
+      await dialog.getByText(/Enter a purchase cost/).waitFor();
+      await field("Notes (optional)").fill("Only a note");
+      await button("Save changes").click();
+      await stale.waitFor();
+      await button("Edit Sample FD").click();
+      await dialog.getByText("2021-01-31", { exact: true }).waitFor();
+      assert.equal(await dialog.getByText("₹10,824.32", { exact: true }).count(), 2);
+      await check("deposit", true);
+      if (width !== 320) await shot("Deposit");
+      await dialog.getByRole("switch", { name: "Use recorded balance" }).check();
+      await field("Recorded balance (₹)").fill("9500.05");
+      await button("Save changes").click();
+      await summary.getByText("₹9,501.06", { exact: true }).waitFor();
+      await button("Edit Sample FD").click();
+      assert(await dialog.getByRole("switch", { name: "Use recorded balance" }).isChecked());
+      await dialog.getByRole("switch").uncheck();
+      await button("Save changes").click();
+      await summary.getByText("₹10,825.33", { exact: true }).waitFor();
+      await page.getByRole("combobox", { name: "Portfolio currency" }).selectOption("USD");
+      await summary.getByText("USD 999", { exact: true }).waitFor();
+      await tab("Liabilities");
+      await summary.getByText("₹0.33", { exact: true }).first().waitFor();
+      await page.getByRole("combobox", { name: "Portfolio currency" }).selectOption("USD");
+      await summary.getByText("USD 60", { exact: true }).first().waitFor();
+      await tab("Net Worth");
+      await table.getByText("₹10,825", { exact: true }).waitFor();
+      await table.getByText("₹503.17", { exact: true }).waitFor();
+      await check("valued-history", true);
+      await button("Plan").click();
+      await table.getByText("50.0%", { exact: true }).waitFor();
+      await tab("Allocation");
+      assert.equal(await page.locator(".wt-portfolio-total").innerText(), "₹10,825.33");
+      await button("Wealth").click();
+      await tab("Assets");
+      await button("Add asset").click();
+      await button("Stocks & Equity").click();
+      await field("Stock name").fill("Fractional");
+      await field("Shares").fill("0.5");
+      await field("Current market price (₹)").fill("2.01");
+      await field("Average price (₹)").fill("1.01");
+      await dialog.getByText("₹1.01", { exact: true }).waitFor();
+      await dialog.getByText("₹0.51", { exact: true }).waitFor();
+      await button("Save asset").click();
+      await summary.getByText("₹10,826.34", { exact: true }).waitFor();
+      await table.getByText(/Manual price/).waitFor();
+      await table.getByRole("checkbox", { name: "Select Sample FD" }).check();
+      await button("Delete (1)").click();
+      await dialog.getByText("Linked deposit will use its fallback balance of ₹0.").waitFor();
+      await check("linked-removal", true);
+      await button("Delete permanently").click();
+      await button("Overview").click();
+      await page.getByText("Using fallback balance").waitFor();
+      assert.equal(await page.getByRole("progressbar", { name: "Linked deposit" }).getAttribute("aria-valuenow"), "0");
+      await button("Plan").click();
+      await tab("Goals");
+      await table.getByText("Using fallback balance").waitFor();
+      await button("Edit Linked deposit").click();
+      const linked = dialog.getByRole("combobox", { name: "Linked asset" });
+      assert.equal(await linked.locator("option").count(), 3);
+      await linked.selectOption({ label: "Fractional · ₹1.01" });
+      await button("Save changes").click();
+      await table.getByText("Fractional", { exact: true }).waitFor();
+    }
+    await load(390, "invalid-amount", "light");
+    await page.getByRole("alert").filter({ hasText: /Check missing/ }).waitFor();
+    assert(await button("Take snapshot").isDisabled());
+    await button("Wealth").click();
+    await tab("Net Worth");
+    assert(await button("Take snapshot").isDisabled());
+
     for (const width of [390, 1440]) {
       await load(width, "empty", "light");
       await button("Wealth").click();
@@ -177,7 +268,7 @@ async function checkFinance(context, out, errors, checks) {
       json: [{ schemeCode: "800", schemeName: "Synthetic Direct Growth" }],
     }));
     await page.route("https://api.mfapi.in/mf/800/latest", route => route.fulfill({
-      json: { data: [{ nav: "20.0000" }] },
+      json: { data: [{ nav: "20.0000", date: "29-02-2024" }] },
     }));
     await load(320, "many", "amoled");
     await button("Wealth").click();
@@ -208,6 +299,7 @@ async function checkFinance(context, out, errors, checks) {
     const search = page.getByRole("searchbox", { name: "Search assets" });
     await search.fill("Synthetic");
     await table.getByText("₹0.1", { exact: true }).waitFor();
+    await table.getByText("Fund NAV · 2024-02-29 · stale").waitFor();
     await search.fill("");
     await page.evaluate(() => { document.body.style.zoom = 2; });
     await page.setViewportSize({ width: 780, height: 1200 });
