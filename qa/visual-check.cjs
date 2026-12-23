@@ -5,6 +5,7 @@ const { build } = require("esbuild");
 const { chromium } = require("playwright");
 const { AxeBuilder } = require("@axe-core/playwright");
 
+const { checkAppearance, audit } = require("./appearance.cjs");
 const root = path.resolve(__dirname, "..");
 const baseline = process.argv.includes("--baseline");
 const out = path.join(root, "artifacts", "v2", baseline ? "before" : "current");
@@ -29,10 +30,11 @@ const fixture = `
   }
 `;
 
-async function bundle() {
+async function bundle(development = false) {
   const result = await build({
     absWorkingDir: root, entryPoints: ["src/index.js"], outdir: "out",
-    bundle: true, write: false, jsx: "automatic", define: { "process.env.NODE_ENV": '"production"' },
+    bundle: true, write: false, jsx: "automatic",
+    define: { "process.env.NODE_ENV": JSON.stringify(development ? "development" : "production") },
     loader: { ".svg": "dataurl", ".woff2": "dataurl", ".png": "dataurl" },
     plugins: [{
       name: "synthetic-account",
@@ -51,7 +53,7 @@ async function bundle() {
 
 async function run() {
   await fs.mkdir(out, { recursive: true });
-  const files = await bundle();
+  let files = await bundle();
   const browser = await chromium.launch({ channel: process.env.QA_BROWSER || "chrome" });
   const results = [];
   const errors = [];
@@ -60,7 +62,10 @@ async function run() {
     await context.route("**/*", route => {
       const url = new URL(route.request().url());
       const file = files.get(url.pathname);
-      if (url.origin !== "https://fixture.test" || !file) return route.abort();
+      if (url.origin !== "https://fixture.test" || !file) {
+        if (!baseline && url.origin !== "https://fixture.test") errors.push("External request to " + url.origin);
+        return route.abort();
+      }
       const types = { ".css": "text/css", ".js": "text/javascript" };
       return route.fulfill({ body: file, contentType: types[path.extname(url.pathname)] || "text/html" });
     });
@@ -80,6 +85,8 @@ async function run() {
         b.width >= 44 && b.height >= 44 && b.x >= 0 && b.x + b.width <= width &&
         (width < 768 ? b.y === boxes[0].y : b.height <= 64 && b.x === boxes[0].x)
       );
+      const result = { width, aligned, boxes };
+      results.push(result);
       if (!baseline) {
         const masks = await nav.locator('button [aria-hidden="true"]').evaluateAll(nodes =>
           nodes.map(node => getComputedStyle(node).maskImage)
@@ -90,21 +97,32 @@ async function run() {
         if (await nav.locator('[aria-current="page"]').count() !== 1) {
           errors.push("Missing current section at " + width);
         }
-        await page.getByRole("button", { name: "Open theme settings" }).click();
-        const dialog = page.getByRole("dialog", { name: "Theme settings" });
-        const bounds = await dialog.boundingBox();
-        if (!bounds || bounds.x < 0 || bounds.x + bounds.width > width) {
-          errors.push("Theme picker clipped at " + width);
+        result.themes = await checkAppearance(page, width, out, errors);
+        const dashboard = page.locator(".wt-dashboard");
+        const clipped = await dashboard.evaluate(el => [el, ...el.querySelectorAll(".wt-balance,.wt-actions,.wt-summary,.wt-panel,.wt-tabs")]
+          .filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.className));
+        if (clipped.length) errors.push("Dashboard overflow at " + width + ": " + clipped);
+        for (const name of ["Take snapshot", "Add asset"]) {
+          const opener = page.getByRole("button", { name, exact: true });
+          await opener.click();
+          const dialog = page.getByRole("dialog");
+          await dialog.waitFor();
+          if (width === 390 || width === 1440) {
+            await page.screenshot({ path: path.join(out, width + "-" + name.replace(" ", "") + ".png") });
+            await audit(page, name, errors, result.themes);
+          }
+          await page.keyboard.press("Escape");
+          if (!await opener.evaluate(el => document.activeElement === el)) errors.push(name + " lost focus at " + width);
         }
-        for (const name of ["Dark", "Amoled", "Light"]) {
-          const mode = dialog.getByRole("button", { name, exact: true });
-          await mode.click();
-          await dialog.locator('[aria-pressed="true"]').filter({ hasText: name }).waitFor();
-        }
-        await page.keyboard.press("Escape");
-        await dialog.waitFor({ state: "hidden" });
+        const dashboardTab = label => page.getByRole("tab", { name: label, exact: true });
+        await dashboardTab("Overview").press("ArrowRight");
+        await page.getByRole("textbox", { name: "Search holdings" }).fill("Example");
+        await dashboardTab("Holdings").press("End");
+        await page.getByRole("heading", { name: "Cash flow entries" }).waitFor();
+        await dashboardTab("Cash flow").press("Home");
+        await page.locator('#dashboard-view-overview[aria-selected="true"]').waitFor();
+        await page.getByRole("heading", { name: /Net worth ·/ }).evaluate(el => el.closest("#section-view").scrollTop = 0);
       }
-      results.push({ width, aligned, boxes });
       if (!aligned && !baseline) errors.push("Primary navigation layout at " + width);
       if ([390, 1440].includes(width)) {
         for (const [section, pages] of Object.entries(sections)) {
@@ -124,6 +142,29 @@ async function run() {
             }
           }
         }
+      }
+      await page.close();
+    }
+    if (!baseline) {
+      files = await bundle(true);
+      const page = await context.newPage();
+      page.setDefaultTimeout(10000);
+      page.on("pageerror", error => errors.push(error.message));
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto("https://fixture.test/#design-system");
+      await page.getByRole("heading", { name: "Design system" }).waitFor();
+      await page.screenshot({ path: path.join(out, "390-Showcase.png"), fullPage: true });
+      const showcase = {};
+      await audit(page, "showcase", errors, showcase);
+      results.find(row => row.width === 390).showcase = showcase;
+      await page.getByRole("radio", { name: "100%", exact: true }).check();
+      await page.waitForSelector('[role="progressbar"][aria-valuenow="100"]');
+      for (const name of ["Open dialog", "Open sheet"]) {
+        const trigger = page.getByRole("button", { name });
+        await trigger.press("Enter");
+        await page.getByRole("dialog").waitFor();
+        await page.keyboard.press("Escape");
+        if (!await trigger.evaluate(el => el === document.activeElement)) errors.push(name + " lost focus");
       }
       await page.close();
     }
