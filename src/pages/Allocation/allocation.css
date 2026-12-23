@@ -16,6 +16,7 @@
 .wt-mix-dot {
   display: inline-block;
   flex: 0 0 12px;
+  inline-size: 12px;
   block-size: 12px;
   border-radius: var(--radius-full);
 }
@@ -41,7 +42,10 @@
 .wt-allocation-overview > * { align-content: start; }
 .wt-portfolio-total { font: var(--type-money); }
 .wt-portfolio-chart { align-items: center; }
-.wt-portfolio-chart > [aria-hidden] { justify-self: center; }
+.wt-portfolio-ring { display: grid; place-items: center; justify-self: center; }
+.wt-portfolio-ring > * { grid-area: 1 / 1; }
+.wt-portfolio-ring > span { font: var(--type-caption); text-align: center; max-inline-size: 6rem; }
+.wt-portfolio-ring strong { display: block; font: var(--type-title); }
 .wt-portfolio-legend { gap: var(--gap-join); }
 .wt-portfolio-legend button {
   display: grid;

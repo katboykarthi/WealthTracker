@@ -25,14 +25,17 @@ export default function CurrentAllocation({ assets, targets, currency }) {
           <h2>Current allocation</h2>
           <strong className="wt-portfolio-total money">{money(total)}</strong>
           <div className="wt-portfolio-chart">
-            <div inert aria-hidden="true">
-              <PieChart width={180} height={180} accessibilityLayer={false}>
-                <Pie data={slices} dataKey="currValue" nameKey="label" innerRadius={59} outerRadius={85}
-                  stroke="var(--md-sys-color-surface-container-low)" strokeWidth={2}
-                  isAnimationActive={!reduced} animationDuration={400}>
-                  {slices.map(row => <Cell key={row.id} fill={row.color} />)}
-                </Pie>
-              </PieChart>
+            <div className="wt-portfolio-ring">
+              <div inert aria-hidden="true">
+                <PieChart width={180} height={180} accessibilityLayer={false}>
+                  <Pie data={slices} dataKey="currValue" nameKey="label" innerRadius={59} outerRadius={85}
+                    stroke="var(--md-sys-color-surface-container-low)" strokeWidth={slices.length > 1 ? 2 : 0}
+                    isAnimationActive={!reduced} animationDuration={400}>
+                    {slices.map(row => <Cell key={row.id} fill={row.color} />)}
+                  </Pie>
+                </PieChart>
+              </div>
+              <span><strong>{assets.length}</strong>{assets.length === 1 ? "holding" : "holdings"}</span>
             </div>
             <div className="wt-portfolio-legend">
               {slices.map(row => (
