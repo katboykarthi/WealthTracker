@@ -1,33 +1,11 @@
 import { useEffect } from "react";
-import { css } from "@emotion/react";
 import { applyTheme } from "../styles";
 
-const BG_COLOR = "#020617";
-const TEXT_COLOR = "var(--text-color, #e2e8f0)";
-
-export const auroraStyles = css`
-  body::after {
-    content: "";
-    position: fixed;
-    width: 800px;
-    height: 800px;
-    background: radial-gradient(circle, rgba(16,185,129,0.25), transparent 60%);
-    top: -200px;
-    left: -200px;
-    filter: blur(120px);
-    animation: auroraMove 18s infinite alternate ease-in-out;
-    pointer-events: none;
-    z-index: -1;
-  }
-  @keyframes auroraMove {
-    0% { transform: translate(0px,0px); }
-    100% { transform: translate(300px,200px); }
-  }
-`;
+export const auroraStyles = {};
 
 export function useAppShellTheme(phase) {
   useEffect(() => {
-    applyTheme(true);
+    applyTheme();
     const html = document.documentElement;
     const rootEl = document.getElementById("root");
 
@@ -63,7 +41,7 @@ export function useAppShellTheme(phase) {
       }
     }
 
-    document.body.style.background = BG_COLOR;
-    document.body.style.color = TEXT_COLOR;
+    document.body.style.background = "var(--md-sys-color-background)";
+    document.body.style.color = "var(--md-sys-color-on-surface)";
   }, [phase]);
 }

@@ -99,11 +99,11 @@ export const PageHeaderActions = styled.div(({ $isMobile }) => ({
 export function PageTitle({ title, subtitle }) {
   return (
     <div>
-      <h2 style={{ fontFamily: serifFontFamily, fontSize: 28, color: "rgba(255,255,255,0.95)", margin: 0 }}>
+      <h2 style={{ fontFamily: serifFontFamily, fontSize: 28, color: "var(--md-sys-color-on-surface)", margin: 0, letterSpacing: "-.025em" }}>
         {title}
       </h2>
       {subtitle && (
-        <p style={{ color: "rgba(255,255,255,0.65)", fontSize: 14, margin: "4px 0 0" }}>
+        <p style={{ color: "var(--md-sys-color-on-surface-variant)", fontSize: 14, margin: "4px 0 0" }}>
           {subtitle}
         </p>
       )}
@@ -115,21 +115,23 @@ export function PageTitle({ title, subtitle }) {
 
 export const PrimaryButton = styled.button({
   border: "none",
-  borderRadius: 10,
-  background: "#16a34a",
-  color: "#fff",
-  padding: "9px 12px",
+  minHeight: 44,
+  borderRadius: 999,
+  background: "var(--md-sys-color-primary)",
+  color: "var(--md-sys-color-on-primary)",
+  padding: "9px 18px",
   fontSize: TYPE_SCALE.meta,
   fontWeight: 700,
   cursor: "pointer",
 });
 
 export const SecondaryButton = styled.button({
-  border: "1px solid var(--border, #e2e8f0)",
-  borderRadius: 10,
-  background: "var(--card-bg, #fff)",
-  color: "rgba(255,255,255,0.95)",
-  padding: "9px 12px",
+  border: "1px solid transparent",
+  minHeight: 40,
+  borderRadius: 999,
+  background: "var(--md-sys-color-secondary-container)",
+  color: "var(--md-sys-color-on-secondary-container)",
+  padding: "9px 18px",
   fontSize: TYPE_SCALE.meta,
   fontWeight: 600,
   cursor: "pointer",
@@ -139,11 +141,11 @@ export const SecondaryButton = styled.button({
 
 export const Field = styled.input({
   width: "100%",
-  minHeight: 44,
-  border: "1px solid rgba(255,255,255,0.15)",
-  borderRadius: 10,
-  background: "rgba(255,255,255,0.05)",
-  color: "rgba(255,255,255,0.9)",
+  minHeight: 48,
+  border: "1px solid var(--md-sys-color-outline)",
+  borderRadius: 12,
+  background: "var(--md-sys-color-surface-container-highest)",
+  color: "var(--md-sys-color-on-surface)",
   padding: "10px 12px",
   fontSize: TYPE_SCALE.meta,
   outline: "none",
@@ -153,11 +155,11 @@ export const Field = styled.input({
 
 export const Select = styled.select({
   width: "100%",
-  minHeight: 44,
-  border: "1px solid rgba(255,255,255,0.15)",
-  borderRadius: 10,
-  background: "rgba(255,255,255,0.05)",
-  color: "rgba(255,255,255,0.9)",
+  minHeight: 48,
+  border: "1px solid var(--md-sys-color-outline)",
+  borderRadius: 12,
+  background: "var(--md-sys-color-surface-container-highest)",
+  color: "var(--md-sys-color-on-surface)",
   padding: "10px 38px 10px 12px",
   fontSize: TYPE_SCALE.meta,
   outline: "none",
@@ -166,8 +168,8 @@ export const Select = styled.select({
   appearance: "none",
   WebkitAppearance: "none",
   "& option": {
-    background: "#0d0d1a",
-    color: "rgba(255,255,255,0.9)",
+    background: "var(--md-sys-color-surface-container)",
+    color: "var(--md-sys-color-on-surface)",
   },
 });
 
@@ -181,11 +183,11 @@ export const Toolbar = styled.div(({ $isMobile }) => ({
 // ─── Table ────────────────────────────────────────────────────────────────────
 
 export const TableWrap = styled.div({
-  border: "1px solid rgba(255,255,255,0.08)",
-  borderRadius: 16,
+  border: "1px solid var(--md-sys-color-outline-variant)",
+  borderRadius: 20,
   overflowX: "auto",
   overflowY: "hidden",
-  background: "rgba(255,255,255,0.04)",
+  background: "var(--md-sys-color-surface-container-low)",
   padding: 2,
   WebkitOverflowScrolling: "touch",
 });
@@ -203,16 +205,16 @@ export const TableHead = styled.th({
   fontSize: TYPE_SCALE.micro,
   textTransform: "uppercase",
   letterSpacing: 0.7,
-  color: "rgba(255,255,255,0.65)",
-  borderBottom: "1px solid rgba(255,255,255,0.1)",
-  background: "rgba(255,255,255,0.04)",
+  color: "var(--md-sys-color-on-surface-variant)",
+  borderBottom: "1px solid var(--md-sys-color-outline-variant)",
+  background: "var(--md-sys-color-surface-container)",
 });
 
 export const TableCell = styled.td({
   padding: "10px 10px",
-  borderBottom: "1px solid rgba(255,255,255,0.06)",
+  borderBottom: "1px solid var(--md-sys-color-outline-variant)",
   fontSize: TYPE_SCALE.body,
-  color: "rgba(255,255,255,0.9)",
+  color: "var(--md-sys-color-on-surface)",
   whiteSpace: "nowrap",
   overflow: "hidden",
   textOverflow: "ellipsis",
@@ -220,7 +222,7 @@ export const TableCell = styled.td({
 
 export const TableResultsText = styled.div({
   fontSize: TYPE_SCALE.meta,
-  color: "rgba(255,255,255,0.65)",
+  color: "var(--md-sys-color-on-surface-variant)",
   marginBottom: 12,
 });
 
@@ -237,7 +239,7 @@ const TablePager = styled.div({
 
 const TablePagerInfo = styled.div({
   fontSize: TYPE_SCALE.meta,
-  color: "rgba(255,255,255,0.65)",
+  color: "var(--md-sys-color-on-surface-variant)",
 });
 
 const TablePagerActions = styled.div({
@@ -247,10 +249,10 @@ const TablePagerActions = styled.div({
 });
 
 const TablePagerButton = styled.button(({ disabled }) => ({
-  border: "1px solid rgba(255,255,255,0.15)",
-  borderRadius: 8,
-  background: "rgba(255,255,255,0.05)",
-  color: "rgba(255,255,255,0.9)",
+  border: "1px solid transparent",
+  borderRadius: 999,
+  background: "var(--md-sys-color-secondary-container)",
+  color: "var(--md-sys-color-on-secondary-container)",
   fontSize: TYPE_SCALE.meta,
   fontWeight: 600,
   padding: "5px 9px",
@@ -261,7 +263,7 @@ const TablePagerButton = styled.button(({ disabled }) => ({
 const TablePagerBadge = styled.span({
   fontSize: TYPE_SCALE.meta,
   fontWeight: 700,
-  color: "rgba(255,255,255,0.65)",
+  color: "var(--md-sys-color-on-surface-variant)",
   minWidth: 56,
   textAlign: "center",
 });
@@ -311,6 +313,7 @@ export const MobileDataList = styled.div({ display: "grid", gap: 10 });
 
 const MobileDataCard = styled.div({
   ...sharedCardStyle,
+  borderRadius: 20,
   padding: 14,
   display: "grid",
   gap: 12,
@@ -333,14 +336,14 @@ const MobileDataTitle = styled.div({
   fontSize: 15,
   fontWeight: 700,
   lineHeight: 1.3,
-  color: "rgba(255,255,255,0.95)",
+  color: "var(--md-sys-color-on-surface)",
   wordBreak: "break-word",
 });
 
 const MobileDataSubtitle = styled.div({
   fontSize: TYPE_SCALE.meta,
   lineHeight: 1.4,
-  color: "rgba(255,255,255,0.65)",
+  color: "var(--md-sys-color-on-surface-variant)",
   wordBreak: "break-word",
 });
 
@@ -352,11 +355,11 @@ const MobileDataBadge = styled.div({
   minHeight: 28,
   padding: "4px 9px",
   borderRadius: 999,
-  border: "1px solid rgba(186,230,253,0.24)",
-  background: "rgba(255,255,255,0.06)",
+  border: "1px solid transparent",
+  background: "var(--md-sys-color-secondary-container)",
   fontSize: TYPE_SCALE.micro,
   fontWeight: 700,
-  color: "rgba(255,255,255,0.95)",
+  color: "var(--md-sys-color-on-secondary-container)",
   textAlign: "center",
 });
 
@@ -367,7 +370,7 @@ export const MobileDataSelection = styled.label({
   width: "fit-content",
   fontSize: TYPE_SCALE.meta,
   fontWeight: 600,
-  color: "rgba(255,255,255,0.65)",
+  color: "var(--md-sys-color-on-surface-variant)",
 });
 
 const MobileDataGrid = styled.div({
@@ -384,14 +387,14 @@ const MobileDataLabel = styled.div({
   fontWeight: 700,
   letterSpacing: 0.7,
   textTransform: "uppercase",
-  color: "rgba(255,255,255,0.5)",
+  color: "var(--md-sys-color-on-surface-variant)",
 });
 
 const MobileDataValue = styled.div({
   fontSize: TYPE_SCALE.body,
   lineHeight: 1.4,
   fontWeight: 600,
-  color: "rgba(255,255,255,0.9)",
+  color: "var(--md-sys-color-on-surface)",
   wordBreak: "break-word",
 });
 
@@ -455,13 +458,11 @@ export const ModalBackdrop = styled.div({
   position: "fixed",
   inset: 0,
   zIndex: 260,
-  background: "rgba(8,12,20,0.85)",
+  background: "rgb(0 0 0 / 48%)",
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
   padding: 16,
-  backdropFilter: "blur(8px)",
-  WebkitBackdropFilter: "blur(8px)",
 });
 
 export const ModalCard = styled.div(({ $maxWidth = 460 }) => ({
@@ -470,13 +471,11 @@ export const ModalCard = styled.div(({ $maxWidth = 460 }) => ({
   width: "100%",
   maxWidth: $maxWidth,
   maxHeight: "min(92dvh, 720px)",
-  borderRadius: 18,
-  background: "rgba(15,23,42,0.65)",
-  backdropFilter: "blur(22px) saturate(1.2)",
-  WebkitBackdropFilter: "blur(22px) saturate(1.2)",
-  border: "1px solid rgba(255,255,255,0.08)",
-  boxShadow: "0 20px 60px rgba(0,0,0,0.35)",
-  color: "var(--modal-text, #e2e8f0)",
+  borderRadius: 28,
+  background: "var(--md-sys-color-surface-container-high)",
+  border: "1px solid var(--md-sys-color-outline-variant)",
+  boxShadow: "var(--elevation-2)",
+  color: "var(--md-sys-color-on-surface)",
   padding: 22,
   overflowY: "auto",
   animation: `${surfaceIn} 180ms ease`,
@@ -501,13 +500,13 @@ export const ModalCard = styled.div(({ $maxWidth = 460 }) => ({
 export const ModalTitle = styled.h2({
   margin: "0 0 6px",
   fontSize: TYPE_SCALE.h2,
-  color: "rgba(255,255,255,0.95)",
+  color: "var(--md-sys-color-on-surface)",
 });
 
 export const ModalText = styled.p({
   margin: "0 0 14px",
   fontSize: TYPE_SCALE.meta,
-  color: "rgba(255,255,255,0.7)",
+  color: "var(--md-sys-color-on-surface-variant)",
   lineHeight: 1.45,
 });
 
@@ -522,11 +521,11 @@ export const ModalActions = styled.div({
 // ─── Misc ─────────────────────────────────────────────────────────────────────
 
 export const EmptyBlock = styled.div({
-  border: "1px dashed rgba(255,255,255,0.15)",
-  borderRadius: 10,
+  border: "1px dashed var(--md-sys-color-outline)",
+  borderRadius: 20,
   padding: "18px 12px",
   textAlign: "center",
-  color: "rgba(255,255,255,0.65)",
+  color: "var(--md-sys-color-on-surface-variant)",
   fontSize: TYPE_SCALE.meta,
 });
 
@@ -570,13 +569,13 @@ export function SummaryCard({ icon, label, value, sub, color, negative }) {
         {icon}
       </div>
       <div>
-        <div style={{ fontSize: TYPE_SCALE.micro, fontWeight: 600, color: "#94a3b8", letterSpacing: 0.8, marginBottom: 4 }}>
+        <div style={{ fontSize: TYPE_SCALE.micro, fontWeight: 700, color: "var(--md-sys-color-on-surface-variant)", letterSpacing: 0.8, marginBottom: 4 }}>
           {label}
         </div>
         <div style={{ fontSize: TYPE_SCALE.h1, fontWeight: 700, color: negative ? "var(--error)" : "var(--text-color)" }}>
           {value}
         </div>
-        <div style={{ fontSize: TYPE_SCALE.meta, color: "#94a3b8", marginTop: 2 }}>{sub}</div>
+        <div style={{ fontSize: TYPE_SCALE.meta, color: "var(--md-sys-color-on-surface-variant)", marginTop: 2 }}>{sub}</div>
       </div>
     </LiquidGlassCard>
   );
@@ -592,7 +591,8 @@ export function DeleteSelectedButton({ count, onDelete, isMobile, buttonStyles: 
       disabled={count === 0}
       style={{
         ...btnStyle,
-        background: "var(--error, #f97316)",
+        background: "var(--md-sys-color-error-container)",
+        color: "var(--md-sys-color-on-error-container)",
         padding: "8px 12px",
         fontSize: 12,
         width: isMobile ? "100%" : "auto",
@@ -632,9 +632,9 @@ export function DateFilterBar({ dateFilter, setDateFilter, selectedMonth, setSel
               onClick={() => { setDateFilter(f.key); setSelectedMonth("all"); }}
               style={{
                 padding: "6px 16px", fontSize: 13, borderRadius: 99, cursor: "pointer",
-                border: active ? "1px solid rgba(56,189,248,0.6)" : "1px solid rgba(255,255,255,0.15)",
-                background: active ? "rgba(56,189,248,0.18)" : "rgba(255,255,255,0.06)",
-                color: active ? "#38bdf8" : "rgba(255,255,255,0.7)",
+                border: "1px solid transparent",
+                background: active ? "var(--md-sys-color-secondary-container)" : "var(--md-sys-color-surface-container-high)",
+                color: active ? "var(--md-sys-color-on-secondary-container)" : "var(--md-sys-color-on-surface-variant)",
                 fontWeight: active ? 700 : 400,
                 transition: "all 0.2s",
               }}
@@ -645,7 +645,7 @@ export function DateFilterBar({ dateFilter, setDateFilter, selectedMonth, setSel
         })}
       </div>
       <div>
-        <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 0.8, textTransform: "uppercase", color: "rgba(255,255,255,0.45)", marginBottom: 6 }}>
+        <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 0.8, textTransform: "uppercase", color: "var(--md-sys-color-on-surface-variant)", marginBottom: 6 }}>
           View Month
         </div>
         <Select value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)}>
@@ -663,14 +663,14 @@ export function DateFilterBar({ dateFilter, setDateFilter, selectedMonth, setSel
 export function StatTile({ label, value, color, icon }) {
   return (
     <div style={{
-      background: "rgba(255,255,255,0.05)",
-      border: `1px solid ${color}30`,
-      borderRadius: 14, padding: "14px 18px",
+      background: "var(--md-sys-color-surface-container-low)",
+      border: "1px solid var(--md-sys-color-outline-variant)",
+      borderRadius: 20, padding: "14px 18px",
       display: "flex", alignItems: "center", gap: 12,
     }}>
       <div style={{ fontSize: 24 }}>{icon}</div>
       <div>
-        <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 1, color: "rgba(255,255,255,0.45)", marginBottom: 3 }}>
+        <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 1, color: "var(--md-sys-color-on-surface-variant)", marginBottom: 3 }}>
           {label}
         </div>
         <div style={{ fontWeight: 700, fontSize: 16, color }}>{value}</div>

@@ -1,6 +1,20 @@
-html,
-body,
-#root {
-  margin: 0;
-  padding: 0;
-}
+@import url('https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..800&family=Roboto:wght@400;500;700&display=swap');
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #root { margin: 0; padding: 0; }
+body { font-family: Roboto Flex, Roboto, Inter, system-ui, sans-serif; font-feature-settings: 'tnum' 1, 'ss01' 1; }
+button, input, select, textarea { font: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--md-sys-color-primary); outline-offset: 2px; }
+button:not(:disabled) { cursor: pointer; }
+button:active:not(:disabled) { transform: scale(.97); }
+input:focus, select:focus, textarea:focus { border-color: var(--md-sys-color-primary) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--md-sys-color-primary) 22%, transparent) !important; }
+input::placeholder { color: var(--md-sys-color-on-surface-variant); opacity: .76; }
+option { color: var(--md-sys-color-on-surface); background: var(--md-sys-color-surface-container); }
+.money, [data-money] { font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.expressive-card { position: relative; background: var(--md-sys-color-surface-container-low); border: 1px solid var(--md-sys-color-outline-variant); border-radius: 24px; color: var(--md-sys-color-on-surface); box-shadow: var(--elevation-1); transition: background var(--motion-medium) ease, transform var(--motion-short) var(--motion-emphasized), box-shadow var(--motion-short) ease; }
+@media (hover: hover) { .expressive-card:hover { background: var(--md-sys-color-surface-container); box-shadow: var(--elevation-2); transform: translateY(-1px); } }
+/* Transitional safety net for legacy inline copy while pages are progressively
+   moved to semantic tokens. It keeps text legible in the new light palettes. */
+html[data-theme="light"] [style*="rgba(255, 255, 255"],
+html[data-theme="light"] [style*="color: white"] { color: var(--md-sys-color-on-surface) !important; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; } }
