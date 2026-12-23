@@ -1,0 +1,78 @@
+import * as XLSX from "xlsx";
+import { parseHdfcStatementFile, parseStatementCsv, parseStatementRows } from "../../services/hdfcImportService";
+import { parseEntryDate } from "../../utils/dateFilters";
+import { reviewStatement, statementAmount, statementBatch, statementDay } from "./statement";
+
+test.each([
+  ["01/03/26", "2026-03-01"], ["31-12-2025", "2025-12-31"], ["1 April 2026", "2026-04-01"],
+  ["29 Feb 2024", "2024-02-29"], ["2026-03-01", "2026-03-01"], [46023, "2026-01-01"],
+  ["31/04/2026", null], ["29 Feb 2025", null], ["2026-15-02", null], ["", null], ["no date", null],
+])("statement day %s", (input, expected) => {
+  expect(statementDay(input)).toBe(expected);
+});
+
+test("reports use the actual statement day when a month is also present", () => {
+  const date = statementDay("29 February 2024");
+  expect(parseEntryDate({ date, month: date.slice(0, 7) })).toEqual(new Date(2024, 1, 29));
+  expect(parseEntryDate({ date: "2026-01-31", month: "2026-02" })).toEqual(new Date(2026, 1, 1));
+});
+
+test.each([
+  ["-0.09", -9], ["₹1,23,456.78", 12345678], ["(123.4)", -12340], ["Rs. 5,000 Dr", -500000],
+  ["1.001", null], ["-7 Cr", null], ["1,2,345", null], ["$150", null], ["2a3", null],
+])("parse %s exactly", (input, expected) => expect(statementAmount(input)).toBe(expected));
+
+const header = ["Date", "Narration", "Chq./Ref.No.", "Value Dt", "Withdrawal Amt.", "Deposit Amt."];
+const rows = [
+  header,
+  ["01/03/26", "Shop", "001", "02/03/26", "199.99", ""],
+  ["02/03/26", "Shop", "002", "02/03/26", "199.99", ""],
+  ["02/03/26", "Shop", "003", "02/03/26", "", "199.99"],
+];
+
+test("repeated payees retain distinct dates, directions, references and accounts", () => {
+  const parsed = parseStatementRows(rows);
+  const first = reviewStatement(parsed, [], [], "Everyday");
+  expect(first.map(r => r.duplicate)).toEqual([false, false, false]);
+  const { incomeEntries, expenseEntries } = statementBatch(first, "Everyday", "batch");
+  expect(incomeEntries).toHaveLength(1);
+  expect(expenseEntries).toHaveLength(2);
+  expect(expenseEntries[0]).toMatchObject({ name: "Shop", currency: "INR", amount: 199.99,
+    date: "2026-03-01", month: "2026-03", statement: { reference: "001" } });
+  expect(new Set([...incomeEntries, ...expenseEntries].map(row => row.id)).size).toBe(3);
+  expect(reviewStatement(parsed, incomeEntries, expenseEntries, " everyday ").every(r => r.duplicate)).toBe(true);
+  expect(reviewStatement(parsed, incomeEntries, expenseEntries, "Other").some(r => r.duplicate)).toBe(false);
+  expect(reviewStatement(parsed, [], expenseEntries, "Everyday")[2].duplicate).toBe(false);
+  expect(reviewStatement([...parsed, parsed[0]], [], [], "Everyday")[3].duplicate).toBe(true);
+});
+
+test("missing references use occurrence counts, including older entries", () => {
+  const entries = parseStatementCsv("Date,Description,Amount\n1/3/26,Shop,-10.5\n1/3/26,SHOP,-10.50");
+  const existing = [{ name: "shop", amount: 10.5, date: "2026-03-01" }];
+  const reviewed = reviewStatement(entries, [], existing, "HDFC");
+  expect(reviewed.map(r => r.duplicate)).toEqual([true, false]);
+  const { expenseEntries } = statementBatch([reviewed[1]], "HDFC", "batch");
+  expect(reviewStatement(entries, [], [...existing, ...expenseEntries], "HDFC").every(r => r.duplicate)).toBe(true);
+});
+
+test("malformed dates, ambiguous sides and invalid directions are shown without posting", () => {
+  const invalid = parseStatementRows([header,
+    ["31/02/26", "Shop", "", "", 3, ""], ["", "Shop", "", "", "", 5],
+    ["01/01/26", "Shop", "", "", "20", "20"], ["", "Closing balance", "", "", 20, 30]]);
+  expect(invalid).toHaveLength(3);
+  expect(invalid.every(r => r.error)).toBe(true);
+  expect(() => statementBatch(invalid, "HDFC", "batch")).toThrow();
+  const single = parseStatementCsv('Date,Narration,Amount,Dr/Cr\n1/3/26,"Shop, city","1,234.50",DR\n1/3/26,Pay,-100,Cr');
+  expect(single[0]).toMatchObject({ name: "Shop, city", minor: -123450 });
+  expect(single[1].error).toBeTruthy();
+  expect(() => parseStatementCsv("name,total\nPay,23")).toThrow();
+});
+
+test.each(["xlsx", "xls"])("read synthetic %s numeric dates and amounts", async bookType => {
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([header, [46023, "Shop", "001", "", 3.09, ""]]));
+  const buffer = XLSX.write(book, { type: "array", bookType });
+  const parsed = await parseHdfcStatementFile({ name: "test." + bookType, arrayBuffer: async () => buffer });
+  expect(parsed[0]).toMatchObject({ date: "2026-01-01", minor: -309, reference: "001" });
+  expect(statementDay(46023 - 1462, true)).toBe("2026-01-01");
+});

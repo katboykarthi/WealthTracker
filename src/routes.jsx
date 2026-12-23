@@ -45,8 +45,8 @@ export function renderAppRoute({
   addExpense,
   updateExpense,
   deleteExpense,
-  importIncomeEntries,
-  importExpenseEntries,
+  importStatement,
+  undoStatement,
   importAssetHoldings,
   onToast,
 }) {
@@ -134,8 +134,6 @@ export function renderAppRoute({
           onAdd={addIncome}
           onUpdate={updateIncome}
           onDelete={deleteIncome}
-          onImportIncome={importIncomeEntries}
-          onImportExpense={importExpenseEntries}
         />
       );
 
@@ -148,8 +146,6 @@ export function renderAppRoute({
           onAdd={addExpense}
           onUpdate={updateExpense}
           onDelete={deleteExpense}
-          onImportIncome={importIncomeEntries}
-          onImportExpense={importExpenseEntries}
         />
       );
 
@@ -165,11 +161,13 @@ export function renderAppRoute({
     case "import":
       return (
         <ImportPage
+          incomes={incomes}
+          expenses={expenses}
+          onImportStatement={importStatement}
+          onUndoStatement={undoStatement}
           currency={currency}
           isMobile={isMobile}
           onImportHoldings={importAssetHoldings}
-          onImportIncome={importIncomeEntries}
-          onImportExpense={importExpenseEntries}
         />
       );
 

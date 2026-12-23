@@ -41,7 +41,9 @@ export function getDateRangeForMonth(monthValue) {
 
 /** Parse the date out of an income/expense entry (supports `month` or `date` field). */
 export function parseEntryDate(entry) {
-  if (entry.month) {
+  // Use the exact day for statement entries while preserving explicit reporting
+  // months on older records whose timestamps can fall in a different month.
+  if (entry.month && (!/^\d{4}-\d{2}-\d{2}$/.test(entry.date) || !entry.date.startsWith(entry.month + "-"))) {
     const [y, m] = entry.month.split("-").map(Number);
     return new Date(y, m - 1, 1);
   }

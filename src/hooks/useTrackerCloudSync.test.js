@@ -4,6 +4,7 @@ import { onAuthStateChanged, signOut } from "firebase/auth";
 import { runTransaction, updateDoc } from "firebase/firestore";
 import { useTrackerCloudSync } from "./useTrackerCloudSync";
 import { useTrackerState } from "./useTrackerState";
+import { useTrackerActions } from "./useTrackerActions";
 
 jest.mock("../firebase", () => ({ auth: {}, db: {}, isFirebaseConfigured: true }));
 jest.mock("firebase/auth", () => ({
@@ -24,7 +25,7 @@ const bob = { uid: "bob" };
 const record = data => ({ exists: () => true, data: () => ({ phase: "app", ...data }) });
 function Tracker() {
   const local = useTrackerState();
-  state = { ...local, ...useTrackerCloudSync(local) };
+  state = { ...local, ...useTrackerActions(local), ...useTrackerCloudSync(local) };
   return null;
 }
 async function mount() {
@@ -92,6 +93,27 @@ test("navigation and hydration are read-only and edits only write changed fields
   expect(updateDoc).toHaveBeenCalledTimes(1);
   expect(updateDoc).toHaveBeenCalledWith("wealthtrackerUsers/alice", { assets: items, updatedAt: "timestamp" });
   expect(state.goals).toEqual([{ id: 9 }]);
+});
+
+test("a statement appends both directions in one save and undo removes only that batch", async () => {
+  await mount();
+  const existing = { id: 17, name: "Shop", date: "2026-02-28", amount: 123, notes: "keep" };
+  get.mockResolvedValueOnce(record({ expenses: [existing] }));
+  await act(() => changeUser(alice));
+  const statement = { account: "HDFC", reference: "demo", batchId: "batch", occurrence: 1 };
+  const expense = { id: "batch/1", name: "Shop", date: "2026-03-01", amount: 25, statement };
+  const income = { id: "batch/2", name: "Pay", date: "2026-03-02", amount: 150, statement };
+  await act(async () => state.importStatement({ expenseEntries: [expense], incomeEntries: [income] }));
+  expect(updateDoc).toHaveBeenCalledTimes(1);
+  expect(updateDoc).toHaveBeenCalledWith("wealthtrackerUsers/alice", {
+    expenses: [existing, expense], incomes: [income], updatedAt: "timestamp",
+  });
+  await act(async () => state.undoStatement("batch"));
+  expect(updateDoc).toHaveBeenLastCalledWith("wealthtrackerUsers/alice", {
+    expenses: [existing], incomes: [], updatedAt: "timestamp",
+  });
+  await act(async () => state.undoStatement("batch"));
+  expect(updateDoc).toHaveBeenCalledTimes(2);
 });
 
 test("a late response from a previous account cannot hydrate the new user", async () => {

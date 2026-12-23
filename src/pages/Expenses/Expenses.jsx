@@ -79,7 +79,7 @@ export default function ExpensesPage({ incomes = [], expenses, currency, onAdd, 
     const n = sanitizeInput(name, "text");
     const a = sanitizeInput(amount, "number");
     if (!n || a <= 0) { notifyApp("Enter valid expense name and positive amount.", "error"); return; }
-    const payload = { id: editing?.id || Date.now(), name: n, amount: a, currency, month: expenseMonth, date: new Date(expenseMonth + "-01").toISOString() };
+    const payload = { ...editing, id: editing?.id ?? Date.now(), name: n, amount: a, currency, month: expenseMonth, date: editing?.date && editing.month === expenseMonth ? editing.date : expenseMonth + "-01" };
     editing ? onUpdate(payload) : onAdd(payload);
     closeAdd();
   };
