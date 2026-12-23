@@ -1,4 +1,5 @@
 import { computeGaps, getDefaultTargets, mapAssetsToCategories } from "../pages/Allocation/allocationHelpers";
+import { buildMonthlyTrendData, filterByRange, getDateRangeForFilter, parseEntryDate } from "./dateFilters";
 import { calcOutstanding, calcPctPaid } from "./liabilityCalc";
 import { buildSnapshotChartData } from "./formatting";
 
@@ -44,4 +45,20 @@ test("snapshots on the same date remain individually identifiable", () => {
   expect(rows[0].chartKey).not.toEqual(rows[1].chartKey);
   expect(rows[0].historyLabel).not.toEqual(rows[1].historyLabel);
   expect(rows.map(r => r.value)).toEqual([1000, 1500]);
+});
+
+test("rolling reports include the entire final calendar day and exclude tomorrow", () => {
+  jest.useFakeTimers();
+  try {
+    jest.setSystemTime(new Date(2026, 11, 23, 12));
+    const range = getDateRangeForFilter("3m");
+    const today = { date: "2026-12-23", amount: 25 };
+    const evening = { date: "2026-12-23T23:59:59", amount: 10 };
+    const entries = [today, evening, { date: "2026-12-24", amount: 30 }];
+    expect(parseEntryDate(today)).toEqual(new Date(2026, 11, 23));
+    expect(filterByRange(entries, range)).toEqual([today, evening]);
+    expect(buildMonthlyTrendData(entries, [], range)[0].income).toBe(35);
+  } finally {
+    jest.useRealTimers();
+  }
 });
