@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useEffect } from "react";
+import { useState, useRef, useEffect } from "react";
 import { ASSET_TYPES, CURRENCIES, LIABILITY_TYPES } from "../../constants";
 import { buttonStyles, inputStyle as sharedInputStyle, labelStyle as sharedLabelStyle } from "../../styles";
 import { sanitizeInput } from "../../utils/security";
@@ -343,7 +343,6 @@ function MutualFundForm({ onSave, onCancel, editData }) {
   const [showDetails, setShowDetails] = useState(false);
 
   // Live search state
-  const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
@@ -368,7 +367,6 @@ function MutualFundForm({ onSave, onCancel, editData }) {
 
   // Debounced search
   const handleSearchInput = (query) => {
-    setSearchQuery(query);
     setFundName(query);
     if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
     if (!query || query.trim().length < 3) {
@@ -397,7 +395,6 @@ function MutualFundForm({ onSave, onCancel, editData }) {
   const selectFund = (fund) => {
     setFundName(fund.schemeName || fund.name || "");
     setSchemeCode(String(fund.schemeCode || ""));
-    setSearchQuery("");
     setShowDropdown(false);
     setSearchResults([]);
 
@@ -948,7 +945,6 @@ function CryptoForm({ onSave, onCancel, editData }) {
   const [avgBuyPrice, setAvgBuyPrice] = useState(editData?.avgPrice?.toString() || "");
   const [livePrice, setLivePrice] = useState(editData?.cmp?.toString() || "");
   const [notes, setNotes] = useState(editData?.notes || "");
-  const [showSuggestions, setShowSuggestions] = useState(false);
 
   const qty = parseFloat(quantity) || 0;
   const avg = parseFloat(avgBuyPrice) || 0;
@@ -959,7 +955,6 @@ function CryptoForm({ onSave, onCancel, editData }) {
   const selectCoin = (coin) => {
     setCoinName(coin.name);
     setSymbol(coin.symbol);
-    setShowSuggestions(false);
     if (symbol) {
       const cached = getCachedPrice(coin.symbol, "CRYPTO");
       if (cached) setLivePrice(cached.price.toString());
@@ -1070,7 +1065,10 @@ export function AddAssetForm({ typeId, onSave, onCancel, editData }) {
   if (typeId === "fd") return <FixedDepositForm onSave={onSave} onCancel={onCancel} editData={editData} />;
   if (typeId === "crypto") return <CryptoForm onSave={onSave} onCancel={onCancel} editData={editData} />;
 
-  // Generic form for all other asset types
+  return <GenericAssetForm key={typeId} typeId={typeId} onSave={onSave} onCancel={onCancel} editData={editData} />;
+}
+
+function GenericAssetForm({ typeId, onSave, onCancel, editData }) {
   const t = ASSET_TYPES.find((x) => x.id === typeId) || ASSET_TYPES[0];
   const [name, setName] = useState(editData?.name || "");
   const [value, setValue] = useState(editData?.value?.toString() || "");

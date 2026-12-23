@@ -73,7 +73,7 @@ function parseAmountValue(rawValue) {
     .replace(/rs\.?/gi, "")
     .replace(/inr/gi, "")
     .replace(/,/g, "")
-    .replace(/[^\d.\-]/g, "")
+    .replace(/[^\d.-]/g, "")
     .trim();
 
   const parsed = Number(value);
@@ -86,7 +86,7 @@ function looksLikeTransactionDate(rawValue) {
   const value = String(rawValue || "").trim();
   if (!value) return false;
 
-  if (/^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}$/.test(value)) return true;
+  if (/^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}$/.test(value)) return true;
   if (/^\d{1,2}\s+[A-Za-z]{3,9}\s+\d{2,4}$/.test(value)) return true;
 
   if (/^\d{4,6}$/.test(value)) {
@@ -314,7 +314,7 @@ function parseDateToISO(rawDate) {
   }
 
   // dd/mm/yyyy or dd-mm-yyyy (2 or 4 digit year)
-  const slashMatch = value.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+  const slashMatch = value.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$/);
   if (slashMatch) {
     const day = parseInt(slashMatch[1], 10);
     const month = parseInt(slashMatch[2], 10) - 1; // 0-indexed

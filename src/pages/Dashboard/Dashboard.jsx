@@ -16,14 +16,13 @@ import { formatCurrency } from "../../utils/formatCurrency";
 import { buildSnapshotChartData } from "../../utils/formatting";
 import {
   TYPE_SCALE, DASHBOARD_LAYOUT, surfaceIn,
-  PageSection, Select, EmptyBlock,
+  Select, EmptyBlock,
   TableWrap, DataTable, TableHead, TableCell, TableResultsText,
   MobileDataList, MobileRecordCard,
   ModalBackdrop, ModalCard, ModalTitle, ModalText, ModalActions,
   PrimaryButton, SecondaryButton,
   DataTablePagination, Toolbar, Field,
   getPaginatedRows, getTotalPages,
-  notifyApp,
 } from "../../components/shared/ui";
 import { heroGradient, buttonStyles, serifFontFamily } from "../../styles";
 import LiquidGlassCard from "../../components/LiquidGlassCard";
@@ -321,7 +320,6 @@ export default function Dashboard({
       )
     : null;
 
-  const btnStyle = buttonStyles.primary;
 
   return (
     <DashboardWrap ref={dashboardRef} $isMobile={isMobile}>

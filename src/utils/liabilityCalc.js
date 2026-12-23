@@ -22,7 +22,7 @@ export function monthsBetween(start, end) {
  * @returns {number} outstanding amount in ₹
  */
 export function calcOutstanding(liability) {
-  const { principal, emi, startDate, endDate, value } = liability ?? {};
+  const { principal, emi, startDate, value } = liability ?? {};
   const p = Number(principal) || 0;
   const e = Number(emi) || 0;
 

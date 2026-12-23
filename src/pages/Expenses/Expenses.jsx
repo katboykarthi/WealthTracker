@@ -1,7 +1,7 @@
 /**
  * pages/Expenses/Expenses.jsx
  */
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { sanitizeInput } from "../../utils/security";
 import {
@@ -12,7 +12,7 @@ import {
   DateFilterBar, MONEY_DATE_FILTERS,
   getPaginatedRows, getTotalPages, notifyApp,
 } from "../../components/shared/ui";
-import { buttonStyles, inputStyle, labelStyle, cardStyle } from "../../styles";
+import { buttonStyles, inputStyle, labelStyle } from "../../styles";
 import { useIsMobile } from "../../hooks/useWindowSize";
 import {
   getCurrentMonthValue, getDateRangeForFilter, getDateRangeForMonth,
@@ -63,7 +63,7 @@ export default function ExpensesPage({ incomes = [], expenses, currency, onAdd, 
   }, [monthOptions, selectedMonth]);
 
   useEffect(() => {
-    if (editing) { setName(editing.name || ""); setAmount(editing.amount || ""); setExpenseMonth(editing.month || expenseMonth); }
+    if (editing) { setName(editing.name || ""); setAmount(editing.amount || ""); setExpenseMonth(month => editing.month || month); }
     else { setName(""); setAmount(""); }
   }, [editing]);
 
