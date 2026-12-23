@@ -5,16 +5,17 @@ import { Button, ConnectedGroup, Progress } from "../../design-system/components
 import { FinancialRow } from "../../design-system/components/FinancialRow";
 import { Modal, BottomSheet } from "../../design-system/components/Modal";
 import { TabList } from "../../design-system/components/Tabs";
+import TrendChart from "../../design-system/components/TrendChart";
 import "./dashboard.css";
 import { useReducedMotion } from "../../design-system/motion/useReducedMotion";
 import { gsap } from "gsap";
 import {
-  LineChart, Line, PieChart, Pie, Cell,
-  XAxis, YAxis, Tooltip, ResponsiveContainer,
+  PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
 } from "recharts";
-import { CURRENCIES, ASSET_TYPES } from "../../constants";
+import { ASSET_TYPES } from "../../constants";
 import { formatCurrency } from "../../utils/formatCurrency";
-import { buildSnapshotChartData } from "../../utils/formatting";
+import { recordedBalance } from "../../utils/liabilityCalc";
+import { buildSnapshotChartData, formatBalance } from "../../utils/formatting";
 import {
   TYPE_SCALE,
   Select, EmptyBlock,
@@ -62,13 +63,12 @@ export default function Dashboard({
 
   // ── Derived values ─────────────────────────────────────────────────────────
   const totalAssets      = assets.reduce((s, a) => s + a.value, 0);
-  const totalLiabilities = liabilities.reduce((s, l) => s + l.value, 0);
+  const totalLiabilities = liabilities.reduce((s, l) => s + recordedBalance(l), 0);
   const netWorth         = totalAssets - totalLiabilities;
   const debtRatio        = totalAssets > 0 ? (totalLiabilities / totalAssets) * 100 : 0;
   const totalIncome      = incomes.reduce((s, i) => s + i.amount, 0);
   const totalExpenses    = expenses.reduce((s, e) => s + e.amount, 0);
   const savingsRate      = totalIncome > 0 ? ((totalIncome - totalExpenses) / totalIncome) * 100 : 0;
-  const c                = CURRENCIES.find((item) => item.code === currency) || CURRENCIES[0];
   const today            = new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
   const allocationData = useMemo(() => {
@@ -133,7 +133,6 @@ export default function Dashboard({
 
   // ── Handlers ───────────────────────────────────────────────────────────────
   const handleSnapshot = () => {
-    onToast?.("Snapshot captured and timeline updated.", "success");
     setShowSnapshotModal(false);
     onSnapshot();
   };
@@ -149,7 +148,7 @@ export default function Dashboard({
       <section className="wt-balance dashboard-anim">
         <div>
           <h1>Net worth · {currency}</h1>
-          <div className="money">{c.symbol}{netWorth.toLocaleString("en-IN")}</div>
+          <div className="money">{formatBalance(netWorth, currency)}</div>
           <span>{today}</span>
         </div>
         <div className="wt-actions">
@@ -162,7 +161,7 @@ export default function Dashboard({
           <FinancialRow label="Total assets" icon="wallet" tone="success" value={formatCurrency(totalAssets, currency)}
             detail={assets.length + (assets.length === 1 ? " item" : " items") + " tracked"} />
           <FinancialRow label="Total liabilities" icon="card" tone="error" value={formatCurrency(totalLiabilities, currency)}
-            detail={liabilities.length + (liabilities.length === 1 ? " active entry" : " active entries")} />
+            detail={liabilities.length + (liabilities.length === 1 ? " record" : " records")} />
           <FinancialRow label="Savings rate" icon="savings" tone={savingsRate >= 35 ? "success" : "warning"}
             value={savingsRate.toFixed(1) + "%"} detail={"Debt ratio " + debtRatio.toFixed(1) + "%"} />
         </ConnectedGroup>
@@ -183,14 +182,11 @@ export default function Dashboard({
                   <Button variant="tonal" onClick={() => setShowSnapshotModal(true)}>Save a snapshot</Button>
                 </div>
               ) : (
-                <ResponsiveContainer width="100%" height={200}>
-                  <LineChart data={snapshotChartData}>
-                    <XAxis dataKey="chartKey" stroke="var(--md-sys-color-on-surface-variant)" tick={{ fontSize: TYPE_SCALE.micro }} tickFormatter={(v) => snapshotChartData.find((s) => s.chartKey === v)?.chartTick ?? v} />
-                    <YAxis stroke="var(--md-sys-color-on-surface-variant)" tick={{ fontSize: TYPE_SCALE.micro }} tickFormatter={(v) => formatCurrency(v, currency)} />
-                    <Tooltip {...tooltipStyle} labelFormatter={(_, p) => p?.[0]?.payload?.tooltipLabel ?? ""} formatter={(v) => formatCurrency(v, currency)} />
-                    <Line type="monotone" dataKey="value" stroke="var(--md-sys-color-primary)" strokeWidth={2.8} dot={{ r: 3, fill: "var(--md-sys-color-primary)" }} isAnimationActive={!reducedMotion} />
-                  </LineChart>
-                </ResponsiveContainer>
+                <>
+                  <TrendChart data={snapshotChartData} currency={currency} height={200}
+                    label="Net worth by snapshot. Open snapshot history for all amounts." />
+                  <Button variant="tonal" onClick={() => onNavigate?.("networth")}>Snapshot history</Button>
+                </>
               )}
             </PanelCard>
 
@@ -413,7 +409,7 @@ export default function Dashboard({
             <Button onClick={handleSnapshot}>Save snapshot</Button>
           </>
         }>
-          Add {c.symbol}{netWorth.toLocaleString("en-IN")} to your net worth history for {today}.
+          Add {formatBalance(netWorth, currency)} to your net worth history for {today}.
         </Modal>
       )}
       {showAddModal && (

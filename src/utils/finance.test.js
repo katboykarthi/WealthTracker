@@ -1,6 +1,6 @@
 import { computeGaps, getDefaultTargets, mapAssetsToCategories } from "../pages/Allocation/allocationHelpers";
 import { buildMonthlyTrendData, filterByRange, getDateRangeForFilter, parseEntryDate } from "./dateFilters";
-import { calcOutstanding, calcPctPaid } from "./liabilityCalc";
+import { calcEndDate, calcOutstanding, calcPctPaid, recordedBalance } from "./liabilityCalc";
 import { buildSnapshotChartData } from "./formatting";
 
 test("allocation accounts for unrecognised assets and groups fixed income", () => {
@@ -61,4 +61,29 @@ test("rolling reports include the entire final calendar day and exclude tomorrow
   } finally {
     jest.useRealTimers();
   }
+});
+
+test("a zero recorded balance remains zero regardless of principal", () => {
+  expect(recordedBalance({ principal: 1200, value: 0 })).toBe(0);
+  expect(calcOutstanding({ principal: 1200, value: 0 })).toBe(0);
+  expect(recordedBalance({ principal: 1200 })).toBe(1200);
+  expect(calcOutstanding({ value: 500, startDate: "2020-01-01", emi: 100 })).toBe(500);
+});
+
+test("a scheduled EMI is independent of the saved amount", () => {
+  jest.useFakeTimers();
+  try {
+    jest.setSystemTime(new Date(2026, 2, 1));
+    const loan = { principal: 1000, value: 960, emi: 150, startDate: "2026-01-01" };
+    expect(calcOutstanding(loan)).toBe(700);
+    expect(recordedBalance(loan)).toBe(960);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test("projected end dates clamp to the last day of the target month", () => {
+  expect(calcEndDate(100, 100, "2024-01-31")).toBe("2024-02-29");
+  expect(calcEndDate(200, 100, "2024-12-31")).toBe("2025-02-28");
+  expect(calcEndDate(100000000000, 0.01, "2026-01-01")).toBeNull();
 });
