@@ -20,16 +20,16 @@ export function Modal({ title, onDismiss, children, actions, sheet = false, wide
 
   return createPortal(
     <dialog ref={ref} className="wt-modal" data-sheet={sheet} data-wide={wide} aria-labelledby={heading}
-      onCancel={event => { event.preventDefault(); onDismiss(); }}
+      onCancel={event => { event.preventDefault(); onDismiss?.(); }}
       onPointerDown={event => { backdrop.current = event.target === event.currentTarget; }}
       onClick={event => {
-        if (backdrop.current && event.target === event.currentTarget) onDismiss();
+        if (backdrop.current && event.target === event.currentTarget) onDismiss?.();
         backdrop.current = false;
       }}>
       <div className="wt-modal-panel">
         <header>
           <h2 id={heading}>{title}</h2>
-          <IconButton icon="close" label="Close" onClick={onDismiss} />
+          <IconButton icon="close" label="Close" disabled={!onDismiss} onClick={onDismiss} />
         </header>
         <div className="wt-modal-content" role={contentLabel ? "region" : undefined}
           tabIndex={contentLabel ? 0 : undefined} aria-label={contentLabel}>{children}</div>

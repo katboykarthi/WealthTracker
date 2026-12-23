@@ -79,11 +79,6 @@ export function useTrackerActions({
     setExpenses((prev) => prev.filter((expense) => expense.id !== id));
   }, [setExpenses]);
 
-  const importStatement = useCallback(({ incomeEntries, expenseEntries }) => {
-    if (incomeEntries.length) setIncomes(prev => [...prev, ...incomeEntries]);
-    if (expenseEntries.length) setExpenses(prev => [...prev, ...expenseEntries]);
-  }, [setIncomes, setExpenses]);
-
   const undoStatement = useCallback(batchId => {
     if (!batchId) return;
     const removeBatch = rows => {
@@ -93,10 +88,6 @@ export function useTrackerActions({
     setIncomes(removeBatch);
     setExpenses(removeBatch);
   }, [setIncomes, setExpenses]);
-
-  const importAssetHoldings = useCallback(({ changes, additions }) => {
-    setAssets(previous => [...previous.map(asset => changes.get(asset) ?? asset), ...additions]);
-  }, [setAssets]);
 
   const takeSnapshot = useCallback((navigateToNetWorth = false) => {
     if (wealth.netWorth === null) {
@@ -144,9 +135,7 @@ export function useTrackerActions({
     addExpense,
     updateExpense,
     deleteExpense,
-    importStatement,
     undoStatement,
-    importAssetHoldings,
     takeSnapshot,
     openAssetComposer,
   };

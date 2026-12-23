@@ -21,6 +21,8 @@ const sections = {
 const fixture = `
   import { useEffect } from "react";
   import { useAllocation } from "./src/features/allocation/useAllocation";
+  import { importPatch } from "./src/features/imports/patch";
+  import { checkImportCapacity, documentLimit } from "./src/services/database/capacity";
   const gate = new URLSearchParams(window.location.search).get("entry");
   export const isFirebaseConfigured = gate !== "configuration";
   export function useTrackerCloudSync(state) {
@@ -85,7 +87,31 @@ const fixture = `
     if (gate === "failed") return { authError: "Google sign-in failed. Please try again." };
     if (gate === "hydrating") return { authUser, cloudLoading: true };
     if (gate === "denied") return { authUser, authError: "Access denied." };
-    return { authUser, cloudHydrated: true, allocation };
+    async function saveImport(batch) {
+      const patch = importPatch(state, batch);
+      const fail = sessionStorage.getItem("fixture.import");
+      sessionStorage.removeItem("fixture.import");
+      if (fail === "conflict") {
+        if (patch.assets) state.setAssets(state.assets.map(row => batch.changes.has(row) ? { ...row, value: 812.75 } : row));
+        else state.setExpenses([...state.expenses, batch.expenseEntries[0]]);
+        throw Object.assign(Error("Changed"), { code: "tracker-conflict" });
+      }
+      if (fail === "offline") {
+        sessionStorage.setItem("fixture.batch", JSON.stringify(patch));
+        throw Object.assign(Error("Offline"), { code: "unavailable" });
+      }
+      const prior = sessionStorage.getItem("fixture.batch");
+      if (prior && prior !== JSON.stringify(patch)) throw Error("Retry changed the batch");
+      sessionStorage.removeItem("fixture.batch");
+      const profile = { assets: state.assets, incomes: state.incomes, expenses: state.expenses, goals: state.goals,
+        snapshots: state.snapshots, liabilities: state.liabilities };
+      if (sessionStorage.getItem("fixture.full")) profile.padding = "x".repeat(documentLimit - 13000);
+      checkImportCapacity("wealthtrackerUsers/fixture", profile, patch);
+      if (patch.assets) state.setAssets(patch.assets);
+      if (patch.incomes) state.setIncomes(patch.incomes);
+      if (patch.expenses) state.setExpenses(patch.expenses);
+    }
+    return { authUser, cloudHydrated: true, allocation, saveImport };
   }
 `;
 

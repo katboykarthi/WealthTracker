@@ -38,9 +38,8 @@ export default function App() {
     addExpense,
     updateExpense,
     deleteExpense,
-    importStatement,
+    saveImport,
     undoStatement,
-    importAssetHoldings,
     takeSnapshot,
     openAssetComposer,
     authUser,
@@ -107,9 +106,8 @@ export default function App() {
     addExpense,
     updateExpense,
     deleteExpense,
-    importStatement,
+    saveImport,
     undoStatement,
-    importAssetHoldings,
     onToast: pushToast,
   });
 

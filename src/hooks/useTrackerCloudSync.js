@@ -5,6 +5,7 @@ import { auth, db, googleProvider, isFirebaseConfigured } from "../firebase";
 import { getFirestoreErrorMessage } from "../services/firestoreErrors";
 
 import { readTracker, writeChanges } from "../services/database/profile";
+import { importPatch } from "../features/imports/patch";
 import { useAllocation } from "../features/allocation/useAllocation";
 
 export function useTrackerCloudSync({
@@ -55,7 +56,7 @@ export function useTrackerCloudSync({
   const handleSignOut = async () => {
     if (!auth) return;
     try {
-      if ((sessionRef.current?.unsaved || allocation.dirty) &&
+      if ((sessionRef.current?.unsaved || sessionRef.current?.importing || allocation.dirty) &&
           !window.confirm("Some changes haven’t been saved. Sign out and risk losing them?")) return;
       await signOut(auth);
     } catch (error) {
@@ -139,7 +140,7 @@ export function useTrackerCloudSync({
 
   useEffect(() => {
     const warnBeforeLeaving = event => {
-      if (!sessionRef.current?.unsaved && !allocation.dirty) return;
+      if (!sessionRef.current?.unsaved && !sessionRef.current?.importing && !allocation.dirty) return;
       event.preventDefault();
       event.returnValue = true;
     };
@@ -184,8 +185,45 @@ export function useTrackerCloudSync({
     });
   }, [authUser, cloudHydrated, phase, assets, liabilities, incomes, expenses, goals, snapshots, retry]);
 
+  async function saveImport(batch) {
+    const session = sessionRef.current;
+    const active = () => sessionRef.current === session;
+    if (!cloudHydrated || !session?.saved || session.uid !== authUser?.uid || session.importing) {
+      throw Error("Import session unavailable");
+    }
+    session.importing = true;
+    try {
+      // An import has a modal review. Let earlier edits settle first and never
+      // replace any local change that has not reached the cloud.
+      await session.pending;
+      if (!active()) throw Error("Session changed");
+      if (session.unsaved || session.saved.assets !== assets ||
+          session.saved.incomes !== incomes || session.saved.expenses !== expenses) {
+        throw Object.assign(Error("Unsaved changes"), { code: "tracker-unsaved" });
+      }
+      const patch = importPatch(session.saved, batch);
+      const setters = { assets: setAssets, incomes: setIncomes, expenses: setExpenses };
+      function accept(data) {
+        if (!active() || session.unsaved) return;
+        session.saved = { ...session.saved, ...data };
+        for (const [key, rows] of Object.entries(data)) setters[key](rows);
+      }
+      try {
+        await writeChanges(db, session.ref, session.saved, patch, active, { importing: true });
+      } catch (error) {
+        if (error.code === "tracker-conflict" && error.refresh) accept(error.refresh);
+        throw error;
+      }
+      if (!active()) throw Error("Session changed");
+      accept(patch);
+    } finally {
+      session.importing = false;
+    }
+  }
+
   return {
     allocation,
+    saveImport,
     conflict,
     retrySave: () => setRetry(value => value + 1),
     authUser,

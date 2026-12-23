@@ -53,9 +53,7 @@ export function useTrackerRuntime() {
     addExpense,
     updateExpense,
     deleteExpense,
-    importStatement,
     undoStatement,
-    importAssetHoldings,
     takeSnapshot,
     openAssetComposer,
   } = useTrackerActions({
@@ -75,6 +73,7 @@ export function useTrackerRuntime() {
 
   const {
     allocation,
+    saveImport,
     conflict,
     retrySave,
     authUser,
@@ -165,9 +164,8 @@ export function useTrackerRuntime() {
     addExpense,
     updateExpense,
     deleteExpense,
-    importStatement,
+    saveImport,
     undoStatement,
-    importAssetHoldings,
     takeSnapshot,
     openAssetComposer,
     authUser,

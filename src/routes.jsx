@@ -47,9 +47,8 @@ export function renderAppRoute({
   addExpense,
   updateExpense,
   deleteExpense,
-  importStatement,
+  saveImport,
   undoStatement,
-  importAssetHoldings,
   onToast,
 }) {
   switch (activeNav) {
@@ -163,9 +162,8 @@ export function renderAppRoute({
           assets={assets}
           incomes={incomes}
           expenses={expenses}
-          onImportStatement={importStatement}
+          onImport={saveImport}
           onUndoStatement={undoStatement}
-          onImportHoldings={importAssetHoldings}
         />
       );
 

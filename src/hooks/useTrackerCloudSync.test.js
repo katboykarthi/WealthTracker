@@ -116,7 +116,7 @@ test("a statement appends both directions in one save and undo removes only that
   const statement = { account: "HDFC", reference: "demo", batchId: "batch", occurrence: 1 };
   const expense = { id: "batch/1", name: "Shop", date: "2026-03-01", amount: 25, statement };
   const income = { id: "batch/2", name: "Pay", date: "2026-03-02", amount: 150, statement };
-  await act(async () => state.importStatement({ expenseEntries: [expense], incomeEntries: [income] }));
+  await act(async () => state.saveImport({ expenseEntries: [expense], incomeEntries: [income] }));
   expect(applyUpdate).toHaveBeenCalledTimes(1);
   expect(applyUpdate).toHaveBeenCalledWith("wealthtrackerUsers/alice", {
     expenses: [existing, expense], incomes: [income], updatedAt: "timestamp",
@@ -260,14 +260,75 @@ test("a competing target edit can be loaded without overwriting it", async () =>
   expect(applyUpdate).not.toHaveBeenCalled();
 });
 
-test("concurrent edits block both sides of a statement, even after retry", async () => {
+test("concurrent edits refresh both statement groups for review without saving either direction", async () => {
   await mount();
   await act(() => changeUser(alice));
   stored.expenses = [{ id: "elsewhere" }];
-  await act(async () => state.importStatement({ incomeEntries: [{ id: 2 }], expenseEntries: [{ id: 1 }] }));
-  expect(state.conflict).toBe(true);
-  expect(state.expenses).toEqual([{ id: 1 }]);
-  await act(async () => state.retrySave());
+  const batch = { incomeEntries: [{ id: 2 }], expenseEntries: [{ id: 1 }] };
+  await act(async () => { await expect(state.saveImport(batch)).rejects.toMatchObject({ code: "tracker-conflict" }); });
+  expect(state.conflict).toBe(false);
+  expect(state.expenses).toEqual(stored.expenses);
+  expect(state.incomes).toEqual([]);
+  expect(applyUpdate).not.toHaveBeenCalled();
+  await act(async () => state.saveImport(batch));
+  expect(stored.expenses).toEqual([{ id: "elsewhere" }, { id: 1 }]);
+  expect(stored.incomes).toEqual([{ id: 2 }]);
+  expect(applyUpdate).toHaveBeenCalledTimes(1);
+});
+
+test("an oversized import never enters local history and a reduced selection can be saved", async () => {
+  await mount();
+  await act(() => changeUser(alice));
+  stored.legacy = "x".repeat(1048000);
+  const batch = { incomeEntries: [{ id: 2 }], expenseEntries: [{ id: 1, name: "₹".repeat(250) }] };
+  await act(async () => { await expect(state.saveImport(batch)).rejects.toMatchObject({ code: "tracker-capacity" }); });
+  expect(applyUpdate).not.toHaveBeenCalled();
+  expect(state.expenses).toEqual([]);
+  expect(state.incomes).toEqual([]);
+  await act(async () => state.saveImport({ ...batch, expenseEntries: [] }));
+  expect(stored.incomes).toEqual([{ id: 2 }]);
+  expect(stored.expenses).toBeUndefined();
+  expect(applyUpdate).toHaveBeenCalledTimes(1);
+});
+
+test("rejected holding updates leave records intact and retry uses the same IDs", async () => {
+  await mount();
+  const old = { id: 7, value: 12 };
+  stored.assets = [old];
+  await act(() => changeUser(alice));
+  const batch = { changes: new Map([[old, { ...old, value: 13 }]]), additions: [{ id: "batch/2", value: 4 }] };
+  applyUpdate.mockRejectedValueOnce({ code: "unavailable" });
+  await act(async () => { await expect(state.saveImport(batch)).rejects.toMatchObject({ code: "unavailable" }); });
+  expect(state.assets).toEqual([old]);
+  expect(state.authError).toBe("");
+  await act(async () => state.saveImport(batch));
+  expect(stored.assets).toEqual([{ id: 7, value: 13 }, { id: "batch/2", value: 4 }]);
+  expect(state.assets).toEqual(stored.assets);
+  expect(applyUpdate).toHaveBeenCalledTimes(2);
+});
+
+test("an earlier failed edit must be saved before importing", async () => {
+  await mount();
+  await act(() => changeUser(alice));
+  applyUpdate.mockRejectedValueOnce({ code: "unavailable" });
+  await act(async () => state.setExpenses([{ id: "manual" }]));
+  await expect(state.saveImport({ expenseEntries: [{ id: 1 }], incomeEntries: [] }))
+    .rejects.toMatchObject({ code: "tracker-unsaved" });
+  expect(state.expenses).toEqual([{ id: "manual" }]);
+  expect(applyUpdate).toHaveBeenCalledTimes(1);
+});
+
+test("an in-flight import cannot be repeated or applied to the next account", async () => {
+  await mount();
+  await act(() => changeUser(alice));
+  const batch = { incomeEntries: [{ id: "alice" }], expenseEntries: [] };
+  let finish, pending;
+  get.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  await act(async () => { pending = state.saveImport(batch); });
+  await expect(state.saveImport(batch)).rejects.toThrow();
+  await act(() => changeUser(bob));
+  await act(async () => { finish(record({})); await expect(pending).rejects.toThrow(); });
+  expect(state.incomes).toEqual([]);
   expect(applyUpdate).not.toHaveBeenCalled();
 });
 

@@ -59,7 +59,7 @@ function History({ batches, onUndo }) {
   );
 }
 
-export default function ImportPage({ assets, incomes, expenses, onImportHoldings, onImportStatement, onUndoStatement }) {
+export default function ImportPage({ assets, incomes, expenses, onImport, onUndoStatement }) {
   const [kind, setKind] = useState("wealth");
   const [sources, setSources] = useState({ wealth: "broker", money: "bank" });
   const [mode, setMode] = useState("update");
@@ -97,9 +97,10 @@ export default function ImportPage({ assets, incomes, expenses, onImportHoldings
     }
   }
 
-  function finish(count) {
+  async function finish(batch, count) {
+    await onImport(batch);
     setReview(null);
-    setStatus("Imported " + count + (count === 1 ? " record." : " records.") + " Check sync before closing.");
+    setStatus("Saved " + count + (count === 1 ? " record." : " records."));
   }
 
   return (
@@ -141,10 +142,10 @@ export default function ImportPage({ assets, incomes, expenses, onImportHoldings
       <History batches={batches} onUndo={onUndoStatement} />
       {review?.wealth && <HoldingsReview rows={review.rows} mode={review.mode} standard={review.standard}
         assets={assets} onDismiss={() => setReview(null)}
-        onConfirm={(batch, count) => { onImportHoldings(batch); finish(count); }} />}
+        onConfirm={finish} />}
       {review && !review.wealth && <StatementReview rows={review.rows} standard={review.standard}
         incomes={incomes} expenses={expenses} onDismiss={() => setReview(null)}
-        onConfirm={(batch, id, count) => { onImportStatement(batch); finish(count); }} />}
+        onConfirm={finish} />}
     </FinancePage>
   );
 }
