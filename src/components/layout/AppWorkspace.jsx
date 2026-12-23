@@ -32,8 +32,6 @@ export default function AppWorkspace({
 
   renderedPage,
   toast,
-  theme,
-  setTheme,
 }) {
   return (
     <AppShell className="liquid-shell" $isMobile={isMobile}>
@@ -63,8 +61,6 @@ export default function AppWorkspace({
             mobileProfileMenuOpen={mobileProfileMenuOpen}
             setMobileProfileMenuOpen={setMobileProfileMenuOpen}
             onSignOut={handleSignOut}
-            theme={theme}
-            setTheme={setTheme}
           />
         )}
         syncMessage={syncMessage}

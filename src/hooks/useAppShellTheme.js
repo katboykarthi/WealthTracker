@@ -1,11 +1,9 @@
 import { useEffect } from "react";
-import { applyTheme } from "../styles";
 
 export const auroraStyles = {};
 
 export function useAppShellTheme(phase) {
   useEffect(() => {
-    applyTheme();
     const html = document.documentElement;
     const rootEl = document.getElementById("root");
 

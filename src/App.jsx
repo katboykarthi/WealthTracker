@@ -3,10 +3,8 @@ import { useTrackerRuntime } from "./hooks/useTrackerRuntime";
 import { renderEntryGate } from "./components/app/renderEntryGate";
 import AppWorkspace from "./components/layout/AppWorkspace";
 import { renderAppRoute } from "./routes";
-import { useM3Theme } from "./hooks/useM3Theme";
 
 export default function App() {
-  const { theme, setTheme } = useM3Theme();
   const {
     isMobile,
     currency,
@@ -155,8 +153,6 @@ export default function App() {
 
       renderedPage={renderedPage}
       toast={toast}
-      theme={theme}
-      setTheme={setTheme}
     />
     </>
   );

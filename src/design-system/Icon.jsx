@@ -12,7 +12,32 @@ import palette from "@material-symbols/svg-400/rounded/palette.svg";
 import menu from "@material-symbols/svg-400/rounded/menu.svg";
 import logout from "@material-symbols/svg-400/rounded/logout.svg";
 
-const symbols = { overview, wealth, money, plan, tools, palette, menu, logout };
+import close from "@material-symbols/svg-400/rounded/close.svg";
+import check from "@material-symbols/svg-400/rounded/check.svg";
+import system from "@material-symbols/svg-400/rounded/brightness_auto.svg";
+import light from "@material-symbols/svg-400/rounded/light_mode.svg";
+import dark from "@material-symbols/svg-400/rounded/dark_mode.svg";
+import amoled from "@material-symbols/svg-400/rounded/contrast.svg";
+import image from "@material-symbols/svg-400/rounded/image.svg";
+import type from "@material-symbols/svg-400/rounded/format_size.svg";
+import reset from "@material-symbols/svg-400/rounded/restart_alt.svg";
+import income from "@material-symbols/svg-400/rounded/south_west.svg";
+import expense from "@material-symbols/svg-400/rounded/north_east.svg";
+import up from "@material-symbols/svg-400/rounded/trending_up.svg";
+import down from "@material-symbols/svg-400/rounded/trending_down.svg";
+import add from "@material-symbols/svg-400/rounded/add.svg";
+import snapshot from "@material-symbols/svg-400/rounded/photo_camera.svg";
+import wallet from "@material-symbols/svg-400/rounded/account_balance_wallet.svg";
+import card from "@material-symbols/svg-400/rounded/credit_card.svg";
+import savings from "@material-symbols/svg-400/rounded/savings.svg";
+import timeline from "@material-symbols/svg-400/rounded/timeline.svg";
+import target from "@material-symbols/svg-400/rounded/flag.svg";
+
+const symbols = {
+  overview, wealth, money, plan, tools, palette, menu, logout, close, check,
+  system, light, dark, amoled, image, type, reset, income, expense, up, down, add, snapshot,
+  wallet, card, savings, timeline, target,
+};
 const filledSymbols = {
   overview: overviewFilled,
   wealth: wealthFilled,

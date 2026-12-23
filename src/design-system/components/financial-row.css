@@ -1,0 +1,16 @@
+.wt-financial-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  font: var(--type-label);
+  overflow-wrap: anywhere;
+}
+.wt-financial-row > strong {
+  margin-inline-start: auto;
+  text-align: end;
+  font: var(--type-title);
+}
+@media (max-width: 360px) {
+  .wt-financial-row { padding: var(--space-3); gap: var(--space-2); }
+}

@@ -4,7 +4,7 @@ import Icon from "../../design-system/Icon";
 const Rail = styled.aside(({ $collapsed }) => ({
   width: $collapsed ? 88 : 272, minHeight: 0, flexShrink: 0, overflow: "hidden", zIndex: 150,
   display: "flex", flexDirection: "column", background: "var(--md-sys-color-surface-container-low)",
-  borderRight: "1px solid var(--md-sys-color-outline-variant)", transition: "width 380ms var(--motion-emphasized), background var(--motion-medium) ease",
+  borderInlineEnd: "1px solid var(--md-sys-color-outline-variant)", transition: "width var(--motion-rail) var(--motion-emphasized), background var(--motion-medium) ease",
 }));
 const RailTop = styled.div(({ $collapsed }) => ({ minHeight: 72, padding: "14px 20px", display: "flex", alignItems: "center", justifyContent: $collapsed ? "center" : "flex-end" }));
 const Toggle = styled.button({ width: 44, height: 44, borderRadius: "50%", border: "none", display: "grid", placeItems: "center", background: "transparent", color: "var(--md-sys-color-on-surface)", "&:hover": { background: "var(--md-sys-color-secondary-container)" } });
