@@ -1,4 +1,5 @@
 import { useCallback } from "react";
+import { recordedBalance } from "../utils/liabilityCalc";
 import { ASSET_TYPES } from "../constants";
 
 function stripUndefinedFields(record) {
@@ -138,7 +139,7 @@ export function useTrackerActions({
 
   const takeSnapshot = useCallback((navigateToNetWorth = false) => {
     const totalAssets = assets.reduce((sum, asset) => sum + asset.value, 0);
-    const totalLiabilities = liabilities.reduce((sum, liability) => sum + liability.value, 0);
+    const totalLiabilities = liabilities.reduce((sum, liability) => sum + recordedBalance(liability), 0);
     const total = totalAssets - totalLiabilities;
     const now = new Date();
     const today = now.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "2-digit" });

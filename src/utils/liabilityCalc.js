@@ -3,6 +3,12 @@
  * All functions gracefully handle missing fields (old records).
  */
 
+// The recorded balance remains authoritative until the user updates it.
+// The monthly installment projection is not evidence of a payment.
+export function recordedBalance(loan) {
+  return Number(loan?.value ?? loan?.principal) || 0;
+}
+
 /** Returns the number of whole months between two date strings / Date objects. */
 export function monthsBetween(start, end) {
   const s = new Date(start);
@@ -22,21 +28,21 @@ export function monthsBetween(start, end) {
  * @returns {number} outstanding amount in ₹
  */
 export function calcOutstanding(liability) {
-  const { principal, emi, startDate, value } = liability ?? {};
+  const { principal, emi, startDate } = liability ?? {};
   const p = Number(principal) || 0;
   const e = Number(emi) || 0;
 
   // Legacy record — no EMI data
-  if (!e || !startDate) return Number(value) || p;
+  if (!p || !e || !startDate) return recordedBalance(liability);
 
   const today = new Date();
   const start = new Date(startDate);
-  if (isNaN(start)) return Number(value) || p;
+  if (isNaN(start)) return recordedBalance(liability);
 
   const paidMonths = Math.max(
     0,
-    (today.getFullYear() - start.getFullYear()) * 12 +
-      (today.getMonth() - start.getMonth())
+    (today.getFullYear() - start.getUTCFullYear()) * 12 +
+      (today.getMonth() - start.getUTCMonth())
   );
   return Math.max(0, p - paidMonths * e);
 }
@@ -48,12 +54,14 @@ export function calcOutstanding(liability) {
 export function calcEndDate(principal, emi, startDate) {
   const p = Number(principal);
   const e = Number(emi);
-  if (!p || !e || e <= 0 || !startDate) return null;
+  if (!(p > 0) || !(e > 0) || !startDate) return null;
   const months = Math.ceil(p / e);
   const start = new Date(startDate);
   if (isNaN(start)) return null;
-  const end = new Date(start);
-  end.setMonth(end.getMonth() + months);
+  // Clamp, for example, a January 31 start to February's last day.
+  const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + months + 1, 0));
+  if (!Number.isFinite(end.getTime()) || end.getUTCFullYear() > 9999) return null;
+  end.setUTCDate(Math.min(start.getUTCDate(), end.getUTCDate()));
   return end.toISOString().slice(0, 10);
 }
 
@@ -67,8 +75,8 @@ export function calcMonthsRemaining(endDate) {
   if (isNaN(end)) return null;
   const today = new Date();
   const months =
-    (end.getFullYear() - today.getFullYear()) * 12 +
-    (end.getMonth() - today.getMonth());
+    (end.getUTCFullYear() - today.getFullYear()) * 12 +
+    (end.getUTCMonth() - today.getMonth());
   return Math.max(0, months);
 }
 
