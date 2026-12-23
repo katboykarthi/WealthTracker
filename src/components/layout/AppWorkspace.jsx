@@ -36,12 +36,12 @@ export default function AppWorkspace({
   moveMobileNavBubble,
   renderedPage,
   toast,
+  theme,
+  setTheme,
 }) {
   return (
     <AppShell className="liquid-shell" $isMobile={isMobile}>
       <Global styles={auroraStyles} />
-      <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-
       {!isMobile && (
         <Sidebar
           collapsed={sidebarCollapsed}
@@ -67,6 +67,8 @@ export default function AppWorkspace({
             mobileProfileMenuOpen={mobileProfileMenuOpen}
             setMobileProfileMenuOpen={setMobileProfileMenuOpen}
             onSignOut={handleSignOut}
+            theme={theme}
+            setTheme={setTheme}
           />
         )}
         syncMessage={syncMessage}

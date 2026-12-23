@@ -1,3 +1,29 @@
 :root {
+  --md-sys-color-background: #121411;
+  --md-sys-color-surface: #121411;
+  --md-sys-color-surface-container-lowest: #0c0f0c;
+  --md-sys-color-surface-container-low: #1a1c19;
+  --md-sys-color-surface-container: #1e201d;
+  --md-sys-color-surface-container-high: #282b27;
+  --md-sys-color-surface-container-highest: #333531;
+  --md-sys-color-on-surface: #e2e3dd;
+  --md-sys-color-on-surface-variant: #c3c8bc;
+  --md-sys-color-outline: #8d9387;
+  --md-sys-color-outline-variant: #43483f;
+  --md-sys-color-primary: #9dd5a2;
+  --md-sys-color-on-primary: #073914;
+  --md-sys-color-primary-container: #20512b;
+  --md-sys-color-on-primary-container: #b9f2bf;
+  --md-sys-color-secondary-container: #3b4b3a;
+  --md-sys-color-on-secondary-container: #d5e8d0;
+  --md-sys-color-tertiary-container: #1f4d52;
+  --md-sys-color-error: #ffb4ab;
+  --md-sys-color-error-container: #93000a;
+  --md-sys-color-on-error-container: #ffdad6;
+  --elevation-1: 0 1px 2px rgb(0 0 0 / 12%), 0 2px 5px rgb(0 0 0 / 10%);
+  --elevation-2: 0 2px 6px rgb(0 0 0 / 14%), 0 6px 18px rgb(0 0 0 / 10%);
+  --motion-short: 150ms;
+  --motion-medium: 300ms;
+  --motion-emphasized: cubic-bezier(.2, 0, 0, 1);
   --app-shell-max-width: 100%;
 }
