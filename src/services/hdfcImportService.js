@@ -4,6 +4,7 @@ import { statementAmount, statementDay } from "../features/imports/statement";
 
 const clean = value => String(value ?? "").trim();
 const header = value => clean(value).toLowerCase().replace(/\./g, "").replace(/\s+/g, " ");
+const rupees = value => /^(?:in )?(?:rs|inr|₹|rupees?)$/.test(header(value));
 
 function columns(row) {
   const names = row.map(header);
@@ -15,6 +16,8 @@ function columns(row) {
     debit: find(/^(withdrawal|debit|dr)(?:\s+(?:amount|amt))?(?:\s*\(.*\))?$/),
     credit: find(/^(deposit|credit|cr)(?:\s+(?:amount|amt))?(?:\s*\(.*\))?$/),
     amount: find(/^(?:transaction |txn )?(?:amount|amt)(?:\s*\(.*\))?$/),
+    currencies: names.flatMap((name, index) =>
+      /^(?:transaction |account |txn )?(?:currency(?: code)?|ccy)$/.test(name) ? [index] : []),
     direction: find(/^(?:dr[ /-]*cr|cr[ /-]*dr|debit[ /-]*credit|type|transaction type)$/),
     reference: find(/ref(?:erence)?\s*(?:no|number|id)|^reference$|cheque|^utr$/),
   };
@@ -45,6 +48,10 @@ export function parseStatementRows(rows, date1904 = false) {
   });
   if (index < 0) throw Error("No HDFC header");
   const col = columns(rows[index]);
+  const unsupportedUnit = [col.debit, col.credit, col.amount].some(column => {
+    const suffix = header(rows[index][column]).match(/\((.+)\)$/);
+    return suffix && !rupees(suffix[1]);
+  });
   const entries = [];
   for (let i = index + 1; i < rows.length; i++) {
     const row = rows[i];
@@ -53,12 +60,14 @@ export function parseStatementRows(rows, date1904 = false) {
     if (!row.some(cell => clean(cell))) continue;
     if (!rawDate && /^(?:total|opening balance|closing balance|statement summary|balance brought forward|brought forward|carried forward|b\/f|c\/f)\b/i.test(narration)) continue;
     const date = statementDay(rawDate, date1904);
-    const minor = signedAmount(row, col);
+    const foreign = unsupportedUnit || col.currencies.some(column => clean(row[column]) && !rupees(row[column]));
+    const minor = foreign ? null : signedAmount(row, col);
     if (!rawDate && !narration && minor === 0) continue;
     const name = sanitizeInput(narration);
     const reference = sanitizeInput(row[col.reference]);
     let error = "";
     if (row.slice(rows[index].length).some(clean)) error = "Unexpected columns";
+    else if (foreign) error = "Only INR values are supported";
     else if (!date) error = "Missing or invalid date";
     else if (!minor) error = "Check amount and direction";
     else if (!name) error = "Missing description";

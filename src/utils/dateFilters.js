@@ -5,6 +5,8 @@
  * Previously inlined inside AppPages.jsx (~90 lines repeated across 3 pages).
  */
 
+import { cashTotals } from "../features/money/cashFlow";
+
 export function getCurrentMonthValue() {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -109,8 +111,8 @@ export function buildMonthlyTrendData(incomes, expenses, range) {
       if (!d) return;
       if (range && (d < range.start || d > range.end)) return;
       const label = d.toLocaleString("en-IN", { month: "short", year: "numeric" });
-      if (!monthMap[label]) monthMap[label] = { month: label, income: 0, expense: 0, _ts: d.getTime() };
-      monthMap[label][key] += e.amount || 0;
+      if (!monthMap[label]) monthMap[label] = { month: label, income: [], expense: [], _ts: d.getTime() };
+      monthMap[label][key].push(e);
     });
   };
 
@@ -119,5 +121,5 @@ export function buildMonthlyTrendData(incomes, expenses, range) {
 
   return Object.values(monthMap)
     .sort((a, b) => a._ts - b._ts)
-    .map(({ month, income, expense }) => ({ month, income, expense, net: income - expense }));
+    .map(({ month, income, expense }) => ({ month, ...cashTotals(income, expense) }));
 }
