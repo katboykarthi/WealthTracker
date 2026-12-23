@@ -1,4 +1,5 @@
 import styled from "@emotion/styled";
+import Icon from "../../design-system/Icon";
 import ThemePicker from "../settings/ThemePicker";
 
 const Header = styled.header(({ $isMobile, $scrolled }) => ({
@@ -19,10 +20,10 @@ const TextAction = styled.button(({ $mobile }) => ({ minHeight: 44, padding: $mo
 export default function TopNavbar({ isMobile, headerScrolled, onDashboardClick, onSignOut, theme, setTheme }) {
   return (
     <Header $isMobile={isMobile} $scrolled={headerScrolled}>
-      <Brand type="button" onClick={onDashboardClick} aria-label="Go to dashboard"><Mark aria-hidden="true">₹</Mark><Title $isMobile={isMobile}>WealthTracker</Title></Brand>
+      <Brand type="button" onClick={onDashboardClick} aria-label="WealthTracker dashboard"><Mark aria-hidden="true">₹</Mark><Title $isMobile={isMobile}>WealthTracker</Title></Brand>
       <Actions>
         <ThemePicker theme={theme} setTheme={setTheme} />
-        <TextAction type="button" $mobile={isMobile} title="Sign out" onClick={onSignOut}>{isMobile ? "⇥" : "Sign out"}</TextAction>
+        <TextAction type="button" $mobile={isMobile} aria-label="Sign out" title="Sign out" onClick={onSignOut}>{isMobile ? <Icon name="logout" /> : "Sign out"}</TextAction>
       </Actions>
     </Header>
   );

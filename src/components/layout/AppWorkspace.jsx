@@ -24,16 +24,12 @@ export default function AppWorkspace({
   setMobileProfileMenuOpen,
   syncMessage,
   activeSectionItems,
-  activeSectionTabIndex,
   activeNav,
   handleMainScroll,
-  mobileNavTrackRef,
-  mobileBubbleRef,
   mobileNavItems,
   activeMobileSection,
-  setMobileNavButtonRef,
   navSections,
-  moveMobileNavBubble,
+
   renderedPage,
   toast,
   theme,
@@ -73,22 +69,17 @@ export default function AppWorkspace({
         )}
         syncMessage={syncMessage}
         activeSectionItems={activeSectionItems}
-        activeSectionTabIndex={activeSectionTabIndex}
         activeNav={activeNav}
         onTabSelect={setActiveNav}
         onScroll={handleMainScroll}
         bottomBar={(
           <BottomTabbar
             isMobile={isMobile}
-            mobileNavTrackRef={mobileNavTrackRef}
-            mobileBubbleRef={mobileBubbleRef}
             mobileNavItems={mobileNavItems}
             activeMobileSection={activeMobileSection}
-            setMobileNavButtonRef={setMobileNavButtonRef}
             onSelectSection={(sectionName) => {
               const section = navSections.find((navSection) => navSection.section === sectionName);
               if (!section) return;
-              moveMobileNavBubble(sectionName);
               navigateToSection(section);
             }}
           />

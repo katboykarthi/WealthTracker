@@ -114,14 +114,9 @@ export function useTrackerRuntime() {
     navSections,
     activeSection,
     activeSectionItems,
-    activeSectionTabIndex,
     visibleSections,
     mobileNavItems,
     activeMobileSection,
-    mobileNavTrackRef,
-    mobileBubbleRef,
-    setMobileNavButtonRef,
-    moveMobileNavBubble,
     navigateToSection,
   } = useNavigationModel({
     activeNav,
@@ -129,7 +124,6 @@ export function useTrackerRuntime() {
     sidebarSearch,
     sectionSelection,
     setSectionSelection,
-    isMobile,
   });
 
   const handleMainScroll = useCallback((event) => {
@@ -139,8 +133,6 @@ export function useTrackerRuntime() {
 
   useAppShellTheme(phase);
   useWindowClickClose(mobileProfileMenuOpen, () => setMobileProfileMenuOpen(false));
-
-
 
   const syncMessage = authError
     ? {
@@ -207,14 +199,9 @@ export function useTrackerRuntime() {
     navSections,
     activeSection,
     activeSectionItems,
-    activeSectionTabIndex,
     visibleSections,
     mobileNavItems,
     activeMobileSection,
-    mobileNavTrackRef,
-    mobileBubbleRef,
-    setMobileNavButtonRef,
-    moveMobileNavBubble,
     navigateToSection,
     handleMainScroll,
     syncMessage,

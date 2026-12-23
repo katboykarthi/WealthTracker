@@ -62,14 +62,9 @@ export default function App() {
     navSections,
     activeSection,
     activeSectionItems,
-    activeSectionTabIndex,
     visibleSections,
     mobileNavItems,
     activeMobileSection,
-    mobileNavTrackRef,
-    mobileBubbleRef,
-    setMobileNavButtonRef,
-    moveMobileNavBubble,
     navigateToSection,
     handleMainScroll,
     syncMessage,
@@ -152,16 +147,12 @@ export default function App() {
       setMobileProfileMenuOpen={setMobileProfileMenuOpen}
       syncMessage={syncMessage}
       activeSectionItems={activeSectionItems}
-      activeSectionTabIndex={activeSectionTabIndex}
       activeNav={activeNav}
       handleMainScroll={handleMainScroll}
-      mobileNavTrackRef={mobileNavTrackRef}
-      mobileBubbleRef={mobileBubbleRef}
       mobileNavItems={mobileNavItems}
       activeMobileSection={activeMobileSection}
-      setMobileNavButtonRef={setMobileNavButtonRef}
       navSections={navSections}
-      moveMobileNavBubble={moveMobileNavBubble}
+
       renderedPage={renderedPage}
       toast={toast}
       theme={theme}

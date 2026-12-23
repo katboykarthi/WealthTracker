@@ -80,6 +80,30 @@ async function run() {
         b.width >= 44 && b.height >= 44 && b.x >= 0 && b.x + b.width <= width &&
         (width < 768 ? b.y === boxes[0].y : b.height <= 64 && b.x === boxes[0].x)
       );
+      if (!baseline) {
+        const masks = await nav.locator('button [aria-hidden="true"]').evaluateAll(nodes =>
+          nodes.map(node => getComputedStyle(node).maskImage)
+        );
+        if (masks.length !== 5 || masks.some(mask => !mask.startsWith("url("))) {
+          errors.push("Missing navigation glyphs at " + width);
+        }
+        if (await nav.locator('[aria-current="page"]').count() !== 1) {
+          errors.push("Missing current section at " + width);
+        }
+        await page.getByRole("button", { name: "Open theme settings" }).click();
+        const dialog = page.getByRole("dialog", { name: "Theme settings" });
+        const bounds = await dialog.boundingBox();
+        if (!bounds || bounds.x < 0 || bounds.x + bounds.width > width) {
+          errors.push("Theme picker clipped at " + width);
+        }
+        for (const name of ["Dark", "Amoled", "Light"]) {
+          const mode = dialog.getByRole("button", { name, exact: true });
+          await mode.click();
+          await dialog.locator('[aria-pressed="true"]').filter({ hasText: name }).waitFor();
+        }
+        await page.keyboard.press("Escape");
+        await dialog.waitFor({ state: "hidden" });
+      }
       results.push({ width, aligned, boxes });
       if (!aligned && !baseline) errors.push("Primary navigation layout at " + width);
       if ([390, 1440].includes(width)) {
