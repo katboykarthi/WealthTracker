@@ -25,6 +25,7 @@ export function renderAppRoute({
   goals,
   setGoals,
   currency,
+  allocation,
   snapshots,
   isMobile,
   takeSnapshot,
@@ -118,7 +119,7 @@ export function renderAppRoute({
         <AssetAllocation
           assets={assets}
           currency={currency}
-          isMobile={isMobile}
+          allocation={allocation}
         />
       );
 
