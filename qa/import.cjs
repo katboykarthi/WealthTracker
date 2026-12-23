@@ -21,7 +21,34 @@ async function checkStatement(page, width, out, errors, checks) {
   await page.screenshot({ path: path.join(out, width + "-Statement.png") });
   await audit(page, "statement", errors, checks);
   await button("Cancel").click();
+
+  await page.evaluate(() => sessionStorage.setItem("fixture.full", "yes"));
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "capacity.csv", mimeType: "text/csv",
+    buffer: Buffer.from("Date,Narration,Amount,Ref No\n" + Array.from({ length: 75 }, (_, i) =>
+      "01/03/26,Sample transaction " + i + ",-1.00,T" + i).join("\n")),
+  });
+  await button("Import 75").click();
+  await dialog.getByRole("alert").filter({ hasText: /Estimated profile size/ }).waitFor();
+  assert(await button("Import 75").isDisabled());
+  assert.equal(await dialog.locator("input:checked").count(), 25);
+  await page.screenshot({ path: path.join(out, width + "-Capacity.png") });
+  await audit(page, "capacity", errors, checks);
+  await button("Clear selection").click();
+  await dialog.getByRole("button", { name: "Next" }).click();
+  await button("Select new on page").click();
+  await button("Import 25").click();
+  await page.getByText("Saved 25 records.").waitFor();
+  await page.evaluate(() => sessionStorage.removeItem("fixture.full"));
+  await button("Undo").click();
+  await button("Undo import").click();
+  await page.getByText("No imports yet").waitFor();
+
   await upload();
+  await page.evaluate(() => sessionStorage.setItem("fixture.import", "offline"));
+  await button("Import 3").click();
+  await dialog.getByRole("alert").filter({ hasText: /retry this selection/ }).waitFor();
+  assert.equal(await dialog.locator("input:checked").count(), 3);
   await button("Import 3").click();
   await button("Undo").waitFor();
   await upload();
@@ -68,6 +95,12 @@ async function checkStatement(page, width, out, errors, checks) {
   await holdings.getByRole("checkbox").first().press("Space");
   await page.screenshot({ path: path.join(out, width + "-Holdings.png") });
   await audit(page, "broker", errors, checks);
+  await page.evaluate(() => sessionStorage.setItem("fixture.import", "conflict"));
+  await button("Import 1").click();
+  await holdings.getByRole("alert").filter({ hasText: /Cloud records changed/ }).waitFor();
+  await holdings.getByText(/previously ₹812.75/).waitFor();
+  assert(await button("Import 0").isDisabled());
+  await holdings.getByRole("checkbox").first().check();
   await button("Import 1").click();
   await page.getByRole("radio", { name: "Append" }).check();
   await broker(888.25);

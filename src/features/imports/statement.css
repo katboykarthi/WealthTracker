@@ -1,4 +1,5 @@
-.wt-review { display: grid; gap: var(--space-3); }
+.wt-review { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); }
+.wt-review-error { flex-basis: 100%; color: var(--md-sys-color-error); font: var(--type-label); overflow-wrap: anywhere; }
 .wt-review-totals, .wt-review-pages {
   display: flex;
   align-items: center;
