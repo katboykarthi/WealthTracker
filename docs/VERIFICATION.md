@@ -77,6 +77,28 @@ Real Google sign-in, Firestore rules and restore, offline conflict resolution, p
 
 These tests use synthetic records, reduced motion and desktop Chrome. They do not verify live providers, deployed Firestore permissions, multi-device editing, actual browser zoom, assistive technology, real touch devices or financial model completeness. See [the audit](AUDIT.md#wealth-money-and-goals-follow-up) for calculation boundaries.
 
+## Allocation, Import and concurrent writes
+
+24 December 2026. Started from `bb411c8`. Only synthetic files and accounts were used. The previous local captures are available as Early phase 4 in [the comparison viewer](../qa/compare.html).
+
+| Check | Evidence |
+|---|---|
+| Lint and tests | `npm run lint` passed. `npm test` passed 164 tests in nine suites. This includes every whole percentage from 0 through 100 in each target category, input limits, rounding, empty balances, late auth results, retry, invalid saved targets, a statement reload before undo and transaction conflicts. |
+| Production build | `CI=true` with a fresh external `BUILD_PATH` compiled successfully. Main JS 364.33 kB and CSS 7.03 kB gzip. Largest deferred chunk 110.1 kB. Old Browserslist data and Node's fs.F_OK deprecation remain. |
+| Allocation | In Chrome, keyboard changes, invalid values, draft navigation, retry, reload, discard, reset and conflict recovery passed. Checked empty, long and mixed-currency records. Tested holdings pagination and Escape restoring focus in light, dark and AMOLED. Fixed a focusable chart hidden from accessibility tools, a legend label mismatch and an invisible category marker. |
+| Imports | `node qa/visual-check.cjs --imports` passed at 320, 390 and 1440 px. Tested statement cancellation, duplicate warnings, nickname changes, confirmation and undo after navigation. Generated XLSX holdings in memory, excluded a negative quantity, reviewed an ISIN update, checked duplicate append and imported a standard CSV. Assets showed one updated holding at ₹888.25. Unit tests also cover XLS, ambiguous matches and batch history. |
+| Full Chrome run | `npm --prefix qa run check` passed at all eight navigation widths. Zero reported violations in 62 main and 50 finance axe scans. 73 current local PNGs. Inspected Allocation and Import at 390 and 1440 px and review sheets at narrow widths. The local viewer decoded all 104 comparison pairs. |
+
+### Local Firestore verification
+
+Run `npm --prefix qa run firestore` with the root and QA dependencies, Firebase CLI and a supported Java runtime. Tested with CLI 15.8 and Java 25. The [isolated emulator](https://firebase.google.com/docs/emulator-suite/connect_firestore) uses demo project `demo-wealthtracker` on loopback port 8189 with [candidate rules](../qa/firestore.rules). No live authentication or credentials are used. On this Windows host, the Java process persisted after the CLI reported shutdown. Verified the demo project, port and exact local rules path before closing only that test process.
+
+- Verified owner access, refusal of anonymous and other-owner access, rejection of collection listing, target map validation, independent fields and a second authenticated client reloading targets.
+- Two parallel asset changes from one baseline produced one success and one conflict. A stale expense list blocked both directions of a statement. The existing income and expense records remained intact.
+- A 2,000-row synthetic expense batch with UUID-length IDs, import times and account labels was written with the repository and read back in full. The loaded profile serialized to 610,146 UTF-8 JSON bytes. Firestore accounts for storage differently. This sample does not establish a safe production row count. See [document limits and read costs](architecture/0001-backend.md#capacity-and-failure-behavior).
+
+Chrome replaced cloud I/O with fixtures. The emulator ran separately against the repository and local rules. Deployed permissions, live OAuth, offline recovery, real files, cross-device behavior and assistive technology remain unverified.
+
 ## Release and rollback
 
 1. Use the [phase checklist](PROGRESS.md). Keep development commits on the rebuild branch. Review rules and data migration evidence before enabling writes to a new schema. Verify real project settings privately. Example fallback values only show that a string exists.
@@ -84,4 +106,4 @@ These tests use synthetic records, reduced motion and desktop Chrome. They do no
 3. When the feature and release gates are met, open a PR into main. Wait for required checks and repository permission. Use the existing Pages workflow after merge. Verify workflow revision and published assets at [the configured URL](https://katboykarthi.github.io/WealthTracker/). Check Google sign-in, sign-out, reload, routing, owned synthetic test records and rollback readiness. Record the deployed SHA and verification timestamp. Verify backend health, market providers, PWA updates and migrations when those features exist.
 4. For a faulty frontend release, stop publication and revert the release through a reviewed commit on main. Rebuild from the last verified source with the same environment and workflow. Check the published revision and repeat smoke tests. Do not restore old generated files over local changes. If a data migration has happened, isolate writes, reconcile new entries and follow the [migration rollback boundary](architecture/0001-backend.md#migration-and-rollback-boundary) separately.
 
-This phase changed application code only with respect to Firebase. No production data or rules were modified and no database rollback is needed.
+Firebase changes in this phase cover application code, tests and isolated emulator fixtures. No production data or rules were modified and no database rollback is needed.

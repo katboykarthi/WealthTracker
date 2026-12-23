@@ -7,7 +7,7 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 - [x] 1. Discovery and risk reduction. Audit source, public documentation, architecture, build, calculations and visual baseline.
 - [ ] 2. Foundation (core implemented). Complete the remaining controls and migrate legacy components and page-local icons.
 - [ ] 3. Application shell (implemented in synthetic sessions). Real sign-in, device accessibility and navigation history remain open.
-- [ ] 4. Existing screens (underway). Dashboard, Wealth, Money, Goals and HDFC review updated. Complete Allocation, the rest of Import and legacy calculation verification.
+- [ ] 4. Existing screens (underway). All ten active routes use shared controls. Close remaining calculation, data integrity and visual regression gaps.
 - [ ] 5. Financial expansion. Ledger, accounts, portfolio, planning, imports, market data, automation and sharing.
 - [ ] 6. Advanced integrations. Consent-based AI providers, MCP, PWA and offline support.
 - [ ] 7. Quality. Cleanup, security, accessibility, visual coverage and performance.
@@ -60,11 +60,20 @@ Resumed at `e2498b2` after fetching origin and checking the clean development br
 - [x] `fe784df` moves dashboard lists and Goals to the same records view. Goal progress resolves old string links to numeric asset IDs, with a manual fallback when the asset is unavailable.
 - [x] `a009150` adds synthetic browser scenarios, including linked goals, fund lookup fixtures, cross-page deletion and cross-month editing. Lint and CI build passed. Seven suites passed 127 tests. Chrome recorded 69 current captures, 87 axe scans without reported violations and 80 verified local comparison pairs.
 
-### Resume with Allocation, Import and data integrity
+### Allocation, Import and concurrent writes
 
-1. Fetch origin and check status on `rebuild/wealthtracker-v2`. Read [the design system](DESIGN_SYSTEM.md), [audit](AUDIT.md) and master sections 7–19, 32–41. Keep checks and generated files outside the tracked build.
-2. Finish Allocation and Import. In `src/pages/Allocation/AssetAllocation.jsx`, Save is a stub. Preserve target editing, reset, gap calculations and insights. Persist valid totals per owner with explicit save state, hydration guards, error handling and tests. Continue the shared form, table, chart and keyboard patterns on the remaining screens. Keep Angel One and HDFC workflows available.
-3. Verify owner isolation and simultaneous edits against an isolated Firestore emulator. Prevent competing edits to one array from silently replacing records. Test document size before expanding import workloads. Add durable import history, account identities, transfer review and broker lot matching. HDFC undo currently lasts only until leaving the page.
-4. Test remaining calculation edge cases including accrued deposit value, stale prices, fractional holdings, precision, loan amortization and linked asset removal. Savings progress remains manual. Verify physical devices, browser zoom, screen readers, RTL, navigation history and real OAuth in isolation. Shared menu, slider and chip work remains.
+Resumed from `bb411c8ab99e7ae59cfa21d7ffafea55892c29f8` after fetching origin and checking status. Saved the previous screenshots locally in `artifacts/v2/phase4`. See [verification](VERIFICATION.md#allocation-import-and-concurrent-writes), [calculation notes](AUDIT.md#allocation-and-import-follow-up) and [import support](IMPORTS.md).
 
-The ledger, remaining financial expansion, market providers, sharing, AI, MCP, PWA, security review, PR, merge and deployment remain pending. Main and production have not changed.
+- [x] `ca61e1d` adds a profile repository, conflict detection, per-owner allocation drafts and an isolated Firestore emulator check. Tested concurrent sessions, account isolation and 2,000 synthetic entries. No rules deployed.
+- [x] `34acba5` connects the Allocation editor, reset, save, retry, conflict recovery, keyboard controls, portfolio details and currency-specific comparisons.
+- [x] `9aa6566` adds Angel One review, standard files with fixed columns and history derived from surviving records. Saved statement batches can be undone across sessions. Holding updates require explicit selection.
+- [x] `9a32881` and `6014355` extend browser checks and fix the Allocation legend. Lint, 164 tests, CI build, eight navigation widths and 112 axe scans passed. Captured 73 current images and checked 104 local comparison pairs.
+
+### Resume with calculation and recovery gaps
+
+1. Fetch origin and check the development branch. Read [the plan](MASTER_PLAN.md) §§19–24 and 36–41. Keep generated output outside the tracked build. Continue phase 4 by tracing deposit accrual, fractional positions, missing cost basis and stale prices through Assets, Dashboard, Net Worth and snapshot creation. Add regression cases before changing saved-value behavior.
+2. Verify loan balances, amortization, linked-asset deletion and savings progress. The current EMI estimate omits interest. Aggregates outside Allocation still assume INR. Keep historical snapshots and IDs intact.
+3. Measure realistic mixed-profile sizes and add import preflight and recovery before expanding batch sizes. Introduce persistent account identities, transfer review and broker lot matching alongside ledger design. A conflict currently requires manual reconciliation. Holdings have no undo. History is derived from remaining rows. Review [the backend decision](architecture/0001-backend.md) before any migration.
+4. Finish foundation and shell checks including menus and chips, back navigation, real OAuth in isolation, physical devices, screen readers, true browser zoom and RTL. Preserve the separate Essentials worktree.
+
+Seven phases remain open. Phases 2–4 have partial implementations. Phases 5–8 cover expanded finance, integrations, remaining quality work and release. No PR, merge or production deployment has occurred.

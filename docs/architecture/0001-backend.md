@@ -24,7 +24,7 @@ Start with local computation and foreground work. For scheduled jobs, private pr
 
 | Array | Observed fields and conventions |
 |---|---|
-| assets | id, typeId, name, value, currency, notes and type-specific purchase, quantity or valuation fields |
+| assets | id, typeId, name, value, currency, notes and type-specific purchase, quantity or valuation fields. Reviewed imports may carry ISIN and holdingImport metadata |
 | liabilities | id, name, value and optional principal, emi, startDate and endDate |
 | incomes, expenses | id, name, amount in major units, month, optional date and type-specific metadata. New [HDFC entries](../IMPORTS.md) use a date-only string, batch-scoped string ID and optional statement metadata |
 | goals | id, target, trackBy, linkedAssetId, current or manualCurrent and form fields |
@@ -60,7 +60,7 @@ These are planning envelopes from public documentation, not measurements from th
 
 | Dependency | Free-first envelope | Usage model and fallback |
 |---|---|---|
-| [Firestore](https://firebase.google.com/docs/firestore/quotas) | One eligible database, 1 GiB stored, 50k reads, 20k writes and 20k deletes daily, 10 GiB monthly outbound. A document is limited to 1 MiB. Managed backups cost extra. | For 100 users with two daily logins and 12 edits each, about 200 initial reads and 1,200 writes/day before retries, sign-ups and rules reads. At 100 KiB per profile this is about 586 MiB/month of initial reads over 30 days. Measure document size, cap history queries and pause sync with a retry on quota errors. |
+| [Firestore](https://firebase.google.com/docs/firestore/quotas) | One eligible database, 1 GiB stored, 50k reads, 20k writes and 20k deletes daily, 10 GiB monthly outbound. A document is limited to 1 MiB. Managed backups cost extra. | For 100 users with two daily logins and 12 edits each, allow for 200 initial reads, 1,200 transactional reads and 1,200 writes per day before retries, sign-ups and rules reads. At 100 KiB per profile those reads transfer roughly 4 GiB over 30 days. Measure document size, cap history queries and pause sync with a retry on quota errors. |
 | [Firebase Auth](https://firebase.google.com/docs/auth/limits) | Reuse Google login. Limits vary by provider and Identity Platform configuration. No SMS provider. | Model 200 session openings/day with token reuse. Throttle user retries. Show sign-in errors without opening an empty tracker. |
 | [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) | 1 GB published site, 100 GB/month soft bandwidth. Static assets only. Hosting restrictions apply to commercial SaaS and sensitive transactions. | 6,000 cold loads at roughly 0.47 MB compressed JS cost about 2.82 GB of JS transfer/month. Keep auth on Google and records in Firestore. Recheck hosting suitability before releasing expanded services or handling sensitive transactions. |
 | Scheduled work | No always-on service selected. Foreground catch-up has no server runtime bill. | A once-daily pass over 100 profiles could require 100 dispatches before retries. Use cursors and idempotency. If unavailable, show last-run time and allow manual catch-up. |
