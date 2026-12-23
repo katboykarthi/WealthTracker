@@ -1,22 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { onAuthStateChanged, signInWithPopup, signOut, getRedirectResult } from "firebase/auth";
-import { doc, runTransaction, updateDoc, serverTimestamp } from "firebase/firestore";
+import { doc, runTransaction, serverTimestamp } from "firebase/firestore";
 import { auth, db, googleProvider, isFirebaseConfigured } from "../firebase";
 import { getFirestoreErrorMessage } from "../services/firestoreErrors";
 
-const groups = ["assets", "liabilities", "incomes", "expenses", "goals", "snapshots"];
-
-function readTracker(data) {
-  const state = { phase: data.phase === "app" ? "app" : "onboarding" };
-  for (const key of groups) {
-    // Older documents may predate a collection. Never silently replace malformed data.
-    if (data[key] !== undefined && !Array.isArray(data[key])) {
-      throw new Error("Unexpected collection format");
-    }
-    state[key] = data[key] ?? [];
-  }
-  return state;
-}
+import { readTracker, writeChanges } from "../services/database/profile";
+import { useAllocation } from "../features/allocation/useAllocation";
 
 export function useTrackerCloudSync({
   phase,
@@ -42,6 +31,9 @@ export function useTrackerCloudSync({
   const [signInBusy, setSignInBusy] = useState(false);
   const [authError, setAuthError] = useState("");
   const sessionRef = useRef(null);
+  const allocation = useAllocation();
+  const { initialize: initializeAllocation } = allocation;
+  const [conflict, setConflict] = useState(false);
 
   const handleGoogleSignIn = async () => {
     if (!isFirebaseConfigured || !auth || !googleProvider) {
@@ -63,7 +55,7 @@ export function useTrackerCloudSync({
   const handleSignOut = async () => {
     if (!auth) return;
     try {
-      if (sessionRef.current?.unsaved &&
+      if ((sessionRef.current?.unsaved || allocation.dirty) &&
           !window.confirm("Some changes haven’t been saved. Sign out and risk losing them?")) return;
       await signOut(auth);
     } catch (error) {
@@ -87,6 +79,8 @@ export function useTrackerCloudSync({
       sessionRef.current = session;
       setCloudHydrated(false);
       setCloudLoading(Boolean(user));
+      initializeAllocation();
+      setConflict(false);
       resetTrackerState();
       setAuthUser(user);
       setAuthLoading(false);
@@ -95,10 +89,13 @@ export function useTrackerCloudSync({
 
       try {
         session.ref = doc(db, "wealthtrackerUsers", user.uid);
-        const state = await runTransaction(db, async transaction => {
+        const loaded = await runTransaction(db, async transaction => {
           const snapshot = await transaction.get(session.ref);
           if (sessionRef.current !== session) return null;
-          if (snapshot.exists()) return readTracker(snapshot.data());
+          if (snapshot.exists()) {
+            const data = snapshot.data();
+            return { state: readTracker(data), targets: data.allocationTargets };
+          }
 
           // Firestore retries if another device creates the profile during this read.
           const initial = readTracker({});
@@ -110,9 +107,12 @@ export function useTrackerCloudSync({
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
-          return initial;
+          return { state: initial };
         });
-        if (sessionRef.current !== session || !state) return;
+        if (sessionRef.current !== session || !loaded) return;
+        const { state, targets } = loaded;
+        initializeAllocation(targets, (saved, draft) => writeChanges(db, session.ref,
+          { allocationTargets: saved }, { allocationTargets: draft }, () => sessionRef.current === session));
         session.saved = state;
         setPhase(state.phase);
         setAssets(state.assets);
@@ -135,17 +135,17 @@ export function useTrackerCloudSync({
       sessionRef.current = null;
       unsubscribe();
     };
-  }, [resetTrackerState, setPhase, setAssets, setLiabilities, setIncomes, setExpenses, setGoals, setSnapshots]);
+  }, [initializeAllocation, resetTrackerState, setPhase, setAssets, setLiabilities, setIncomes, setExpenses, setGoals, setSnapshots]);
 
   useEffect(() => {
     const warnBeforeLeaving = event => {
-      if (!sessionRef.current?.unsaved) return;
+      if (!sessionRef.current?.unsaved && !allocation.dirty) return;
       event.preventDefault();
       event.returnValue = true;
     };
     window.addEventListener("beforeunload", warnBeforeLeaving);
     return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
-  }, []);
+  }, [allocation.dirty]);
 
   const [retry, setRetry] = useState(0);
   useEffect(() => {
@@ -165,20 +165,28 @@ export function useTrackerCloudSync({
         return;
       }
       try {
-        await updateDoc(session.ref, { ...Object.fromEntries(changed), updatedAt: serverTimestamp() });
+        await writeChanges(db, session.ref, session.saved, Object.fromEntries(changed),
+          () => sessionRef.current === session);
         if (sessionRef.current !== session) return;
+        setConflict(false);
         session.saved = next;
         session.unsaved = session.latest !== next;
         setAuthError("");
       } catch (error) {
         if (sessionRef.current !== session) return;
         session.unsaved = true;
-        setAuthError(getFirestoreErrorMessage(error, "Changes could not be saved. Check your connection and retry."));
+        const stale = error.code === "tracker-conflict";
+        setConflict(stale);
+        setAuthError(stale
+          ? "Another session changed " + error.field + ". Your local changes are unsaved. Copy them before reloading."
+          : getFirestoreErrorMessage(error, "Changes could not be saved. Check your connection and retry."));
       }
     });
   }, [authUser, cloudHydrated, phase, assets, liabilities, incomes, expenses, goals, snapshots, retry]);
 
   return {
+    allocation,
+    conflict,
     retrySave: () => setRetry(value => value + 1),
     authUser,
     authLoading,

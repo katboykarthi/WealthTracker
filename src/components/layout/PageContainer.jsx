@@ -18,7 +18,9 @@ export default function PageContainer({ isMobile, topBar, syncMessage, activeSec
       {topBar}
       {syncMessage && (
         <Sync role="alert" style={{ background: syncMessage.background, color: syncMessage.color, border: `1px solid ${syncMessage.border}` }}>
-          {syncMessage.text} <button type="button" onClick={syncMessage.retrySave}>Retry save</button>
+          {syncMessage.text} {syncMessage.conflict
+            ? <button type="button" onClick={() => window.location.reload()}>Reload from cloud</button>
+            : <button type="button" onClick={syncMessage.retrySave}>Retry save</button>}
         </Sync>
       )}
       {hasTabs && (
