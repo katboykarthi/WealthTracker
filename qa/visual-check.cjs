@@ -11,7 +11,8 @@ const { checkFinance } = require("./finance.cjs");
 const root = path.resolve(__dirname, "..");
 const baseline = process.argv.includes("--baseline");
 const financeOnly = process.argv.includes("--finance");
-const out = path.join(root, "artifacts", "v2", financeOnly ? "finance" : baseline ? "before" : "current");
+const importOnly = process.argv.includes("--imports");
+const out = path.join(root, "artifacts", "v2", importOnly ? "imports" : financeOnly ? "finance" : baseline ? "before" : "current");
 const widths = [320, 360, 390, 412, 768, 1024, 1440, 1920];
 const sections = {
   Overview: ["Dashboard"], Wealth: ["Assets", "Liabilities", "Net Worth"],
@@ -110,6 +111,21 @@ async function run() {
       const types = { ".css": "text/css", ".js": "text/javascript" };
       return route.fulfill({ body: file, contentType: types[path.extname(url.pathname)] || "text/html" });
     });
+    if (importOnly) {
+      for (const width of [320, 390, 1440]) {
+        const page = await context.newPage();
+        page.on("pageerror", error => errors.push(error.message));
+        page.setDefaultTimeout(6000);
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto("https://fixture.test/");
+        await page.getByRole("button", { name: "Tools", exact: true }).click();
+        await checkStatement(page, width, out, errors, {});
+        await page.close();
+      }
+      if (errors.length) throw Error(errors.join("\n"));
+      console.log("Import checks passed.");
+      return;
+    }
     if (!baseline) {
       const finance = {};
       await checkFinance(context, out, errors, finance);
@@ -199,7 +215,7 @@ async function run() {
             if (pages.length > 1) await page.getByRole("tab", { name: label, exact: true }).click();
             await page.waitForTimeout(700);
             await page.screenshot({ path: path.join(out, width + "-" + label.replace(" ", "") + ".png") });
-            if (!baseline && ["Wealth", "Money", "Plan"].includes(section)) {
+            if (!baseline && ["Wealth", "Money", "Plan", "Tools"].includes(section)) {
               await audit(page, label, errors, result.themes);
             }
             if (!baseline && label === "Import") {

@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const XLSX = require("xlsx");
 const { audit } = require("./appearance.cjs");
 
 async function checkStatement(page, width, out, errors, checks) {
@@ -29,11 +30,61 @@ async function checkStatement(page, width, out, errors, checks) {
   await dialog.getByRole("textbox", { name: /Account nickname/ }).fill("Second account");
   assert(await button("Import 3").isEnabled());
   await button("Cancel").click();
+  await button("Overview").click();
+  await button("Tools").click();
+  await audit(page, "history", errors, checks);
   await button("Undo").click();
   await button("Undo import").click();
+  await button("Income & Expenses").click();
   await upload();
   await button("Import 3").waitFor();
   await button("Cancel").click();
+
+  await button("Assets").click();
+  const holdings = page.getByRole("dialog", { name: "Review holdings" });
+  async function broker(value) {
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([
+      ["Name", "Current Value (Rs.)", "Qty", "Avg Price", "ISIN", "Client Code"],
+      ["Sample equity", value, 8, 80, "INE123456789", "Unneeded client code"],
+      ["Check quantity", 30, -2, 40, "", ""], ["Grand Total", 850, "", "", "", ""],
+    ]));
+    const buffer = XLSX.write(book, { type: "buffer", bookType: "xlsx" });
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "example.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer,
+    });
+    await holdings.waitFor();
+    assert.equal(await holdings.locator("input:disabled").count(), 1);
+    assert(!(await holdings.innerText()).includes("Unneeded client code"));
+  }
+  await broker(800);
+  await button("Cancel").press("Enter");
+  await page.getByText("No imports yet").waitFor();
+  await broker(800);
+  await button("Import 1").click();
+  await broker(888.25);
+  await holdings.getByText(/Update by ISIN/).waitFor();
+  assert(await button("Import 0").isDisabled());
+  await holdings.getByRole("checkbox").first().press("Space");
+  await page.screenshot({ path: path.join(out, width + "-Holdings.png") });
+  await audit(page, "broker", errors, checks);
+  await button("Import 1").click();
+  await page.getByRole("radio", { name: "Append" }).check();
+  await broker(888.25);
+  await holdings.getByText(/Append · possible duplicate/).waitFor();
+  assert(await button("Import 0").isDisabled());
+  await button("Cancel").click();
+  await page.getByRole("combobox", { name: "Source" }).selectOption("standard");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "assets.csv", mimeType: "text/csv", buffer: Buffer.from("Name,Value,Type\nMint,4.75,cash"),
+  });
+  await button("Import 1").click();
+  await button("Wealth").click();
+  await page.getByRole("tab", { name: "Assets", exact: true }).click();
+  const assets = page.locator(".wt-record-table");
+  await assets.getByText("₹888.25", { exact: true }).waitFor();
+  await assets.getByRole("rowheader", { name: /^Mint/ }).waitFor();
+  assert.equal(await assets.getByRole("rowheader", { name: /^Sample equity/ }).count(), 1);
 }
 
 module.exports = { checkStatement };
