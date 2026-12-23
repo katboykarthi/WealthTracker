@@ -18,16 +18,19 @@ Open the palette button on an entry screen or in the workspace. Changes preview 
 | Source under src/ | Use and behavior |
 |---|---|
 | design-system/Icon.jsx | Local Material Symbols Rounded masks. Supply an accessible name on the parent control. Filled icons mark active destinations. |
-| design-system/components/Controls.jsx | Button, IconButton, ConnectedGroup, Switch, TextField, ChoiceGroup and determinate Progress. Native radio and checkbox inputs retain keyboard behavior and focus rings. Groups have 24 px outside corners and 2 px gaps. |
-| design-system/components/Modal.jsx | Mount while open. Native modal dialog with accessible title, close control, focus restoration, outside dismissal and scrollable body. BottomSheet docks at the bottom below 601 px. A visible close button and Escape dismiss it. Drag dismissal remains open. |
+| design-system/components/Controls.jsx | Button, IconButton, ConnectedGroup, Switch, TextField, SelectField, ChoiceGroup and determinate Progress. Native radio and checkbox inputs retain keyboard behavior and focus rings. Groups have 24 px outside corners and 2 px gaps. |
+| design-system/components/Modal.jsx | Mount while open. Native modal dialog with accessible title, close control, focus restoration, outside dismissal and scrollable body. BottomSheet docks at the bottom below 601 px. A visible close button and Escape dismiss it. Set `contentLabel` on text-only scrollable bodies such as long deletion lists so a keyboard user can focus and scroll the region. Drag dismissal remains open. |
 | design-system/components/Tabs.jsx | One keyboard stop per group. Arrow keys wrap, Home and End select the endpoints. Provide the matching panel ID and label it with the active tab ID. |
-| design-system/components/FinancialRow.jsx | Pairs a symbol, label, optional supporting copy and a tabular amount. Used for the dashboard summary and cash flow. |
+| design-system/components/FinancialRow.jsx | Pairs a symbol, label, optional supporting copy and a tabular amount. Used for summaries and cash flow. Long amounts can use a separate line on narrow screens. |
+| design-system/components/Finance.jsx | FinancePage, Summary, Meter and EmptyState provide the page heading and action, connected balances, labeled progress and empty views. |
+| design-system/components/Records.jsx | RecordBrowser provides labeled search, type filters and sorting. Records uses one set of column definitions for desktop tables and narrow cards. Ten records per page, mixed-state selection, review before permanent deletion and cancellation by Escape. Changing filters, sort or reporting period clears selection. |
+| design-system/components/TrendChart.jsx | A shared Recharts view for snapshots and cash flow. Use semantic series colors, a text description, full values on hover, and a corresponding Records table or link to history. Honors reduced motion. |
 | components/layout | One destination list for the mobile dock below 768 px, compact rail at 768–1023 px and wide rail from 1024 px. Manual rail overrides are kept per width class while mounted. The mobile scroll region ends above the dock. |
 | features/auth | Shared login, progress, configuration, recovery and onboarding layout. The inline wallet artwork is original. The WealthTracker name and Pages path stay unchanged. |
-| pages/Dashboard | Responsive summary, three keyboard views, themed charts, snapshot dialog, asset type sheet and goal progress. Holdings and cash-flow tables still use legacy shared components. |
+| pages/Dashboard | Responsive summary, three keyboard views, themed charts, snapshot dialog, asset type sheet and goal progress. Holdings and cash flow use the shared Records table. |
 
 ## Motion and remaining work
 
 The sampled CSS `linear()` curves in `variables.css` use a unit-mass step response sampled every 5% of the interval. Fast spatial uses damping 0.70 and stiffness 650 over 380 ms. Default spatial uses 0.82 and 300 over 500 ms. Effects use critical damping at 1300 over 220 ms. A cubic Bézier fallback and the 380 ms rail easing are provided. CSS transitions can reverse, but they do not maintain Compose's continuous spring velocity. Reduced motion shortens animations and transitions and suppresses dashboard GSAP and chart animation.
 
-The remaining screen work includes form fields, date filters, tables, menus, delete confirmation, empty states, chart alternatives, cross-theme legacy colors, and consistent page icons. Validate keyboard, screen-reader, text scaling, RTL, touch, interrupted motion and real-device behavior before retiring compatibility styles.
+Wealth, Money and Goals use the shared fields and dialogs. Complete the Allocation and Import pages, including chart alternatives, menus, cross-theme legacy colors and page icons. Validate keyboard, screen-reader, text scaling, RTL, touch, interrupted motion and real-device behavior before retiring compatibility styles.
