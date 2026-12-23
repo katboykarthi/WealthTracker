@@ -115,6 +115,21 @@ Chrome replaced cloud I/O with fixtures. The emulator ran separately against the
 
 The browser and emulator tests run separately. Actual payment history, live market data, production OAuth and Firestore rules, FX conversion, real devices and assistive technology remain unverified. No production rollout, data repair or migration took place.
 
+## Import recovery and cash flow
+
+24 December 2026. Verified the changes from `eecffb9` through `693aaf2` using synthetic data. See [import recovery](IMPORTS.md#saving-and-retrying), [capacity assumptions](architecture/0001-backend.md#current-data-contract) and [cash flow calculations](AUDIT.md#cash-flow-by-currency).
+
+| Check | Evidence |
+|---|---|
+| Lint and tests | `npm run lint` passed. `npm test` passed all 248 tests in 13 suites under both `TZ=Asia/Kolkata` and `TZ=America/Los_Angeles`. Cases include the exact size boundary, Unicode, failed prior edits, account switches during import, ID collisions across currencies, missing amounts, unsafe totals and currency labels on bank files. |
+| Production build | `CI=true` and `npm run build` with a fresh external `BUILD_PATH`. Gzip sizes were 372.55 kB for main JS, 7.1 kB for main CSS and 110.1 kB for the largest deferred chunk. The marker scan found no fixture host, test fund, example holding, synthetic cash entry, fixture flag or gallery button in shipped JS or CSS. Browserslist and Node fs.F_OK notices remain. |
+| Firestore | `npm --prefix qa run firestore` passed on the isolated demo emulator. The mixed profile had 350 holdings, six loans, 12 goals, 120 snapshots, 200 income and 2,000 expense rows. The app estimated 862,267 bytes. Adding one income and 1,500 expenses raised the estimate to 1,313,106 bytes and triggered the capacity check. A second client read the entire unchanged profile. Adding one income and 25 expenses produced an estimate of 869,756 bytes. Repeating that save from the same baseline preserved the exact arrays without duplicates. These are application estimates for the sample. |
+| Import review | `node qa/visual-check.cjs --imports` passed at 320, 390 and 1440 px. After rejecting 75 rows, the review kept every visible checkbox selected. Clearing and selecting 25 new rows on another page allowed save and undo. An interrupted save reused the same batch. A competing transaction became an unchecked duplicate while a manual exclusion stayed unchecked. A revised holding required a new confirmation at its refreshed value. |
+| Money and Dashboard | Chrome verified a one-paise deficit from ₹0.10 plus ₹0.20 less ₹0.31. USD net was 80 all time and 79 for the dated month, with the undated bonus disclosed. The chart used USD labels and net worth stayed in INR. A missing EUR expense blocked net and savings. Correcting the expense to 1.01 and adding income of 1.02 produced +EUR 0.01 on both pages. |
+| Browser and visual review | `npm --prefix qa run check` passed navigation at 320, 360, 390, 412, 768, 1024, 1440 and 1920 px. Zero reported violations across 64 main and 77 finance axe scans. Reviewed narrow and desktop captures for capacity, dashboard, cash flow, chart labels and missing values. 87 current PNGs. `node qa/compare.cjs` decoded 152 pairs in the [local viewer](../qa/compare.html), including earlier images preserved in this checkout. |
+
+The browser tests use simulated cloud responses. The emulator checks use the repository and demo rules separately. Real statements, live OAuth, deployed rules, physical devices and screen readers remain unverified. No production deployment, data migration or rules change occurred.
+
 ## Release and rollback
 
 1. Use the [phase checklist](PROGRESS.md). Keep development commits on the rebuild branch. Review rules and data migration evidence before enabling writes to a new schema. Verify real project settings privately. Example fallback values only show that a string exists.
