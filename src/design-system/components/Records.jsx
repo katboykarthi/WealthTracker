@@ -61,7 +61,7 @@ function PageCheckbox({ checked, mixed, toggle }) {
 }
 
 // The same column definitions and cells supply the table and narrow card views.
-export function Records({ rows, label, columns, onEdit, onDelete, rowKey = row => row.id, describe = row => row.name }) {
+export function Records({ rows, label, columns, onEdit, onDelete, rowKey = row => JSON.stringify(row.id), describe = row => row.name }) {
   const [current, setCurrent] = useState(1);
   const [ids, setIds] = useState(new Set());
   const [pending, setPending] = useState(null);
@@ -164,7 +164,7 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowKey = row =
           {changed ? <p role="alert">The selection changed. Close this dialog and review the records again.</p> :
             <>This cannot be undone.
               <ul className="wt-delete-list">
-                {pending.map(row => <li key={row.id}>{describe(row)}</li>)}
+                {pending.map(row => <li key={rowKey(row)}>{describe(row)}</li>)}
               </ul>
             </>}
         </Modal>

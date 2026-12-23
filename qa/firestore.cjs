@@ -81,6 +81,27 @@ async function run() {
   const loaded = await read(alice);
   assert.deepEqual(loaded.expenses, sample);
   console.log("Synthetic 2000-row round trip. JSON bytes (not Firestore storage bytes):", Buffer.byteLength(JSON.stringify(loaded)));
+
+  const position = { id: "lot", typeId: "stocks", currency: "INR", shares: "1.000000000000000001",
+    cmp: 4, value: 4, invested: null, pnl: null, priceSource: "manual", priceAsOf: "2026-12-24" };
+  const goal = { id: 7, trackBy: "asset", linkedAssetId: "lot", target: 8, manualCurrent: 0 };
+  const snapshot = { id: "example", currency: "INR", value: 4, excluded: 0, estimatedCount: 0, reviewCount: 0 };
+  await write(alice, loaded, { assets: [position], goals: [goal], snapshots: [snapshot] });
+  const linked = await read(otherDevice);
+  assert.deepEqual(linked.assets, [position]);
+  assert.deepEqual(linked.snapshots, [snapshot]);
+  await write(otherDevice, linked, { goals: [{ ...goal, manualCurrent: 1 }] });
+  const unlink = { assets: [], goals: [{ ...goal, linkedAssetDeleted: true }] };
+  await assert.rejects(write(alice, linked, unlink), { code: "tracker-conflict" });
+  const latest = await read(alice);
+  assert.deepEqual(latest.assets, [position]);
+  const fallback = { ...latest.goals[0], linkedAssetDeleted: true };
+  await write(alice, latest, { assets: [], goals: [fallback] });
+  const final = await read(otherDevice);
+  assert.deepEqual(final.assets, []);
+  assert.deepEqual(final.goals, [fallback]);
+  assert.deepEqual(final.snapshots, [snapshot]);
+  console.log("Passed fractional holding, snapshot and atomic linked goal deletion checks.");
 }
 
 run().catch(error => { console.error(error); process.exitCode = 1; })

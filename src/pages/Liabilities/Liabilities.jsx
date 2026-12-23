@@ -3,18 +3,19 @@ import { Button } from "../../design-system/components/Controls";
 import { EmptyState, FinancePage, Meter, Summary } from "../../design-system/components/Finance";
 import { Modal } from "../../design-system/components/Modal";
 import { RecordBrowser, recordSorts } from "../../design-system/components/Records";
+import { useCurrencyView } from "../../features/wealth/CurrencyView";
+import { debtSummary } from "../../features/wealth/valuation";
 import LiabilityForm from "../../features/wealth/LiabilityForm";
 import { formatBalance } from "../../utils/formatting";
 import { recordedBalance, calcOutstanding, formatClosingIn } from "../../utils/liabilityCalc";
 
 const sorts = recordSorts(recordedBalance);
 
-export default function LiabilitiesPage({ liabilities, currency, onAdd, onUpdate, onDelete }) {
+export default function LiabilitiesPage({ liabilities: loans, currency: primary, onAdd, onUpdate, onDelete }) {
   const [editor, setEditor] = useState(null);
   const close = () => setEditor(null);
-  const total = liabilities.reduce((sum, loan) => sum + recordedBalance(loan), 0);
-  const payments = liabilities.reduce((sum, loan) => sum + (Number(loan.emi) || 0), 0);
-  const principal = liabilities.reduce((sum, loan) => sum + (loan.principal ?? recordedBalance(loan)), 0);
+  const { rows: liabilities, currency, picker } = useCurrencyView(loans, primary);
+  const { total, payments, principal } = debtSummary(liabilities);
 
   function save(loan) {
     if (editor.record) onUpdate(loan);
@@ -52,6 +53,8 @@ export default function LiabilitiesPage({ liabilities, currency, onAdd, onUpdate
 
   return (
     <FinancePage title="Liabilities" action={<Button icon="add" onClick={() => setEditor({})}>Add liability</Button>}>
+      {picker}
+      {currency !== primary && <span className="wt-caption">{currency} balances are excluded from {primary} net worth. New liabilities use {primary}.</span>}
       {liabilities.length === 0
         ? <EmptyState icon="card" title="No liabilities yet">Add loans or credit card balances to include them in your net worth.</EmptyState>
         : <>
@@ -61,13 +64,14 @@ export default function LiabilitiesPage({ liabilities, currency, onAdd, onUpdate
               { label: "Monthly EMIs", icon: "calendar", value: formatBalance(payments, currency) },
             ]} />
             <span className="wt-caption">Net worth uses saved balances. EMI estimates assume monthly payments and exclude interest.</span>
-            <RecordBrowser records={liabilities} label="liabilities" sorts={sorts} columns={columns}
+            {total === null && <span role="alert">Check missing, invalid or out-of-range liability values.</span>}
+            <RecordBrowser key={currency} records={liabilities} label="liabilities" sorts={sorts} columns={columns}
               describe={loan => loan.name + " · " + formatBalance(recordedBalance(loan), currency) + " outstanding"}
               onEdit={record => setEditor({ record })} onDelete={onDelete} />
           </>}
       {editor && (
         <Modal wide title={editor.record ? "Edit liability" : "Add liability"} onDismiss={close}>
-          <LiabilityForm record={editor.record} currency={currency} onSave={save} onCancel={close} />
+          <LiabilityForm record={editor.record} currency={primary} onSave={save} onCancel={close} />
         </Modal>
       )}
     </FinancePage>

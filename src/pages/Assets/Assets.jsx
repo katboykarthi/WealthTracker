@@ -5,7 +5,10 @@ import { Button } from "../../design-system/components/Controls";
 import { EmptyState, FinancePage, Meter, Summary } from "../../design-system/components/Finance";
 import { BottomSheet, Modal } from "../../design-system/components/Modal";
 import { RecordBrowser, recordSorts } from "../../design-system/components/Records";
-import { formatBalance, formatDate } from "../../utils/formatting";
+import { formatBalance } from "../../utils/formatting";
+import { assetSummary } from "../../features/wealth/valuation";
+import { useCurrencyView } from "../../features/wealth/CurrencyView";
+import { linkedAsset } from "../../features/goals/progress";
 import "./assets.css";
 
 const symbols = {
@@ -13,12 +16,14 @@ const symbols = {
   bonds: "bonds", crypto: "coin", epf: "shield", cash: "wallet", other: "box",
 };
 const typeOf = asset => ASSET_TYPES.find(t => t.id === asset.typeId) || ASSET_TYPES.find(t => t.id === "other");
-const invested = asset => asset.invested ?? asset.value;
-const profit = asset => asset.pnl ?? (asset.value - invested(asset));
+function byKnown(field, direction = -1) {
+  return (a, b) => a[field] == null || b[field] == null
+    ? Number(a[field] == null) - Number(b[field] == null) : direction * (a[field] - b[field]);
+}
 const sorts = recordSorts(asset => asset.value, [
-  { label: "Highest gain", compare: (a, b) => profit(b) - profit(a) },
-  { label: "Lowest gain", compare: (a, b) => profit(a) - profit(b) },
-  { label: "Most invested", compare: (a, b) => invested(b) - invested(a) },
+  { label: "Highest gain", compare: byKnown("gain") },
+  { label: "Lowest gain", compare: byKnown("gain", 1) },
+  { label: "Most invested", compare: byKnown("cost") },
 ]);
 
 function quantity(asset) {
@@ -34,12 +39,11 @@ function returnLabel(gain, cost) {
 }
 
 export default function AssetsPage({
-  assets, currency, onAdd, onUpdate, onDelete, openAssetComposerRequest, onConsumeAssetComposerRequest,
+  holdings, goals, currency: primary, onAdd, onUpdate, onDelete, openAssetComposerRequest, onConsumeAssetComposerRequest,
 }) {
   const [editor, setEditor] = useState(null);
-  const total = assets.reduce((sum, asset) => sum + asset.value, 0);
-  const cost = assets.reduce((sum, asset) => sum + invested(asset), 0);
-  const gain = total - cost;
+  const { rows: assets, currency, picker } = useCurrencyView(holdings, primary);
+  const { totalAssets: total, cost, gain, covered } = assetSummary(assets);
   const close = () => setEditor(null);
 
   useEffect(() => {
@@ -58,36 +62,48 @@ export default function AssetsPage({
 
   const columns = [
     { label: "Asset", render: a => <>{a.name}<span className="wt-caption">{typeOf(a).label}</span>
-      {a.priceUpdatedAt && <span className="wt-caption">Updated {formatDate(a.priceUpdatedAt)}</span>}</> },
+      {a.note && <span className="wt-caption">{a.note}</span>}</> },
     { label: "Quantity", numeric: true, render: quantity },
     { label: "Current value", numeric: true, render: a => formatBalance(a.value, a.currency || currency) },
-    { label: "Invested", numeric: true, render: a => formatBalance(invested(a), a.currency || currency) },
-    { label: "Gain / loss", numeric: true, render: a => (
-      <span className={profit(a) >= 0 ? "wt-gain" : "wt-loss"}>
-        {formatBalance(profit(a), a.currency || currency, true)}
-        <span className="wt-caption">{returnLabel(profit(a), invested(a))}</span>
+    { label: "Invested", numeric: true, render: a => formatBalance(a.cost, currency) },
+    { label: "Gain / loss", numeric: true, render: a => a.gain == null ? "—" : (
+      <span className={a.gain >= 0 ? "wt-gain" : "wt-loss"}>
+        {formatBalance(a.gain, currency, true)}
+        <span className="wt-caption">{returnLabel(a.gain, a.cost)}</span>
       </span>
     ) },
-    { label: "Allocation", numeric: true, render: a => (
+    { label: "Allocation", numeric: true, render: a => total === null ? "—" : (
       <Meter label={a.name + " allocation"} percent={total > 0 ? (a.value / total * 100).toFixed(1) : 0} />
     ) },
   ];
 
   return (
     <FinancePage title="Assets" action={<Button icon="add" onClick={() => setEditor({})}>Add asset</Button>}>
+      {picker}
+      {currency !== primary && <span className="wt-caption">{currency} holdings are excluded from {primary} net worth. New assets use {primary}.</span>}
       {assets.length === 0
         ? <EmptyState icon="wallet" title="No assets yet">Add savings, investments or property to track your wealth.</EmptyState>
         : <>
             <Summary items={[
               { label: "Current value", icon: "wallet", value: formatBalance(total, currency) },
-              { label: "Total invested", icon: "savings", value: formatBalance(cost, currency) },
-              { label: "Gain / loss", icon: gain >= 0 ? "up" : "down", tone: gain >= 0 ? "success" : "error",
+              { label: "Known cost", icon: "savings", value: formatBalance(cost, currency),
+                detail: covered + " of " + assets.length + " with cost" },
+              { label: "Gain / loss", icon: gain == null ? "timeline" : gain >= 0 ? "up" : "down",
+                tone: gain == null ? "primary" : gain >= 0 ? "success" : "error",
                 value: formatBalance(gain, currency, true), detail: returnLabel(gain, cost) },
             ]} />
-            <RecordBrowser label="assets" records={assets} sorts={sorts} columns={columns}
-              describe={a => a.name + " · " + typeOf(a).label + " · " + formatBalance(a.value, a.currency || currency)}
+            {total === null && <span role="alert">Check missing, invalid or out-of-range asset values.</span>}
+            {covered < assets.length && <span className="wt-caption">Gain and return include only assets with a known cost.</span>}
+            <RecordBrowser key={currency} label="assets" records={assets} sorts={sorts} columns={columns}
+              describe={a => <>
+                {a.name} · {typeOf(a).label} · {formatBalance(a.value, currency)}
+                {goals.filter(goal => linkedAsset(goal, holdings) === a).map(goal =>
+                  <span key={goal.id} className="wt-caption">
+                    {goal.name} will use its fallback balance of {formatBalance(goal.manualCurrent ?? goal.current ?? 0, primary)}.
+                  </span>)}
+              </>}
               filter={{ label: "Asset type", options: ASSET_TYPES, value: a => typeOf(a).id }}
-              onEdit={record => setEditor({ record, typeId: record.typeId || "other" })} onDelete={onDelete} />
+              onEdit={({ record }) => setEditor({ record, typeId: record.typeId || "other" })} onDelete={onDelete} />
           </>}
       {editor && !editor.typeId && (
         <BottomSheet title="Choose asset type" wide onDismiss={close}>

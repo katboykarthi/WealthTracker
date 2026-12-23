@@ -7,6 +7,7 @@ import { useTrackerState } from "./useTrackerState";
 import { getDefaultTargets, redistribute } from "../features/allocation/targets";
 import { importHistory } from "../features/imports/history";
 import { useTrackerActions } from "./useTrackerActions";
+import { goalProgress } from "../features/goals/progress";
 
 jest.mock("../firebase", () => ({ auth: {}, db: {}, isFirebaseConfigured: true }));
 jest.mock("firebase/auth", () => ({
@@ -26,7 +27,7 @@ const bob = { uid: "bob" };
 const record = data => ({ exists: () => true, data: () => ({ phase: "app", ...data }) });
 function Tracker() {
   const local = useTrackerState();
-  state = { ...local, ...useTrackerActions(local), ...useTrackerCloudSync(local) };
+  state = { ...local, ...useTrackerActions({ ...local, pushToast: () => {} }), ...useTrackerCloudSync(local) };
   return null;
 }
 async function mount() {
@@ -282,4 +283,46 @@ test("map order and independent fields do not cause conflicts, identical changes
   await act(async () => state.setAssets([{ id: 3 }]));
   expect(applyUpdate).toHaveBeenCalledTimes(1);
   expect(state.authError).toBe("");
+});
+
+test("only a new snapshot includes the mature deposit, rounded positions and matching currency", async () => {
+  await mount();
+  const previous = { id: 1, date: "2022-01-01", value: 123 };
+  stored.snapshots = [previous];
+  stored.assets = [
+    { id: 1, typeId: "fd", startDate: "2020-01-31", tenureMonths: 12, principal: 10000, rate: 8, value: 10000 },
+    { id: 2, typeId: "stocks", value: 1.005 }, { id: 3, typeId: "cash", value: 50, currency: "USD" },
+  ];
+  stored.liabilities = [{ id: 4, value: 0.33 }];
+  await act(() => changeUser(alice));
+  expect(applyUpdate).not.toHaveBeenCalled();
+  await act(async () => state.takeSnapshot());
+  expect(stored.snapshots[0]).toEqual(previous);
+  expect(stored.snapshots[1]).toMatchObject({ currency: "INR", value: 10825, excluded: 1 });
+  expect(Object.keys(applyUpdate.mock.calls[0][1]).sort()).toEqual(["snapshots", "updatedAt"]);
+  expect(stored.assets[0].value).toBe(10000);
+});
+
+test("an invalid legacy value cannot produce a snapshot even through the direct action", async () => {
+  await mount();
+  stored.assets = [{ id: 1, typeId: "cash", value: "unavailable" }];
+  await act(() => changeUser(alice));
+  await act(async () => state.takeSnapshot());
+  expect(applyUpdate).not.toHaveBeenCalled();
+});
+
+test("deleting linked assets saves fallback state and removals together without rebinding similar IDs", async () => {
+  await mount();
+  stored.assets = [{ id: "22", value: 80 }, { id: 22, value: 40 }, { id: 3, value: 10 }];
+  const savings = { id: 4, trackBy: "savings", manualCurrent: 15, target: 30 };
+  stored.goals = [{ id: 1, trackBy: "asset", linkedAssetId: "22", manualCurrent: 0, target: 100 },
+    { id: 2, trackBy: "asset", linkedAssetId: "3", manualCurrent: 7, target: 50 }, savings];
+  await act(() => changeUser(alice));
+  await act(async () => { state.deleteAsset("22"); state.deleteAsset(3); });
+  expect(applyUpdate).toHaveBeenCalledTimes(1);
+  expect(Object.keys(applyUpdate.mock.calls[0][1]).sort()).toEqual(["assets", "goals", "updatedAt"]);
+  expect(stored.assets).toEqual([{ id: 22, value: 40 }]);
+  expect(stored.goals[0].linkedAssetId).toBe("22");
+  expect(stored.goals[2]).toEqual(savings);
+  expect(stored.goals.map(goal => goalProgress(goal, stored.assets).current)).toEqual([0, 7, 15]);
 });

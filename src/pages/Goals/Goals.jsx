@@ -3,7 +3,7 @@ import { Button, ChoiceGroup, SelectField, TextField } from "../../design-system
 import { EmptyState, FinancePage, Meter } from "../../design-system/components/Finance";
 import { Modal } from "../../design-system/components/Modal";
 import { RecordBrowser, recordSorts } from "../../design-system/components/Records";
-import { daysUntil, goalDeadline, goalProgress, linkedAsset } from "../../features/goals/progress";
+import { daysUntil, eligibleAsset, goalDeadline, goalProgress } from "../../features/goals/progress";
 import { parsePaise } from "../../utils/amounts";
 import { formatBalance } from "../../utils/formatting";
 import { sanitizeInput } from "../../utils/security";
@@ -32,10 +32,11 @@ function GoalEditor({ goal, assets, currency, onSave, close }) {
   const [target, setTarget] = useState(String(goal?.target ?? ""));
   const [date, setDate] = useState(goal?.targetDate || "");
   const [method, setMethod] = useState(goal?.trackBy || "manual");
-  const [link, setLink] = useState(linkedAsset(goal, assets)?.id ?? "");
+  const [link, setLink] = useState(() => goal ? goalProgress(goal, assets, currency).asset?.id ?? "" : "");
   const [current, setCurrent] = useState(String(goal?.manualCurrent ?? goal?.current ?? 0));
   const [error, setError] = useState("");
-  const selected = assets.find(asset => asset.id === link);
+  const available = assets.filter(asset => eligibleAsset(asset, currency));
+  const selected = available.find(asset => asset.id === link);
   const tracking = method === "asset";
   const missing = tracking && !selected && goal?.trackBy === "asset" && goal.linkedAssetId != null;
 
@@ -65,6 +66,7 @@ function GoalEditor({ goal, assets, currency, onSave, close }) {
       icon: template === goal?.templateId && goal.icon ? goal.icon : preset?.icon || "🎯",
       createdAt: goal?.createdAt ?? new Date().toISOString(), targetDate: date,
       trackBy: method, linkedAssetId: missing ? goal.linkedAssetId : link, startingAmount: starting / 100,
+      ...(goal?.linkedAssetDeleted && { linkedAssetDeleted: missing }),
       manualCurrent: fallback / 100, current: fallback / 100,
     });
   }
@@ -88,7 +90,7 @@ function GoalEditor({ goal, assets, currency, onSave, close }) {
           <SelectField label="Linked asset" required={!missing} value={selected ? JSON.stringify(selected.id) : ""}
             onChange={event => setLink(event.target.value ? JSON.parse(event.target.value) : "")}>
             <option value="">{missing ? "Linked asset unavailable" : "Choose an asset"}</option>
-            {assets.map(asset => (
+            {available.map(asset => (
               <option key={JSON.stringify(asset.id)} value={JSON.stringify(asset.id)}>
                 {asset.name} · {formatBalance(asset.value, asset.currency || currency)}
               </option>
@@ -97,7 +99,7 @@ function GoalEditor({ goal, assets, currency, onSave, close }) {
         )}
         <TextField label={(tracking ? "Fallback balance" : "Current balance") + " (" + currency + ")"} inputMode="decimal"
           value={current} onChange={event => setCurrent(event.target.value)}
-          hint={tracking ? "Used only if the linked asset is unavailable." :
+          hint={tracking ? "Used when the linked asset is missing or has no valid " + currency + " value." :
             method === "savings" ? "Update this savings balance manually." : undefined} />
         {error && <span className="wt-loss" role="alert">{error}</span>}
         <div className="wt-form-actions">
@@ -126,8 +128,8 @@ export default function GoalsPage({ assets, goals, setGoals, currency }) {
   const [editor, setEditor] = useState(null);
   const close = () => setEditor(null);
   const rows = useMemo(() => goals.map(goal => ({
-    ...goal, ...goalProgress(goal, assets), record: goal,
-  })), [goals, assets]);
+    ...goal, ...goalProgress(goal, assets, currency), record: goal,
+  })), [goals, assets, currency]);
   const money = amount => formatBalance(amount, currency);
 
   function save(goal) {

@@ -35,6 +35,8 @@
         <option value="phase1">Phase 1 and current</option>
         <option value="phase3">Phase 3 and current</option>
         <option value="phase4">Early phase 4 and current</option>
+        <option value="prevaluation">Before valuation changes and current</option>
+        <option value="Valuations|Deposit">Cost coverage and deposit estimate</option>
         <option value="Allocation|TargetEditor">Allocation and target editor</option>
         <option value="AssetEditor|LoanEditor">Asset and loan editors</option>
         <option value="LongBalances|LinkedGoal">Long balances and linked goal</option>
@@ -78,7 +80,7 @@
         const folder = pair.length === 2 || index === 1 ? "current" : pair[0];
         const screen = pair.length === 2 ? pair[index] : route.value;
         const caption = pair.length === 2 ? screen.replace("-", " ") :
-          folder === "current" ? "Current" : folder === "phase1" ? "Phase 1" : folder === "phase3" ? "Phase 3" : folder === "phase4" ? "Early phase 4" : "Original";
+          folder === "current" ? "Current" : folder === "phase1" ? "Phase 1" : folder === "phase3" ? "Phase 3" : folder === "phase4" ? "Early phase 4" : folder === "prevaluation" ? "Before valuation changes" : "Original";
         figure.querySelector("figcaption").textContent = caption;
         const link = figure.querySelector("a");
         const image = figure.querySelector("img");
