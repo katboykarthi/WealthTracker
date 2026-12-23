@@ -6,6 +6,7 @@ export function useTrackerState() {
   const [liabilities, setLiabilities] = useState([]);
   const [incomes, setIncomes] = useState([]);
   const [expenses, setExpenses] = useState([]);
+  const [cashCurrency, setCashCurrency] = useState("INR");
   const [goals, setGoals] = useState([]);
   const [snapshots, setSnapshots] = useState([]);
   const [activeNav, setActiveNav] = useState("dashboard");
@@ -19,6 +20,7 @@ export function useTrackerState() {
     setLiabilities([]);
     setIncomes([]);
     setExpenses([]);
+    setCashCurrency("INR");
     setGoals([]);
     setSnapshots([]);
     setActiveNav("dashboard");
@@ -37,6 +39,8 @@ export function useTrackerState() {
     setIncomes,
     expenses,
     setExpenses,
+    cashCurrency,
+    setCashCurrency,
     goals,
     setGoals,
     snapshots,

@@ -307,6 +307,26 @@ test("rejected holding updates leave records intact and retry uses the same IDs"
   expect(applyUpdate).toHaveBeenCalledTimes(2);
 });
 
+test("cash filters stay local and an edit or removal leaves another currency with the same ID untouched", async () => {
+  await mount();
+  const local = { id: 7, amount: "1.00" };
+  const other = { id: 7, amount: 2, currency: "USD" };
+  stored.incomes = [local, other];
+  stored.expenses = [local, other];
+  await act(() => changeUser(alice));
+  await act(async () => state.setCashCurrency("USD"));
+  expect(applyUpdate).not.toHaveBeenCalled();
+  const changed = { ...other, amount: 3 };
+  await act(async () => { state.updateExpense(changed); state.updateIncome(changed); });
+  expect(stored.incomes).toEqual([local, changed]);
+  expect(stored.expenses).toEqual([local, changed]);
+  await act(async () => { state.deleteExpense(7, "USD"); state.deleteIncome(7, "USD"); });
+  expect(stored.incomes).toEqual([local]);
+  expect(stored.expenses).toEqual([local]);
+  await act(() => changeUser(bob));
+  expect(state.cashCurrency).toBe("INR");
+});
+
 test("an earlier failed edit must be saved before importing", async () => {
   await mount();
   await act(() => changeUser(alice));

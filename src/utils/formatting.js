@@ -20,12 +20,11 @@ export function formatBalance(value, currency = "INR", signed = false) {
  * @param {string} currency - Currency code (e.g., 'INR', 'USD')
  * @returns {string} Formatted currency string
  */
-export function formatCurrency(amount, currency) {
-  // Validate amount is a number
+export function formatCurrency(amount, currency = "INR") {
   const numAmount = Number(amount);
-  if (isNaN(numAmount)) return '₹0';
-  
-  const c = CURRENCIES.find((c) => c.code === currency) || CURRENCIES[0];
+  if (amount == null || !Number.isFinite(numAmount)) return '—';
+  if (Math.abs(numAmount) < 1000) return formatBalance(numAmount, currency);
+  const c = CURRENCIES.find(c => c.code === currency) ?? { symbol: currency + " " };
   
   if (Math.abs(numAmount) >= 10000000) {
     return `${c.symbol}${(numAmount / 10000000).toFixed(2)}Cr`;
@@ -33,10 +32,7 @@ export function formatCurrency(amount, currency) {
   if (Math.abs(numAmount) >= 100000) {
     return `${c.symbol}${(numAmount / 100000).toFixed(2)}L`;
   }
-  if (Math.abs(numAmount) >= 1000) {
-    return `${c.symbol}${(numAmount / 1000).toFixed(1)}K`;
-  }
-  return `${c.symbol}${numAmount.toFixed(0)}`;
+  return `${c.symbol}${(numAmount / 1000).toFixed(1)}K`;
 }
 
 /**

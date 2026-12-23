@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { useWealth } from "../features/wealth/useWealth";
 import { linkedAsset } from "../features/goals/progress";
+import { cashUnit } from "../features/money/cashFlow";
 import { ASSET_TYPES } from "../constants";
 
 export function useTrackerActions({
@@ -57,26 +58,26 @@ export function useTrackerActions({
     setIncomes((prev) => [...prev, income]);
   }, [setIncomes]);
 
-  const updateIncome = useCallback((updatedIncome) => {
-    setIncomes((prev) => prev.map((income) => (income.id === updatedIncome.id ? updatedIncome : income)));
+  const updateIncome = useCallback((updated) => {
+    setIncomes(prev => prev.map(row => row.id === updated.id && cashUnit(row) === cashUnit(updated) ? updated : row));
     pushToast("Income updated successfully", "success");
   }, [setIncomes, pushToast]);
 
-  const deleteIncome = useCallback((id) => {
-    setIncomes((prev) => prev.filter((income) => income.id !== id));
+  const deleteIncome = useCallback((id, unit) => {
+    setIncomes(prev => prev.filter(row => row.id !== id || cashUnit(row) !== unit));
   }, [setIncomes]);
 
   const addExpense = useCallback((expense) => {
     setExpenses((prev) => [...prev, expense]);
   }, [setExpenses]);
 
-  const updateExpense = useCallback((updatedExpense) => {
-    setExpenses((prev) => prev.map((expense) => (expense.id === updatedExpense.id ? updatedExpense : expense)));
+  const updateExpense = useCallback((updated) => {
+    setExpenses(prev => prev.map(row => row.id === updated.id && cashUnit(row) === cashUnit(updated) ? updated : row));
     pushToast("Expense updated successfully", "success");
   }, [setExpenses, pushToast]);
 
-  const deleteExpense = useCallback((id) => {
-    setExpenses((prev) => prev.filter((expense) => expense.id !== id));
+  const deleteExpense = useCallback((id, unit) => {
+    setExpenses(prev => prev.filter(row => row.id !== id || cashUnit(row) !== unit));
   }, [setExpenses]);
 
   const undoStatement = useCallback(batchId => {

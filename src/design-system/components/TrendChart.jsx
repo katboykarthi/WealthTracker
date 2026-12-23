@@ -16,7 +16,7 @@ export default function TrendChart({ data, currency, cashFlow = false, label, he
           <CartesianGrid vertical={false} strokeDasharray="3 4" stroke="var(--md-sys-color-outline-variant)" />
           <XAxis {...axis} dataKey={cashFlow ? "month" : "chartKey"}
             tickFormatter={cashFlow ? undefined : (key => data.find(row => row.chartKey === key)?.chartTick ?? key)} />
-          <YAxis {...axis} width={76} tickFormatter={value => formatCurrency(value, currency)} />
+          <YAxis {...axis} width={currency === "INR" ? 76 : 94} tickFormatter={value => formatCurrency(value, currency)} />
           <Tooltip isAnimationActive={animate} formatter={value => formatBalance(value, currency)}
             labelFormatter={(key, items) => items?.[0]?.payload?.tooltipLabel ?? key}
             cursor={{ fill: "var(--md-sys-color-surface-container-high)" }}

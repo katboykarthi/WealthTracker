@@ -20,6 +20,7 @@ export function renderAppRoute({
   activeNav,
   assets,
   wealth,
+  cash,
   liabilities,
   incomes,
   expenses,
@@ -56,8 +57,7 @@ export function renderAppRoute({
       return (
         <Dashboard
           wealth={wealth}
-          incomes={incomes}
-          expenses={expenses}
+          cash={cash}
           goals={goals}
           currency={currency}
           snapshots={snapshots}
@@ -126,9 +126,7 @@ export function renderAppRoute({
     case "income":
       return (
         <IncomePage
-          incomes={incomes}
-          expenses={expenses}
-          currency={currency}
+          cash={cash}
           onAdd={addIncome}
           onUpdate={updateIncome}
           onDelete={deleteIncome}
@@ -138,9 +136,7 @@ export function renderAppRoute({
     case "expenses":
       return (
         <ExpensesPage
-          incomes={incomes}
-          expenses={expenses}
-          currency={currency}
+          cash={cash}
           onAdd={addExpense}
           onUpdate={updateExpense}
           onDelete={deleteExpense}
@@ -148,13 +144,7 @@ export function renderAppRoute({
       );
 
     case "insights":
-      return (
-        <InsightsPage
-          incomes={incomes}
-          expenses={expenses}
-          currency={currency}
-        />
-      );
+      return <InsightsPage cash={cash} />;
 
     case "import":
       return (
