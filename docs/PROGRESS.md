@@ -69,11 +69,20 @@ Resumed from `bb411c8ab99e7ae59cfa21d7ffafea55892c29f8` after fetching origin an
 - [x] `9aa6566` adds Angel One review, standard files with fixed columns and history derived from surviving records. Saved statement batches can be undone across sessions. Holding updates require explicit selection.
 - [x] `9a32881` and `6014355` extend browser checks and fix the Allocation legend. Lint, 164 tests, CI build, eight navigation widths and 112 axe scans passed. Captured 73 current images and checked 104 local comparison pairs.
 
-### Resume with calculation and recovery gaps
+### Portfolio valuation, loan schedules and linked goals
 
-1. Fetch origin and check the development branch. Read [the plan](MASTER_PLAN.md) §§19–24 and 36–41. Keep generated output outside the tracked build. Continue phase 4 by tracing deposit accrual, fractional positions, missing cost basis and stale prices through Assets, Dashboard, Net Worth and snapshot creation. Add regression cases before changing saved-value behavior.
-2. Verify loan balances, amortization, linked-asset deletion and savings progress. The current EMI estimate omits interest. Aggregates outside Allocation still assume INR. Keep historical snapshots and IDs intact.
-3. Measure realistic mixed-profile sizes and add import preflight and recovery before expanding batch sizes. Introduce persistent account identities, transfer review and broker lot matching alongside ledger design. A conflict currently requires manual reconciliation. Holdings have no undo. History is derived from remaining rows. Review [the backend decision](architecture/0001-backend.md) before any migration.
-4. Finish foundation and shell checks including menus and chips, back navigation, real OAuth in isolation, physical devices, screen readers, true browser zoom and RTL. Preserve the separate Essentials worktree.
+Resumed on 24 December at `2a958a57bf96551374e2c4564f9c274c01105dd3` after fetching origin. Continued the unfinished valuation changes and retained the earlier images in `artifacts/v2/prevaluation`. See [calculation assumptions](AUDIT.md#valuation-and-repayment-assumptions) and [verification](VERIFICATION.md#portfolio-valuation-loan-schedules-and-linked-goals).
+
+- [x] `9fe0375` adds calendar-based deposit estimates, recorded balance overrides, decimal positions, unknown costs, price dates and safer statement updates.
+- [x] `24dcc23` shares per-currency valuation across Assets, Allocation, Dashboard, Net Worth, Goals and new snapshots. Deleting a linked asset shows its effect and saves the inactive link with the removal.
+- [x] `5934292` adds monthly fixed-rate amortization, interest and principal breakdowns, payoff date checks and a responsive schedule. The recorded balance still drives net worth.
+- [x] `9311ec2` keeps quotes with their instrument, validates cached prices and extends browser coverage. Lint, 225 tests in each of two time zones, the CI build, the demo emulator and eight Chrome widths passed. No violations reported across 130 axe scans. The local viewer decoded 128 pairs.
+
+### Resume with import recovery and reporting
+
+1. Fetch origin and check the development branch. Read [the plan](MASTER_PLAN.md) §§19–24 and 36–41. Preserve local files and the separate Essentials worktree. Keep generated builds outside the checkout.
+2. Continue phase 4 by measuring mixed profiles and checking document capacity before imports. Test a rejected batch, preserve the pending selection for recovery and provide safe conflict reconciliation. Holdings still have no undo. History is derived from remaining rows. Review [the backend decision](architecture/0001-backend.md) before any migration.
+3. Reconcile Money and dashboard cash flow by currency, including numeric strings and missing values. Verify manual savings, transfers, refunds, account identity and goal contributions as the ledger develops. Track broker lots, FX rates, recurring deposits, actual loan payments, prepayment scenarios and charges separately from the current estimates.
+4. Finish foundation and shell checks including menus and chips, back navigation, real OAuth in isolation, physical devices, screen readers, true browser zoom and RTL.
 
 Seven phases remain open. Phases 2–4 have partial implementations. Phases 5–8 cover expanded finance, integrations, remaining quality work and release. No PR, merge or production deployment has occurred.
