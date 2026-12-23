@@ -99,7 +99,7 @@
 .wt-switch:dir(rtl) input:checked + .wt-track > span { transform: translateX(-20px); }
 .wt-overlay:focus-visible + * { outline: 3px solid var(--md-sys-color-primary); outline-offset: 2px; }
 .wt-field { display: grid; gap: var(--space-1); min-width: 0; font: var(--type-label); }
-.wt-field input {
+.wt-field input, .wt-field select {
   width: 100%;
   min-block-size: var(--target);
   padding-inline: var(--space-3);

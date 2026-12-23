@@ -138,9 +138,9 @@ export function useTrackerRuntime() {
     ? {
         text: authError,
         retrySave,
-        color: "#dc2626",
-        background: "rgba(220, 38, 38, 0.12)",
-        border: "rgba(220, 38, 38, 0.35)",
+        color: "var(--md-sys-color-on-error-container)",
+        background: "var(--md-sys-color-error-container)",
+        border: "var(--md-sys-color-error)",
       }
     : null;
 
