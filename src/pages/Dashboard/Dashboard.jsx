@@ -6,6 +6,7 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import styled from "@emotion/styled";
 import { createPortal } from "react-dom";
+import { useReducedMotion } from "../../design-system/motion/useReducedMotion";
 import { gsap } from "gsap";
 import {
   LineChart, Line, PieChart, Pie, Cell,
@@ -52,7 +53,8 @@ const HeroPanel = styled.section(({ $isMobile }) => ({
   animation: `${surfaceIn} 260ms ease`,
 }));
 
-const HeroLabel = styled.div({
+const HeroLabel = styled.h1({
+  margin: 0,
   fontSize: TYPE_SCALE.micro, fontWeight: 700, letterSpacing: 0.8,
   color: "var(--md-sys-color-on-primary-container)", textTransform: "uppercase", marginBottom: 4,
 });
@@ -175,6 +177,7 @@ export default function Dashboard({
   isMobile, onToast, onNavigate,
 }) {
   const dashboardRef = useRef(null);
+  const reducedMotion = useReducedMotion();
   const quickPopoverAnchorRef = useRef(null);
   const quickPopoverRef = useRef(null);
 
@@ -283,7 +286,7 @@ export default function Dashboard({
 
   // ── GSAP entrance animation ────────────────────────────────────────────────
   useEffect(() => {
-    if (!dashboardRef.current) return;
+    if (reducedMotion || !dashboardRef.current) return;
     const ctx = gsap.context(() => {
       gsap.fromTo(".dashboard-anim",
         { autoAlpha: 0, y: 12 },
@@ -291,7 +294,7 @@ export default function Dashboard({
       );
     }, dashboardRef);
     return () => ctx.revert();
-  }, []);
+  }, [reducedMotion]);
 
   // ── Handlers ───────────────────────────────────────────────────────────────
   const handleSnapshot = () => {
@@ -341,12 +344,12 @@ export default function Dashboard({
         <StatCard>
           <StatLabel>Total Assets</StatLabel>
           <StatValue style={{ color: "#176b3a" }}>{formatCurrency(totalAssets, currency)}</StatValue>
-          <StatSub>{assets.length} items tracked</StatSub>
+          <StatSub>{assets.length} {assets.length === 1 ? "item" : "items"} tracked</StatSub>
         </StatCard>
         <StatCard>
           <StatLabel>Total Liabilities</StatLabel>
           <StatValue style={{ color: "var(--md-sys-color-error)" }}>{formatCurrency(totalLiabilities, currency)}</StatValue>
-          <StatSub>{liabilities.length} active entries</StatSub>
+          <StatSub>{liabilities.length} active {liabilities.length === 1 ? "entry" : "entries"}</StatSub>
         </StatCard>
         <StatCard>
           <StatLabel>Savings Rate</StatLabel>
@@ -379,7 +382,7 @@ export default function Dashboard({
                   <XAxis dataKey="chartKey" tick={{ fontSize: TYPE_SCALE.micro }} tickFormatter={(v) => snapshotChartData.find((s) => s.chartKey === v)?.chartTick ?? v} />
                   <YAxis tick={{ fontSize: TYPE_SCALE.micro }} tickFormatter={(v) => formatCurrency(v, currency)} />
                   <Tooltip labelFormatter={(_, p) => p?.[0]?.payload?.tooltipLabel ?? ""} formatter={(v) => formatCurrency(v, currency)} />
-                  <Line type="monotone" dataKey="value" stroke="var(--md-sys-color-primary)" strokeWidth={2.8} dot={{ r: 3, fill: "var(--md-sys-color-primary)" }} isAnimationActive />
+                  <Line type="monotone" dataKey="value" stroke="var(--md-sys-color-primary)" strokeWidth={2.8} dot={{ r: 3, fill: "var(--md-sys-color-primary)" }} isAnimationActive={!reducedMotion} />
                 </LineChart>
               </ResponsiveContainer>
             )}
@@ -395,7 +398,7 @@ export default function Dashboard({
               <>
                 <ResponsiveContainer width="100%" height={180}>
                   <PieChart>
-                    <Pie data={allocationData} dataKey="value" cx="50%" cy="50%" outerRadius={60} innerRadius={36} isAnimationActive>
+                    <Pie data={allocationData} dataKey="value" cx="50%" cy="50%" outerRadius={60} innerRadius={36} isAnimationActive={!reducedMotion}>
                       {allocationData.map((slice, i) => <Cell key={`${slice.name}-${i}`} fill={slice.color} />)}
                     </Pie>
                     <Tooltip formatter={(v) => formatCurrency(v, currency)} />
