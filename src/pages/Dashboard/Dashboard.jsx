@@ -20,6 +20,9 @@ import { buildSnapshotChartData, formatBalance } from "../../utils/formatting";
 import { EmptyBlock } from "../../components/shared/ui";
 import { RecordBrowser, Records, recordSorts } from "../../design-system/components/Records";
 import { goalProgress } from "../../features/goals/progress";
+import { cashAmount, cashTotals } from "../../features/money/cashFlow";
+import { CashCurrency, CashWarning } from "../../features/money/Period";
+import { savingsRate } from "../../features/money/records";
 
 const sorts = recordSorts(asset => asset.value);
 
@@ -42,7 +45,7 @@ const TAB_ITEMS = [
 ];
 
 export default function Dashboard({
-  wealth, incomes, expenses, goals,
+  wealth, cash, goals,
   currency, snapshots, onSnapshot, onAddAsset,
   onToast, onNavigate,
 }) {
@@ -57,9 +60,10 @@ export default function Dashboard({
   // ── Derived values ─────────────────────────────────────────────────────────
   const { assets, liabilities, totalAssets, totalLiabilities, netWorth } = wealth;
   const debtRatio = totalAssets > 0 && totalLiabilities != null ? totalLiabilities / totalAssets * 100 : null;
-  const totalIncome      = incomes.reduce((s, i) => s + i.amount, 0);
-  const totalExpenses    = expenses.reduce((s, e) => s + e.amount, 0);
-  const savingsRate      = totalIncome > 0 ? ((totalIncome - totalExpenses) / totalIncome) * 100 : 0;
+  const { incomes, expenses } = cash;
+  const totals = useMemo(() => cashTotals(incomes, expenses), [incomes, expenses]);
+  const { income, expense, net } = totals;
+  const rate = savingsRate(income, expense);
   const today            = new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
   const allocationData = useMemo(() => {
@@ -76,11 +80,11 @@ export default function Dashboard({
 
   const combinedCashflow = useMemo(() => {
     const rows = [
-      ...incomes.map((e) => ({ id: `inc-${e.id}`, date: e.date || e.month || "—", type: "Income",  name: e.name || "Income",  amount: e.amount || 0, currency: e.currency || currency, color: "var(--md-sys-color-income)" })),
-      ...expenses.map((e) => ({ id: `exp-${e.id}`, date: e.date || e.month || "—", type: "Expense", name: e.name || "Expense", amount: e.amount || 0, currency: e.currency || currency, color: "var(--md-sys-color-expense)" })),
+      ...incomes.map(e => ({ ...e, id: "inc-" + e.id, type: "Income", amount: cashAmount(e), color: "var(--md-sys-color-income)" })),
+      ...expenses.map(e => ({ ...e, id: "exp-" + e.id, type: "Expense", amount: cashAmount(e), color: "var(--md-sys-color-expense)" })),
     ];
-    return rows.sort((a, b) => b.amount - a.amount);
-  }, [incomes, expenses, currency]);
+    return rows.sort((a, b) => (b.amount ?? -1) - (a.amount ?? -1));
+  }, [incomes, expenses]);
 
   const snapshotChartData = useMemo(() => snapshotTrend(buildSnapshotChartData(snapshots), currency), [snapshots, currency]);
   // ── GSAP entrance animation ────────────────────────────────────────────────
@@ -102,7 +106,11 @@ export default function Dashboard({
     onAddAsset?.(selectedType);
   };
 
-  const positive = totalIncome >= totalExpenses;
+  const cashDetails = <>
+    <CashCurrency cash={cash} />
+    <PanelHint>All time · {cash.currency} only</PanelHint>
+    <CashWarning totals={totals} />
+  </>;
   return (
     <div className="wt-dashboard" ref={dashboardRef}>
       <section className="wt-balance dashboard-anim">
@@ -122,9 +130,10 @@ export default function Dashboard({
           <FinancialRow label="Total assets" icon="wallet" tone="success" value={formatBalance(totalAssets, currency)}
             detail={assets.length + (assets.length === 1 ? " item" : " items") + " tracked"} />
           <FinancialRow label="Total liabilities" icon="card" tone="error" value={formatBalance(totalLiabilities, currency)}
-            detail={liabilities.length + (liabilities.length === 1 ? " record" : " records")} />
-          <FinancialRow label="Savings rate" icon="savings" tone={savingsRate >= 35 ? "success" : "warning"}
-            value={savingsRate.toFixed(1) + "%"} detail={debtRatio === null ? "Debt ratio unavailable" : "Debt ratio " + debtRatio.toFixed(1) + "%"} />
+            detail={liabilities.length + (liabilities.length === 1 ? " record" : " records") + " · " +
+              (debtRatio === null ? "Debt ratio unavailable" : "Debt ratio " + debtRatio.toFixed(1) + "%")} />
+          <FinancialRow label="Savings rate" icon="savings" tone={rate === "—" ? "primary" : net >= income * 0.35 ? "success" : "warning"}
+            value={rate} detail={"All time · " + cash.currency + (net === null ? " · Check amounts" : !income ? " · No income" : "")} />
         </ConnectedGroup>
       </div>
       <TabList id="dashboard-view" label="Dashboard views" tabs={TAB_ITEMS} active={activeTab} onSelect={setActiveTab} />
@@ -183,12 +192,12 @@ export default function Dashboard({
             {/* Cashflow Insights */}
             <PanelCard className="dashboard-anim">
               <PanelTitle>Cash flow</PanelTitle>
-              <PanelHint>All recorded income and expenses.</PanelHint>
+              {cashDetails}
               <ConnectedGroup>
-                <FinancialRow label="Income" icon="income" tone="success" value={formatCurrency(totalIncome, currency)} />
-                <FinancialRow label="Expenses" icon="expense" tone="error" value={formatCurrency(totalExpenses, currency)} />
-                <FinancialRow label="Net cash flow" icon={positive ? "up" : "down"} tone={positive ? "primary" : "warning"}
-                  value={formatCurrency(totalIncome - totalExpenses, currency)} />
+                <FinancialRow label="Income" icon="income" tone="success" value={formatBalance(income, cash.currency)} />
+                <FinancialRow label="Expenses" icon="expense" tone="error" value={formatBalance(expense, cash.currency)} />
+                <FinancialRow label="Net cash flow" icon={net === null ? "money" : net >= 0 ? "up" : "down"}
+                  tone={net < 0 ? "warning" : "primary"} value={formatBalance(net, cash.currency, true)} />
               </ConnectedGroup>
               <Button variant="tonal" onClick={() => onNavigate?.("insights")}>View full insights</Button>
             </PanelCard>
@@ -249,15 +258,15 @@ export default function Dashboard({
         {activeTab === "cashflow" && (
           <PanelCard className="dashboard-anim">
             <PanelTitle>Cash flow entries</PanelTitle>
-            <PanelHint>All income and expense records.</PanelHint>
+            {cashDetails}
             {combinedCashflow.length === 0
               ? <EmptyBlock>Add income and expense entries to view cash flow.</EmptyBlock>
-              : <Records label="Cash flow entries" rows={combinedCashflow}
+              : <Records key={cash.currency} label="Cash flow entries" rows={combinedCashflow}
                   columns={[
-                    { label: "Name", render: row => row.name },
+                    { label: "Name", render: row => row.name || row.type },
                     { label: "Type", render: row => <strong style={{ color: row.color }}>{row.type}</strong> },
-                    { label: "Date", render: row => row.date },
-                    { label: "Amount", numeric: true, render: row => formatBalance(row.amount, row.currency) },
+                    { label: "Date", render: row => row.date || row.month || "Undated" },
+                    { label: "Amount", numeric: true, render: row => formatBalance(row.amount, cash.currency) },
                   ]} />}
           </PanelCard>
         )}

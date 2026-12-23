@@ -39,6 +39,7 @@
   color: var(--md-sys-color-on-surface);
 }
 .wt-panel > .wt-button { width: 100%; margin-block-start: var(--space-4); }
+.wt-panel > .wt-field, .wt-panel > .wt-caption { display: grid; margin-block-end: var(--space-3); }
 .wt-dashboard-empty {
   display: grid;
   gap: var(--space-4);

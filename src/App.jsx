@@ -8,6 +8,7 @@ export default function App() {
   const {
     isMobile,
     currency,
+    cash,
     allocation,
     wealth,
     toast,
@@ -84,6 +85,7 @@ export default function App() {
     goals,
     setGoals,
     currency,
+    cash,
     allocation,
     wealth,
     snapshots,

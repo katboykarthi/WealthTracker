@@ -7,8 +7,9 @@ import { getMonthValueFromEntry, formatMonthLabel, parseEntryDate } from "../../
 import { formatBalance } from "../../utils/formatting";
 import { PeriodSummary, usePeriod } from "./Period";
 import { buildCashRecord, incomeTypes } from "./records";
+import { cashAmount } from "./cashFlow";
 
-const sorts = recordSorts(record => record.amount, [
+const sorts = recordSorts(cashAmount, [
   { label: "Newest first", compare: (a, b) => parseEntryDate(b) - parseEntryDate(a) },
   { label: "Oldest first", compare: (a, b) => parseEntryDate(a) - parseEntryDate(b) },
 ]);
@@ -37,7 +38,7 @@ function CashForm({ record, income, currency, defaultMonth, onSave, close }) {
         </SelectField>
       )}
       <div className="wt-form-row">
-        <TextField label={"Amount (" + (record?.currency || currency) + ")"} name="amount" inputMode="decimal"
+        <TextField label={"Amount (" + currency + ")"} name="amount" inputMode="decimal"
           required defaultValue={record?.amount} placeholder="0.00" />
         <TextField label="Month" type="month" name="month" value={month}
           required={Boolean(originalMonth)} onChange={event => setMonth(event.target.value)}
@@ -53,7 +54,8 @@ function CashForm({ record, income, currency, defaultMonth, onSave, close }) {
   );
 }
 
-export default function CashRecords({ income = false, incomes, expenses, currency, onAdd, onUpdate, onDelete }) {
+export default function CashRecords({ income = false, cash, onAdd, onUpdate, onDelete }) {
+  const { incomes, expenses, currency } = cash;
   const [editor, setEditor] = useState(null);
   const data = usePeriod(incomes, expenses);
   const entries = income ? data.incoming : data.outgoing;
@@ -71,7 +73,7 @@ export default function CashRecords({ income = false, incomes, expenses, currenc
       {income && <span className="wt-caption">{incomeTypes.find(([id]) => id === row.incomeType)?.[1] || "Income"}</span>}
       {row.statement?.account && <span className="wt-caption">{row.statement.account}</span>}</> },
     { label: "Amount", numeric: true, render: row => <span className={income ? "wt-gain" : "wt-loss"}>
-      {formatBalance(row.amount, row.currency || currency)}</span> },
+      {cashAmount(row) === null ? "Check amount" : formatBalance(cashAmount(row), currency)}</span> },
     { label: "Period", render: row => {
       const month = getMonthValueFromEntry(row);
       if (!month) return "Undated";
@@ -82,13 +84,13 @@ export default function CashRecords({ income = false, incomes, expenses, currenc
 
   return (
     <FinancePage title={title} action={<Button icon="add" onClick={() => setEditor({})}>Add {kind}</Button>}>
-      <PeriodSummary data={data} currency={currency} />
+      <PeriodSummary data={data} cash={cash} />
       {entries.length === 0
         ? <EmptyState icon={kind} title={"No " + kind + " entries"}>Add a record or choose another reporting period.</EmptyState>
-        : <RecordBrowser key={data.period} records={entries} label={title.toLowerCase()} sorts={sorts}
-            describe={row => [row.name, row.date || row.month, formatBalance(row.amount, row.currency || currency)]
+        : <RecordBrowser key={currency + "/" + data.period} records={entries} label={title.toLowerCase()} sorts={sorts}
+            describe={row => [row.name, row.date || row.month, formatBalance(cashAmount(row), currency)]
               .filter(Boolean).join(" · ")}
-            columns={columns} onEdit={record => setEditor({ record })} onDelete={onDelete} />}
+            columns={columns} onEdit={record => setEditor({ record })} onDelete={id => onDelete(id, currency)} />}
       {editor && (
         <Modal wide title={(editor.record ? "Edit " : "Add ") + kind} onDismiss={close}>
           <CashForm record={editor.record} currency={currency} income={income} close={close}

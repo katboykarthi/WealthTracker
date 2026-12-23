@@ -1,4 +1,5 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
+import { selectCash } from "../features/money/cashFlow";
 import { useIsMobile } from "./useWindowSize";
 import { useNavigationModel } from "./useNavigationModel";
 import { useTrackerCloudSync } from "./useTrackerCloudSync";
@@ -24,6 +25,8 @@ export function useTrackerRuntime() {
     setIncomes,
     expenses,
     setExpenses,
+    cashCurrency,
+    setCashCurrency,
     goals,
     setGoals,
     snapshots,
@@ -38,6 +41,10 @@ export function useTrackerRuntime() {
     setHeaderScrolled,
     resetTrackerState,
   } = useTrackerState();
+
+  const cash = useMemo(() => ({
+    ...selectCash(incomes, expenses, cashCurrency), setCurrency: setCashCurrency,
+  }), [incomes, expenses, cashCurrency, setCashCurrency]);
 
   const {
     wealth,
@@ -134,6 +141,7 @@ export function useTrackerRuntime() {
   return {
     isMobile,
     currency,
+    cash,
     allocation,
     toast,
     pushToast,

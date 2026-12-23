@@ -30,8 +30,11 @@ export function buildCashRecord({ record, currency, name, amount, month, notes, 
   return { entry };
 }
 
-export const totalAmount = entries => entries.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-
 export function savingsRate(income, expenses) {
-  return income > 0 ? ((income - expenses) / income * 100).toFixed(1) + "%" : "—";
+  if (!Number.isFinite(income) || income <= 0 || !Number.isFinite(expenses)) return "—";
+  const credits = Math.round(income * 100);
+  const net = credits - Math.round(expenses * 100);
+  if (!credits || !Number.isSafeInteger(net)) return "—";
+  const percent = net / credits * 100;
+  return (Math.abs(percent) < 0.05 ? 0 : percent).toFixed(1) + "%";
 }

@@ -5,7 +5,7 @@ import { formatBalance } from "../../utils/formatting";
 import {
   buildMonthOptions, getCurrentMonthValue, getMonthValueFromEntry, getDateRangeForFilter, getDateRangeForMonth, filterByRange, parseEntryDate,
 } from "../../utils/dateFilters";
-import { totalAmount } from "./records";
+import { cashTotals } from "./cashFlow";
 
 const ranges = [
   ["this_month", "This month"], ["last_month", "Last month"], ["3m", "Last 3 months"],
@@ -20,34 +20,53 @@ export function usePeriod(incomes, expenses, initial = "this_month") {
     const range = month || getDateRangeForFilter(period);
     const incoming = filterByRange(incomes, range, { includeUndated: !month });
     const outgoing = filterByRange(expenses, range, { includeUndated: !month });
-    const income = totalAmount(incoming);
-    const expense = totalAmount(outgoing);
     const undated = [...incoming, ...outgoing].filter(item => !parseEntryDate(item)).length;
     const defaultMonth = month ? period : period === "last_month"
       ? getMonthValueFromEntry({ date: range.start }) : getCurrentMonthValue();
-    return { months, month, defaultMonth, period, setPeriod, incoming, outgoing, income, expense, net: income - expense, undated };
+    return { months, month, defaultMonth, period, setPeriod, incoming, outgoing, ...cashTotals(incoming, outgoing), undated };
   }, [period, incomes, expenses]);
 }
 
-export function PeriodSummary({ data, currency }) {
+export function CashCurrency({ cash }) {
+  if (cash.units.length <= 1) return null;
+  return (
+    <SelectField label="Cash flow currency" value={cash.currency} onChange={event => cash.setCurrency(event.target.value)}>
+      {cash.units.map(code => <option key={code} value={code}>{code} only</option>)}
+    </SelectField>
+  );
+}
+
+export function CashWarning({ totals }) {
+  if (totals.net !== null) return null;
+  const affected = totals.income === null && totals.expense !== null ? "income" :
+    totals.expense === null && totals.income !== null ? "expense" : "income and expense";
+  return <span role="status" className="wt-caption">Some totals are unavailable. Check {affected} amounts for missing, invalid or unusually large values.</span>;
+}
+
+export function PeriodSummary({ data, cash }) {
+  const { currency } = cash;
   const { months, month, period, setPeriod, incoming, outgoing, income, expense, net, undated } = data;
   const count = entries => entries.length + (entries.length === 1 ? " entry" : " entries");
   return <>
-    <SelectField label="Reporting period" value={period} onChange={event => setPeriod(event.target.value)}>
-      <optgroup label="Date ranges">
-        {ranges.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
-      </optgroup>
-      <optgroup label="Individual months">
-        {month && !months.some(option => option.value === period) && <option value={period}>{period}</option>}
-        {months.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-      </optgroup>
-    </SelectField>
+    <div className="wt-form-row">
+      <CashCurrency cash={cash} />
+      <SelectField label="Reporting period" value={period} onChange={event => setPeriod(event.target.value)}>
+        <optgroup label="Date ranges">
+          {ranges.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+        </optgroup>
+        <optgroup label="Individual months">
+          {month && !months.some(option => option.value === period) && <option value={period}>{period}</option>}
+          {months.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </optgroup>
+      </SelectField>
+    </div>
     <Summary items={[
       { label: "Income", icon: "income", tone: "success", value: formatBalance(income, currency), detail: count(incoming) },
       { label: "Expenses", icon: "expense", tone: "error", value: formatBalance(expense, currency), detail: count(outgoing) },
-      { label: "Net cash flow", icon: net >= 0 ? "up" : "down", tone: net >= 0 ? "primary" : "error",
-        value: formatBalance(net, currency, true), detail: net > 0 ? "Surplus" : net < 0 ? "Deficit" : "Balanced" },
+      { label: "Net cash flow", icon: net === null ? "money" : net >= 0 ? "up" : "down", tone: net < 0 ? "error" : "primary",
+        value: formatBalance(net, currency, true), detail: net === null ? "Unavailable" : net > 0 ? "Surplus" : net < 0 ? "Deficit" : "Balanced" },
     ]} />
+    <CashWarning totals={data} />
     {undated > 0 && <span className="wt-caption">Totals include {undated} undated {undated === 1 ? "entry" : "entries"}.
       Choose an individual month to exclude undated records.</span>}
   </>;
