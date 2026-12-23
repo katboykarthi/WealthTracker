@@ -9,10 +9,7 @@ export function useTrackerState() {
   const [goals, setGoals] = useState([]);
   const [snapshots, setSnapshots] = useState([]);
   const [activeNav, setActiveNav] = useState("dashboard");
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [sidebarSearch, setSidebarSearch] = useState("");
   const [sectionSelection, setSectionSelection] = useState({});
-  const [mobileProfileMenuOpen, setMobileProfileMenuOpen] = useState(false);
   const [assetComposerRequest, setAssetComposerRequest] = useState(null);
   const [headerScrolled, setHeaderScrolled] = useState(false);
 
@@ -26,7 +23,6 @@ export function useTrackerState() {
     setSnapshots([]);
     setActiveNav("dashboard");
     setSectionSelection({});
-    setMobileProfileMenuOpen(false);
     setAssetComposerRequest(null);
   }, []);
 
@@ -47,14 +43,8 @@ export function useTrackerState() {
     setSnapshots,
     activeNav,
     setActiveNav,
-    sidebarCollapsed,
-    setSidebarCollapsed,
-    sidebarSearch,
-    setSidebarSearch,
     sectionSelection,
     setSectionSelection,
-    mobileProfileMenuOpen,
-    setMobileProfileMenuOpen,
     assetComposerRequest,
     setAssetComposerRequest,
     headerScrolled,

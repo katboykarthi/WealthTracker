@@ -78,7 +78,6 @@
   --error: var(--md-sys-color-error);
   --btn-bg: var(--md-sys-color-primary);
   --btn-text: var(--md-sys-color-on-primary);
-  --hero-gradient: linear-gradient(135deg, var(--md-sys-color-primary-container), var(--md-sys-color-tertiary-container));
 }
 :root[data-font="system"] { --font-family: system-ui, sans-serif; }
 

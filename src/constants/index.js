@@ -62,14 +62,6 @@ export const NAV_ITEMS = [
 
 export const GOAL_ICONS = ["🎯", "🏠", "🚗", "✈️", "🎓", "💍", "🌏", "💼", "🏖️"];
 
-export const APP_NAME = "Karthick Wealth-tracker";
-export const APP_FEATURES = [
-  { icon: "📊", title: "Dashboard", desc: "See your net worth at a glance" },
-  { icon: "🎯", title: "Goals", desc: "Track progress to your targets" },
-  { icon: "📈", title: "Net Worth", desc: "Historical snapshots & trends" },
-  { icon: "💡", title: "Insights", desc: "Smart observations about your wealth" },
-];
-
 export const SECURITY_SETTINGS = {
   MAX_INPUT_LENGTH: 255,
   MIN_VALUE: 0,

@@ -1,4 +1,3 @@
-import { Global } from "@emotion/react";
 import Sidebar from "./Sidebar";
 import TopNavbar from "./TopNavbar";
 import BottomTabbar from "./BottomTabbar";
@@ -7,45 +6,26 @@ import { AppShell, ToastStack, ToastChip } from "./AppShellStyles";
 
 export default function AppWorkspace({
   isMobile,
-  auroraStyles,
-  sidebarCollapsed,
-  setSidebarCollapsed,
-  userAvatar,
-  userName,
-  visibleSections,
   activeSection,
   navigateToSection,
   handleSignOut,
   headerScrolled,
-  sidebarSearch,
-  setSidebarSearch,
   setActiveNav,
-  mobileProfileMenuOpen,
-  setMobileProfileMenuOpen,
   syncMessage,
   activeSectionItems,
   activeNav,
   handleMainScroll,
-  mobileNavItems,
-  activeMobileSection,
   navSections,
-
   renderedPage,
   toast,
 }) {
   return (
-    <AppShell className="liquid-shell" $isMobile={isMobile}>
-      <Global styles={auroraStyles} />
+    <AppShell className="wt-workspace" $isMobile={isMobile}>
       {!isMobile && (
         <Sidebar
-          collapsed={sidebarCollapsed}
-          userAvatar={userAvatar}
-          userName={userName}
-          visibleSections={visibleSections}
+          sections={navSections}
           activeSection={activeSection}
-          onToggleCollapsed={() => setSidebarCollapsed((prev) => !prev)}
           onNavigateSection={navigateToSection}
-          onSignOut={handleSignOut}
         />
       )}
 
@@ -56,10 +36,6 @@ export default function AppWorkspace({
             isMobile={isMobile}
             headerScrolled={headerScrolled}
             onDashboardClick={() => setActiveNav("dashboard")}
-            userAvatar={userAvatar}
-            userName={userName}
-            mobileProfileMenuOpen={mobileProfileMenuOpen}
-            setMobileProfileMenuOpen={setMobileProfileMenuOpen}
             onSignOut={handleSignOut}
           />
         )}
@@ -71,13 +47,9 @@ export default function AppWorkspace({
         bottomBar={(
           <BottomTabbar
             isMobile={isMobile}
-            mobileNavItems={mobileNavItems}
-            activeMobileSection={activeMobileSection}
-            onSelectSection={(sectionName) => {
-              const section = navSections.find((navSection) => navSection.section === sectionName);
-              if (!section) return;
-              navigateToSection(section);
-            }}
+            sections={navSections}
+            activeSection={activeSection}
+            onSelectSection={navigateToSection}
           />
         )}
       >
@@ -86,7 +58,7 @@ export default function AppWorkspace({
 
       {toast && (
         <ToastStack>
-          <ToastChip $type={toast.type}>{toast.message}</ToastChip>
+          <ToastChip role="status" $type={toast.type}>{toast.message}</ToastChip>
         </ToastStack>
       )}
     </AppShell>

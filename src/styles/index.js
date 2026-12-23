@@ -1,8 +1,6 @@
 // Compatibility styles shared by the legacy pages. Theme roles are set by ThemeProvider.
 export const fontFamily = "var(--font-family)";
 export const serifFontFamily = fontFamily;
-export const heroGradient = "var(--hero-gradient)";
-export const onboardingGradient = "var(--md-sys-color-surface)";
 
 export const buttonStyles = {
   primary: { background: "var(--md-sys-color-primary)", color: "var(--md-sys-color-on-primary)", border: "1px solid transparent", borderRadius: "999px", padding: "12px 22px", minHeight: 44, fontWeight: 700, fontSize: 14, cursor: "pointer", fontFamily: "inherit", boxShadow: "none", transition: "transform var(--motion-short) var(--motion-emphasized), background var(--motion-short) ease" },

@@ -1,12 +1,10 @@
 import { useCallback } from "react";
 import { useIsMobile } from "./useWindowSize";
-import { useAppShellTheme, auroraStyles } from "./useAppShellTheme";
 import { useNavigationModel } from "./useNavigationModel";
 import { useTrackerCloudSync } from "./useTrackerCloudSync";
 import { useGlobalToast } from "./useGlobalToast";
 import { useTrackerActions } from "./useTrackerActions";
 import { useTrackerState } from "./useTrackerState";
-import { useWindowClickClose } from "./useWindowClickClose";
 
 const TOAST_EVENT_NAME = "wealthtracker:toast";
 
@@ -32,14 +30,8 @@ export function useTrackerRuntime() {
     setSnapshots,
     activeNav,
     setActiveNav,
-    sidebarCollapsed,
-    setSidebarCollapsed,
-    sidebarSearch,
-    setSidebarSearch,
     sectionSelection,
     setSectionSelection,
-    mobileProfileMenuOpen,
-    setMobileProfileMenuOpen,
     assetComposerRequest,
     setAssetComposerRequest,
     headerScrolled,
@@ -107,21 +99,14 @@ export function useTrackerRuntime() {
     resetTrackerState,
   });
 
-  const userName = authUser?.displayName?.trim() || authUser?.email?.split("@")[0] || "User";
-  const userAvatar = authUser?.photoURL || "";
-
   const {
     navSections,
     activeSection,
     activeSectionItems,
-    visibleSections,
-    mobileNavItems,
-    activeMobileSection,
     navigateToSection,
   } = useNavigationModel({
     activeNav,
     setActiveNav,
-    sidebarSearch,
     sectionSelection,
     setSectionSelection,
   });
@@ -131,8 +116,6 @@ export function useTrackerRuntime() {
     setHeaderScrolled((prev) => (prev === nextScrolled ? prev : nextScrolled));
   }, [setHeaderScrolled]);
 
-  useAppShellTheme(phase);
-  useWindowClickClose(mobileProfileMenuOpen, () => setMobileProfileMenuOpen(false));
 
   const syncMessage = authError
     ? {
@@ -160,12 +143,6 @@ export function useTrackerRuntime() {
     snapshots,
     activeNav,
     setActiveNav,
-    sidebarCollapsed,
-    setSidebarCollapsed,
-    sidebarSearch,
-    setSidebarSearch,
-    mobileProfileMenuOpen,
-    setMobileProfileMenuOpen,
     assetComposerRequest,
     setAssetComposerRequest,
     headerScrolled,
@@ -194,17 +171,11 @@ export function useTrackerRuntime() {
     authError,
     handleGoogleSignIn,
     handleSignOut,
-    userName,
-    userAvatar,
     navSections,
     activeSection,
     activeSectionItems,
-    visibleSections,
-    mobileNavItems,
-    activeMobileSection,
     navigateToSection,
     handleMainScroll,
     syncMessage,
-    auroraStyles,
   };
 }

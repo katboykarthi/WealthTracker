@@ -4,7 +4,6 @@ import { NAV_ITEMS } from "../constants/navigation";
 export function useNavigationModel({
   activeNav,
   setActiveNav,
-  sidebarSearch,
   sectionSelection,
   setSectionSelection,
 }) {
@@ -17,30 +16,6 @@ export function useNavigationModel({
   const activeSection = activeSectionData?.section || null;
   const activeSectionItems = activeSectionData?.items || [];
   const validNavIds = useMemo(() => navSections.flatMap((section) => section.items.map((item) => item.id)), [navSections]);
-  const normalizedNavSearch = sidebarSearch.trim().toLowerCase();
-  const visibleSections = navSections.filter((section) => {
-    if (!normalizedNavSearch) return true;
-    return (
-      section.section.toLowerCase().includes(normalizedNavSearch) ||
-      section.items.some(
-        (item) =>
-          item.label.toLowerCase().includes(normalizedNavSearch) ||
-          item.id.toLowerCase().includes(normalizedNavSearch)
-      )
-    );
-  });
-
-  const mobileNavItems = useMemo(
-    () =>
-      navSections.map((section) => ({
-        section: section.section,
-        label: section.section,
-        iconKey: section.section.toLowerCase(),
-      })),
-    [navSections]
-  );
-
-  const activeMobileSection = activeSection || mobileNavItems[0]?.section || null;
   const getSectionTargetNav = useCallback(
     (section) => {
       if (!section?.items?.length) return null;
@@ -81,9 +56,6 @@ export function useNavigationModel({
     navSections,
     activeSection,
     activeSectionItems,
-    visibleSections,
-    mobileNavItems,
-    activeMobileSection,
     navigateToSection,
   };
 }
