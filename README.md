@@ -2,6 +2,22 @@
 
 A privacy-first, secure wealth tracker application built with React.
 
+## Material 3 Expressive interface
+
+WealthTracker uses a centralized Material 3 Expressive token system in
+`src/styles/index.js`. It replaces the previous liquid-glass presentation with
+tonal surfaces, connected shapes, semantic colour roles, accessible focus
+states, tabular financial figures and reduced-motion support.
+
+- Use the palette button in the app bar to select System, Light, Dark or AMOLED
+  mode. The setting is stored locally on the device.
+- Sage, Lavender, Ocean and Peach palettes are supplied, along with a custom
+  accent that derives matching tonal containers.
+- Desktop uses an expandable navigation rail; small screens use a fixed
+  Material bottom navigation dock with safe-area spacing.
+- Shared page primitives, cards, dialogs, tables and form controls consume the
+  same semantic tokens so the finance workflows retain their existing behavior.
+
 ## Google Login + Cloud Sync
 
 The app now supports:

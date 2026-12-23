@@ -6,7 +6,7 @@ export default function OnboardingStep1({ onNext }) {
   return (
     <div style={{ textAlign: "center", maxWidth: 480, margin: "0 auto" }}>
       <div style={{ fontSize: 56, marginBottom: 16 }}>{"\u{1F33F}"}</div>
-      <h1 style={{ fontFamily: serifFontFamily, fontSize: 32, color: "rgba(255, 255, 255, 0.95)", marginBottom: 8 }}>
+      <h1 style={{ fontFamily: serifFontFamily, fontSize: 32, color: "var(--md-sys-color-on-surface)", marginBottom: 8, letterSpacing: "-.03em" }}>
         Welcome to Karthick Wealth-tracker
       </h1>
       <p style={{ color: "rgba(255, 255, 255, 0.65)", fontSize: 16, lineHeight: 1.6, marginBottom: 32 }}>
