@@ -1,4 +1,5 @@
 import { sanitizeInput } from "../../utils/security";
+import { cashUnit } from "../money/cashFlow";
 
 const months = "january february march april may june july august september october november december".split(" ");
 
@@ -65,7 +66,7 @@ export function reviewStatement(rows, incomes, expenses, account) {
   }
   for (const [items, sign] of [[incomes, 1], [expenses, -1]]) {
     for (const item of items) {
-      if (item.currency && item.currency !== "INR") continue;
+      if (cashUnit(item) !== "INR") continue;
       const minor = statementAmount(item.amount);
       const date = legacyDate(item.date);
       if (!minor || !date) continue;

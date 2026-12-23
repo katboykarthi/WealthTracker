@@ -46,6 +46,18 @@ test("repeated payees retain distinct dates, directions, references and accounts
   expect(reviewStatement([...parsed, parsed[0]], [], [], "Everyday")[3].duplicate).toBe(true);
 });
 
+test("foreign units in headers and rows cannot be posted or displayed as rupees", () => {
+  const entries = parseStatementCsv("Date,Description,Amount (Rs.),Currency\n1/3/26,Shop,-10.5,USD\n1/3/26,Shop,-10.50,inr");
+  expect(entries[0]).toMatchObject({ error: "Only INR values are supported", minor: null });
+  expect(entries[1]).toMatchObject({ error: "", minor: -1050 });
+  const rows = parseStatementCsv("Date,Description,Debit (USD),Credit (USD)\n1/3/26,Shop,9,");
+  expect(rows[0]).toMatchObject({ error: "Only INR values are supported", minor: null });
+  const saved = { name: "Shop", amount: 10.5, date: "2026-03-01" };
+  for (const [currency, duplicate] of [["USD", false], ["  inr ", true]]) {
+    expect(reviewStatement(entries, [], [{ ...saved, currency }], "Bank")[1].duplicate).toBe(duplicate);
+  }
+});
+
 test("missing references use occurrence counts, including older entries", () => {
   const entries = parseStatementCsv("Date,Description,Amount\n1/3/26,Shop,-10.5\n1/3/26,SHOP,-10.50");
   const existing = [{ name: "shop", amount: 10.5, date: "2026-03-01" }];
