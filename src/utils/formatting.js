@@ -2,6 +2,17 @@
 
 import { CURRENCIES } from '../constants';
 
+// Use the full value for records, form previews, and chart tooltips. Only axes
+// and compact dashboard tiles use abbreviated values.
+export function formatBalance(value, currency = "INR", signed = false) {
+  const amount = Number(value);
+  if (!Number.isFinite(amount)) return "—";
+  const symbol = CURRENCIES.find(item => item.code === currency)?.symbol ?? (currency + " ");
+  const digits = Math.abs(amount).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+  const sign = digits === "0" ? "" : amount < 0 ? "−" : signed ? "+" : "";
+  return sign + symbol + digits;
+}
+
 /**
  * Formats amount as currency string with appropriate scaling
  * @param {number} amount - Amount to format

@@ -28,9 +28,7 @@
   background: var(--md-sys-color-surface);
   color: var(--md-sys-color-on-surface);
 }
-.wt-summary { margin-block: var(--space-3) var(--space-5); }
-.wt-summary .wt-financial-row { background: var(--md-sys-color-surface-container-low); }
-.wt-summary strong { font: var(--type-money); }
+.wt-dashboard > .wt-summary { margin-block: var(--space-3) var(--space-5); }
 .wt-dashboard > .wt-tabs { max-inline-size: 30rem; margin-block-end: var(--space-4); }
 .wt-panel-grid { display: grid; gap: var(--space-4); }
 .wt-panel {
@@ -53,17 +51,6 @@
 .wt-dashboard-empty > span:first-child { color: var(--md-sys-color-primary); }
 @container (min-width: 42rem) {
   .wt-panel-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
-  .wt-summary .wt-group { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .wt-summary .wt-financial-row {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    row-gap: var(--space-2);
-    padding: var(--space-5);
-    border-radius: var(--radius-join);
-  }
-  .wt-summary .wt-financial-row:first-child { border-start-start-radius: var(--radius-group); border-end-start-radius: var(--radius-group); }
-  .wt-summary .wt-financial-row:last-child { border-start-end-radius: var(--radius-group); border-end-end-radius: var(--radius-group); }
-  .wt-summary strong { grid-column: 1 / -1; margin: 0; text-align: start; }
 }
 @container (max-width: 42rem) {
   .wt-balance { flex-direction: column; align-items: stretch; padding: var(--space-5); }
@@ -72,7 +59,6 @@
 @container (max-width: 21rem) {
   .wt-actions .wt-button { font-size: .8125rem; padding-inline: var(--space-2); gap: var(--space-1); }
   .wt-balance { padding: var(--space-4); }
-  .wt-summary strong { font: var(--type-title); }
 }
 @container (max-width: 17rem) {
   .wt-actions { flex-direction: column; }

@@ -1,0 +1,104 @@
+.wt-browser, .wt-records {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  font: var(--type-caption);
+  overflow-wrap: anywhere;
+}
+.wt-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: end;
+}
+.wt-filters > * { flex: 1 1 11rem; }
+.wt-filters > :first-child { flex: 2 1 16rem; }
+.wt-record-status, .wt-pager, .wt-checkbox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--md-sys-color-on-surface-variant);
+}
+.wt-record-status { justify-content: space-between; min-block-size: 1.5rem; }
+.wt-pager { justify-content: center; }
+.wt-checkbox {
+  min-block-size: var(--target);
+  min-inline-size: var(--target);
+  justify-content: center;
+  cursor: pointer;
+  font: var(--type-label);
+}
+.wt-checkbox input { inline-size: 20px; block-size: 20px; margin: 0; cursor: inherit; accent-color: var(--md-sys-color-primary); }
+.wt-record-table {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0 var(--gap-join);
+  inline-size: 100%;
+  text-align: start;
+  color: var(--md-sys-color-on-surface);
+}
+.wt-record-table th, .wt-record-table td { padding: var(--space-3) var(--space-2); text-align: start; }
+.wt-record-table th { font: var(--type-label); }
+.wt-record-table tr > :first-child {
+  padding-inline-start: var(--space-4);
+  border-start-start-radius: var(--radius-md);
+  border-end-start-radius: var(--radius-md);
+}
+.wt-record-table tr > :last-child {
+  padding-inline-end: var(--space-4);
+  border-start-end-radius: var(--radius-md);
+  border-end-end-radius: var(--radius-md);
+}
+.wt-record-table .wt-record-action { inline-size: calc(var(--target) + 24px); text-align: center; }
+.wt-record-table [data-number="true"] { text-align: end; }
+.wt-record-table .money { font-weight: 650; font-size: .9rem; }
+.wt-record-table thead th { background: var(--md-sys-color-surface-container); }
+.wt-record-table thead th { color: var(--md-sys-color-on-surface-variant); }
+.wt-record-table tbody tr > * { background: var(--md-sys-color-surface-container-low); }
+.wt-record-table tbody tr[data-selected="true"] > * { background: var(--md-sys-color-secondary-container); }
+.wt-cell-label { display: none; }
+.wt-delete-list { overflow-wrap: anywhere; padding-inline-start: var(--space-5); }
+.wt-delete-list li + li { margin-block-start: var(--space-3); }
+@container (max-width: 48rem) {
+  .wt-record-table thead { position: absolute; block-size: 1px; inline-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .wt-record-table, .wt-record-table tbody { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-join); }
+  .wt-record-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    background: var(--md-sys-color-surface-container-low);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-join);
+    gap: var(--space-2);
+  }
+  .wt-record-table[data-editable="true"] tbody tr { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .wt-record-table tbody tr:first-child { border-start-start-radius: var(--radius-group); border-start-end-radius: var(--radius-group); }
+  .wt-record-table tbody tr:last-child { border-end-start-radius: var(--radius-group); border-end-end-radius: var(--radius-group); }
+  .wt-record-table tbody tr[data-selected="true"] { background: var(--md-sys-color-secondary-container); }
+  .wt-record-table tbody tr > :is(th,td) { padding: 0; }
+  .wt-record-table .wt-record-action { grid-row: 1; inline-size: auto; }
+  .wt-record-table .wt-record-action:last-child { grid-column: -2; }
+  .wt-record-table tbody td:not(.wt-record-action) {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: var(--space-2);
+    text-align: end;
+  }
+  .wt-cell-label { display: block; text-align: start; color: var(--md-sys-color-on-surface-variant); }
+  .wt-pager .wt-button { padding-inline: var(--space-2); }
+}
+@container (max-width: 23rem) {
+  .wt-filters > * { flex-basis: 8rem; }
+  .wt-filters > :first-child { flex-basis: 100%; }
+  .wt-pager { gap: var(--space-1); }
+  .wt-pager .wt-button { padding-inline: var(--space-1); }
+}
+
+@container (min-width: 21rem) {
+  .wt-filters[data-pair="true"] > :first-child { flex: 2 1 9rem; }
+  .wt-filters[data-pair="true"] > :last-child { flex: 1 1 10.5rem; }
+}

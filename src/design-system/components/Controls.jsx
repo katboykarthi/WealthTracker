@@ -52,6 +52,15 @@ export function TextField({ label, hint, error, ...props }) {
   );
 }
 
+export function SelectField({ label, children, ...props }) {
+  return (
+    <label className="wt-field">
+      <span>{label}</span>
+      <select {...props}>{children}</select>
+    </label>
+  );
+}
+
 // Native radios keep arrow-key movement and a single tab stop for the group.
 export function ChoiceGroup({ label, options, value, onChange, swatches = false }) {
   const name = useId();

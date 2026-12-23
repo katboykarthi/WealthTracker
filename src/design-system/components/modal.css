@@ -37,6 +37,7 @@ html:has(.wt-modal[open]) { overflow: hidden; }
   padding: var(--space-2) var(--gutter) var(--space-4);
   scroll-padding: var(--space-3);
 }
+.wt-modal-content:focus-visible { outline-offset: -4px; }
 .wt-modal-panel > footer {
   justify-content: flex-end;
   flex-wrap: wrap;
