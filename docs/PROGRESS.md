@@ -7,7 +7,7 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 - [x] 1. Discovery and risk reduction. Audit source, public documentation, architecture, build, calculations and visual baseline.
 - [ ] 2. Foundation (core implemented). Complete the remaining controls and migrate legacy components and page-local icons.
 - [ ] 3. Application shell (implemented in synthetic sessions). Real sign-in, device accessibility and navigation history remain open.
-- [ ] 4. Existing screens (underway). All ten active routes use shared controls. Close remaining calculation, data integrity and visual regression gaps.
+- [ ] 4. Existing screens (underway). All ten active routes use shared controls. Import retries and per-currency cash flow are verified with synthetic data. Ordinary edit conflicts, history recovery and device checks remain open.
 - [ ] 5. Financial expansion. Ledger, accounts, portfolio, planning, imports, market data, automation and sharing.
 - [ ] 6. Advanced integrations. Consent-based AI providers, MCP, PWA and offline support.
 - [ ] 7. Quality. Cleanup, security, accessibility, visual coverage and performance.
@@ -78,11 +78,20 @@ Resumed on 24 December at `2a958a57bf96551374e2c4564f9c274c01105dd3` after fetch
 - [x] `5934292` adds monthly fixed-rate amortization, interest and principal breakdowns, payoff date checks and a responsive schedule. The recorded balance still drives net worth.
 - [x] `9311ec2` keeps quotes with their instrument, validates cached prices and extends browser coverage. Lint, 225 tests in each of two time zones, the CI build, the demo emulator and eight Chrome widths passed. No violations reported across 130 axe scans. The local viewer decoded 128 pairs.
 
-### Resume with import recovery and reporting
+### Import recovery and cash flow
+
+Resumed from `eecffb9` on 24 December after fetching origin. Preserved the earlier screenshots locally under `artifacts/v2/preflight`. See [verification](VERIFICATION.md#import-recovery-and-cash-flow), [import instructions](IMPORTS.md#saving-and-retrying) and [calculation assumptions](AUDIT.md#cash-flow-by-currency).
+
+- [x] `adbad30` estimates the size of the latest profile with the proposed import. In the demo emulator an oversized selection left both statement directions untouched. A smaller selection saved once across two attempts.
+- [x] `c3e5f3d` and `cda084c` keep reviews open through failed saves, preserve retry IDs and refresh statements and holdings after conflicts. Users can reduce the selection by page and recheck changed matches.
+- [x] `2ab194c` and `7265e8b` reconcile Dashboard and Money using integer hundredths and one selected currency. Missing amounts remain editable. Statement rows with recognized foreign currency markers are excluded from INR posting.
+- [x] `693aaf2` extends Chrome coverage. Lint, 248 tests in each of two time zones, the external production build, the demo emulator and eight browser widths passed. No violations were reported across 141 axe scans. The viewer decoded 152 local pairs.
+
+### Resume with data recovery and reconciliation
 
 1. Fetch origin and check the development branch. Read [the plan](MASTER_PLAN.md) §§19–24 and 36–41. Preserve local files and the separate Essentials worktree. Keep generated builds outside the checkout.
-2. Continue phase 4 by measuring mixed profiles and checking document capacity before imports. Test a rejected batch, preserve the pending selection for recovery and provide safe conflict reconciliation. Holdings still have no undo. History is derived from remaining rows. Review [the backend decision](architecture/0001-backend.md) before any migration.
-3. Reconcile Money and dashboard cash flow by currency, including numeric strings and missing values. Verify manual savings, transfers, refunds, account identity and goal contributions as the ledger develops. Track broker lots, FX rates, recurring deposits, actual loan payments, prepayment scenarios and charges separately from the current estimates.
+2. Continue phase 4 with recovery for ordinary save conflicts. Preserve unsaved local edits while reviewing newer server values. Test account changes and edits on two devices. Investigate ambiguous IDs within the same currency. Holdings still have no undo and history is derived from remaining rows. Review [the backend decision](architecture/0001-backend.md) before any migration.
+3. Verify manual savings, transfers, refunds, account identity and goal contributions as the ledger develops. Track currency scales, FX rates, broker lots, recurring deposits, actual loan payments, prepayment scenarios and charges separately from the current estimates.
 4. Finish foundation and shell checks including menus and chips, back navigation, real OAuth in isolation, physical devices, screen readers, true browser zoom and RTL.
 
 Seven phases remain open. Phases 2–4 have partial implementations. Phases 5–8 cover expanded finance, integrations, remaining quality work and release. No PR, merge or production deployment has occurred.

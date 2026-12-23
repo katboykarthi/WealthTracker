@@ -6,13 +6,15 @@ WealthTracker is a React personal finance tracker with Google sign-in and Firest
 |---|---|
 | Overview | Dashboard, holdings, cash flow and manual snapshots |
 | Wealth | Fractional positions, deposit estimates, liability balances, EMI schedules and net worth history |
-| Money | Income, expenses, date filters and monthly insights |
+| Money | Income, expenses, date filters and monthly insights by currency |
 | Plan | Goals with manual or linked progress and saved allocation targets |
 | Tools | HDFC statement and Angel One holdings import |
 
 Net worth and new snapshots use INR. Assets, Liabilities and Allocation show other currencies separately without exchange-rate conversion. Review the price date and cost coverage before interpreting gains. Fixed deposits can use a recorded balance or a quarterly estimate. Loan schedules estimate principal and interest. Net worth uses the saved outstanding balance. See the [calculation assumptions](docs/AUDIT.md#valuation-and-repayment-assumptions).
 
-[Import review](docs/IMPORTS.md) supports HDFC statements, Angel One holdings and standard formats. Statement batches can be undone from history after reload. Holding updates require review and have no undo. Check ISIN, account nickname, quantity and value before confirming.
+Dashboard and Money share a [cash flow currency](docs/AUDIT.md#cash-flow-by-currency). Choose All time in Money to compare the same period. A missing amount leaves affected totals unavailable until corrected. When adding income or expenses, check the currency shown in the amount field.
+
+[Import review](docs/IMPORTS.md) supports HDFC statements, Angel One holdings and standard formats. If a batch is too large, reduce the selection in the open review. A cloud conflict refreshes matches for another review. Statement batches can be undone from history after reload. Holding updates require review and have no undo. Check ISIN, account nickname, quantity and value before confirming.
 
 ## Run locally
 
