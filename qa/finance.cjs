@@ -1,0 +1,232 @@
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { audit } = require("./appearance.cjs");
+
+async function checkFinance(context, out, errors, checks) {
+  const page = await context.newPage();
+  page.on("pageerror", error => { errors.push(error.message); console.error(error.message); });
+  page.setDefaultTimeout(6000);
+  const button = name => page.getByRole("button", { name, exact: true });
+  const tab = name => page.getByRole("tab", { name, exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const field = name => dialog.getByLabel(name, { exact: true });
+  const table = page.locator(".wt-record-table");
+  const period = page.getByRole("combobox", { name: "Reporting period" });
+  const load = async (width, records, mode, height = width >= 1024 ? 960 : 844) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("https://fixture.test/?records=" + records + "&mode=" + mode);
+    await button("Wealth").waitFor();
+    assert.equal(await page.locator("html").getAttribute("data-theme"), mode);
+  };
+  await page.addInitScript(() => {
+    const mode = new URLSearchParams(location.search).get("mode");
+    if (mode) localStorage.setItem("wealthtracker.theme.mode", mode);
+  });
+  const shot = name => page.screenshot({ path: path.join(out, page.viewportSize().width + "-" + name + ".png") });
+  const check = async (name, scan = false) => {
+    const key = page.viewportSize().width + "-" + name;
+    const clipped = await page.locator(".wt-finance, .wt-modal-content, .wt-finance *, .wt-modal-content *")
+      .evaluateAll(nodes => nodes.filter(n => n.clientWidth && n.scrollWidth > n.clientWidth + 2 &&
+        !n.matches("input, select, thead, .recharts-wrapper *") && !n.closest("thead"))
+        .map(n => n.tagName + "." + n.className + " " + n.scrollWidth + "/" + n.clientWidth));
+    if (clipped.length) errors.push(key + " overflow: " + clipped.join(", "));
+    if (scan) await audit(page, key, errors, checks);
+  };
+
+  try {
+    for (const width of [390, 1440]) {
+      await load(width, "empty", "light");
+      await button("Wealth").click();
+      await page.getByText("No assets yet").waitFor();
+      await check("empty", true);
+      await button("Add asset").press("Enter");
+      await check("picker", true);
+      await button("Cash & Savings").press("Enter");
+      await field("Name").fill("Rainy day");
+      await field("Value").fill("12500.25");
+      await shot("AssetEditor");
+      await check("asset-editor", true);
+      await button("Save asset").click();
+      await button("Edit Rainy day").click();
+      await field("Value").fill("12500.75");
+      await button("Save changes").click();
+      await table.getByText("₹12,500.75").first().waitFor();
+      await page.getByRole("searchbox").fill("missing");
+      await page.getByText("No matches").waitFor();
+      await page.getByRole("searchbox").fill("");
+      await page.getByRole("combobox", { name: "Asset type" }).selectOption("cash");
+      await page.getByRole("combobox", { name: "Sort by" }).selectOption({ label: "Name Z–A" });
+
+      await button("Plan").click();
+      await button("New goal").click();
+      await dialog.getByRole("combobox", { name: "Template" }).selectOption("emergency_fund");
+      await field("Target (INR)").fill("25001.50");
+      await dialog.getByRole("radio", { name: "Asset" }).check();
+      await dialog.getByRole("combobox", { name: "Linked asset" }).selectOption({ index: 1 });
+      await check("goal-editor", true);
+      await button("Create goal").click();
+      await table.getByText("50.0%").waitFor();
+      await table.getByText("Rainy day").waitFor();
+      await check("goals", true);
+      await shot("LinkedGoal");
+      await button("Overview").click();
+      const progress = page.getByRole("progressbar", { name: "Emergency Fund" });
+      assert.equal(await progress.getAttribute("aria-valuenow"), "50");
+      await button("Wealth").click();
+      await tab("Liabilities");
+      await button("Add liability").click();
+      await field("Loan name").fill("Education");
+      await field("Principal (INR)").fill("1250");
+      await field("Monthly EMI (INR)").fill("120");
+      await field("Start date").fill("2020-01-31");
+      await dialog.getByRole("textbox", { name: /Outstanding balance/ }).fill("400.25");
+      await shot("LoanEditor");
+      await check("loan-editor", true);
+      await button("Save liability").click();
+      await table.getByText("₹400.25").waitFor();
+      await table.getByText("₹0", { exact: true }).waitFor();
+      await button("Edit Education").click();
+      await field("Loan name").fill("Student");
+      await button("Save changes").click();
+      await button("Overview").click();
+      await page.locator(".wt-balance").getByText("₹12,100.5", { exact: true }).waitFor();
+      await button("Wealth").click();
+      await tab("Net Worth");
+      await button("Take snapshot").click();
+      await button("Save snapshot").click();
+      await table.getByText(/₹12,100\.5/).waitFor();
+
+      await button("Money").click();
+      for (const [kind, label] of [["income", "Income source"], ["expense", "Expense name"]]) {
+        if (kind === "expense") await tab("Expenses");
+        await button("Add " + kind).click();
+        await field(label).fill("Sample " + kind);
+        await field("Amount (INR)").fill("1.001");
+        await button("Save " + kind).click();
+        await dialog.getByRole("alert").waitFor();
+        await check(kind + "-invalid", true);
+        await field("Amount (INR)").fill("0.25");
+        await button("Save " + kind).click();
+        await button("Edit Sample " + kind).click();
+        await field("Notes (optional)").fill("Edited note");
+        await button("Save changes").click();
+        await table.getByText("Edited note").waitFor();
+        await page.getByRole("checkbox", { name: "Select Sample " + kind }).check();
+        await button("Delete (1)").click();
+        await page.keyboard.press("Escape");
+        assert(await button("Delete (1)").evaluate(el => document.activeElement === el));
+        await button("Delete (1)").click();
+        await button("Delete permanently").click();
+        await page.getByText("No " + kind + " entries").waitFor();
+      }
+      await tab("Insights");
+      await page.getByText("No monthly trend").waitFor();
+      await check("no-trend", true);
+
+      await load(width, "many", "dark");
+      await button("Wealth").click();
+      await check("long-balances", true);
+      await shot("LongBalances");
+      await page.getByRole("checkbox", { name: "Select page" }).check();
+      await button("Next").click();
+      await table.getByRole("checkbox").first().check();
+      assert(await page.getByRole("checkbox", { name: "Select page" }).evaluate(el => el.indeterminate));
+      await button("Delete (11)").click();
+      assert.equal(await dialog.locator("li").count(), 11);
+      await check("delete", true);
+      const list = dialog.getByRole("region", { name: "Records to delete" });
+      await dialog.getByRole("button", { name: "Close" }).press("Tab");
+      assert(await list.evaluate(el => document.activeElement === el));
+      await page.keyboard.press("End");
+      await page.waitForFunction(() => document.querySelector("dialog [role=region]").scrollTop > 0);
+      await button("Cancel").click();
+      await button("Delete (11)").click();
+      await button("Delete permanently").click();
+      assert.equal(await table.locator("tbody tr").count(), 1);
+      await tab("Net Worth");
+      await page.locator(".recharts-line-curve").waitFor();
+      await shot("Timeline");
+      await check("timeline", true);
+      await button("Money").click();
+      await period.selectOption("2023-12");
+      await button("Edit Consulting").click();
+      await field("Notes (optional)").fill("Keep the day");
+      await button("Save changes").click();
+      await table.getByText("2023-12-19").waitFor();
+      await table.getByText("Sample bank").waitFor();
+      await tab("Insights");
+      await period.selectOption("all");
+      await page.locator(".recharts-bar-rectangle").first().waitFor();
+      await table.getByText("+₹17.46").waitFor();
+      await page.getByText("Income updated successfully").waitFor({ state: "hidden" });
+      await page.locator(".wt-finance-panel").scrollIntoViewIfNeeded();
+      await shot("CashTrend");
+      await check("cash-trend", true);
+      await tab("Expenses");
+      await period.selectOption("2023-12");
+      await button("Edit Meals").click();
+      await field("Month").fill("2024-01");
+      await button("Save changes").click();
+      await page.getByText("No expense entries").waitFor();
+      await period.selectOption("2024-01");
+      await table.getByText("2024-01-01").waitFor();
+    }
+
+    // Intercept both existing lookup endpoints before the app can issue a request.
+    await page.route("https://api.mfapi.in/mf/search?*", route => route.fulfill({
+      json: [{ schemeCode: "800", schemeName: "Synthetic Direct Growth" }],
+    }));
+    await page.route("https://api.mfapi.in/mf/800/latest", route => route.fulfill({
+      json: { data: [{ nav: "20.0000" }] },
+    }));
+    await load(320, "many", "amoled");
+    await button("Wealth").click();
+    await check("amoled-assets", true);
+    await button("Add asset").click();
+    for (const type of ["Stocks & Equity", "Mutual Funds", "Gold & Silver", "FD & RD", "Crypto"]) {
+      await button(type).click();
+      await check(type, true);
+      if (type === "Stocks & Equity") {
+        await field("Stock name").fill("relian");
+        await field("Stock name").press("Tab");
+        await page.keyboard.press("Enter");
+        assert((await field("Symbol").inputValue()).length > 0);
+      }
+      if (type === "Mutual Funds") {
+        await dialog.getByRole("textbox", { name: /Fund name/ }).fill("Synthetic");
+        await dialog.getByRole("button", { name: /Synthetic Direct Growth/ }).press("Enter");
+        await dialog.getByText(/Fetched NAV/).waitFor();
+        await field("Units held").fill("0.005");
+        await field("Average NAV (₹)").fill("10");
+        await button("Save & add").click();
+        assert.equal(await dialog.getByRole("textbox", { name: /Fund name/ }).inputValue(), "");
+        assert.equal(await field("Current NAV (₹)").inputValue(), "");
+      }
+      await button("Back").click();
+    }
+    await page.keyboard.press("Escape");
+    const search = page.getByRole("searchbox", { name: "Search assets" });
+    await search.fill("Synthetic");
+    await table.getByText("₹0.1", { exact: true }).waitFor();
+    await search.fill("");
+    await page.evaluate(() => { document.body.style.zoom = 2; });
+    await page.setViewportSize({ width: 780, height: 1200 });
+    await check("zoom");
+    await page.evaluate(() => { document.body.style.zoom = 1; });
+    await page.setViewportSize({ width: 844, height: 390 });
+    await button("Money").click();
+    await tab("Insights");
+    await check("landscape", true);
+    await tab("Expenses");
+    await button("Add expense").click();
+    await field("Expense name").fill("Landscape");
+    await field("Amount (INR)").fill("0.01");
+    await button("Save expense").click();
+    await button("Edit Landscape").waitFor();
+  } finally {
+    await page.evaluate(() => localStorage.removeItem("wealthtracker.theme.mode"));
+    await page.close();
+  }
+}
+
+module.exports = { checkFinance };

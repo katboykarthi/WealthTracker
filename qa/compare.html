@@ -33,6 +33,10 @@
       <label>Compare <select id="compare">
         <option value="before">Original and current</option>
         <option value="phase1">Phase 1 and current</option>
+        <option value="phase3">Phase 3 and current</option>
+        <option value="AssetEditor|LoanEditor">Asset and loan editors</option>
+        <option value="LongBalances|LinkedGoal">Long balances and linked goal</option>
+        <option value="Timeline|CashTrend">Populated charts</option>
         <option value="Dashboard-dark|Dashboard-amoled">Dashboard · dark and AMOLED</option>
         <option value="Appearance-light|Appearance-dark">Appearance · light and dark</option>
         <option value="Appearance-amoled|Appearance-dark">Appearance · AMOLED and dark</option>
@@ -71,7 +75,7 @@
         const folder = pair.length === 2 || index === 1 ? "current" : pair[0];
         const screen = pair.length === 2 ? pair[index] : route.value;
         const caption = pair.length === 2 ? screen.replace("-", " ") :
-          folder === "current" ? "Current" : folder === "phase1" ? "Phase 1" : "Original";
+          folder === "current" ? "Current" : folder === "phase1" ? "Phase 1" : folder === "phase3" ? "Phase 3" : "Original";
         figure.querySelector("figcaption").textContent = caption;
         const link = figure.querySelector("a");
         const image = figure.querySelector("img");
