@@ -6,6 +6,7 @@ const { chromium } = require("playwright");
 const { AxeBuilder } = require("@axe-core/playwright");
 
 const { checkAppearance, audit } = require("./appearance.cjs");
+const { checkStatement } = require("./import.cjs");
 const root = path.resolve(__dirname, "..");
 const baseline = process.argv.includes("--baseline");
 const out = path.join(root, "artifacts", "v2", baseline ? "before" : "current");
@@ -155,6 +156,9 @@ async function run() {
             if (pages.length > 1) await page.getByRole("tab", { name: label, exact: true }).click();
             await page.waitForTimeout(700);
             await page.screenshot({ path: path.join(out, width + "-" + label.replace(" ", "") + ".png") });
+            if (!baseline && label === "Import") {
+              await checkStatement(page, width, out, errors, result.themes);
+            }
             if (label === "Dashboard" && !baseline) {
               await audit(page, "dashboard-light", errors, result.themes);
               result.dashboard = result.themes["dashboard-light"];

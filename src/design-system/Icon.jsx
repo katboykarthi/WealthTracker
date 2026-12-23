@@ -33,10 +33,13 @@ import savings from "@material-symbols/svg-400/rounded/savings.svg";
 import timeline from "@material-symbols/svg-400/rounded/timeline.svg";
 import target from "@material-symbols/svg-400/rounded/flag.svg";
 
+import upload from "@material-symbols/svg-400/rounded/upload_file.svg";
+import history from "@material-symbols/svg-400/rounded/history.svg";
+
 const symbols = {
   overview, wealth, money, plan, tools, palette, menu, logout, close, check,
   system, light, dark, amoled, image, type, reset, income, expense, up, down, add, snapshot,
-  wallet, card, savings, timeline, target,
+  wallet, card, savings, timeline, target, upload, history,
 };
 const filledSymbols = {
   overview: overviewFilled,

@@ -93,7 +93,7 @@ export default function IncomePage({ incomes, expenses = [], currency, onAdd, on
     const n = sanitizeInput(name, "text");
     const a = sanitizeInput(amount, "number");
     if (!n || a <= 0) { notifyApp("Enter valid income source and positive amount.", "error"); return; }
-    const payload = { id: editing?.id || Date.now(), name: n, amount: a, currency, incomeType, month: incomeMonth, notes: sanitizeInput(notes, "text"), date: new Date(incomeMonth + "-01").toISOString() };
+    const payload = { ...editing, id: editing?.id ?? Date.now(), name: n, amount: a, currency, incomeType, month: incomeMonth, notes: sanitizeInput(notes, "text"), date: editing?.date && editing.month === incomeMonth ? editing.date : incomeMonth + "-01" };
     editing ? onUpdate(payload) : onAdd(payload);
     closeAdd();
   };

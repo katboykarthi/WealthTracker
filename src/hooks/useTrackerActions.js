@@ -71,87 +71,20 @@ export function useTrackerActions({
     setExpenses((prev) => prev.filter((expense) => expense.id !== id));
   }, [setExpenses]);
 
-  const importIncomeEntries = useCallback((entries) => {
-    if (!Array.isArray(entries) || entries.length === 0) return;
+  const importStatement = useCallback(({ incomeEntries, expenseEntries }) => {
+    if (incomeEntries.length) setIncomes(prev => [...prev, ...incomeEntries]);
+    if (expenseEntries.length) setExpenses(prev => [...prev, ...expenseEntries]);
+  }, [setIncomes, setExpenses]);
 
-    setIncomes((prev) => {
-      const next = [...prev];
-
-      entries.forEach((incoming) => {
-        const incomingName = String(incoming.name || "").trim().toLowerCase();
-        if (!incomingName || !Number.isFinite(incoming.amount) || incoming.amount <= 0) {
-          return;
-        }
-
-        const existingIndex = next.findIndex(
-          (item) => String(item.name || "").trim().toLowerCase() === incomingName
-        );
-
-        if (existingIndex >= 0) {
-          const existing = next[existingIndex];
-          next[existingIndex] = {
-            ...existing,
-            amount: incoming.amount,
-            currency: incoming.currency || existing.currency,
-            date: incoming.date || existing.date,
-            month: incoming.month || existing.month,
-          };
-        } else {
-          next.push({
-            id: Date.now() + Math.random(),
-            name: incoming.name,
-            amount: incoming.amount,
-            currency: incoming.currency,
-            date: incoming.date || "",
-            month: incoming.month || "",
-          });
-        }
-      });
-
-      return next;
-    });
-  }, [setIncomes]);
-
-  const importExpenseEntries = useCallback((entries) => {
-    if (!Array.isArray(entries) || entries.length === 0) return;
-
-    setExpenses((prev) => {
-      const next = [...prev];
-
-      entries.forEach((incoming) => {
-        const incomingName = String(incoming.name || "").trim().toLowerCase();
-        if (!incomingName || !Number.isFinite(incoming.amount) || incoming.amount <= 0) {
-          return;
-        }
-
-        const existingIndex = next.findIndex(
-          (item) => String(item.name || "").trim().toLowerCase() === incomingName
-        );
-
-        if (existingIndex >= 0) {
-          const existing = next[existingIndex];
-          next[existingIndex] = {
-            ...existing,
-            amount: incoming.amount,
-            currency: incoming.currency || existing.currency,
-            date: incoming.date || existing.date,
-            month: incoming.month || existing.month,
-          };
-        } else {
-          next.push({
-            id: Date.now() + Math.random(),
-            name: incoming.name,
-            amount: incoming.amount,
-            currency: incoming.currency,
-            date: incoming.date || "",
-            month: incoming.month || "",
-          });
-        }
-      });
-
-      return next;
-    });
-  }, [setExpenses]);
+  const undoStatement = useCallback(batchId => {
+    if (!batchId) return;
+    const removeBatch = rows => {
+      const remaining = rows.filter(row => row.statement?.batchId !== batchId);
+      return remaining.length === rows.length ? rows : remaining;
+    };
+    setIncomes(removeBatch);
+    setExpenses(removeBatch);
+  }, [setIncomes, setExpenses]);
 
   const importAssetHoldings = useCallback((entries, importMode = "update") => {
     if (!Array.isArray(entries) || entries.length === 0) return;
@@ -243,8 +176,8 @@ export function useTrackerActions({
     addExpense,
     updateExpense,
     deleteExpense,
-    importIncomeEntries,
-    importExpenseEntries,
+    importStatement,
+    undoStatement,
     importAssetHoldings,
     takeSnapshot,
     openAssetComposer,
