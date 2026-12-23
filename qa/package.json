@@ -2,7 +2,8 @@
   "name": "wealthtracker-visual-qa",
   "private": true,
   "scripts": {
-    "check": "node visual-check.cjs"
+    "check": "node visual-check.cjs",
+    "firestore": "firebase emulators:exec --project demo-wealthtracker --config firebase.emulator.json --only firestore \"node firestore.cjs\""
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

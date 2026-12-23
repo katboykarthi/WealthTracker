@@ -72,6 +72,8 @@ export function useTrackerRuntime() {
   });
 
   const {
+    allocation,
+    conflict,
     retrySave,
     authUser,
     authLoading,
@@ -120,6 +122,7 @@ export function useTrackerRuntime() {
   const syncMessage = authError
     ? {
         text: authError,
+        conflict,
         retrySave,
         color: "var(--md-sys-color-on-error-container)",
         background: "var(--md-sys-color-error-container)",
@@ -130,6 +133,7 @@ export function useTrackerRuntime() {
   return {
     isMobile,
     currency,
+    allocation,
     toast,
     pushToast,
     phase,

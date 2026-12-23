@@ -1,9 +1,10 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { onAuthStateChanged, signOut } from "firebase/auth";
-import { runTransaction, updateDoc } from "firebase/firestore";
+import { runTransaction } from "firebase/firestore";
 import { useTrackerCloudSync } from "./useTrackerCloudSync";
 import { useTrackerState } from "./useTrackerState";
+import { getDefaultTargets, redistribute } from "../features/allocation/targets";
 import { useTrackerActions } from "./useTrackerActions";
 
 jest.mock("../firebase", () => ({ auth: {}, db: {}, isFirebaseConfigured: true }));
@@ -15,11 +16,10 @@ jest.mock("firebase/auth", () => ({
 jest.mock("firebase/firestore", () => ({
   doc: (_, path, uid) => path + "/" + uid,
   runTransaction: jest.fn(),
-  updateDoc: jest.fn(),
   serverTimestamp: () => "timestamp",
 }));
 
-let root, state, changeUser, get, create;
+let root, state, changeUser, get, create, applyUpdate, stored;
 const alice = { uid: "alice" };
 const bob = { uid: "bob" };
 const record = data => ({ exists: () => true, data: () => ({ phase: "app", ...data }) });
@@ -30,14 +30,24 @@ function Tracker() {
 }
 async function mount() {
   global.IS_REACT_ACT_ENVIRONMENT = true;
-  get = jest.fn().mockResolvedValue(record({}));
+  stored = { phase: "app" };
+  get = jest.fn().mockImplementation(async () => record(stored));
   create = jest.fn();
-  runTransaction.mockImplementation((_, work) => work({ get, set: create }));
+  applyUpdate = jest.fn();
+  runTransaction.mockImplementation(async (_, work) => {
+    let update;
+    const result = await work({ get, set: create, update: (...args) => { update = args; } });
+    if (update) {
+      await applyUpdate(...update);
+      stored = { ...stored, ...update[1] };
+    }
+    return result;
+  });
   onAuthStateChanged.mockImplementation((_, callback) => {
     changeUser = callback;
     return () => {};
   });
-  updateDoc.mockResolvedValue(undefined);
+  applyUpdate.mockResolvedValue(undefined);
   root = createRoot(document.createElement("div"));
   // React DOM root, without Testing Library. Commit the initial effects before signing in.
   const mountTracker = () => root.render(<Tracker />);
@@ -59,7 +69,7 @@ test.each(["unavailable", "permission-denied"])("a failed %s read cannot start s
   expect(state.authError).toBeTruthy();
   await act(async () => state.setAssets([{ value: 100 }]));
   expect(create).not.toHaveBeenCalled();
-  expect(updateDoc).not.toHaveBeenCalled();
+  expect(applyUpdate).not.toHaveBeenCalled();
 });
 
 test("an invalid collection cannot be silently replaced with empty data", async () => {
@@ -67,19 +77,20 @@ test("an invalid collection cannot be silently replaced with empty data", async 
   get.mockResolvedValueOnce(record({ expenses: null }));
   await act(() => changeUser(alice));
   expect(state.cloudHydrated).toBe(false);
-  expect(updateDoc).not.toHaveBeenCalled();
+  expect(applyUpdate).not.toHaveBeenCalled();
 });
 
 test("first login initializes one document and changes only phase on onboarding", async () => {
   await mount();
   get.mockResolvedValueOnce({ exists: () => false });
+  create.mockImplementation((_, data) => { stored = data; });
   await act(() => changeUser(alice));
   expect(create).toHaveBeenCalledWith("wealthtrackerUsers/alice", expect.objectContaining({
     phase: "onboarding", assets: [], createdAt: "timestamp",
   }));
-  expect(updateDoc).not.toHaveBeenCalled();
+  expect(applyUpdate).not.toHaveBeenCalled();
   await act(async () => state.setPhase("app"));
-  expect(updateDoc).toHaveBeenCalledWith("wealthtrackerUsers/alice", { phase: "app", updatedAt: "timestamp" });
+  expect(applyUpdate).toHaveBeenCalledWith("wealthtrackerUsers/alice", { phase: "app", updatedAt: "timestamp" });
 });
 
 test("navigation and hydration are read-only and edits only write changed fields", async () => {
@@ -87,33 +98,33 @@ test("navigation and hydration are read-only and edits only write changed fields
   get.mockResolvedValueOnce(record({ goals: [{ id: 9 }] }));
   await act(() => changeUser(alice));
   await act(async () => state.setActiveNav("assets"));
-  expect(updateDoc).not.toHaveBeenCalled();
+  expect(applyUpdate).not.toHaveBeenCalled();
   const items = [{ value: 123 }];
   await act(async () => state.setAssets(items));
-  expect(updateDoc).toHaveBeenCalledTimes(1);
-  expect(updateDoc).toHaveBeenCalledWith("wealthtrackerUsers/alice", { assets: items, updatedAt: "timestamp" });
+  expect(applyUpdate).toHaveBeenCalledTimes(1);
+  expect(applyUpdate).toHaveBeenCalledWith("wealthtrackerUsers/alice", { assets: items, updatedAt: "timestamp" });
   expect(state.goals).toEqual([{ id: 9 }]);
 });
 
 test("a statement appends both directions in one save and undo removes only that batch", async () => {
   await mount();
   const existing = { id: 17, name: "Shop", date: "2026-02-28", amount: 123, notes: "keep" };
-  get.mockResolvedValueOnce(record({ expenses: [existing] }));
+  stored.expenses = [existing];
   await act(() => changeUser(alice));
   const statement = { account: "HDFC", reference: "demo", batchId: "batch", occurrence: 1 };
   const expense = { id: "batch/1", name: "Shop", date: "2026-03-01", amount: 25, statement };
   const income = { id: "batch/2", name: "Pay", date: "2026-03-02", amount: 150, statement };
   await act(async () => state.importStatement({ expenseEntries: [expense], incomeEntries: [income] }));
-  expect(updateDoc).toHaveBeenCalledTimes(1);
-  expect(updateDoc).toHaveBeenCalledWith("wealthtrackerUsers/alice", {
+  expect(applyUpdate).toHaveBeenCalledTimes(1);
+  expect(applyUpdate).toHaveBeenCalledWith("wealthtrackerUsers/alice", {
     expenses: [existing, expense], incomes: [income], updatedAt: "timestamp",
   });
   await act(async () => state.undoStatement("batch"));
-  expect(updateDoc).toHaveBeenLastCalledWith("wealthtrackerUsers/alice", {
+  expect(applyUpdate).toHaveBeenLastCalledWith("wealthtrackerUsers/alice", {
     expenses: [existing], incomes: [], updatedAt: "timestamp",
   });
   await act(async () => state.undoStatement("batch"));
-  expect(updateDoc).toHaveBeenCalledTimes(2);
+  expect(applyUpdate).toHaveBeenCalledTimes(2);
 });
 
 test("a late response from a previous account cannot hydrate the new user", async () => {
@@ -129,7 +140,7 @@ test("a late response from a previous account cannot hydrate the new user", asyn
   });
   expect(state.authUser.uid).toBe("bob");
   expect(state.assets).toEqual([]);
-  expect(updateDoc).not.toHaveBeenCalled();
+  expect(applyUpdate).not.toHaveBeenCalled();
 });
 
 test("sign-out cancels pending account initialization", async () => {
@@ -148,7 +159,7 @@ test("sign-out cancels pending account initialization", async () => {
 
 test("a failed save remains retryable without losing the local edit", async () => {
   await mount();
-  updateDoc.mockRejectedValueOnce({ code: "unavailable" });
+  applyUpdate.mockRejectedValueOnce({ code: "unavailable" });
   await act(() => changeUser(alice));
   await act(async () => state.setExpenses([{ amount: 35 }]));
   expect(state.authError).toBeTruthy();
@@ -157,9 +168,111 @@ test("a failed save remains retryable without losing the local edit", async () =
   expect(confirm).toHaveBeenCalledTimes(1);
   expect(signOut).not.toHaveBeenCalled();
   await act(async () => state.retrySave());
-  expect(updateDoc).toHaveBeenCalledTimes(2);
-  expect(updateDoc.mock.calls[1]).toEqual(updateDoc.mock.calls[0]);
+  expect(applyUpdate).toHaveBeenCalledTimes(2);
+  expect(applyUpdate.mock.calls[1]).toEqual(applyUpdate.mock.calls[0]);
   expect(state.authError).toBe("");
   await act(() => state.handleSignOut());
   expect(signOut).toHaveBeenCalledTimes(1);
+});
+
+const draft = redistribute(getDefaultTargets(), "stocks", 50);
+
+test("targets are only submitted on explicit save, then survive navigation and a fresh read", async () => {
+  await mount();
+  await act(() => changeUser(alice));
+  expect(state.allocation.draft).toEqual(getDefaultTargets());
+  await act(async () => state.allocation.edit(draft));
+  await act(async () => state.setActiveNav("assets"));
+  expect(state.allocation.dirty).toBe(true);
+  expect(applyUpdate).not.toHaveBeenCalled();
+  const confirm = jest.spyOn(window, "confirm").mockReturnValue(false);
+  await act(() => state.handleSignOut());
+  expect(confirm).toHaveBeenCalled();
+  await act(() => state.allocation.save());
+  expect(applyUpdate).toHaveBeenCalledWith("wealthtrackerUsers/alice", { allocationTargets: draft, updatedAt: "timestamp" });
+  expect(state.allocation.dirty).toBe(false);
+  expect(state.allocation.confirmed).toBe(true);
+  await act(() => changeUser(null));
+  expect(state.allocation.draft).toBeUndefined();
+  await act(() => changeUser(alice));
+  expect(state.allocation.draft).toEqual(draft);
+  expect(applyUpdate).toHaveBeenCalledTimes(1);
+});
+
+test("an unreadable target map cannot be silently replaced by defaults", async () => {
+  await mount();
+  stored.allocationTargets = { stocks: 47 };
+  await act(() => changeUser(alice));
+  expect(state.cloudHydrated).toBe(true);
+  expect(state.allocation.invalid).toBe(true);
+  await act(async () => state.allocation.edit(draft));
+  await act(() => state.allocation.save());
+  expect(applyUpdate).not.toHaveBeenCalled();
+});
+
+test("failed target saves keep the draft and can be retried", async () => {
+  await mount();
+  await act(() => changeUser(alice));
+  await act(async () => state.allocation.edit(draft));
+  applyUpdate.mockRejectedValueOnce({ code: "unavailable" });
+  await act(() => state.allocation.save());
+  expect(state.allocation.error).toBeTruthy();
+  expect(state.allocation.draft).toEqual(draft);
+  expect(state.allocation.dirty).toBe(true);
+  await act(() => state.allocation.save());
+  expect(state.allocation.confirmed).toBe(true);
+  expect(state.allocation.error).toBeFalsy();
+});
+
+test("a delayed save cannot write after an account switch", async () => {
+  await mount();
+  await act(() => changeUser(alice));
+  await act(async () => state.allocation.edit(draft));
+  let finish, pending;
+  get.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  await act(async () => { pending = state.allocation.save(); });
+  expect(state.allocation.pending).toBe(true);
+  await act(() => changeUser(bob));
+  await act(async () => { finish(record({})); await pending; });
+  expect(state.allocation.draft).toEqual(getDefaultTargets());
+  expect(state.allocation.confirmed).toBeFalsy();
+  expect(applyUpdate).not.toHaveBeenCalled();
+});
+
+test("a competing target edit can be loaded without overwriting it", async () => {
+  await mount();
+  await act(() => changeUser(alice));
+  await act(async () => state.allocation.edit(draft));
+  stored.allocationTargets = redistribute(draft, "gold", 33);
+  await act(() => state.allocation.save());
+  expect(state.allocation.conflict).toBe(true);
+  expect(state.allocation.draft).toEqual(draft);
+  await act(async () => state.allocation.discard());
+  expect(state.allocation.draft).toEqual(stored.allocationTargets);
+  expect(applyUpdate).not.toHaveBeenCalled();
+});
+
+test("concurrent edits block both sides of a statement, even after retry", async () => {
+  await mount();
+  await act(() => changeUser(alice));
+  stored.expenses = [{ id: "elsewhere" }];
+  await act(async () => state.importStatement({ incomeEntries: [{ id: 2 }], expenseEntries: [{ id: 1 }] }));
+  expect(state.conflict).toBe(true);
+  expect(state.expenses).toEqual([{ id: 1 }]);
+  await act(async () => state.retrySave());
+  expect(applyUpdate).not.toHaveBeenCalled();
+});
+
+test("map order and independent fields do not cause conflicts, identical changes are idempotent", async () => {
+  await mount();
+  stored.assets = [{ id: 1, meta: { b: 2, a: 1 } }];
+  await act(() => changeUser(alice));
+  stored.assets = [{ meta: { a: 1, b: 2 }, id: 1 }];
+  stored.goals = [{ id: 2 }];
+  await act(async () => state.setAssets([{ id: 3 }]));
+  expect(applyUpdate).toHaveBeenCalledTimes(1);
+  expect(stored.goals).toEqual([{ id: 2 }]);
+  await act(async () => state.setAssets([{ id: 3 }]));
+  expect(applyUpdate).toHaveBeenCalledTimes(1);
+  expect(state.authError).toBe("");
 });

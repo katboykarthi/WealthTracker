@@ -1,0 +1,87 @@
+// Run only under the demo emulator. Build the same repository module used by React.
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { buildSync } = require("esbuild");
+const { initializeApp, deleteApp } = require("firebase/app");
+const {
+  getFirestore, connectFirestoreEmulator, doc, setDoc, getDocFromServer,
+  updateDoc, getDocs, collection, setLogLevel,
+} = require("firebase/firestore");
+
+const projectId = "demo-wealthtracker";
+assert.equal(process.env.FIRESTORE_EMULATOR_HOST, "127.0.0.1:8189", "Run npm --prefix qa run firestore");
+assert.equal(process.env.GCLOUD_PROJECT, projectId);
+const root = path.resolve(__dirname, "..");
+const outfile = path.join(root, "artifacts/v2/emulator/profile.cjs");
+buildSync({
+  entryPoints: [path.join(root, "src/services/database/profile.js")],
+  bundle: true, packages: "external", platform: "node", outfile,
+});
+const { writeChanges, readTracker } = require(outfile);
+const apps = [];
+function client(uid) {
+  const app = initializeApp({ projectId }, "test" + apps.length);
+  apps.push(app);
+  const db = getFirestore(app);
+  connectFirestoreEmulator(db, "127.0.0.1", 8189, uid ? { mockUserToken: { sub: uid } } : {});
+  return db;
+}
+const ref = (db, uid) => doc(db, "wealthtrackerUsers", uid);
+const denied = promise => assert.rejects(promise, { code: "permission-denied" });
+async function run() {
+  setLogLevel("silent");
+  const alice = client("alice");
+  const otherDevice = client("alice");
+  const bob = client("bob");
+  const guest = client();
+  const own = ref(alice, "alice");
+  const initial = readTracker({ phase: "app" });
+  await setDoc(own, initial);
+  await setDoc(ref(bob, "bob"), initial);
+  for (const db of [bob, guest]) {
+    await denied(getDocFromServer(ref(db, "alice")));
+    await denied(updateDoc(ref(db, "alice"), { expenses: [{ id: 42 }] }));
+    await denied(setDoc(ref(db, "unowned"), initial));
+  }
+  await denied(getDocs(collection(alice, "wealthtrackerUsers")));
+  const targets = { stocks: 40, fixed_income: 20, mutual_funds: 10, gold: 10, real_estate: 10,
+    cash: 10, crypto: 0, insurance: 0, commodities: 0, other: 0 };
+  for (const invalid of [{ ...targets, cash: 15 }, { ...targets, cash: -1, gold: 21 },
+    { ...targets, cash: 9.5, gold: 10.5 }, { ...targets, extra: 0 }, null]) {
+    await denied(updateDoc(own, { allocationTargets: invalid }));
+  }
+  const write = (db, before, changes) => writeChanges(db, ref(db, "alice"), before, changes, () => true);
+  await write(alice, initial, { allocationTargets: targets });
+  const read = async db => (await getDocFromServer(ref(db, "alice"))).data();
+  assert.deepEqual((await read(otherDevice)).allocationTargets, targets);
+  assert.equal((await getDocFromServer(ref(bob, "bob"))).data().allocationTargets, undefined);
+  // A stale draft cannot overwrite saved targets. Disjoint changes remain independent.
+  await assert.rejects(write(otherDevice, initial, { allocationTargets: { ...targets, stocks: 35, cash: 15 } }),
+    { code: "tracker-conflict" });
+  const parallel = await Promise.allSettled([alice, otherDevice].map((db, i) =>
+    write(db, initial, { assets: [{ id: i + 1, value: 150 + i }] })));
+  assert.equal(parallel.filter(r => r.status === "fulfilled").length, 1);
+  assert.equal(parallel.find(r => r.status === "rejected").reason.code, "tracker-conflict");
+  await write(alice, initial, { expenses: [{ id: 1, amount: 60 }] });
+  await assert.rejects(write(otherDevice, initial, {
+    incomes: [{ id: 45, amount: 6 }], expenses: [{ id: 78, amount: 30 }],
+  }), { code: "tracker-conflict" });
+  const current = await read(alice);
+  assert.equal(current.assets.length, 1);
+  assert.deepEqual(current.incomes, []);
+  assert.deepEqual(current.expenses, [{ id: 1, amount: 60 }]);
+  assert.deepEqual(current.allocationTargets, targets);
+  console.log("Passed owner isolation, target validation, reload, concurrent edits and atomic conflict checks.");
+  const sample = Array.from({ length: 2000 }, (_, i) => ({
+    id: "00000000-0000-4000-8000-000000000000/" + i, amount: 125.75, currency: "INR", date: "2026-01-10", month: "2026-01",
+    name: "Synthetic purchase", statement: { batchId: "00000000-0000-4000-8000-000000000000", importedAt: "2026-12-23T16:15:00.000Z",
+      reference: String(i), account: "Sample", occurrence: 1 },
+  }));
+  await write(alice, current, { expenses: sample });
+  const loaded = await read(alice);
+  assert.deepEqual(loaded.expenses, sample);
+  console.log("Synthetic 2000-row round trip. JSON bytes (not Firestore storage bytes):", Buffer.byteLength(JSON.stringify(loaded)));
+}
+
+run().catch(error => { console.error(error); process.exitCode = 1; })
+  .finally(() => Promise.all(apps.map(app => deleteApp(app))));

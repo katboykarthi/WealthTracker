@@ -1,0 +1,38 @@
+// Candidate rules for the isolated legacy-document fixture. No deployment configuration.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /wealthtrackerUsers/{uid} {
+      function owner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function percent(n) {
+        return n is int && n >= 0 && n <= 100;
+      }
+      function validTargets(t) {
+        return t is map && t.size() == 10 &&
+          percent(t.stocks) && percent(t.fixed_income) && percent(t.mutual_funds) &&
+          percent(t.gold) && percent(t.real_estate) && percent(t.cash) && percent(t.crypto) &&
+          percent(t.insurance) && percent(t.commodities) && percent(t.other) &&
+          t.stocks + t.fixed_income + t.mutual_funds + t.gold + t.real_estate +
+          t.cash + t.crypto + t.insurance + t.commodities + t.other == 100;
+      }
+      function validGroups(d) {
+        return d.get("phase", "onboarding") in ["app", "onboarding"] &&
+          d.get("assets", []) is list && d.get("liabilities", []) is list &&
+          d.get("incomes", []) is list && d.get("expenses", []) is list &&
+          d.get("goals", []) is list && d.get("snapshots", []) is list;
+      }
+      allow get: if owner();
+      allow create: if owner() && validGroups(request.resource.data) &&
+        (!("allocationTargets" in request.resource.data) || validTargets(request.resource.data.allocationTargets));
+      allow update: if owner() && validGroups(request.resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "phase", "assets", "liabilities", "incomes", "expenses", "goals", "snapshots",
+          "allocationTargets", "updatedAt"
+        ]) &&
+        (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["allocationTargets"]) ||
+          validTargets(request.resource.data.allocationTargets));
+    }
+  }
+}
