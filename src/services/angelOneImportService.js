@@ -1,5 +1,6 @@
 import { ASSET_TYPES } from "../constants";
 import { statementAmount } from "../features/imports/statement";
+import { decimal, minor as costMinor } from "../features/wealth/amounts";
 import { sanitizeInput } from "../utils/security";
 import { readImportFile } from "./importFile";
 
@@ -47,8 +48,9 @@ function optionalDecimal(raw) {
   const value = text(raw).replace(/^(?:rs\.?|inr|₹)\s*/i, "");
   if (!value || value === "-") return "";
   if (!/^(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\.\d{1,12})?$/.test(value)) return null;
-  const result = value.replace(/,/g, "");
-  return Number(result) > 0 && Number(result) <= 999999999999 ? result : null;
+  const result = value.replace(/,/g, "").replace(/^0+(?=\d)/, "");
+  const amount = decimal(result);
+  return amount?.gt(0) && amount.lte(999999999999) ? result : null;
 }
 
 export function parseHoldingRows(rows, standard = false) {
@@ -82,7 +84,7 @@ export function parseHoldingRows(rows, standard = false) {
     else if (!(minor > 0)) error = "Check current value";
     else if (isin && !/^[A-Z]{2}[A-Z0-9]{9}\d$/.test(isin)) error = "Check ISIN";
     else if ([quantity, cmp, average].includes(null)) error = "Check quantity and prices";
-    else if (Number(quantity) * Number(average) > 999999999999) error = "Cost is too large";
+    else if (quantity && average && costMinor(decimal(quantity).times(average)) === null) error = "Cost is too large";
     parsed.push({ line: i + 1, name, typeId, minor, quantity, cmp, average, isin, symbol, exchange, error });
     if (parsed.length > 2000) throw Error("Too many holdings");
   }

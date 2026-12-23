@@ -1,0 +1,41 @@
+import { calendarDay, localDay } from "./deposits";
+import { sameNumber } from "./amounts";
+
+const pricedTypes = new Set(["stocks", "mutual_funds", "gold", "crypto"]);
+
+function timestampDay(raw) {
+  if (calendarDay(raw)) return raw;
+  if (typeof raw !== "string" || !raw.includes("T")) return null;
+  const date = new Date(raw);
+  return Number.isFinite(date.getTime()) ? localDay(date) : null;
+}
+
+export function priceFields(original, price, observation) {
+  if (observation) return observation;
+  const previous = original?.holdingType === "physical" ? original.pricePerGram : original?.cmp;
+  if (previous != null && sameNumber(price, previous)) return {};
+  const now = new Date();
+  return { priceSource: "manual", priceAsOf: localDay(now), priceUpdatedAt: now.toISOString() };
+}
+
+export function priceInfo(asset, today) {
+  if (!pricedTypes.has(asset.typeId)) return null;
+  const source = asset.priceSource ?? (asset.holdingImport || asset.source === "angelone" ? "statement" : "legacy");
+  const day = source === "legacy" ? timestampDay(asset.priceUpdatedAt)
+    : source === "statement" ? null : calendarDay(asset.priceAsOf) ? asset.priceAsOf : null;
+  const label = source === "manual" ? "Manual price" : source === "mfapi" ? "Fund NAV"
+    : source === "statement" ? "Imported value" : source === "cache" ? "Cached price" : "Recorded price";
+  if (!day || day > today) return { day: null, review: true, text: label + " · date unknown" };
+  const age = (calendarDay(today) - calendarDay(day)) / 86400000;
+  const review = age > 7;
+  return { review, day, text: label + " · " + day + (review ? " · stale" : "") };
+}
+
+export function cacheObservation(date) {
+  return { priceSource: "cache", priceAsOf: localDay(date), priceUpdatedAt: date.toISOString() };
+}
+
+export function navObservation(raw) {
+  const date = String(raw ?? "").replace(/^(\d{2})-(\d{2})-(\d{4})$/, "$3-$2-$1");
+  return { priceSource: "mfapi", priceAsOf: calendarDay(date) ? date : null, priceUpdatedAt: new Date().toISOString() };
+}
