@@ -16,17 +16,26 @@ const sections = {
 };
 const fixture = `
   import { useEffect } from "react";
-  export const isFirebaseConfigured = true;
+  const gate = new URLSearchParams(window.location.search).get("entry");
+  export const isFirebaseConfigured = gate !== "configuration";
   export function useTrackerCloudSync(state) {
     useEffect(() => {
+      if (gate) return;
       state.setPhase("app");
       state.setAssets([{ id: 1, name: "Example savings", typeId: "cash", value: 45000, currency: "INR" }]);
       state.setLiabilities([{ id: 2, name: "Example loan", value: 12000, currency: "INR" }]);
-      const date = new Date().toISOString().slice(0, 10);
+      const date = new Date().toLocaleDateString("sv-SE");
       state.setIncomes([{ id: 3, name: "Salary", amount: 25000, date }]);
       state.setExpenses([{ id: 4, name: "Groceries", amount: 2400, date }]);
     }, []);
-    return { authUser: { uid: "fixture", displayName: "Example User" }, cloudHydrated: true };
+    const authUser = { uid: "fixture", displayName: "Example User" };
+    if (gate === "checking") return { authLoading: true };
+    if (gate === "login") return {};
+    if (gate === "busy") return { signInBusy: true };
+    if (gate === "failed") return { authError: "Google sign-in failed. Please try again." };
+    if (gate === "hydrating") return { authUser, cloudLoading: true };
+    if (gate === "denied") return { authUser, authError: "Access denied." };
+    return { authUser, cloudHydrated: true };
   }
 `;
 
@@ -88,6 +97,18 @@ async function run() {
       const result = { width, aligned, boxes };
       results.push(result);
       if (!baseline) {
+        if (width < 768) {
+          const last = await page.locator("#section-view").boundingBox();
+          if (last.y + last.height > boxes[0].y) errors.push("Mobile content overlaps navigation at " + width);
+        } else {
+          const compact = width < 1024;
+          const toggle = page.getByRole("button", { name: /^(Collapse|Expand) navigation$/ });
+          if (await toggle.getAttribute("aria-expanded") !== String(!compact)) errors.push("Initial rail at " + width);
+          await toggle.click();
+          if (await toggle.getAttribute("aria-expanded") !== String(compact)) errors.push("Rail toggle at " + width);
+          await toggle.click();
+        }
+        if ([768, 1024].includes(width)) await page.screenshot({ path: path.join(out, width + "-Dashboard.png") });
         const masks = await nav.locator('button [aria-hidden="true"]').evaluateAll(nodes =>
           nodes.map(node => getComputedStyle(node).maskImage)
         );
@@ -134,7 +155,10 @@ async function run() {
             if (pages.length > 1) await page.getByRole("tab", { name: label, exact: true }).click();
             await page.waitForTimeout(700);
             await page.screenshot({ path: path.join(out, width + "-" + label.replace(" ", "") + ".png") });
-            if (label === "Dashboard") {
+            if (label === "Dashboard" && !baseline) {
+              await audit(page, "dashboard-light", errors, result.themes);
+              result.dashboard = result.themes["dashboard-light"];
+            } else if (label === "Dashboard") {
               const report = await new AxeBuilder({ page }).analyze();
               results.at(-1).dashboard = report.violations.map(v => ({
                 rule: v.id, impact: v.impact, count: v.nodes.length
@@ -146,6 +170,37 @@ async function run() {
       await page.close();
     }
     if (!baseline) {
+      const gates = {
+        checking: "Checking sign-in", configuration: "Set up WealthTracker", login: "Track your net worth",
+        busy: "Track your net worth", failed: "Track your net worth", hydrating: "Opening your tracker",
+        denied: "Couldn’t open your tracker", onboarding: "Welcome to WealthTracker"
+      };
+      for (const width of [320, 390, 1440]) {
+        const gatePage = await context.newPage();
+        gatePage.setDefaultTimeout(10000);
+        gatePage.on("pageerror", error => errors.push(error.message));
+        await gatePage.setViewportSize({ width, height: width === 1440 ? 960 : 844 });
+        const entry = {};
+        results.find(row => row.width === width).entry = entry;
+        if (width === 320) await gatePage.emulateMedia({ colorScheme: "dark" });
+        for (const [name, heading] of Object.entries(gates)) {
+          await gatePage.goto("https://fixture.test/?entry=" + name);
+          await gatePage.getByRole("heading", { name: heading, exact: true }).waitFor();
+          if (await gatePage.locator("nav").count()) errors.push("Workspace visible before hydration");
+          if (await gatePage.locator("main").evaluate(el => el.scrollWidth > el.clientWidth)) errors.push("Entry overflow " + name);
+          if (name === "busy" && !await gatePage.getByRole("button", { name: "Signing in…" }).isDisabled()) errors.push("Sign-in repeated");
+          if (["configuration", "failed", "denied"].includes(name)) await gatePage.getByRole("alert").waitFor();
+          if (["login", "denied", "onboarding", "hydrating"].includes(name)) {
+            await gatePage.screenshot({ path: path.join(out, width + "-" + name + ".png"), fullPage: true });
+            await audit(gatePage, name, errors, entry);
+          }
+          if (name === "onboarding") {
+            await gatePage.getByRole("button", { name: "Get started" }).click();
+            await gatePage.getByRole("heading", { name: /Net worth ·/ }).waitFor();
+          }
+        }
+        await gatePage.close();
+      }
       files = await bundle(true);
       const page = await context.newPage();
       page.setDefaultTimeout(10000);

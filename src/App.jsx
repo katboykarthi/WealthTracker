@@ -1,6 +1,6 @@
 import { isFirebaseConfigured } from "./firebase";
 import { useTrackerRuntime } from "./hooks/useTrackerRuntime";
-import { renderEntryGate } from "./components/app/renderEntryGate";
+import EntryGate from "./features/auth/EntryGate";
 import AppWorkspace from "./components/layout/AppWorkspace";
 import { renderAppRoute } from "./routes";
 
@@ -21,12 +21,6 @@ export default function App() {
     snapshots,
     activeNav,
     setActiveNav,
-    sidebarCollapsed,
-    setSidebarCollapsed,
-    sidebarSearch,
-    setSidebarSearch,
-    mobileProfileMenuOpen,
-    setMobileProfileMenuOpen,
     assetComposerRequest,
     setAssetComposerRequest,
     headerScrolled,
@@ -55,38 +49,29 @@ export default function App() {
     authError,
     handleGoogleSignIn,
     handleSignOut,
-    userName,
-    userAvatar,
     navSections,
     activeSection,
     activeSectionItems,
-    visibleSections,
-    mobileNavItems,
-    activeMobileSection,
     navigateToSection,
     handleMainScroll,
     syncMessage,
-    auroraStyles,
   } = useTrackerRuntime();
 
-  const entryScreen = renderEntryGate({
-    authLoading,
-    isFirebaseConfigured,
-    handleSignOut,
-    handleGoogleSignIn,
-    signInBusy,
-    authError,
-    authUser,
-    cloudLoading,
-    cloudHydrated,
-    phase,
-    isMobile,
-    syncMessage,
-    onStart: () => setPhase("app"),
-  });
-
-  if (entryScreen) {
-    return entryScreen;
+  if (authLoading || !isFirebaseConfigured || !authUser || !cloudHydrated || phase === "onboarding") {
+    return (
+      <EntryGate
+        authLoading={authLoading}
+        isFirebaseConfigured={isFirebaseConfigured}
+        handleSignOut={handleSignOut}
+        handleGoogleSignIn={handleGoogleSignIn}
+        signInBusy={signInBusy}
+        authError={authError}
+        authUser={authUser}
+        cloudLoading={cloudLoading}
+        cloudHydrated={cloudHydrated}
+        onStart={() => setPhase("app")}
+      />
+    );
   }
 
   const renderedPage = renderAppRoute({
@@ -125,35 +110,20 @@ export default function App() {
   });
 
   return (
-    <>
     <AppWorkspace
       isMobile={isMobile}
-      auroraStyles={auroraStyles}
-      sidebarCollapsed={sidebarCollapsed}
-      setSidebarCollapsed={setSidebarCollapsed}
-      userAvatar={userAvatar}
-      userName={userName}
-      visibleSections={visibleSections}
       activeSection={activeSection}
       navigateToSection={navigateToSection}
       handleSignOut={handleSignOut}
       headerScrolled={headerScrolled}
-      sidebarSearch={sidebarSearch}
-      setSidebarSearch={setSidebarSearch}
       setActiveNav={setActiveNav}
-      mobileProfileMenuOpen={mobileProfileMenuOpen}
-      setMobileProfileMenuOpen={setMobileProfileMenuOpen}
       syncMessage={syncMessage}
       activeSectionItems={activeSectionItems}
       activeNav={activeNav}
       handleMainScroll={handleMainScroll}
-      mobileNavItems={mobileNavItems}
-      activeMobileSection={activeMobileSection}
       navSections={navSections}
-
       renderedPage={renderedPage}
       toast={toast}
     />
-    </>
   );
 }

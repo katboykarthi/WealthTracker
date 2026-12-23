@@ -6,6 +6,7 @@
   src: url('@fontsource-variable/roboto-flex/files/roboto-flex-latin-wght-normal.woff2') format('woff2');
 }
 *, *::before, *::after { box-sizing: border-box; }
+html:has(.wt-workspace), body:has(.wt-workspace) { overflow: hidden; overscroll-behavior: none; }
 html, body, #root { margin: 0; padding: 0; }
 body { font-family: var(--font-family); font-optical-sizing: auto; }
 button, input, select, textarea { font: inherit; }
