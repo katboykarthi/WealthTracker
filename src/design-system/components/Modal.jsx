@@ -4,7 +4,7 @@ import { IconButton } from "./Controls";
 import "./modal.css";
 
 // Mount only while open. Native showModal makes the background inert, including for keyboard users.
-export function Modal({ title, onDismiss, children, actions, sheet = false, wide = false }) {
+export function Modal({ title, onDismiss, children, actions, sheet = false, wide = false, contentLabel }) {
   const heading = useId();
   const ref = useRef(null);
   const backdrop = useRef(false);
@@ -31,7 +31,8 @@ export function Modal({ title, onDismiss, children, actions, sheet = false, wide
           <h2 id={heading}>{title}</h2>
           <IconButton icon="close" label="Close" onClick={onDismiss} />
         </header>
-        <div className="wt-modal-content">{children}</div>
+        <div className="wt-modal-content" role={contentLabel ? "region" : undefined}
+          tabIndex={contentLabel ? 0 : undefined} aria-label={contentLabel}>{children}</div>
         {actions && <footer>{actions}</footer>}
       </div>
     </dialog>,

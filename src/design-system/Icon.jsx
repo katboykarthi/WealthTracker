@@ -36,7 +36,19 @@ import target from "@material-symbols/svg-400/rounded/flag.svg";
 import upload from "@material-symbols/svg-400/rounded/upload_file.svg";
 import history from "@material-symbols/svg-400/rounded/history.svg";
 
+import edit from "@material-symbols/svg-400/rounded/edit.svg";
+import remove from "@material-symbols/svg-400/rounded/delete.svg";
+import search from "@material-symbols/svg-400/rounded/search.svg";
+import calendar from "@material-symbols/svg-400/rounded/calendar_month.svg";
+import home from "@material-symbols/svg-400/rounded/home.svg";
+import metal from "@material-symbols/svg-400/rounded/diamond.svg";
+import bonds from "@material-symbols/svg-400/rounded/contract.svg";
+import coin from "@material-symbols/svg-400/rounded/currency_bitcoin.svg";
+import shield from "@material-symbols/svg-400/rounded/shield.svg";
+import box from "@material-symbols/svg-400/rounded/inventory_2.svg";
+
 const symbols = {
+  edit, remove, search, calendar, home, metal, bonds, coin, shield, box,
   overview, wealth, money, plan, tools, palette, menu, logout, close, check,
   system, light, dark, amoled, image, type, reset, income, expense, up, down, add, snapshot,
   wallet, card, savings, timeline, target, upload, history,

@@ -17,6 +17,10 @@
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
 }
+.wt-button[data-variant="danger"] {
+  background: var(--md-sys-color-error);
+  color: var(--md-sys-color-on-error);
+}
 .wt-button[data-variant="text"] {
   background: transparent;
   padding-inline: var(--space-3);
@@ -100,6 +104,7 @@
 .wt-overlay:focus-visible + * { outline: 3px solid var(--md-sys-color-primary); outline-offset: 2px; }
 .wt-field { display: grid; gap: var(--space-1); min-width: 0; font: var(--type-label); }
 .wt-field input, .wt-field select {
+  min-inline-size: 0;
   width: 100%;
   min-block-size: var(--target);
   padding-inline: var(--space-3);
