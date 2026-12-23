@@ -26,7 +26,7 @@ Start with local computation and foreground work. For scheduled jobs, private pr
 |---|---|
 | assets | id, typeId, name, value, currency, notes and type-specific purchase, quantity or valuation fields |
 | liabilities | id, name, value and optional principal, emi, startDate and endDate |
-| incomes, expenses | id, name, amount, month, optional date and type-specific metadata |
+| incomes, expenses | id, name, amount in major units, month, optional date and type-specific metadata. New [HDFC entries](../IMPORTS.md) use a date-only string, batch-scoped string ID and optional statement metadata |
 | goals | id, target, trackBy, linkedAssetId, current or manualCurrent and form fields |
 | snapshots | id, ISO timestamp, localized date label and numeric value |
 

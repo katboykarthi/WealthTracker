@@ -10,7 +10,7 @@ WealthTracker is a React personal finance tracker with Google sign-in and Firest
 | Plan | Goals with manual or linked progress and allocation estimates |
 | Tools | HDFC statement and Angel One holdings import |
 
-The default reporting currency is INR. Some records carry a currency field, but mixed-currency conversion remains unfinished. Loan estimates use a limited EMI calculation. Review imported entries for duplicate payees and dates before relying on totals. The allocation target editor does not persist changes yet. See the [audit](docs/AUDIT.md) for details.
+The default reporting currency is INR. Some records carry a currency field, but mixed-currency conversion remains unfinished. Loan estimates use a limited EMI calculation. HDFC imports now include [review and undo](docs/IMPORTS.md). Check possible duplicates before confirming. Undo is available until you leave Import. Angel One update mode still matches holdings by name. The allocation target editor does not persist changes yet. See the [audit](docs/AUDIT.md) for details.
 
 ## Run locally
 
@@ -25,9 +25,11 @@ Use a supported Node runtime and the root lockfile. The current verification use
 
 The current document is `wealthtrackerUsers/{uid}`. Sign-in loads the document online. When a read fails, retry or sign out. A failed save leaves changes in memory with a retry action. Resolve it before closing the page. Avoid editing the same collection from multiple devices at once. Review [storage and migration constraints](docs/architecture/0001-backend.md).
 
-The palette button selects System, Light, Dark or AMOLED and a preset or custom color. Preferences stay on the device. The app uses Emotion, local Material Symbols Rounded SVGs, Recharts and GSAP. See [third-party notices](public/third-party/material-symbols.txt).
+The palette button opens Appearance from the sign-in screen or workspace. Preview System, Light, Dark or AMOLED with a preset, hex value, color picker or local image. Apply saves the choice on this device. Reset and Apply restore defaults. The [design system](docs/DESIGN_SYSTEM.md) documents controls, motion, typography and licenses.
 
 ## Development and verification
+
+- Open the development server with `#design-system` in the URL and reload to view the component gallery. The [local screenshot viewer](qa/compare.html) compares the original, Phase 1 and current captures, theme pairs and entry states.
 
 - Run `npm run lint` and `npm test`. For the isolated Chrome fixture run `npm ci --prefix qa` and `npm --prefix qa run check`. It does not sign into Firebase.
 - Set `BUILD_PATH` to an empty external folder before `npm run build` to keep historical tracked artifacts intact. See [verification and rollback](docs/VERIFICATION.md).

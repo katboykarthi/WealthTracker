@@ -5,9 +5,9 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 ## Phase checklist
 
 - [x] 1. Discovery and risk reduction. Audit source, public documentation, architecture, build, calculations and visual baseline.
-- [ ] 2. Foundation (started). Shared design tokens, theme, icons, motion, components, showcase and feature boundaries.
-- [ ] 3. Application shell (targeted fixes only). Adaptive navigation, authentication, onboarding, layout and accessibility.
-- [ ] 4. Existing screens. Preserve workflows and validate calculations and visual parity across all ten routes.
+- [ ] 2. Foundation (core implemented). Complete the remaining controls and migrate legacy components and page-local icons.
+- [ ] 3. Application shell (implemented in synthetic sessions). Real sign-in, device accessibility and navigation history remain open.
+- [ ] 4. Existing screens (underway). Dashboard and HDFC review updated. Continue through all ten routes and validate legacy calculations.
 - [ ] 5. Financial expansion. Ledger, accounts, portfolio, planning, imports, market data, automation and sharing.
 - [ ] 6. Advanced integrations. Consent-based AI providers, MCP, PWA and offline support.
 - [ ] 7. Quality. Cleanup, security, accessibility, visual coverage and performance.
@@ -35,12 +35,26 @@ Fetched both origins. WealthTracker starts from the previously pushed redesign a
 | `63e6f31` | Shared rounded icons, five aligned destinations, theme controls, selected foreground and reduced dashboard motion |
 | `985020c` | Local calendar-day filtering and end-of-day regression test |
 | `63a75b5` | Allocation and Import contrast, accessible inputs and [local screenshot viewer](../qa/compare.html) |
+| `4cdc4fb` | Phase 1 handoff, audit, research, architecture and verification |
+| `3c91086` | Generated palettes, device-local preview and image extraction, type, motion, controls and development gallery |
+| `a35d0ab` | Dashboard summaries and charts, keyboard tabs, dialogs and expanded theme checks |
+| `cdb162c` | Adaptive rail and dock, sign-in, loading, onboarding and recovery states |
+| `48ca574` | HDFC review and undo, calendar-day validation, duplicate matching and deferred spreadsheet loading |
 
-### Resume with phase 2
+### Continuation on 23 December
 
-1. Start from origin/rebuild/wealthtracker-v2 and check for local changes. Use [the design map](ESSENTIALS.md) and master sections 7–12, 32–33. The partial shell fixes do not complete the redesign.
-2. Replace manual color mixing with a tested HCT generator, paired role contrast tests, device-local image extraction, validated hex entry and existing preference migration. Cover light, dark, AMOLED, system changes and reset.
-3. Introduce typography, spacing, shape and motion tokens, a development-only showcase and connected list, switch, field, dialog, sheet and progress primitives. Migrate page icons incrementally. Extend the visual fixture to compare themes, landscape and focus states.
-4. Carry the import date and duplicate issues, concurrent edits and rules verification forward as high-priority data work. Avoid adding more imports on top of the current name-based merging.
+Resumed at `63a75b5ac5bcaba1fd4c8035f88d9cc849b8556b` with two unpushed commits and the completed discovery notes. Fetched origin, checked the attached brief against the master plan, preserved the notes in `4cdc4fb` and saved the previous local viewport captures in `artifacts/v2/phase1`. The Essentials checkout still has the original conflict.
 
-Pending release work includes the broader feature set, accounts and schema tests, AI configuration and MCP/API contracts, security review, full visual validation, PR, merge and deployment verification. Main and the live application are unchanged by this session.
+- [x] [Design system](DESIGN_SYSTEM.md) documents HCT roles, previous preference keys, local image selection, system font, reduced motion, controls and component locations. The local dashboard uses connected summaries and named tabs. The development gallery uses `#design-system`.
+- [x] Entry gates keep loading, failed reads and onboarding separate. The 768 px rail starts compact. Mobile scrolling ends above the dock. Google identity and cloud writes use the existing hook.
+- [x] [Statement review](IMPORTS.md) replaces HDFC name-based overwrites with append-only selection and batch undo. Invalid dates stay unposted. Excel processing loads on demand. No historical records or deployed rules were changed.
+- [x] [Verification](VERIFICATION.md#foundation-shell-and-statement-review) covers 92 tests, lint, production build, 57 current synthetic captures, eight widths, 36 axe scans and 54 local comparison pairs.
+
+### Resume with screen migration and data integrity
+
+1. Fetch origin and check status on `rebuild/wealthtracker-v2`. Read [the design system](DESIGN_SYSTEM.md), [audit](AUDIT.md) and master sections 7–19, 32–41. Keep checks and generated files outside the tracked build.
+2. Finish the legacy financial screens. Prioritize Assets, Liabilities, Net Worth, Income, Expenses and Insights. Replace fixed chart and summary colors, emoji and unlabeled filters. Use shared fields, dialogs, progress and keyboard controls. Verify long balances, real chart states, empty records, keyboard flow, zoom, landscape and reduced motion. Add screen-level regression tests before removing the compatibility styles.
+3. Verify owner isolation and simultaneous edits against an isolated Firestore emulator. Prevent competing edits to one array from silently replacing records. Test document size before expanding import workloads. Add durable import history, account identities, transfer review and broker lot matching. HDFC undo currently lasts only until leaving the page.
+4. Cross-check debt and goal balances between the dashboard and details. Complete allocation persistence. Remaining shared components include menu, slider, chip, accessible chart alternatives and table patterns. Real OAuth and production Firebase configuration still need isolated verification.
+
+The ledger, remaining financial expansion, market providers, sharing, AI, MCP, PWA, security review, PR, merge and deployment remain pending. Main and production have not changed.

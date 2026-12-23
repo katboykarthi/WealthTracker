@@ -25,8 +25,4 @@ Reviewed the fetched [Essentials tree](https://github.com/sameerasw/essentials/t
 
 ## Foundation status
 
-The branch introduces `src/design-system/Icon.jsx` with selected local Material Symbols Rounded SVGs at weight 400 and a 24 px slot. Active destinations use the filled form. Controls provide accessible names and the glyph is decorative. See [asset licensing](../public/third-party/material-symbols.txt). The navigation rail, bottom bar and palette trigger use this primitive. Legacy page-level glyphs remain. The neutral on-surface tone is paired with secondary containers until generated schemes supply the complete role set.
-
-Use CSS transitions for simple state changes and Web Animations for interruptible sequences. Keep GSAP only where it drives existing transitions until replacements pass review. `design-system/motion/useReducedMotion.js` observes changes to the system preference and stops Dashboard chart and entrance animation. CSS already limits durations globally. Exact Compose physics, haptics and system colors cannot be assumed on the web.
-
-Next, move palette generation and role tests into `src/design-system/theme/`, expose semantic typography, spacing and shape tokens, and create a development-only component showcase. Validate focus order, contrast, label scaling, RTL-safe spacing, touch targets and reduced motion before migrating existing screens.
+See the [implemented controls and token inventory](DESIGN_SYSTEM.md). The web implementation uses HCT palettes, locally bundled Roboto Flex and Material Symbols Rounded, sampled spring curves, native radios, connected groups, accessible switches, a responsive modal and a development gallery. The dashboard, entry gates and HDFC review use the new components. Other financial pages still contain legacy styling. Interactive controls are progressively replacing older CSS and GSAP effects.

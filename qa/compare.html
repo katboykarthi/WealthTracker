@@ -30,6 +30,17 @@
     <nav aria-label="Compare screenshots">
       <label>Screen <select id="screen"></select></label>
       <label>Viewport <select id="width"><option value="390">390 × 844</option><option value="1440">1440 × 960</option></select></label>
+      <label>Compare <select id="compare">
+        <option value="before">Original and current</option>
+        <option value="phase1">Phase 1 and current</option>
+        <option value="Dashboard-dark|Dashboard-amoled">Dashboard · dark and AMOLED</option>
+        <option value="Appearance-light|Appearance-dark">Appearance · light and dark</option>
+        <option value="Appearance-amoled|Appearance-dark">Appearance · AMOLED and dark</option>
+        <option value="login|onboarding">Sign-in and onboarding</option>
+        <option value="hydrating|denied">Loading and denied access</option>
+        <option value="Takesnapshot|Addasset">Dashboard dialogs</option>
+        <option value="Import|Statement">Import and statement review</option>
+      </select></label>
     </nav>
   </header>
   <main aria-live="polite">
@@ -47,25 +58,35 @@
   <script>
     const route = document.querySelector("#screen");
     const width = document.querySelector("#width");
+    const comparison = document.querySelector("#compare");
     for (const name of ["Dashboard", "Assets", "Liabilities", "Net Worth", "Income", "Expenses", "Insights", "Goals", "Allocation", "Import"]) {
       route.add(new Option(name, name.replace(" ", "")));
     }
     function showComparison() {
       document.querySelector("main").dataset.width = width.value;
+      const pair = comparison.value.split("|");
+      route.disabled = pair.length === 2;
+      let index = 0;
       for (const figure of document.querySelectorAll("figure")) {
-        const folder = figure.dataset.folder;
+        const folder = pair.length === 2 || index === 1 ? "current" : pair[0];
+        const screen = pair.length === 2 ? pair[index] : route.value;
+        const caption = pair.length === 2 ? screen.replace("-", " ") :
+          folder === "current" ? "Current" : folder === "phase1" ? "Phase 1" : "Original";
+        figure.querySelector("figcaption").textContent = caption;
         const link = figure.querySelector("a");
         const image = figure.querySelector("img");
         const fallback = figure.querySelector("p");
-        const src = `../artifacts/v2/${folder}/${width.value}-${route.value}.png`;
-        image.alt = `${route.selectedOptions[0].text}, ${folder}, ${width.value} pixels`;
+        const src = `../artifacts/v2/${folder}/${width.value}-${screen}.png`;
+        image.alt = `${screen}, ${folder}, ${width.value} pixels`;
+        fallback.textContent = folder === "current" ? "Run the QA script to capture this screen." : "Historical images are available in the original checkout.";
+        index++;
         image.onerror = () => { link.hidden = true; fallback.hidden = false; };
         image.onload = () => { link.hidden = false; fallback.hidden = true; };
         link.href = src;
         image.src = src;
       }
     }
-    route.onchange = width.onchange = showComparison;
+    comparison.onchange = route.onchange = width.onchange = showComparison;
     showComparison();
   </script>
 </body>
