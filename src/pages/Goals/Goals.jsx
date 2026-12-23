@@ -1,14 +1,13 @@
 /**
  * pages/Goals/Goals.jsx
  */
-import { useState, useMemo, useEffect } from "react";
+import { useState, useCallback, useMemo, useEffect } from "react";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { sanitizeInput } from "../../utils/security";
 import {
   PageSection, PageHeader, PageHeaderActions, PageTitle,
   Field, Select, EmptyBlock, DataTablePagination,
   ModalBackdrop, ModalCard, ModalTitle, SecondaryButton,
-  MobileDataSelection,
   getPaginatedRows, getTotalPages, notifyApp,
 } from "../../components/shared/ui";
 import { buttonStyles, inputStyle, labelStyle, cardStyle } from "../../styles";
@@ -73,13 +72,13 @@ export default function GoalsPage({ assets, goals, setGoals, currency }) {
   const [page,           setPage]           = useState(1);
   const [selectedIds,    setSelectedIds]    = useState([]);
 
-  const resolveCurrentValue = (goal) => {
+  const resolveCurrentValue = useCallback((goal) => {
     if (goal.trackBy === "asset" && goal.linkedAssetId) {
       const asset = assets.find((a) => a.id === goal.linkedAssetId);
       return asset ? asset.value : goal.manualCurrent || goal.current || 0;
     }
     return goal.manualCurrent ?? goal.current ?? 0;
-  };
+  }, [assets]);
 
   const handleTemplateChange = (tid) => {
     setTemplateId(tid);
@@ -140,17 +139,14 @@ export default function GoalsPage({ assets, goals, setGoals, currency }) {
       if (sortBy === "name_desc")     return String(b.name || "").localeCompare(String(a.name || ""));
       return String(a.name || "").localeCompare(String(b.name || ""));
     });
-  }, [goals, search, sortBy, assets]);
+  }, [goals, search, sortBy, resolveCurrentValue]);
 
   const paged = useMemo(() => getPaginatedRows(rows, page), [rows, page]);
   useEffect(() => { setPage(1); }, [search, sortBy]);
   useEffect(() => { const tp = getTotalPages(rows.length); if (page > tp) setPage(tp); }, [rows.length, page]);
   useEffect(() => { setSelectedIds((p) => p.filter((id) => rows.some((g) => g.id === id))); }, [rows]);
 
-  const pageIds     = paged.map((g) => g.id);
-  const allSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
   const toggle      = (id) => setSelectedIds((p) => p.includes(id) ? p.filter((x) => x !== id) : [...p, id]);
-  const toggleAll   = () => setSelectedIds((p) => allSelected ? p.filter((id) => !pageIds.includes(id)) : [...new Set([...p, ...pageIds])]);
   const deleteSelected = () => { setGoals((p) => p.filter((g) => !selectedIds.includes(g.id))); setSelectedIds([]); };
 
   const selectedTemplate = GOAL_TEMPLATES.find((t) => t.id === templateId);

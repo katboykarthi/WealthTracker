@@ -9,7 +9,8 @@
     "build": "react-scripts build",
     "predeploy": "npm run build",
     "deploy": "gh-pages -d build",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "lint": "eslint --ext .js,.jsx src",
+    "test": "react-scripts test --watchAll=false --runInBand"
   },
   "repository": {
     "type": "git",

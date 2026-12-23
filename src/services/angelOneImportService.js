@@ -26,7 +26,7 @@ function parseAmountValue(rawValue) {
     .replace(/rs\.?/gi, "")
     .replace(/inr/gi, "")
     .replace(/,/g, "")
-    .replace(/[^\d.\-]/g, "")
+    .replace(/[^\d.-]/g, "")
     .trim();
 
   const parsed = Number(value);

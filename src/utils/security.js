@@ -19,7 +19,7 @@ export function sanitizeInput(input, type = 'text') {
   if (type === 'text') {
     // Remove potentially harmful characters
     return str
-      .replace(/[<>\"']/g, '') // Remove HTML special chars
+      .replace(/[<>"']/g, '') // Remove HTML special chars
       .replace(/javascript:/gi, '') // Remove javascript protocol
       .substring(0, 255); // Max length
   }

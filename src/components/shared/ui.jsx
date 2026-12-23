@@ -8,7 +8,7 @@
 
 import styled from "@emotion/styled";
 import { keyframes } from "@emotion/react";
-import { cardStyle as sharedCardStyle, serifFontFamily, heroGradient } from "../../styles";
+import { cardStyle as sharedCardStyle, serifFontFamily } from "../../styles";
 import { useIsMobile } from "../../hooks/useWindowSize";
 import LiquidGlassCard from "../LiquidGlassCard";
 
@@ -269,9 +269,9 @@ const TablePagerBadge = styled.span({
 });
 
 export function DataTablePagination({ totalRows, currentPage, onPageChange, pageLength = TABLE_PAGE_LENGTH }) {
+  const isMobile = useIsMobile();
   if (totalRows <= pageLength) return null;
 
-  const isMobile = useIsMobile();
   const totalPages = getTotalPages(totalRows, pageLength);
   const safePage = Math.min(Math.max(currentPage, 1), totalPages);
   const start = (safePage - 1) * pageLength + 1;

@@ -1,7 +1,7 @@
 /**
  * pages/Income/Income.jsx
  */
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { sanitizeInput } from "../../utils/security";
 import {
@@ -77,7 +77,7 @@ export default function IncomePage({ incomes, expenses = [], currency, onAdd, on
   }, [monthOptions, selectedMonth]);
 
   useEffect(() => {
-    if (editing) { setName(editing.name || ""); setAmount(editing.amount?.toString() || ""); setIncomeType(editing.incomeType || "salary"); setIncomeMonth(editing.month || incomeMonth); setNotes(editing.notes || ""); }
+    if (editing) { setName(editing.name || ""); setAmount(editing.amount?.toString() || ""); setIncomeType(editing.incomeType || "salary"); setIncomeMonth(month => editing.month || month); setNotes(editing.notes || ""); }
     else { setName(""); setAmount(""); setIncomeType("salary"); setNotes(""); }
   }, [editing]);
 

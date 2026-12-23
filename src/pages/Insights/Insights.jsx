@@ -6,9 +6,8 @@ import { ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, C
 import { formatCurrency } from "../../utils/formatCurrency";
 import {
   PageSection, PageHeader, PageTitle,
-  Select, TableWrap, DataTable, TableHead, TableCell,
+  TableWrap, DataTable, TableHead, TableCell,
   DateFilterBar, MONEY_DATE_FILTERS,
-  cardStyle as sharedCardStyle,
 } from "../../components/shared/ui";
 import { cardStyle } from "../../styles";
 import { useIsMobile } from "../../hooks/useWindowSize";

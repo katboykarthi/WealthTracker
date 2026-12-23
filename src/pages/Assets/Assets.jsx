@@ -1,7 +1,7 @@
 /**
  * pages/Assets/Assets.jsx
  */
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { ASSET_TYPES } from "../../constants";
 import { formatCurrency } from "../../utils/formatCurrency";
 import {
@@ -9,7 +9,7 @@ import {
   Field, Select, EmptyBlock, TableWrap, DataTable, TableHead, TableCell,
   TableResultsText, MobileDataList, MobileDataSelection, MobileRecordCard,
   ModalBackdrop, ModalCard, ModalTitle, ModalText, ModalActions, SecondaryButton,
-  DataTablePagination, getPaginatedRows, getTotalPages, notifyApp,
+  DataTablePagination, getPaginatedRows, getTotalPages,
 } from "../../components/shared/ui";
 import { buttonStyles, cardStyle } from "../../styles";
 import { AddAssetForm } from "../../components/forms/AssetForms";

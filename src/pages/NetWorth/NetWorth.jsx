@@ -12,7 +12,7 @@ import {
   TableResultsText, MobileDataList, MobileRecordCard,
   DataTablePagination, getPaginatedRows, getTotalPages,
 } from "../../components/shared/ui";
-import { buttonStyles, serifFontFamily } from "../../styles";
+import { buttonStyles } from "../../styles";
 import LiquidGlassCard from "../../components/LiquidGlassCard";
 
 export default function NetWorthPage({ assets, liabilities, currency, snapshots, onSnapshot, isMobile }) {

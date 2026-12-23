@@ -6,7 +6,6 @@
  */
 
 import AssetAllocation from "./pages/Allocation/AssetAllocation";
-import PlanPage        from "./pages/Plan/Plan";
 import Dashboard       from "./pages/Dashboard/Dashboard";
 import AssetsPage      from "./pages/Assets/Assets";
 import LiabilitiesPage from "./pages/Liabilities/Liabilities";
@@ -16,7 +15,6 @@ import NetWorthPage    from "./pages/NetWorth/NetWorth";
 import GoalsPage       from "./pages/Goals/Goals";
 import InsightsPage    from "./pages/Insights/Insights";
 import ImportPage      from "./pages/Import/Import";
-import { cardStyle, serifFontFamily } from "./styles";
 
 export function renderAppRoute({
   activeNav,
