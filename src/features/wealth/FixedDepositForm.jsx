@@ -4,7 +4,8 @@ import { parsePaise } from "../../utils/amounts";
 import { formatBalance } from "../../utils/formatting";
 import { sanitizeInput } from "../../utils/security";
 import { decimal, moneyFields, storedDecimal } from "./amounts";
-import { depositEstimate, projectedDeposit, localDay } from "./deposits";
+import { depositEstimate, projectedDeposit } from "./deposits";
+import { localDay } from "./calendar";
 import { InvestmentForm, NumericField, Notes } from "./InvestmentForm";
 
 export default function FixedDepositForm({ onSave, onCancel, editData }) {
@@ -67,7 +68,7 @@ export default function FixedDepositForm({ onSave, onCancel, editData }) {
         <span className="wt-caption">Leave principal blank if the original cost is unknown.</span>
       </>}
       {basis > 0 && (
-        <div className="wt-preview money">
+        <div className="wt-finance-preview money">
           <div>Maturity date <strong>{estimate?.maturityDate || "—"}</strong></div>
           <div>Current value <strong>{formatBalance(amount == null ? null : amount / 100, currency)}</strong></div>
           <div>Estimated maturity <strong>{formatBalance(maturity?.maturityAmount, currency)}</strong></div>

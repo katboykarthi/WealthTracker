@@ -1,5 +1,6 @@
 import { decimal, minor } from "./amounts";
-import { projectedDeposit, localDay } from "./deposits";
+import { projectedDeposit } from "./deposits";
+import { localDay } from "./calendar";
 import { priceInfo } from "./prices";
 
 const major = value => value == null ? null : value / 100;

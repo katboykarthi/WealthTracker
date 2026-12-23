@@ -35,7 +35,7 @@ export function PnlPreview({ position, currency = "INR" }) {
   if (!position) return null;
   const { value, invested, pnl, pnlPct } = position;
   return (
-    <div className="wt-preview money">
+    <div className="wt-finance-preview money">
       <div>Invested <strong>{formatBalance(invested, currency)}</strong></div>
       <div>Current value <strong>{formatBalance(value, currency)}</strong></div>
       {pnl == null

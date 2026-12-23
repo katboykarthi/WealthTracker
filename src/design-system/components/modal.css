@@ -13,6 +13,7 @@ html:has(.wt-modal[open]) { overflow: hidden; }
   animation: wt-dialog-in var(--motion-fast);
 }
 .wt-modal[data-wide="true"] { inline-size: min(35rem, 100% - 2 * var(--gutter)); }
+.wt-modal[data-wide="table"] { inline-size: min(56rem, 100% - 2 * var(--gutter)); }
 .wt-modal::backdrop {
   background: rgb(0 0 0 / 42%);
   animation: wt-scrim-in var(--motion-effect);

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { localDay } from "./deposits";
+import { localDay } from "./calendar";
 import { valueWealth } from "./valuation";
 
 // Refresh daily estimates even when the same tab stays open overnight.

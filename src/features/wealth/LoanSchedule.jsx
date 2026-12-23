@@ -1,0 +1,48 @@
+import { useMemo, useState } from "react";
+import { Button } from "../../design-system/components/Controls";
+import { Modal } from "../../design-system/components/Modal";
+import { Records } from "../../design-system/components/Records";
+import { formatBalance } from "../../utils/formatting";
+import { paymentSchedule } from "./amortization";
+
+export function LoanPreview({ schedule, currency }) {
+  const money = amount => formatBalance(amount, currency);
+  return (
+    <div className="wt-finance-preview">
+      <div>Estimated balance today <strong className="money">{money(schedule.outstanding)}</strong></div>
+      <div>Final payment date <strong>{schedule.endDate}</strong></div>
+      <div>Total interest <strong className="money">{money(schedule.totalInterest)}</strong></div>
+      <div>{schedule.rows.length} {schedule.rows.length === 1 ? "payment" : "payments"} in total
+        <strong className="money">{money(schedule.totalPayments)}</strong></div>
+      <span className="wt-caption">Assumes a fixed annual rate divided by 12, applied to the remaining principal.
+        Payments start one month after the start date. Fees, rate changes and extra payments are excluded.</span>
+    </div>
+  );
+}
+
+export default function LoanSchedule({ loan, day, currency }) {
+  const [open, setOpen] = useState(false);
+  const schedule = useMemo(() => paymentSchedule(loan, day), [loan, day]);
+  if (schedule.error) return <span className="wt-caption">{schedule.error}</span>;
+  const money = amount => formatBalance(amount, currency);
+  return <>
+    <span>{money(schedule.outstanding)}</span>
+    <div><Button variant="text" aria-label={"Schedule for " + loan.name} onClick={() => setOpen(true)}>Schedule</Button></div>
+    {open && (
+      <Modal title="Estimated payments" wide="table" contentLabel="Payment schedule" onDismiss={() => setOpen(false)}
+        actions={<Button onClick={() => setOpen(false)}>Done</Button>}>
+        <div className="wt-form">
+          <strong>{loan.name} · {loan.interest || 0}% p.a.</strong>
+          <LoanPreview schedule={schedule} currency={currency} />
+          <Records rows={schedule.rows} rowKey={row => row.date} label="Monthly payments" columns={[
+            { label: "Due date", render: row => row.date },
+            { label: "Payment", numeric: true, render: row => money(row.payment) },
+            { label: "Interest", numeric: true, render: row => money(row.interest) },
+            { label: "Principal", numeric: true, render: row => money(row.principal) },
+            { label: "Balance", numeric: true, render: row => money(row.balance) },
+          ]} />
+        </div>
+      </Modal>
+    )}
+  </>;
+}
