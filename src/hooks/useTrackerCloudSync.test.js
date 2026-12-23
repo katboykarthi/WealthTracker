@@ -5,6 +5,7 @@ import { runTransaction } from "firebase/firestore";
 import { useTrackerCloudSync } from "./useTrackerCloudSync";
 import { useTrackerState } from "./useTrackerState";
 import { getDefaultTargets, redistribute } from "../features/allocation/targets";
+import { importHistory } from "../features/imports/history";
 import { useTrackerActions } from "./useTrackerActions";
 
 jest.mock("../firebase", () => ({ auth: {}, db: {}, isFirebaseConfigured: true }));
@@ -119,6 +120,12 @@ test("a statement appends both directions in one save and undo removes only that
   expect(applyUpdate).toHaveBeenCalledWith("wealthtrackerUsers/alice", {
     expenses: [existing, expense], incomes: [income], updatedAt: "timestamp",
   });
+  await act(() => changeUser(null));
+  expect(importHistory(state.incomes, state.expenses, state.assets)).toEqual([]);
+  await act(() => changeUser(alice));
+  expect(importHistory(state.incomes, state.expenses, state.assets)).toMatchObject([
+    { id: "batch", account: "HDFC", count: 2 },
+  ]);
   await act(async () => state.undoStatement("batch"));
   expect(applyUpdate).toHaveBeenLastCalledWith("wealthtrackerUsers/alice", {
     expenses: [existing], incomes: [], updatedAt: "timestamp",

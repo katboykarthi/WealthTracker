@@ -28,4 +28,4 @@
 }
 .wt-review-list input { flex: none; margin: var(--space-1); width: 20px; height: 20px; accent-color: var(--md-sys-color-primary); }
 .wt-review-list label:has(:disabled) { cursor: default; }
-.wt-review-list .money { margin-inline-start: auto; text-align: end; }
+.wt-review-list .money { flex: none; max-inline-size: 45%; margin-inline-start: auto; text-align: end; }

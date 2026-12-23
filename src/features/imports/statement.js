@@ -90,7 +90,7 @@ export function reviewStatement(rows, incomes, expenses, account) {
   });
 }
 
-export function statementBatch(selected, account, batchId) {
+export function statementBatch(selected, account, batchId, importedAt = new Date().toISOString()) {
   const incomeEntries = [];
   const expenseEntries = [];
   for (const row of selected) {
@@ -101,7 +101,7 @@ export function statementBatch(selected, account, batchId) {
       id: batchId + "/" + line, date, month: date.slice(0, 7), name, currency: "INR",
       // The current Firestore document and its readers use rupees.
       amount: Math.abs(minor) / 100,
-      statement: { account: sanitizeInput(account), reference, occurrence, batchId },
+      statement: { account: sanitizeInput(account), reference, occurrence, batchId, importedAt },
     });
   }
   return { incomeEntries, expenseEntries };

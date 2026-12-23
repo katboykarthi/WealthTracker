@@ -19,7 +19,7 @@
   block-size: 12px;
   border-radius: var(--radius-full);
 }
-.wt-targets, .wt-allocation-overview, .wt-portfolio-chart, .wt-gap-list, .wt-portfolio-legend {
+.wt-targets, .wt-allocation-overview, .wt-portfolio-chart, .wt-portfolio-legend {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);

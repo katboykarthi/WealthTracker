@@ -1,338 +1,150 @@
-import { useEffect, useState, useRef } from "react";
-import { PageSection, PageHeader, PageTitle, notifyApp } from "../../components/shared/ui";
-import { buttonStyles } from "../../styles";
-import { parseHdfcStatementFile } from "../../services/hdfcImportService";
-import StatementReview from "../../features/imports/StatementReview";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Button, ChoiceGroup, SelectField } from "../../design-system/components/Controls";
+import { EmptyState, FinancePage } from "../../design-system/components/Finance";
 import { Modal } from "../../design-system/components/Modal";
-import { Button } from "../../design-system/components/Controls";
-import Icon from "../../design-system/Icon";
+import { Records } from "../../design-system/components/Records";
+import { importHistory } from "../../features/imports/history";
+import HoldingsReview from "../../features/imports/HoldingsReview";
+import StatementReview from "../../features/imports/StatementReview";
+import { parseHdfcStatementFile } from "../../services/hdfcImportService";
+import "./import.css";
 
-function PillToggle({ options, selected, onChange }) {
+function FilePicker({ busy, choose }) {
+  const input = useRef(null);
+  const [dragging, setDragging] = useState(false);
   return (
-    <div style={{ display: "inline-flex", background: "var(--md-sys-color-surface-container-high)", borderRadius: 8, padding: 4 }}>
-      {options.map((opt) => (
-        <button
-          key={opt.value}
-          aria-pressed={selected === opt.value}
-          onClick={() => onChange(opt.value)}
-          style={{
-            background: selected === opt.value ? "var(--md-sys-color-secondary-container)" : "transparent",
-            color: selected === opt.value ? "var(--md-sys-color-on-secondary-container)" : "var(--md-sys-color-on-surface-variant)",
-            border: "none",
-            borderRadius: 6,
-            padding: "6px 14px",
-            fontSize: 13,
-            fontWeight: selected === opt.value ? 600 : 500,
-            cursor: "pointer",
-            transition: "all 0.2s"
-          }}
-        >
-          {opt.label}
-        </button>
-      ))}
+    <div className="wt-import-picker" data-dragging={dragging}
+      onDragOver={event => { event.preventDefault(); setDragging(true); }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={event => { event.preventDefault(); setDragging(false); choose(event.dataTransfer.files); }}>
+      <input type="file" accept=".csv,.xls,.xlsx" hidden ref={input} aria-label="Import file"
+        onChange={event => { choose(event.target.files); event.target.value = ""; }} />
+      <Button icon="upload" disabled={busy} onClick={() => input.current.click()}>Choose file</Button>
+      <span className="wt-caption">Or drop a CSV, XLS or XLSX file here · up to 10 MB</span>
     </div>
   );
 }
 
-function Dropzone({ accept, onDropFile, title, subtitle }) {
-  const [isDrag, setIsDrag] = useState(false);
-  const fileInput = useRef();
-
-  return (
-    <div
-      role="button"
-      aria-label={title}
-      tabIndex={0}
-      onKeyDown={event => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          fileInput.current?.click();
-        }
-      }}
-      onDragOver={(e) => { e.preventDefault(); setIsDrag(true); }}
-      onDragLeave={() => setIsDrag(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setIsDrag(false);
-        const file = e.dataTransfer.files?.[0];
-        if (file) onDropFile(file);
-      }}
-      onClick={() => fileInput.current?.click()}
-      style={{
-        border: `2px dashed ${isDrag ? "#38bdf8" : "var(--md-sys-color-outline)"}`,
-        borderRadius: 12,
-        padding: "40px 20px",
-        textAlign: "center",
-        cursor: "pointer",
-        background: isDrag ? "rgba(56, 189, 248, 0.05)" : "var(--md-sys-color-surface-container)",
-        transition: "all 0.2s ease"
-      }}
-    >
-      <input type="file" ref={fileInput} accept={accept} style={{ display: "none" }} onChange={(e) => {
-        const file = e.target.files?.[0];
-        if (file) onDropFile(file);
-        e.target.value = '';
-      }} />
-      <div style={{ fontSize: 32, marginBottom: 12 }}><Icon name="upload" size={32} /></div>
-      <div style={{ fontSize: 15, fontWeight: 600, color: "var(--md-sys-color-on-surface)", marginBottom: 4 }}>{title}</div>
-      <div style={{ fontSize: 13, color: "var(--md-sys-color-on-surface-variant)" }}>{subtitle}</div>
-    </div>
-  );
-}
-
-export default function ImportPage({
-  currency,
-  isMobile,
-  onImportHoldings,
-  incomes,
-  expenses,
-  onImportStatement,
-  onUndoStatement,
-}) {
-  const [activeTab, setActiveTab] = useState("wealth");
-
-  // Wealth states
-  const [wealthSource, setWealthSource] = useState("broker");
-  const [wealthMode, setWealthMode] = useState("update");
-
-  // Money states
-  const [moneySource, setMoneySource] = useState("bank");
-
-  const [recentImports, setRecentImports] = useState([]);
-
-  const [review, setReview] = useState(null);
+function History({ batches, onUndo }) {
   const [undo, setUndo] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const request = useRef(0);
-  useEffect(() => () => { request.current++; }, []);
-
-  const handleAngelOneImport = async (file) => {
-    const id = ++request.current;
-    setBusy(true);
-    try {
-      const { parseAngelOneHoldingsFile, buildAngelOneAssetEntries } = await import("../../services/angelOneImportService");
-      const entries = buildAngelOneAssetEntries(await parseAngelOneHoldingsFile(file), currency);
-      if (id !== request.current) return;
-      if (!entries?.length) {
-        notifyApp("No valid holdings found.", "warning");
-        return;
-      }
-      onImportHoldings?.(entries, wealthMode);
-      setRecentImports(prev => [{ id: Date.now(), title: file.name, count: entries.length, type: 'wealth', date: new Date() }, ...prev]);
-      notifyApp(`Imported ${entries.length} holding${entries.length !== 1 ? "s" : ""}.`, "success");
-    } catch (error) {
-      if (id === request.current) notifyApp(error.name === "ChunkLoadError"
-        ? "Importer unavailable. Reconnect and try again." : "Choose a valid Angel One Excel file.", "error");
-    } finally {
-      if (id === request.current) setBusy(false);
-    }
-  };
-
-  const handleHdfcImport = async file => {
-    const id = ++request.current;
-    setBusy(true);
-    try {
-      const rows = await parseHdfcStatementFile(file);
-      if (id !== request.current) return;
-      if (!rows.length) notifyApp("No transactions found.", "warning");
-      else setReview({ rows, title: file.name });
-    } catch (error) {
-      if (id === request.current) notifyApp(error.name === "ChunkLoadError"
-        ? "Spreadsheet tools unavailable. Reconnect and try again." : "Choose an HDFC CSV or Excel statement up to 10 MB.", "error");
-    } finally {
-      if (id === request.current) setBusy(false);
-    }
-  };
-
-  function confirmStatement(batch, id, count) {
-    onImportStatement(batch);
-    setRecentImports(prev => [{ id, title: review.title, count, type: "money", date: new Date() }, ...prev]);
-    setReview(null);
-    notifyApp("Added " + count + " entries. You can undo this on the Import page.", "success");
-  }
-
+  const current = undo && batches.find(batch => batch.kind === "statement" && batch.id === undo.id);
   return (
-    <PageSection $isMobile={isMobile}>
-      {busy && <div role="status">Reading file…</div>}
-      {review && <StatementReview rows={review.rows} incomes={incomes} expenses={expenses}
-        onDismiss={() => setReview(null)} onConfirm={confirmStatement} />}
+    <section className="wt-finance-section">
+      <h2>Import history</h2>
+      {batches.length ? <>
+        <span className="wt-caption">Counts include remaining entries only. Holdings show their latest import. Only statement imports can be undone.</span>
+        <Records rows={batches} label="Import history" rowKey={row => row.kind + "/" + row.id} columns={[
+          { label: "Account", render: row => row.account },
+          { label: "Import", render: row => row.kind === "statement" ? "Statement" : "Holdings" },
+          { label: "Imported", render: row => row.importedAt ? new Date(row.importedAt).toLocaleString() : "Date unavailable" },
+          { label: "Records", numeric: true, render: row => row.count },
+          { label: "Action", render: row => row.kind === "statement" ?
+            <Button variant="tonal" onClick={() => setUndo(row)}>Undo</Button> : "—" },
+        ]} />
+      </> : <EmptyState icon="history" title="No imports yet">Reviewed entries will appear here.</EmptyState>}
       {undo && <Modal title="Undo statement import?" onDismiss={() => setUndo(null)} actions={
         <>
           <Button variant="text" onClick={() => setUndo(null)}>Cancel</Button>
-          <Button onClick={() => {
-            onUndoStatement(undo.id);
-            setRecentImports(items => items.filter(item => item.id !== undo.id));
+          <Button variant="danger" disabled={current !== undo} onClick={() => {
+            onUndo(undo.id);
             setUndo(null);
           }}>Undo import</Button>
         </>
       }>
-        Remove the {undo.count} entries added from {undo.title}? Earlier records will stay unchanged.
+        {current !== undo ? "These entries changed. Close and review the current batch." :
+          "Remove all " + undo.count + " remaining entries from this " + undo.account +
+          " import, including any you edited? Other batches and manual entries will stay unchanged."}
       </Modal>}
-      <PageHeader $isMobile={isMobile} style={{ flexDirection: "column", alignItems: "flex-start", gap: 12 }}>
-        <PageTitle title="Import" subtitle="Bulk import assets, income & expenses" />
-      </PageHeader>
+    </section>
+  );
+}
 
-      <div style={{ display: "flex", gap: "10px", marginBottom: "20px", flexWrap: "wrap" }}>
-        <button
-          onClick={() => setActiveTab('wealth')}
-          style={{
-            ...buttonStyles.primary,
-            background: activeTab === 'wealth' ? buttonStyles.primary.background : "var(--md-sys-color-surface-container-highest)",
-            border: activeTab === 'wealth' ? buttonStyles.primary.border : "1px solid var(--md-sys-color-outline-variant)",
-            boxShadow: activeTab === 'wealth' ? buttonStyles.primary.boxShadow : "none",
-            color: activeTab === 'wealth' ? "var(--md-sys-color-on-primary)" : "var(--md-sys-color-on-surface-variant)"
-          }}
-        >
-          Assets
-        </button>
-        <button
-          onClick={() => setActiveTab('money')}
-          style={{
-            ...buttonStyles.primary,
-            background: activeTab === 'money' ? buttonStyles.primary.background : "var(--md-sys-color-surface-container-highest)",
-            border: activeTab === 'money' ? buttonStyles.primary.border : "1px solid var(--md-sys-color-outline-variant)",
-            boxShadow: activeTab === 'money' ? buttonStyles.primary.boxShadow : "none",
-            color: activeTab === 'money' ? "var(--md-sys-color-on-primary)" : "var(--md-sys-color-on-surface-variant)"
-          }}
-        >
-          Income & Expenses
-        </button>
+export default function ImportPage({ assets, incomes, expenses, onImportHoldings, onImportStatement, onUndoStatement }) {
+  const [kind, setKind] = useState("wealth");
+  const [sources, setSources] = useState({ wealth: "broker", money: "bank" });
+  const [mode, setMode] = useState("update");
+  const [review, setReview] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+  const request = useRef(0);
+  useEffect(() => () => { request.current++; }, []);
+  const wealth = kind === "wealth";
+  const standard = sources[kind] === "standard";
+  const batches = useMemo(() => importHistory(incomes, expenses, assets), [incomes, expenses, assets]);
+
+  async function choose(files) {
+    if (busy || !files.length) return;
+    setStatus("");
+    if (files.length !== 1) return setError("Choose one file at a time.");
+    const file = files[0];
+    const id = ++request.current;
+    setError("");
+    setBusy(true);
+    try {
+      const rows = wealth
+        ? await (await import("../../services/angelOneImportService")).parseAngelOneHoldingsFile(file, standard)
+        : await parseHdfcStatementFile(file);
+      if (id !== request.current) return;
+      if (rows.length) setReview({ rows, wealth, standard, mode });
+      else setError("No entries found in this file.");
+    } catch (err) {
+      if (id === request.current) setError(err.name === "ChunkLoadError"
+        ? "Spreadsheet tools unavailable. Reconnect and try again."
+        : "Check the file type, size and headers." + (wealth ? " Choose up to 2,000 holdings." : ""));
+    } finally {
+      if (id === request.current) setBusy(false);
+    }
+  }
+
+  function finish(count) {
+    setReview(null);
+    setStatus("Imported " + count + (count === 1 ? " record." : " records.") + " Check sync before closing.");
+  }
+
+  return (
+    <FinancePage title="Import">
+      <div className="wt-import-options">
+        <Button variant={wealth ? "filled" : "tonal"} aria-pressed={wealth} disabled={busy} icon="wallet"
+          onClick={() => { setKind("wealth"); setError(""); }}>Assets</Button>
+        <Button variant={wealth ? "tonal" : "filled"} aria-pressed={!wealth} disabled={busy} icon="money"
+          onClick={() => { setKind("money"); setError(""); }}>Income &amp; Expenses</Button>
       </div>
-
-      <div style={{ background: "var(--md-sys-color-surface-container-low)", borderRadius: "16px", border: "1px solid var(--md-sys-color-outline-variant)", padding: isMobile ? 20 : 32, paddingBottom: 40 }}>
-        {activeTab === 'wealth' && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 16 }}>
-              <PillToggle
-                options={[{label: "Import from Broker", value: "broker"}, {label: "Standard Import", value: "standard"}]}
-                selected={wealthSource}
-                onChange={setWealthSource}
-              />
-              {wealthSource === 'broker' && (
-                <PillToggle
-                  options={[{label: "Append", value: "append"}, {label: "Update by Name", value: "update"}]}
-                  selected={wealthMode}
-                  onChange={setWealthMode}
-                />
-              )}
-            </div>
-
-            {wealthSource === 'broker' && (
-              <div style={{ background: "rgba(14, 165, 233, 0.05)", padding: "12px 16px", borderRadius: 8, fontSize: 13, color: "var(--md-sys-color-on-surface)", border: "1px solid rgba(14, 165, 233, 0.2)" }}>
-                <strong style={{ color: "var(--md-sys-color-primary)" }}>{wealthMode === 'update' ? 'Update by Name mode: ' : 'Append mode: '}</strong>
-                {wealthMode === 'update'
-                  ? "Assets whose names match existing ones will have their value, quantity, and price updated. Assets not in this file are left untouched, and new names are added as fresh entries."
-                  : "All assets in the file will be added as new entries. Existing assets remain untouched."}
-              </div>
-            )}
-
-            <div>
-              <h3 style={{ margin: "0 0 16px 0", color: "var(--md-sys-color-on-surface)", fontSize: 18 }}>Upload holdings file</h3>
-              {wealthSource === 'broker' ? (
-                <Dropzone
-                  accept=".xls,.xlsx"
-                  onDropFile={handleAngelOneImport}
-                  title="Drag & drop your file here"
-                  subtitle="or click to browse · Excel · up to 2,000 rows"
-                />
-              ) : (
-                <Dropzone
-                  accept=".csv,.xls,.xlsx"
-                  onDropFile={() => notifyApp("Standard import coming soon!", "warning")}
-                  title="Drag & drop your custom file here"
-                  subtitle="or click to browse · CSV, Excel"
-                />
-              )}
-            </div>
-
-            {wealthSource === 'broker' && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <div style={{ fontSize: 14, color: "var(--md-sys-color-on-surface-variant)" }}>Choose an Angel One holdings report.</div>
-                <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 8 }}>
-                  <span style={{ fontSize: 13, color: "var(--md-sys-color-on-surface-variant)", fontWeight: 600, textTransform: "uppercase" }}>Broker</span>
-                  <div style={{ background: "var(--md-sys-color-surface-container-highest)", padding: "6px 12px", borderRadius: 6, fontSize: 13, color: "var(--md-sys-color-on-surface)", fontWeight: 500, display: "flex", alignItems: "center", gap: 6 }}>
-                    <Icon name="up" size={20} /> Angel One
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {activeTab === 'money' && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 16 }}>
-              <PillToggle
-                options={[{label: "Import from Bank", value: "bank"}, {label: "Standard Import", value: "standard"}]}
-                selected={moneySource}
-                onChange={setMoneySource}
-              />
-            </div>
-
-            <div>
-              <h3 style={{ margin: "0 0 16px 0", color: "var(--md-sys-color-on-surface)", fontSize: 18 }}>Upload statement</h3>
-              {moneySource === 'bank' ? (
-                <Dropzone
-                  accept=".csv,.xls,.xlsx"
-                  onDropFile={handleHdfcImport}
-                  title="Drag & drop your file here"
-                  subtitle="or click to browse · HDFC CSV or Excel · up to 10 MB"
-                />
-              ) : (
-                <Dropzone
-                  accept=".csv,.xls,.xlsx"
-                  onDropFile={() => notifyApp("Standard import coming soon!", "warning")}
-                  title="Drag & drop your custom file here"
-                  subtitle="or click to browse · CSV, Excel"
-                />
-              )}
-            </div>
-
-            {moneySource === 'bank' && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <div style={{ fontSize: 14, color: "var(--md-sys-color-on-surface-variant)" }}>Review dates, amounts and possible duplicates before adding entries.</div>
-                <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 8 }}>
-                  <span style={{ fontSize: 13, color: "var(--md-sys-color-on-surface-variant)", fontWeight: 600, textTransform: "uppercase" }}>Bank</span>
-                  <div style={{ background: "var(--md-sys-color-surface-container-highest)", padding: "6px 12px", borderRadius: 6, fontSize: 13, color: "var(--md-sys-color-on-surface)", fontWeight: 500, display: "flex", alignItems: "center", gap: 6 }}>
-                    <Icon name="wealth" size={20} /> HDFC Bank
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      <div style={{ marginTop: 40 }}>
-        <h3 style={{ color: "var(--md-sys-color-on-surface)", fontSize: 16, margin: "0 0 16px 0", display: "flex", alignItems: "center", gap: 8 }}>
-          <Icon name="history" size={20} /> Recent imports
-        </h3>
-        {recentImports.length === 0 ? (
-          <div style={{ padding: "24px", textAlign: "center", color: "var(--md-sys-color-on-surface-variant)", fontSize: 14, background: "var(--md-sys-color-surface-container-low)", borderRadius: 12, border: "1px dashed var(--md-sys-color-outline-variant)" }}>
-            none yet
-          </div>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            {recentImports.map((imp) => (
-              <div key={imp.id} style={{ display: "flex", flexWrap: "wrap", overflowWrap: "anywhere", gap: 8, justifyContent: "space-between", alignItems: "center", padding: "16px", background: "var(--md-sys-color-surface-container-low)", borderRadius: 12, border: "1px solid var(--md-sys-color-outline-variant)" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                  <div style={{ fontSize: 20 }}><Icon name={imp.type === "wealth" ? "up" : "wealth"} size={20} /></div>
-                  <div>
-                    <div style={{ color: "var(--md-sys-color-on-surface)", fontSize: 14, fontWeight: 500 }}>{imp.title}</div>
-                    <div style={{ color: "var(--md-sys-color-on-surface-variant)", fontSize: 12, marginTop: 2 }}>
-                      {imp.date.toLocaleTimeString()} · {imp.type === 'wealth' ? 'Broker' : 'Bank'}
-                    </div>
-                  </div>
-                </div>
-                <div style={{ color: "var(--md-sys-color-primary)", fontSize: 13, fontWeight: 600 }}>
-                  +{imp.count} items
-                </div>
-                {imp.type === "money" && <Button variant="tonal" onClick={() => setUndo(imp)}>Undo</Button>}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </PageSection>
+      <section className="wt-finance-panel">
+        <h2>{wealth ? "Holdings report" : "Bank statement"}</h2>
+        <div className="wt-form-row">
+          <SelectField label="Source" disabled={busy} value={sources[kind]} onChange={event => {
+            setSources({ ...sources, [kind]: event.target.value });
+            setError("");
+          }}>
+            {wealth ? <option value="broker">Angel One</option> : <option value="bank">HDFC Bank</option>}
+            <option value="standard">Standard import</option>
+          </SelectField>
+          {wealth && <ChoiceGroup label="Import mode" value={mode} disabled={busy} onChange={setMode}
+            options={[{ id: "update", label: "Update matches" }, { id: "append", label: "Append" }]} />}
+        </div>
+        <span className="wt-caption">
+          {wealth
+            ? mode === "update"
+              ? "Review matches by ISIN or name before updating. Ambiguous matches are blocked."
+              : "Add separate holdings. Existing holdings stay unchanged."
+            : "Review income, expenses, possible duplicates and transfers before adding entries."}
+        </span>
+        {standard && <span className="wt-caption">{wealth
+          ? "Use Name and Value in INR. Optional columns include Type, ISIN, Quantity and Avg Price. Missing types go to Other."
+          : "Use Date, Narration and Amount in INR. Enter expenses as negative amounts. Use YYYY-MM-DD dates."}</span>}
+        <FilePicker busy={busy} choose={choose} />
+        <span className="wt-caption">The file stays on this device. Selected entries and account nicknames sync with your tracker.</span>
+        {(busy || status) && <div role="status">{busy ? "Reading file…" : status}</div>}
+        {error && <div role="alert">{error}</div>}
+      </section>
+      <History batches={batches} onUndo={onUndoStatement} />
+      {review?.wealth && <HoldingsReview rows={review.rows} mode={review.mode} standard={review.standard}
+        assets={assets} onDismiss={() => setReview(null)}
+        onConfirm={(batch, count) => { onImportHoldings(batch); finish(count); }} />}
+      {review && !review.wealth && <StatementReview rows={review.rows} standard={review.standard}
+        incomes={incomes} expenses={expenses} onDismiss={() => setReview(null)}
+        onConfirm={(batch, id, count) => { onImportStatement(batch); finish(count); }} />}
+    </FinancePage>
   );
 }
