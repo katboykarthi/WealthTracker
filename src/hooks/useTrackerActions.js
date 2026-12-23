@@ -2,12 +2,6 @@ import { useCallback } from "react";
 import { recordedBalance } from "../utils/liabilityCalc";
 import { ASSET_TYPES } from "../constants";
 
-function stripUndefinedFields(record) {
-  return Object.fromEntries(
-    Object.entries(record || {}).filter(([, value]) => value !== undefined)
-  );
-}
-
 export function useTrackerActions({
   assets,
   liabilities,
@@ -87,55 +81,9 @@ export function useTrackerActions({
     setExpenses(removeBatch);
   }, [setIncomes, setExpenses]);
 
-  const importAssetHoldings = useCallback((entries, importMode = "update") => {
-    if (!Array.isArray(entries) || entries.length === 0) return;
-
-    setAssets((prev) => {
-      const next = [...prev];
-
-      entries.forEach((incoming) => {
-        const incomingName = String(incoming.name || "").trim().toLowerCase();
-        const incomingTypeId = incoming.typeId;
-
-        if (!incomingName || !incomingTypeId || !Number.isFinite(incoming.value) || incoming.value <= 0) {
-          return;
-        }
-
-        const normalizedIncoming = stripUndefinedFields(incoming);
-
-        const existingIndex = importMode === "append" ? -1 : next.findIndex(
-          (asset) =>
-            String(asset.name || "").trim().toLowerCase() === incomingName &&
-            asset.typeId === incomingTypeId
-        );
-
-        if (existingIndex >= 0) {
-          const existing = next[existingIndex];
-          next[existingIndex] = {
-            ...existing,
-            ...normalizedIncoming,
-            id: existing.id,
-            typeId: incomingTypeId,
-            currency: incoming.currency || existing.currency,
-            notes: incoming.notes ?? existing.notes ?? "",
-          };
-        } else {
-          next.push({
-            id: Date.now() + Math.random(),
-            ...normalizedIncoming,
-            typeId: incomingTypeId,
-            name: incoming.name,
-            currency: incoming.currency,
-            notes: incoming.notes ?? "",
-          });
-        }
-      });
-
-      return next;
-    });
-
-    pushToast("AngelOne holdings imported successfully.", "success");
-  }, [setAssets, pushToast]);
+  const importAssetHoldings = useCallback(({ changes, additions }) => {
+    setAssets(previous => [...previous.map(asset => changes.get(asset) ?? asset), ...additions]);
+  }, [setAssets]);
 
   const takeSnapshot = useCallback((navigateToNetWorth = false) => {
     const totalAssets = assets.reduce((sum, asset) => sum + asset.value, 0);

@@ -2,17 +2,18 @@ import { useMemo, useState } from "react";
 import { Button, TextField } from "../../design-system/components/Controls";
 import { BottomSheet } from "../../design-system/components/Modal";
 import { reviewStatement, statementBatch } from "./statement";
+import { invalidNickname } from "./history";
 import "./statement.css";
 
 const format = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
 const PAGE_SIZE = 25;
 
-export default function StatementReview({ rows, incomes, expenses, onDismiss, onConfirm }) {
-  const [account, setAccount] = useState("HDFC");
+export default function StatementReview({ rows, incomes, expenses, standard, onDismiss, onConfirm }) {
+  const [account, setAccount] = useState(standard ? "Bank" : "HDFC");
   const [changes, setChanges] = useState({});
   const [page, setPage] = useState(0);
   const nickname = account.trim();
-  const invalid = !nickname || /[<>"']|javascript:|\d{6}/i.test(nickname);
+  const invalid = invalidNickname(nickname);
   const entries = useMemo(() => reviewStatement(rows, incomes, expenses, nickname), [rows, incomes, expenses, nickname]);
   const selected = entries.filter(row => !row.error && (changes[row.line] ?? !row.duplicate));
   const duplicates = entries.filter(row => row.duplicate).length;
@@ -68,7 +69,7 @@ export default function StatementReview({ rows, incomes, expenses, onDismiss, on
           <span>{page + 1} / {pages}</span>
           <Button variant="text" disabled={page === pages - 1} onClick={() => setPage(page + 1)}>Next</Button>
         </div>}
-        <span className="wt-caption">Selected entries, nicknames and references sync with your tracker. The file stays on this device. Undo is available until you leave Import.</span>
+        <span className="wt-caption">Selected entries, nicknames and references sync with your tracker. The file stays on this device. Undo is available in Import history while these records remain.</span>
       </div>
     </BottomSheet>
   );

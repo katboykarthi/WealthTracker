@@ -20,6 +20,7 @@
 .wt-finance > .wt-field { max-inline-size: 22rem; }
 .wt-finance h1 { margin: 0; font: var(--type-headline); letter-spacing: -.025em; }
 .wt-finance h2 { margin: 0; font: var(--type-title); }
+.wt-finance-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
 .wt-finance-panel, .wt-empty {
   padding: var(--gutter);
   background: var(--md-sys-color-surface-container-low);

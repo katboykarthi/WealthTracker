@@ -62,10 +62,10 @@ export function SelectField({ label, children, ...props }) {
 }
 
 // Native radios keep arrow-key movement and a single tab stop for the group.
-export function ChoiceGroup({ label, options, value, onChange, swatches = false }) {
+export function ChoiceGroup({ label, options, value, onChange, disabled = false, swatches = false }) {
   const name = useId();
   return (
-    <fieldset className="wt-choices" data-swatches={swatches}>
+    <fieldset className="wt-choices" disabled={disabled} data-swatches={swatches}>
       <legend>{label}</legend>
       <div>
         {options.map(({ id, label: text, icon, swatch }) => (

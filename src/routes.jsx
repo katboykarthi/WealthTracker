@@ -159,12 +159,11 @@ export function renderAppRoute({
     case "import":
       return (
         <ImportPage
+          assets={assets}
           incomes={incomes}
           expenses={expenses}
           onImportStatement={importStatement}
           onUndoStatement={undoStatement}
-          currency={currency}
-          isMobile={isMobile}
           onImportHoldings={importAssetHoldings}
         />
       );

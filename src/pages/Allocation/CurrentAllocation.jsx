@@ -49,7 +49,7 @@ export default function CurrentAllocation({ assets, targets, currency }) {
         {targets && <AllocationInsights rows={rows} />}
       </div>
       {targets && (
-        <section className="wt-gap-list">
+        <section className="wt-finance-section">
           <h2>Current vs target</h2>
           <span className="wt-caption">Gaps are in percentage points (pp). Amounts show the change to reach each target at the current portfolio value. Gaps up to 0.5 pp count as on target.</span>
           <Records label="Allocation gaps" rows={rows.filter(row => row.currValue || row.tgtPct)} columns={[
