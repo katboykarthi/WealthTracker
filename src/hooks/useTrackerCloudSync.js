@@ -1,8 +1,22 @@
 import { useEffect, useRef, useState } from "react";
-import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, getRedirectResult } from "firebase/auth";
-import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
+import { onAuthStateChanged, signInWithPopup, signOut, getRedirectResult } from "firebase/auth";
+import { doc, runTransaction, updateDoc, serverTimestamp } from "firebase/firestore";
 import { auth, db, googleProvider, isFirebaseConfigured } from "../firebase";
 import { getFirestoreErrorMessage } from "../services/firestoreErrors";
+
+const groups = ["assets", "liabilities", "incomes", "expenses", "goals", "snapshots"];
+
+function readTracker(data) {
+  const state = { phase: data.phase === "app" ? "app" : "onboarding" };
+  for (const key of groups) {
+    // Older documents may predate a collection. Never silently replace malformed data.
+    if (data[key] !== undefined && !Array.isArray(data[key])) {
+      throw new Error("Unexpected collection format");
+    }
+    state[key] = data[key] ?? [];
+  }
+  return state;
+}
 
 export function useTrackerCloudSync({
   phase,
@@ -12,7 +26,6 @@ export function useTrackerCloudSync({
   expenses,
   goals,
   snapshots,
-  activeNav,
   setPhase,
   setAssets,
   setLiabilities,
@@ -20,7 +33,6 @@ export function useTrackerCloudSync({
   setExpenses,
   setGoals,
   setSnapshots,
-  setActiveNav,
   resetTrackerState,
 }) {
   const [authUser, setAuthUser] = useState(null);
@@ -29,7 +41,7 @@ export function useTrackerCloudSync({
   const [cloudHydrated, setCloudHydrated] = useState(false);
   const [signInBusy, setSignInBusy] = useState(false);
   const [authError, setAuthError] = useState("");
-  const saveTimeoutRef = useRef(null);
+  const sessionRef = useRef(null);
 
   const handleGoogleSignIn = async () => {
     if (!isFirebaseConfigured || !auth || !googleProvider) {
@@ -40,7 +52,7 @@ export function useTrackerCloudSync({
     try {
       setSignInBusy(true);
       setAuthError("");
-      const result = await signInWithPopup(auth, googleProvider);
+      await signInWithPopup(auth, googleProvider);
     } catch (error) {
       setAuthError("Google sign-in failed. Please try again.");
     } finally {
@@ -51,8 +63,9 @@ export function useTrackerCloudSync({
   const handleSignOut = async () => {
     if (!auth) return;
     try {
+      if (sessionRef.current?.unsaved &&
+          !window.confirm("Some changes haven’t been saved. Sign out and risk losing them?")) return;
       await signOut(auth);
-      resetTrackerState();
     } catch (error) {
       setAuthError("Unable to sign out right now. Please retry.");
     }
@@ -67,126 +80,106 @@ export function useTrackerCloudSync({
     // Recover any pending redirect (e.g. from OAuth consent on mobile)
     getRedirectResult(auth).catch(() => { });
 
+    let disposed = false;
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (disposed) return;
+      const session = user ? { uid: user.uid, pending: Promise.resolve() } : null;
+      sessionRef.current = session;
+      setCloudHydrated(false);
+      setCloudLoading(Boolean(user));
+      resetTrackerState();
       setAuthUser(user);
       setAuthLoading(false);
       setAuthError("");
+      if (!user) return;
 
-      if (!user) {
-        setCloudHydrated(false);
-        setCloudLoading(false);
-        resetTrackerState();
-        return;
-      }
-
-      setCloudLoading(true);
       try {
-        const userDocRef = doc(db, "wealthtrackerUsers", user.uid);
-        const snapshot = await getDoc(userDocRef);
+        session.ref = doc(db, "wealthtrackerUsers", user.uid);
+        const state = await runTransaction(db, async transaction => {
+          const snapshot = await transaction.get(session.ref);
+          if (sessionRef.current !== session) return null;
+          if (snapshot.exists()) return readTracker(snapshot.data());
 
-        if (snapshot.exists()) {
-          const cloud = snapshot.data();
-          setPhase(cloud.phase === "app" ? "app" : "onboarding");
-          setAssets(Array.isArray(cloud.assets) ? cloud.assets : []);
-          setLiabilities(Array.isArray(cloud.liabilities) ? cloud.liabilities : []);
-          setIncomes(Array.isArray(cloud.incomes) ? cloud.incomes : []);
-          setExpenses(Array.isArray(cloud.expenses) ? cloud.expenses : []);
-          setGoals(Array.isArray(cloud.goals) ? cloud.goals : []);
-          setSnapshots(Array.isArray(cloud.snapshots) ? cloud.snapshots : []);
-          setActiveNav("dashboard");
-        } else {
-          resetTrackerState();
-          await setDoc(
-            userDocRef,
-            {
-              phase: "onboarding",
-              assets: [],
-              liabilities: [],
-              incomes: [],
-              expenses: [],
-              goals: [],
-              snapshots: [],
-              activeNav: "dashboard",
-              darkMode: true,
-              profile: {
-                email: user.email || null,
-                displayName: user.displayName || null,
-              },
-              createdAt: serverTimestamp(),
-              updatedAt: serverTimestamp(),
-            },
-            { merge: true }
-          );
-        }
-      } catch (error) {
-        console.error("Firestore load failed:", error);
-        setAuthError(getFirestoreErrorMessage(error, "Cloud read/write failed. Check Firestore setup and rules."));
-        resetTrackerState();
-      } finally {
-        setCloudLoading(false);
+          // Firestore retries if another device creates the profile during this read.
+          const initial = readTracker({});
+          transaction.set(session.ref, {
+            ...initial,
+            activeNav: "dashboard",
+            darkMode: true,
+            profile: { email: user.email || null, displayName: user.displayName || null },
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          return initial;
+        });
+        if (sessionRef.current !== session || !state) return;
+        session.saved = state;
+        setPhase(state.phase);
+        setAssets(state.assets);
+        setLiabilities(state.liabilities);
+        setIncomes(state.incomes);
+        setExpenses(state.expenses);
+        setGoals(state.goals);
+        setSnapshots(state.snapshots);
         setCloudHydrated(true);
+      } catch (error) {
+        if (sessionRef.current !== session) return;
+        setAuthError(getFirestoreErrorMessage(error, "We couldn’t load your records. Saving is paused."));
+      } finally {
+        if (sessionRef.current === session) setCloudLoading(false);
       }
     });
 
-    return () => unsubscribe();
-  }, [resetTrackerState, setPhase, setAssets, setLiabilities, setIncomes, setExpenses, setGoals, setSnapshots, setActiveNav]);
+    return () => {
+      disposed = true;
+      sessionRef.current = null;
+      unsubscribe();
+    };
+  }, [resetTrackerState, setPhase, setAssets, setLiabilities, setIncomes, setExpenses, setGoals, setSnapshots]);
 
   useEffect(() => {
-    if (!authUser || !cloudHydrated || !db) return;
-
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current);
-    }
-
-    let active = true;
-
-    saveTimeoutRef.current = setTimeout(() => {
-      const sync = async () => {
-        try {
-          const userDocRef = doc(db, "wealthtrackerUsers", authUser.uid);
-          await setDoc(
-            userDocRef,
-            {
-              phase,
-              assets,
-              liabilities,
-              incomes,
-              expenses,
-              goals,
-              snapshots,
-              activeNav,
-              darkMode: true,
-              profile: {
-                email: authUser.email || null,
-                displayName: authUser.displayName || null,
-              },
-              updatedAt: serverTimestamp(),
-            },
-            { merge: true }
-          );
-          if (active) {
-            setAuthError("");
-          }
-        } catch (error) {
-          console.error("Firestore sync failed:", error);
-          if (active) {
-            setAuthError(getFirestoreErrorMessage(error, "Cloud sync failed. Check Firestore rules or internet connection."));
-          }
-        }
-      };
-
-      sync();
-    }, 300);
-
-    return () => {
-      active = false;
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current);
-      }
+    const warnBeforeLeaving = event => {
+      if (!sessionRef.current?.unsaved) return;
+      event.preventDefault();
+      event.returnValue = true;
     };
-  }, [authUser, cloudHydrated, phase, assets, liabilities, incomes, expenses, goals, snapshots, activeNav]);
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, []);
+
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    const session = sessionRef.current;
+    if (!cloudHydrated || !session?.saved || session.uid !== authUser?.uid) return;
+
+    // Mutations replace arrays immutably. Serialize writes and compare with the
+    // last acknowledged values so a failed change is included on the next save.
+    const next = { phase, assets, liabilities, incomes, expenses, goals, snapshots };
+    session.latest = next;
+    session.unsaved = true;
+    session.pending = session.pending.then(async () => {
+      if (sessionRef.current !== session) return;
+      const changed = Object.entries(next).filter(([key, value]) => session.saved[key] !== value);
+      if (!changed.length) {
+        session.unsaved = session.latest !== next;
+        return;
+      }
+      try {
+        await updateDoc(session.ref, { ...Object.fromEntries(changed), updatedAt: serverTimestamp() });
+        if (sessionRef.current !== session) return;
+        session.saved = next;
+        session.unsaved = session.latest !== next;
+        setAuthError("");
+      } catch (error) {
+        if (sessionRef.current !== session) return;
+        session.unsaved = true;
+        setAuthError(getFirestoreErrorMessage(error, "Changes could not be saved. Check your connection and retry."));
+      }
+    });
+  }, [authUser, cloudHydrated, phase, assets, liabilities, incomes, expenses, goals, snapshots, retry]);
 
   return {
+    retrySave: () => setRetry(value => value + 1),
     authUser,
     authLoading,
     cloudLoading,

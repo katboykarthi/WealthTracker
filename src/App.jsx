@@ -79,6 +79,7 @@ export default function App() {
   const entryScreen = renderEntryGate({
     authLoading,
     isFirebaseConfigured,
+    handleSignOut,
     handleGoogleSignIn,
     signInBusy,
     authError,

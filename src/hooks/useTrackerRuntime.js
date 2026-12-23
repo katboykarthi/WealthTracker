@@ -80,6 +80,7 @@ export function useTrackerRuntime() {
   });
 
   const {
+    retrySave,
     authUser,
     authLoading,
     cloudLoading,
@@ -96,7 +97,6 @@ export function useTrackerRuntime() {
     expenses,
     goals,
     snapshots,
-    activeNav,
     setPhase,
     setAssets,
     setLiabilities,
@@ -104,7 +104,6 @@ export function useTrackerRuntime() {
     setExpenses,
     setGoals,
     setSnapshots,
-    setActiveNav,
     resetTrackerState,
   });
 
@@ -146,6 +145,7 @@ export function useTrackerRuntime() {
   const syncMessage = authError
     ? {
         text: authError,
+        retrySave,
         color: "#dc2626",
         background: "rgba(220, 38, 38, 0.12)",
         border: "rgba(220, 38, 38, 0.35)",
