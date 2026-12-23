@@ -223,6 +223,73 @@ async function checkFinance(context, out, errors, checks) {
     await field("Amount (INR)").fill("0.01");
     await button("Save expense").click();
     await button("Edit Landscape").waitFor();
+
+    const allocation = async () => {
+      await button("Plan").click();
+      await tab("Allocation");
+    };
+    const stocks = page.getByLabel("Stocks & ETFs exact percentage");
+    const slider = page.getByRole("slider", { name: "Stocks & ETFs target percentage" });
+    for (const [width, mode] of [[390, "light"], [1440, "light"], [320, "amoled"], [360, "dark"]]) {
+      await page.evaluate(() => sessionStorage.clear());
+      await load(width, "many", mode);
+      await allocation();
+      await check("allocation-" + mode, true);
+      const category = page.getByRole("button", { name: /^Cash & Savings/ });
+      await category.press("Enter");
+      await dialog.getByRole("button", { name: "Next" }).click();
+      await dialog.getByText(/Example long name 11/).waitFor();
+      await check("holdings", true);
+      await page.keyboard.press("Escape");
+      assert(await category.evaluate(node => node === document.activeElement));
+      await button("Edit targets").press("Enter");
+      await slider.press("ArrowRight");
+      assert.equal(await stocks.inputValue(), "46");
+      await stocks.fill("101");
+      assert(await button("Save targets").isDisabled());
+      await check("invalid-target", true);
+      await stocks.fill("60");
+      assert.equal(await page.getByRole("slider").evaluateAll(nodes =>
+        nodes.reduce((n, node) => n + Number(node.value), 0)), 100);
+      await check("editor-" + mode, true);
+      await page.locator("#section-view").evaluate(node => { node.scrollTop = 0; });
+      if (mode === "light") await shot("TargetEditor");
+      await tab("Goals");
+      await tab("Allocation");
+      await page.getByText("Unsaved changes").waitFor();
+      await page.evaluate(() => sessionStorage.setItem("fixture.fail", "unavailable"));
+      await button("Save targets").click();
+      await button("Retry save").click();
+      await page.getByText("Targets saved").waitFor();
+      await page.reload();
+      await allocation();
+      await button("Edit targets").click();
+      assert.equal(await stocks.inputValue(), "60");
+      await button("Reset to defaults").click();
+      assert.equal(await stocks.inputValue(), "45");
+      await button("Discard").click();
+      assert.equal(await stocks.inputValue(), "60");
+      await page.evaluate(() => sessionStorage.setItem("fixture.fail", "tracker-conflict"));
+      await stocks.fill("35");
+      await button("Save targets").click();
+      await button("Use cloud targets").click();
+      assert.equal(await stocks.inputValue(), "60");
+    }
+    await load(320, "empty", "light");
+    await allocation();
+    await page.getByText("No holdings to compare").waitFor();
+    await check("empty-targets", true);
+    await load(390, "mixed", "dark");
+    await allocation();
+    await page.getByText("₹200", { exact: true }).first().waitFor();
+    await page.getByLabel("Portfolio currency").selectOption("USD");
+    await page.getByText("USD 999", { exact: true }).first().waitFor();
+    await page.evaluate(() => sessionStorage.setItem("fixture.targets", "{}"));
+    await page.reload();
+    await allocation();
+    await page.getByRole("alert").filter({ hasText: /Saved targets are invalid/ }).waitFor();
+    assert.equal(await button("Edit targets").count(), 0);
+    assert.equal(await page.getByText("Current vs target").count(), 0);
   } finally {
     await page.evaluate(() => localStorage.removeItem("wealthtracker.theme.mode"));
     await page.close();

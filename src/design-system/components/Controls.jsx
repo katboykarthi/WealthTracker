@@ -83,6 +83,13 @@ export function ChoiceGroup({ label, options, value, onChange, swatches = false 
   );
 }
 
+export function Slider({ label, min = 0, max = 100, step = 1, ...props }) {
+  return (
+    <input className="wt-slider" type="range" aria-label={label}
+      min={min} max={max} step={step} {...props} />
+  );
+}
+
 export function Progress({ label, value }) {
   const percent = Math.min(100, Math.max(0, value));
   return (

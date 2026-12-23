@@ -19,14 +19,28 @@ const sections = {
 };
 const fixture = `
   import { useEffect } from "react";
+  import { useAllocation } from "./src/features/allocation/useAllocation";
   const gate = new URLSearchParams(window.location.search).get("entry");
   export const isFirebaseConfigured = gate !== "configuration";
   export function useTrackerCloudSync(state) {
+    const allocation = useAllocation();
     useEffect(() => {
       if (gate) return;
+      const saved = sessionStorage.getItem("fixture.targets");
+      allocation.initialize(saved ? JSON.parse(saved) : undefined, async (previous, draft) => {
+        const failure = sessionStorage.getItem("fixture.fail");
+        sessionStorage.removeItem("fixture.fail");
+        if (failure) throw Object.assign(Error("Fixture"), { code: failure, latest: previous });
+        sessionStorage.setItem("fixture.targets", JSON.stringify(draft));
+      });
       state.setPhase("app");
       const scenario = new URLSearchParams(window.location.search).get("records");
       if (scenario === "empty") return;
+      if (scenario === "mixed") {
+        state.setAssets([{ id: 1, name: "Foreign", currency: "USD", value: 999, typeId: "cash" },
+          { id: 2, name: "Local", currency: "INR", value: 200, typeId: "gold" }]);
+        return;
+      }
       if (scenario === "many") {
         const date = new Date().toLocaleDateString("sv-SE");
         state.setAssets(Array.from({ length: 12 }, (_, i) => ({
@@ -53,7 +67,7 @@ const fixture = `
     if (gate === "failed") return { authError: "Google sign-in failed. Please try again." };
     if (gate === "hydrating") return { authUser, cloudLoading: true };
     if (gate === "denied") return { authUser, authError: "Access denied." };
-    return { authUser, cloudHydrated: true };
+    return { authUser, cloudHydrated: true, allocation };
   }
 `;
 
@@ -185,7 +199,7 @@ async function run() {
             if (pages.length > 1) await page.getByRole("tab", { name: label, exact: true }).click();
             await page.waitForTimeout(700);
             await page.screenshot({ path: path.join(out, width + "-" + label.replace(" ", "") + ".png") });
-            if (!baseline && (["Wealth", "Money"].includes(section) || label === "Goals")) {
+            if (!baseline && ["Wealth", "Money", "Plan"].includes(section)) {
               await audit(page, label, errors, result.themes);
             }
             if (!baseline && label === "Import") {
