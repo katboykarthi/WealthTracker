@@ -39,6 +39,22 @@ const fixture = `
       state.setPhase("app");
       const scenario = new URLSearchParams(window.location.search).get("records");
       if (scenario === "empty") return;
+      if (scenario === "cash") {
+        const date = new Date().toLocaleDateString("sv-SE");
+        state.setIncomes([
+          { id: 1, name: "Local interest", date, amount: "0.10" },
+          { id: 2, name: "Local credit", date, amount: 0.2, currency: "INR" },
+          { id: 3, name: "Overseas work", date, amount: "100.05", currency: "USD" },
+          { id: 4, name: "Undated bonus", amount: "1.00", currency: "USD" },
+        ]);
+        state.setExpenses([
+          { id: 5, name: "Local fee", date, amount: "0.31" },
+          { id: 6, name: "Train", date, amount: "12.05", currency: "USD" },
+          { id: 7, name: "Lunch", date, amount: "9.00", currency: "USD" },
+          { id: 8, name: "Hotel", date, amount: null, currency: "EUR" },
+        ]);
+        return;
+      }
       if (scenario === "invalid-amount") {
         state.setAssets([{ id: 1, name: "Unreadable", typeId: "cash", value: "unavailable" }]);
         return;
