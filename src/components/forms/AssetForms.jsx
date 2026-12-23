@@ -1,20 +1,39 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, SelectField, TextField } from "../../design-system/components/Controls";
 import BasicAssetForm from "../../features/wealth/BasicAssetForm";
 import { InvestmentForm, Notes, NumericField, PnlPreview, PriceLookup } from "../../features/wealth/InvestmentForm";
 import { sanitizeInput } from "../../utils/security";
-import { formatBalance } from "../../utils/formatting";
+import { editPosition, positionFields } from "../../features/wealth/amounts";
+import FixedDepositForm from "../../features/wealth/FixedDepositForm";
+import { cacheObservation, navObservation, priceFields } from "../../features/wealth/prices";
 import { getCachedPrice, setCachedPrice } from "../../services/priceService";
 import { NSE_STOCKS } from "../../data/nseStocks";
 
+function useQuote(initial) {
+  const [quote, setQuote] = useState({ value: String(initial ?? ""), observation: null });
+  const change = useCallback((value, observation = null) => setQuote({ value, observation }), []);
+  return [quote.value, change, quote.observation];
+}
+
+function saveQuote(record, price, observation, symbol, exchange) {
+  const fields = priceFields(record, price, observation);
+  if (symbol && fields.priceSource === "manual" && (record?.currency || "INR") === "INR") {
+    setCachedPrice(symbol, exchange, price);
+  }
+  return fields;
+}
+
+const invalidPosition = "Check the quantity, price and optional cost. The total must be at least 0.01 and within the supported range.";
+
 function StocksForm({ onSave, onCancel, editData }) {
+  const unit = editData?.currency && editData.currency !== "INR" ? editData.currency : "₹";
   const [error, setError] = useState("");
   const [stockName, setStockName] = useState(editData?.name || editData?.stockName || "");
   const [symbol, setSymbol] = useState(editData?.symbol || "");
   const [exchange, setExchange] = useState(editData?.exchange || "NSE");
   const [shares, setShares] = useState(editData?.shares?.toString() || "");
   const [avgPrice, setAvgPrice] = useState(editData?.avgPrice?.toString() || "");
-  const [cmp, setCmp] = useState(editData?.cmp?.toString() || "");
+  const [cmp, setCmp, observation] = useQuote(editData?.cmp);
   const [notes, setNotes] = useState(editData?.notes || "");
   const [showSuggestions, setShowSuggestions] = useState(false);
   const query = stockName.trim().toLowerCase();
@@ -29,37 +48,23 @@ function StocksForm({ onSave, onCancel, editData }) {
     setShowSuggestions(false);
   };
 
-  const sharesNum = parseFloat(shares) || 0;
-  const avgNum = parseFloat(avgPrice) || 0;
-  const cmpNum = parseFloat(cmp) || 0;
-  const invested = sharesNum * avgNum;
-  const currentValue = sharesNum * cmpNum;
-
+  const position = editPosition(editData, shares, cmp, avgPrice);
   const save = () => {
     const sanitizedName = sanitizeInput(stockName, "text");
-    if (!sanitizedName || sharesNum <= 0 || cmpNum <= 0 || !Number.isFinite(currentValue + invested)) {
-      setError("Please enter stock name, shares, and current price.");
-      return;
-    }
-    if (cmpNum > 0 && symbol) {
-      setCachedPrice(symbol, exchange, cmpNum);
-    }
+    if (!sanitizedName || !position) return setError(!sanitizedName ? "Enter the stock name." : invalidPosition);
     onSave({
       id: editData?.id ?? Date.now(),
       typeId: "stocks",
       name: sanitizedName,
       symbol,
       exchange,
-      shares: sharesNum,
-      avgPrice: avgNum,
-      cmp: cmpNum,
-      invested,
-      value: currentValue,
-      pnl: currentValue - invested,
-      pnlPct: invested > 0 ? ((currentValue - invested) / invested) * 100 : 0,
+      shares: position.quantity,
+      avgPrice: position.average,
+      cmp: position.price,
+      ...positionFields(position),
+      ...saveQuote(editData, position.price, observation, symbol, exchange),
       currency: editData?.currency || "INR",
       notes: sanitizeInput(notes, "text"),
-      priceUpdatedAt: new Date().toISOString(),
     });
   };
 
@@ -87,23 +92,25 @@ function StocksForm({ onSave, onCancel, editData }) {
       </div>
       <div className="wt-form-row">
         <NumericField label="Shares" value={shares} set={setShares} required />
-        <NumericField label="Average price (₹)" value={avgPrice} set={setAvgPrice} />
+        <NumericField label={"Average price (" + unit + ")"} value={avgPrice} set={setAvgPrice} />
       </div>
-      <NumericField label="Current market price (₹)" value={cmp} set={setCmp} required />
-      <PriceLookup key={symbol + exchange} symbol={symbol} exchange={exchange} set={setCmp} />
-      <PnlPreview invested={invested} currentValue={currentValue} />
+      <NumericField label={"Current market price (" + unit + ")"} value={cmp} set={setCmp} required />
+      {unit === "₹" && <PriceLookup key={symbol + exchange} symbol={symbol} exchange={exchange} set={setCmp} />}
+      <PnlPreview position={position} currency={editData?.currency} />
       <Notes value={notes} set={setNotes} />
     </InvestmentForm>
   );
 }
 
 function MutualFundForm({ onSave, onCancel, editData }) {
+  const unit = editData?.currency && editData.currency !== "INR" ? editData.currency : "₹";
   const [error, setError] = useState("");
   const [fundName, setFundName] = useState(editData?.name || "");
   const [schemeCode, setSchemeCode] = useState(editData?.schemeCode || editData?.symbol || "");
   const [units, setUnits] = useState(editData?.units?.toString() || "");
   const [avgNav, setAvgNav] = useState(editData?.avgNav?.toString() || "");
-  const [currentNav, setCurrentNav] = useState(editData?.cmp?.toString() || "");
+  const [currentNav, setCurrentNav, navSource] = useQuote(editData?.cmp);
+  const [requestedScheme, setRequestedScheme] = useState("");
   const [notes, setNotes] = useState(editData?.notes || "");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
@@ -112,7 +119,7 @@ function MutualFundForm({ onSave, onCancel, editData }) {
   const navRequest = useRef(null);
 
   useEffect(() => {
-    if (query.length < 3) return;
+    if (query.length < 3 || unit !== "₹") return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
@@ -130,10 +137,10 @@ function MutualFundForm({ onSave, onCancel, editData }) {
       }
     }, 400);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [query]);
+  }, [query, unit]);
 
   useEffect(() => {
-    if (!schemeCode) return;
+    if (!requestedScheme || requestedScheme !== schemeCode) return;
     const controller = new AbortController();
     navRequest.current = controller;
     setNavStatus("Fetching NAV…");
@@ -143,19 +150,21 @@ function MutualFundForm({ onSave, onCancel, editData }) {
         const nav = data?.data?.[0]?.nav;
         if (!(Number(nav) > 0)) throw Error();
         if (!controller.signal.aborted) {
-          setCurrentNav(String(nav));
-          setNavStatus("Fetched NAV for scheme " + schemeCode + ".");
+          const observation = navObservation(data.data[0].date);
+          setCurrentNav(String(nav), observation);
+          setNavStatus("Fetched NAV · " + (observation.priceAsOf || "date unknown"));
         }
       })
       .catch(() => {
         if (!controller.signal.aborted) setNavStatus("NAV unavailable. Check the price manually.");
       });
     return () => controller.abort();
-  }, [schemeCode]);
+  }, [requestedScheme, schemeCode, setCurrentNav]);
 
   function search(name) {
     navRequest.current?.abort();
     setSchemeCode("");
+    setRequestedScheme("");
     setNavStatus("");
     setFundName(name);
     setResults([]);
@@ -165,27 +174,22 @@ function MutualFundForm({ onSave, onCancel, editData }) {
 
   function selectFund(fund) {
     setFundName(fund.schemeName || fund.name || "");
-    setSchemeCode(String(fund.schemeCode || ""));
+    const code = String(fund.schemeCode || "");
+    setSchemeCode(code);
+    setRequestedScheme(code);
     setCurrentNav("");
     setQuery("");
     setStatus("");
     setResults([]);
   }
 
-  const unitsNum = parseFloat(units) || 0;
-  const avgNavNum = parseFloat(avgNav) || 0;
-  const currentNavNum = parseFloat(currentNav) || 0;
-  const invested = unitsNum * avgNavNum;
-  const currentValue = unitsNum * currentNavNum;
+  const position = editPosition(editData, units, currentNav, avgNav);
 
   const buildPayload = () => {
     const sanitizedName = sanitizeInput(fundName, "text");
-    if (!sanitizedName || unitsNum <= 0 || currentNavNum <= 0 || !Number.isFinite(invested + currentValue)) {
-      setError("Please enter fund name, units held, and current NAV.");
+    if (!sanitizedName || !position) {
+      setError(!sanitizedName ? "Enter the fund name." : invalidPosition);
       return null;
-    }
-    if (currentNavNum > 0 && schemeCode) {
-      setCachedPrice(schemeCode, "MUTUALFUND", currentNavNum);
     }
     return {
       id: editData?.id ?? Date.now(),
@@ -194,16 +198,13 @@ function MutualFundForm({ onSave, onCancel, editData }) {
       symbol: schemeCode,
       schemeCode,
       exchange: "MUTUALFUND",
-      units: unitsNum,
-      avgNav: avgNavNum,
-      cmp: currentNavNum,
-      invested,
-      value: currentValue,
-      pnl: currentValue - invested,
-      pnlPct: invested > 0 ? ((currentValue - invested) / invested) * 100 : 0,
+      units: position.quantity,
+      avgNav: position.average,
+      cmp: position.price,
+      ...positionFields(position),
+      ...saveQuote(editData, position.price, navSource, schemeCode, "MUTUALFUND"),
       currency: editData?.currency || "INR",
       notes: sanitizeInput(notes, "text"),
-      priceUpdatedAt: new Date().toISOString(),
     };
   };
 
@@ -213,7 +214,7 @@ function MutualFundForm({ onSave, onCancel, editData }) {
     if (p) {
       onSave(p, true);
       setQuery(""); setResults([]); setStatus(""); setNavStatus(""); setError("");
-      setFundName(""); setSchemeCode(""); setUnits(""); setAvgNav(""); setCurrentNav(""); setNotes("");
+      setFundName(""); setSchemeCode(""); setRequestedScheme(""); setUnits(""); setAvgNav(""); setCurrentNav(""); setNotes("");
     }
   };
 
@@ -225,7 +226,7 @@ function MutualFundForm({ onSave, onCancel, editData }) {
   return (
     <InvestmentForm onCancel={onCancel} editing={editData} save={save} error={error} saveAndAdd={saveAndAdd}>
       <TextField label="Fund name" value={fundName} onChange={event => search(event.target.value)}
-        required maxLength={255} autoComplete="off" hint="Searches mfapi.in after three characters." />
+        required maxLength={255} autoComplete="off" hint={unit === "₹" ? "Searches mfapi.in after three characters." : "Use a manual NAV in " + unit + "."} />
       {status && <span role="status" className="wt-caption">{status}</span>}
       {results.length > 0 && (
         <div className="wt-suggestions">
@@ -238,31 +239,34 @@ function MutualFundForm({ onSave, onCancel, editData }) {
       )}
       <div className="wt-form-row">
         <NumericField label="Units held" value={units} set={setUnits} required />
-        <NumericField label="Average NAV (₹)" value={avgNav} set={setAvgNav} />
+        <NumericField label={"Average NAV (" + unit + ")"} value={avgNav} set={setAvgNav} />
       </div>
-      <NumericField label="Current NAV (₹)" value={currentNav} required
-        set={value => { navRequest.current?.abort(); setNavStatus(""); setCurrentNav(value); }} />
+      <NumericField label={"Current NAV (" + unit + ")"} value={currentNav} required
+        set={value => { navRequest.current?.abort(); setRequestedScheme(""); setNavStatus(""); setCurrentNav(value); }} />
       {schemeCode && <span role="status" className="wt-caption">Scheme #{schemeCode} · {navStatus || "Manual NAV"}</span>}
-      {currentValue > 0 && <span className="wt-caption">{units} units × ₹{currentNav} NAV</span>}
-      <PnlPreview invested={invested} currentValue={currentValue} />
+      {schemeCode && !requestedScheme && (!editData?.currency || editData.currency === "INR") &&
+        <Button variant="tonal" onClick={() => setRequestedScheme(schemeCode)}>Refresh NAV</Button>}
+      {position && <span className="wt-caption">{units} units × {currentNav} NAV</span>}
+      <PnlPreview position={position} currency={editData?.currency} />
       <Notes value={notes} set={setNotes} />
     </InvestmentForm>
   );
 }
 
 function GoldForm({ onSave, onCancel, editData }) {
+  const unit = editData?.currency && editData.currency !== "INR" ? editData.currency : "₹";
   const [error, setError] = useState("");
   const METAL_TYPES = ["Gold", "Silver", "Platinum", "Other"];
   const [metalType, setMetalType] = useState(editData?.metalType || "Gold");
   const [holdingType, setHoldingType] = useState(editData?.holdingType || "physical");
   // Physical fields
   const [weightGrams, setWeightGrams] = useState(editData?.weightGrams?.toString() || "");
-  const [pricePerGram, setPricePerGram] = useState(editData?.pricePerGram?.toString() || "");
+  const [pricePerGram, setPricePerGram, gramSource] = useQuote(editData?.pricePerGram);
   const [physicalInvested, setPhysicalInvested] = useState(editData?.invested?.toString() || "");
   // Digital fields
   const [units, setUnits] = useState(editData?.units?.toString() || "");
   const [avgBuyPrice, setAvgBuyPrice] = useState(editData?.avgPrice?.toString() || "");
-  const [livePrice, setLivePrice] = useState(editData?.cmp?.toString() || "");
+  const [livePrice, setLivePrice, quoteSource] = useQuote(editData?.cmp);
   const [notes, setNotes] = useState(editData?.notes || "");
 
   const GOOGLE_SYMBOLS = { Gold: "GOLD", Silver: "SILVER", Platinum: "PLAT" };
@@ -270,31 +274,27 @@ function GoldForm({ onSave, onCancel, editData }) {
 
   // Derived
   const isPhysical = holdingType === "physical";
-  const currentValue = isPhysical
-    ? (parseFloat(weightGrams) || 0) * (parseFloat(pricePerGram) || 0)
-    : (parseFloat(units) || 0) * (parseFloat(livePrice) || 0);
-  const invested = isPhysical
-    ? parseFloat(physicalInvested) || 0
-    : (parseFloat(units) || 0) * (parseFloat(avgBuyPrice) || 0);
+  const position = isPhysical
+    ? editPosition(editData, weightGrams, pricePerGram, "", { totalCost: physicalInvested })
+    : editPosition(editData, units, livePrice, avgBuyPrice);
 
   const save = () => {
-    if (currentValue <= 0 || !Number.isFinite(currentValue + invested)) { setError("Please fill all required fields."); return; }
-    if (livePrice && gfSymbol) setCachedPrice(gfSymbol, "COMMODITY", parseFloat(livePrice));
+    if (!position) return setError(invalidPosition);
+    const sameType = editData?.holdingType === holdingType && editData?.metalType === metalType;
     onSave({
       id: editData?.id ?? Date.now(),
       typeId: "gold",
       name: `${metalType} (${holdingType === "physical" ? "Physical" : "Digital"})`,
       metalType, holdingType,
-      weightGrams: parseFloat(weightGrams) || null,
-      pricePerGram: parseFloat(pricePerGram) || null,
-      units: parseFloat(units) || null,
-      avgPrice: parseFloat(avgBuyPrice) || null,
-      cmp: parseFloat(livePrice) || null,
-      invested, value: currentValue,
-      pnl: currentValue - invested,
-      pnlPct: invested > 0 ? ((currentValue - invested) / invested) * 100 : 0,
+      weightGrams: isPhysical ? position.quantity : null,
+      pricePerGram: isPhysical ? position.price : null,
+      units: isPhysical ? null : position.quantity,
+      avgPrice: isPhysical ? null : position.average,
+      cmp: isPhysical ? null : position.price,
+      ...positionFields(position),
+      ...saveQuote(sameType ? editData : null, position.price, isPhysical ? gramSource : quoteSource,
+        gfSymbol, isPhysical ? "GRAM" : "COMMODITY"),
       currency: editData?.currency || "INR", notes: sanitizeInput(notes, "text"),
-      priceUpdatedAt: new Date().toISOString(),
     });
   };
 
@@ -312,109 +312,26 @@ function GoldForm({ onSave, onCancel, editData }) {
       {isPhysical ? <>
         <div className="wt-form-row">
           <NumericField label="Weight (grams)" value={weightGrams} set={setWeightGrams} required />
-          <NumericField label="Price per gram (₹)" value={pricePerGram} set={setPricePerGram} required />
+          <NumericField label={"Price per gram (" + unit + ")"} value={pricePerGram} set={setPricePerGram} required />
         </div>
-        <NumericField label="Total invested (₹)" value={physicalInvested} set={setPhysicalInvested} />
+        <NumericField label={"Total invested (" + unit + ")"} value={physicalInvested} set={setPhysicalInvested} />
       </> : <>
         <div className="wt-form-row">
           <NumericField label="Units held" value={units} set={setUnits} required />
-          <NumericField label="Average price (₹)" value={avgBuyPrice} set={setAvgBuyPrice} />
+          <NumericField label={"Average price (" + unit + ")"} value={avgBuyPrice} set={setAvgBuyPrice} />
         </div>
-        <NumericField label="Current price (₹)" value={livePrice} set={setLivePrice} required />
+        <NumericField label={"Current price (" + unit + ")"} value={livePrice} set={setLivePrice} required />
       </>}
-      <PriceLookup key={gfSymbol + holdingType} symbol={gfSymbol} exchange="COMMODITY"
-        set={isPhysical ? setPricePerGram : setLivePrice} />
-      <PnlPreview invested={invested} currentValue={currentValue} />
-      <Notes value={notes} set={setNotes} />
-    </InvestmentForm>
-  );
-}
-
-function FixedDepositForm({ onSave, onCancel, editData }) {
-  const [error, setError] = useState("");
-  const [bankName, setBankName] = useState(editData?.bankName || editData?.name?.replace(/ FD$/, "") || "");
-  const [principal, setPrincipal] = useState(editData?.principal?.toString() || editData?.value?.toString() || "");
-  const [rate, setRate] = useState(editData?.rate?.toString() || "");
-  const [tenureMonths, setTenureMonths] = useState(editData?.tenureMonths?.toString() || "");
-  const [startDate, setStartDate] = useState(editData?.startDate || "");
-  const [notes, setNotes] = useState(editData?.notes || "");
-
-  // Auto-calculate maturity date
-  const maturityDate = (() => {
-    if (!startDate || !tenureMonths) return "";
-    const d = new Date(startDate);
-    if (isNaN(d)) return "";
-    d.setMonth(d.getMonth() + parseInt(tenureMonths, 10));
-    return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : "";
-  })();
-
-  // Accrued value today (compound interest, quarterly compounding)
-  const currentValue = (() => {
-    const p = parseFloat(principal) || 0;
-    const r = parseFloat(rate) || 0;
-    if (!p || !r || !startDate) return p;
-    const start = new Date(startDate);
-    const today = new Date();
-    const yearsElapsed = Math.max(0, (today - start) / (1000 * 60 * 60 * 24 * 365.25));
-    return p * Math.pow(1 + (r / 100) / 4, 4 * yearsElapsed);
-  })();
-
-  // Full maturity amount
-  const maturityAmount = (() => {
-    const p = parseFloat(principal) || 0;
-    const r = parseFloat(rate) || 0;
-    const t = (parseFloat(tenureMonths) || 0) / 12;
-    if (!p || !r || !t) return p;
-    return p * Math.pow(1 + (r / 100) / 4, 4 * t);
-  })();
-
-  const save = () => {
-    const sanitizedBank = sanitizeInput(bankName, "text");
-    const p = parseFloat(principal) || 0;
-    if (!sanitizedBank || p <= 0 || !Number.isFinite(currentValue + maturityAmount)) { setError("Enter bank name and principal amount."); return; }
-    onSave({
-      id: editData?.id ?? Date.now(),
-      typeId: "fd",
-      name: `${sanitizedBank} FD`,
-      bankName: sanitizedBank,
-      principal: p, rate: parseFloat(rate) || 0,
-      tenureMonths: parseInt(tenureMonths, 10) || 0,
-      startDate, maturityDate,
-      maturityAmount: Math.round(maturityAmount),
-      value: Math.round(currentValue),
-      invested: p,
-      pnl: Math.round(currentValue - p),
-      currency: editData?.currency || "INR",
-      notes: sanitizeInput(notes, "text"),
-    });
-  };
-
-  return (
-    <InvestmentForm onCancel={onCancel} editing={editData} save={save} error={error}>
-      <TextField label="Bank or institution" required value={bankName} maxLength={250}
-        onChange={e => setBankName(e.target.value)} />
-      <div className="wt-form-row">
-        <NumericField label="Principal (₹)" value={principal} set={setPrincipal} required />
-        <NumericField label="Annual interest (%)" value={rate} set={setRate} />
-      </div>
-      <div className="wt-form-row">
-        <NumericField label="Tenure (months)" value={tenureMonths} set={setTenureMonths} step="1" />
-        <TextField label="Start date" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} />
-      </div>
-      {Number(principal) > 0 && (
-        <div className="wt-preview money">
-          <div>Maturity date <strong>{maturityDate || "—"}</strong></div>
-          <div>Current value <strong>{formatBalance(Math.round(currentValue))}</strong></div>
-          <div>Maturity amount <strong>{formatBalance(Math.round(maturityAmount))}</strong></div>
-          <span className="wt-caption">Estimate with quarterly compounding.</span>
-        </div>
-      )}
+      {unit === "₹" && <PriceLookup key={gfSymbol + holdingType} symbol={gfSymbol} exchange="COMMODITY" cacheExchange={isPhysical ? "GRAM" : "COMMODITY"}
+        set={isPhysical ? setPricePerGram : setLivePrice} />}
+      <PnlPreview position={position} currency={editData?.currency} />
       <Notes value={notes} set={setNotes} />
     </InvestmentForm>
   );
 }
 
 function CryptoForm({ onSave, onCancel, editData }) {
+  const unit = editData?.currency && editData.currency !== "INR" ? editData.currency : "₹";
   const [error, setError] = useState("");
   const POPULAR_COINS = [
     { symbol: "BTC", name: "Bitcoin" },
@@ -433,38 +350,33 @@ function CryptoForm({ onSave, onCancel, editData }) {
   const [symbol, setSymbol] = useState(editData?.symbol || "");
   const [quantity, setQuantity] = useState(editData?.units?.toString() || "");
   const [avgBuyPrice, setAvgBuyPrice] = useState(editData?.avgPrice?.toString() || "");
-  const [livePrice, setLivePrice] = useState(editData?.cmp?.toString() || "");
+  const [livePrice, setLivePrice, quoteSource] = useQuote(editData?.cmp);
   const [notes, setNotes] = useState(editData?.notes || "");
 
-  const qty = parseFloat(quantity) || 0;
-  const avg = parseFloat(avgBuyPrice) || 0;
-  const live = parseFloat(livePrice) || 0;
-  const invested = qty * avg;
-  const currentValue = qty * live;
+  const position = editPosition(editData, quantity, livePrice, avgBuyPrice);
 
   const selectCoin = (coin) => {
     setCoinName(coin.name);
     setSymbol(coin.symbol);
-    const cached = getCachedPrice(coin.symbol, "CRYPTO");
-    if (symbol !== coin.symbol) setLivePrice(cached ? String(cached.price) : "");
+    const cached = unit === "₹" && getCachedPrice(coin.symbol, "CRYPTO");
+    if (symbol !== coin.symbol) setLivePrice(cached ? String(cached.price) : "",
+      cached ? cacheObservation(cached.updatedAt) : null);
   };
 
   const save = () => {
     const sanitizedName = sanitizeInput(coinName, "text");
-    if (!sanitizedName || qty <= 0 || live <= 0 || !Number.isFinite(invested + currentValue)) { setError("Enter coin name, quantity, and live price."); return; }
-    if (live > 0 && symbol) setCachedPrice(symbol, "CRYPTO", live);
+    if (!sanitizedName || !position) return setError(!sanitizedName ? "Enter the coin name." : invalidPosition);
     onSave({
       id: editData?.id ?? Date.now(),
       typeId: "crypto",
       name: sanitizedName,
       symbol, exchange: "CRYPTO",
-      units: qty, avgPrice: avg,
-      cmp: live, invested, value: currentValue,
-      pnl: currentValue - invested,
-      pnlPct: invested > 0 ? ((currentValue - invested) / invested) * 100 : 0,
+      units: position.quantity, avgPrice: position.average,
+      cmp: position.price,
+      ...positionFields(position),
+      ...saveQuote(editData, position.price, quoteSource, symbol, "CRYPTO"),
       currency: editData?.currency || "INR",
       notes: sanitizeInput(notes, "text"),
-      priceUpdatedAt: new Date().toISOString(),
     });
   };
 
@@ -484,11 +396,11 @@ function CryptoForm({ onSave, onCancel, editData }) {
       </div>
       <div className="wt-form-row">
         <NumericField label="Quantity" value={quantity} set={setQuantity} required />
-        <NumericField label="Average price (₹)" value={avgBuyPrice} set={setAvgBuyPrice} />
+        <NumericField label={"Average price (" + unit + ")"} value={avgBuyPrice} set={setAvgBuyPrice} />
       </div>
-      <NumericField label="Current price (₹)" value={livePrice} set={setLivePrice} required />
-      <PriceLookup key={symbol} symbol={symbol} exchange="CRYPTO" set={setLivePrice} />
-      <PnlPreview invested={invested} currentValue={currentValue} />
+      <NumericField label={"Current price (" + unit + ")"} value={livePrice} set={setLivePrice} required />
+      {unit === "₹" && <PriceLookup key={symbol} symbol={symbol} exchange="CRYPTO" set={setLivePrice} />}
+      <PnlPreview position={position} currency={editData?.currency} />
       <Notes value={notes} set={setNotes} />
     </InvestmentForm>
   );

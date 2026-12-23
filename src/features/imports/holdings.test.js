@@ -3,6 +3,7 @@ import { parseAngelOneHoldingsFile, parseHoldingRows } from "../../services/ange
 import { holdingsBatch, reviewHoldings } from "./holdings";
 import { importHistory } from "./history";
 import { statementBatch } from "./statement";
+import { valueWealth } from "../wealth/valuation";
 
 const header = ["Trading Symbol", "Company Name", "Client Code", "Current Value (Rs.)", "Avg. Price", "Qty", "ISIN", "Type"];
 const sample = ["ABC", "Total Energy", "private", "1,245.75", "2.01", "0.5", "INE123456789", "Equity"];
@@ -64,6 +65,27 @@ test("unambiguous name fallback cannot cross account, ISIN, currency or asset ty
     { typeId: "gold" }, { currency: "USD" }]) {
     expect(review([{ ...legacy, ...fields }])[0].existing).toBeNull();
   }
+});
+
+test("a new statement value supersedes the previous quote and any automatic deposit estimate", () => {
+  const asset = { ...existing, priceAsOf: "2026-12-23", priceSource: "manual" };
+  const updated = batch(review([asset])).changes.get(asset);
+  const deposit = { typeId: "fd", name: "Term", id: 1, principal: 100, value: 100,
+    startDate: "2020-01-01", rate: 5, tenureMonths: 24, valuationMode: "quarterly" };
+  const input = parseHoldingRows([["Name", "Type", "Value"], ["Term", "fd", "101"]], true);
+  const replacement = batch(review([deposit], "update", input)).changes.get(deposit);
+  const { assets } = valueWealth([updated, replacement], [], "INR", "2026-12-24");
+  expect(assets[0]).toMatchObject({ note: "Imported value · date unknown", review: true });
+  expect(assets[1]).toMatchObject({ value: 101, estimated: false });
+});
+
+test("exact quantities survive import and a partial update uses decimal rounding", () => {
+  const quantity = "123456.123456789123";
+  const parsed = parseHoldingRows([["Name", "Value", "Qty"], ["Sample", "1", quantity]]);
+  expect(batch(review([], "append", parsed)).additions[0].shares).toBe(quantity);
+  const asset = { ...existing, avgPrice: 2.01, invested: 9 };
+  const line = { ...rows[0], average: "" };
+  expect(batch(review([asset], "update", [line])).changes.get(asset)).toMatchObject({ invested: 1.01 });
 });
 
 test("duplicate lots and repeated file lines do not update the first match", () => {

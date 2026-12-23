@@ -5,6 +5,7 @@ import { CURRENCIES } from '../constants';
 // Use the full value for records, form previews, and chart tooltips. Only axes
 // and compact dashboard tiles use abbreviated values.
 export function formatBalance(value, currency = "INR", signed = false) {
+  if (value == null) return "—";
   const amount = Number(value);
   if (!Number.isFinite(amount)) return "—";
   const symbol = CURRENCIES.find(item => item.code === currency)?.symbol ?? (currency + " ");

@@ -1,5 +1,5 @@
-/* global BigInt */
 import { invalidNickname } from "./history";
+import { Amount, decimal, minor, moneyFields, sameNumber, storedDecimal } from "../wealth/amounts";
 
 const normalize = value => String(value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
 const sameName = (a, b) => normalize(a.name) === normalize(b.name);
@@ -34,17 +34,9 @@ export function reviewHoldings(rows, assets, account, mode) {
   });
 }
 
-// Round a decimal product to paise once, before converting to legacy rupees.
-function costInPaise(quantity, price) {
-  const scale = value => (value.split(".")[1] || "").length;
-  const divisor = BigInt(10) ** BigInt(scale(quantity) + scale(price));
-  const product = BigInt(quantity.replace(".", "")) * BigInt(price.replace(".", ""));
-  return Number((product * BigInt(100) + divisor / BigInt(2)) / divisor);
-}
-
 function holding(row, account, source, batchId, importedAt) {
-  const { existing, typeId, name, minor, isin, symbol, exchange } = row;
-  const value = minor / 100;
+  const { existing, typeId, name, isin, symbol, exchange } = row;
+  const value = row.minor / 100;
   const item = {
     ...existing, id: existing?.id ?? batchId + "/" + row.line, currency: "INR",
     typeId, name, value, source, holdingImport: { account, batchId, importedAt },
@@ -52,26 +44,29 @@ function holding(row, account, source, batchId, importedAt) {
   if (isin) item.isin = isin;
   if (symbol) item.symbol = symbol;
   if (exchange) item.exchange = exchange;
+  // A new statement replaces the old valuation, including its provenance.
+  delete item.priceUpdatedAt;
+  delete item.priceAsOf;
+  delete item.priceSource;
+  if (typeId === "fd") item.valuationMode = "recorded";
   const fund = typeId === "mutual_funds";
   if (fund || typeId === "stocks") {
     const units = fund ? "units" : "shares";
     const price = fund ? "avgNav" : "avgPrice";
-    if (row.quantity) item[units] = Number(row.quantity);
-    if (row.average) item[price] = Number(row.average);
-    if (row.cmp || item[units] > 0) {
-      item.cmp = row.cmp ? Number(row.cmp) : value / item[units];
-      // File import time is not a market quote timestamp.
-      delete item.priceUpdatedAt;
-    }
-    if (row.quantity && row.average) {
-      item.invested = costInPaise(row.quantity, row.average) / 100;
-    } else if ((row.quantity || row.average) && item[units] > 0 && item[price] > 0) {
-      item.invested = Number((item[units] * item[price]).toFixed(2));
+    const changedUnits = row.quantity && !sameNumber(row.quantity, item[units]);
+    if (row.quantity) item[units] = storedDecimal(decimal(row.quantity));
+    if (row.average) item[price] = storedDecimal(decimal(row.average));
+    const quantity = decimal(item[units]);
+    const average = decimal(item[price]);
+    if (row.cmp) item.cmp = storedDecimal(decimal(row.cmp));
+    else if (quantity?.gt(0)) item.cmp = storedDecimal(new Amount(value).div(quantity).toDecimalPlaces(18));
+    if (changedUnits || row.average) {
+      const cost = quantity && average && minor(quantity.times(average));
+      item.invested = cost ? cost / 100 : null;
     }
   }
-  if (Number.isFinite(item.invested)) {
-    item.pnl = Number((value - item.invested).toFixed(2));
-    item.pnlPct = item.invested > 0 ? item.pnl / item.invested * 100 : 0;
+  if (item.invested != null || item.pnl != null || item.pnlPct != null) {
+    Object.assign(item, moneyFields(row.minor, minor(decimal(item.invested)) || null));
   }
   return item;
 }

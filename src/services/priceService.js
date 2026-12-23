@@ -33,7 +33,9 @@ export function getCachedPrice(symbol, exchange = "NSE") {
     const raw = sessionStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (Date.now() - parsed.ts > CACHE_TTL_MS) {
+    if (!Number.isFinite(parsed.ts) || parsed.ts > Date.now() ||
+        !(Number(parsed.price) > 0) || !Number.isFinite(Number(parsed.price)) ||
+        Date.now() - parsed.ts > CACHE_TTL_MS) {
       sessionStorage.removeItem(key);
       return null;
     }
@@ -52,7 +54,7 @@ export function getCachedPrice(symbol, exchange = "NSE") {
 export function setCachedPrice(symbol, exchange, price) {
   try {
     const key = `${CACHE_KEY_PREFIX}${exchange}_${symbol}`.toUpperCase();
-    sessionStorage.setItem(key, JSON.stringify({ price: Number(price), ts: Date.now() }));
+    sessionStorage.setItem(key, JSON.stringify({ price, ts: Date.now() }));
   } catch {
     // sessionStorage unavailable — silently ignore
   }
@@ -66,8 +68,8 @@ export function setCachedPrice(symbol, exchange, price) {
  * @param {string} exchange
  * @returns {{ cached: boolean, price: number|null, updatedAt: Date|null }}
  */
-export function openGoogleFinance(symbol, exchange = "NSE") {
-  const cached = getCachedPrice(symbol, exchange);
+export function openGoogleFinance(symbol, exchange = "NSE", cacheExchange = exchange) {
+  const cached = getCachedPrice(symbol, cacheExchange);
   if (!cached) {
     window.open(googleFinanceUrl(symbol, exchange), "_blank", "noopener,noreferrer");
   }
