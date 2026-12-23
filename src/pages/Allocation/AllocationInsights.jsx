@@ -19,7 +19,7 @@ const Title = styled.h3({
   margin: 0,
   fontSize: 18,
   fontWeight: 700,
-  color: "rgba(255,255,255,0.95)",
+  color: "var(--md-sys-color-on-surface)",
 });
 
 const Icon = styled.span({
@@ -62,12 +62,12 @@ const InsightBody = styled.div({
 const InsightTitle = styled.div({
   fontSize: 14,
   fontWeight: 700,
-  color: "rgba(255,255,255,0.92)",
+  color: "var(--md-sys-color-on-surface)",
 });
 
 const InsightDesc = styled.div({
   fontSize: 12,
-  color: "rgba(255,255,255,0.58)",
+  color: "var(--md-sys-color-on-surface-variant)",
   lineHeight: 1.45,
 });
 
