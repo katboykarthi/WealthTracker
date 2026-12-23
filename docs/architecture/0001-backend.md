@@ -1,0 +1,72 @@
+# ADR 0001 · Preserve Firebase identities and move toward a profile ledger
+
+Accepted for the V2 foundation on 23 December 2026. The current app still uses its original document shape. No migration, billing change or server deployment is part of this decision.
+
+## Decision
+
+Keep Google sign-in through Firebase Authentication and retain Firestore as the primary store. Keep React and the existing static build for the first phases. Use domain modules under `src/features`, shared primitives under `src/design-system`, and a repository boundary under `src/services/database` when replacing the current hook. Move one feature at a time. Keep the name WealthTracker through discovery so local preference keys, the Pages path and authentication remain stable.
+
+Start with local computation and foreground work. For scheduled jobs, private provider keys, the HTTP API and MCP, prototype a separate server adapter against a non-production project. Evaluate a lightweight Worker first for small requests. Heavy imports and provider workloads need separate sizing. Privileged server calls must check membership themselves. No browser bundle or Pages repository may hold an admin credential.
+
+## Options considered
+
+| Option | Identity and authorization | Consistency, queries and realtime | Operations, jobs and recovery | Decision |
+|---|---|---|---|---|
+| Firebase Auth + Firestore | Existing UID and Google flow. Ownership and membership enforced by [rules](https://firebase.google.com/docs/firestore/security/rules-conditions). | [Atomic transactions](https://firebase.google.com/docs/firestore/manage-data/transactions) can retry on concurrent edits. Indexed document queries, listeners and client rollups. No relational joins. | Managed service, SDK and rules coupling. Online transactions. Export and restore need explicit design. A scheduler is separate. | Selected. Lowest identity and migration risk. Normalize the current document before scaling. |
+| Firebase Functions | Same auth ecosystem. Authorize every callable request. | Server-side transactions and jobs near Firestore. Query limits remain. | Managed deployment. Functions require the [Blaze billing plan](https://firebase.google.com/pricing). Budget alerts do not cap cost. | Defer pending explicit billing approval. |
+| Supabase hosted PostgreSQL | Auth integration or identity mapping and row policies. Test all profile grants again. | SQL constraints, transaction isolation, joins, exact numerics, views and realtime services. | [Free projects](https://supabase.com/pricing) have 500 MB database space, 50,000 monthly active users and two active projects. After a week of inactivity projects can pause. Plan independent backups and scheduler checks. | Attractive for complex reporting. Requires identity, row mapping, migration and restore validation. Reconsider if indexed reports or ledger enforcement fail. |
+| Independently hosted PostgreSQL | Build an API, verify Firebase identities and apply [row security](https://www.postgresql.org/docs/current/ddl-rowsecurity.html). | Strong [transaction](https://www.postgresql.org/docs/current/tutorial-transactions.html) support, constraints and portable SQL. Add delivery for live updates. | Control backups, maintenance, updates, replication, cron and uptime. Infrastructure cost depends on host. No free production host assumed. | Most operational work. Keep the ledger export portable. |
+| Cloudflare Workers with Firestore | Verify identity, validate scope, restrict secrets and isolate jobs. | Compute layer. Delegate durable transactions, indexes and listeners to the database. | [Free limits](https://developers.cloudflare.com/workers/platform/limits/) include 100,000 requests/day and 10 ms CPU per HTTP or cron invocation. No database backup from the runtime. | Candidate for bounded work only. Benchmark verification, CPU and retries before selection. |
+
+## Current data contract
+
+`wealthtrackerUsers/{uid}` is the application document. The uid comes from Firebase Auth. `profile` holds optional display name and email, with server timestamps for creation and update. `phase` is onboarding or app. Legacy `activeNav` and `darkMode` may exist. Current navigation is local and color preferences are device-local.
+
+| Array | Observed fields and conventions |
+|---|---|
+| assets | id, typeId, name, value, currency, notes and type-specific purchase, quantity or valuation fields |
+| liabilities | id, name, value and optional principal, emi, startDate and endDate |
+| incomes, expenses | id, name, amount, month, optional date and type-specific metadata |
+| goals | id, target, trackBy, linkedAssetId, current or manualCurrent and form fields |
+| snapshots | id, ISO timestamp, localized date label and numeric value |
+
+Initial read and creation use one Firestore transaction. Missing legacy arrays are treated as empty in memory. Malformed array containers stop hydration. Read errors keep the workspace locked with retry and sign-out. Account changes invalidate pending results. Writes update changed groups and updatedAt in sequence. Failed saves can be retried. The browser warns on unsaved exit where supported. There is no durable offline queue, row validation guarantee or automatic merge for two writers changing the same array. A new session needs connectivity.
+
+## Target schema and invariants
+
+Proposed collections, pending emulator checks and migration approval where required.
+
+- `profiles/{profileId}` owns baseCurrency, timeZone, schemaVersion and ownerUid. `members/{uid}` inside the profile records explicit owner, editor or viewer roles. Remove access promptly on revocation. Validate permitted transitions and protect the last owner.
+- `accounts/{id}` stores type, currency, opening date, opening minor units and flags. A dated entry contains a stable ID, profile-scoped idempotency key, source, local accounting date, UTC creation time, revision, category and signed postings. Commit related postings and any checked balance projection atomically. Require balancing per currency, with explicit FX legs and conversion rates. Exclude internal transfers from spending.
+- Use integer minor units with checked bounds for money. Persist the ISO currency and scale. Use decimal strings with validated scale for quantities, rates and fractional lots. Specify rounding per calculation and book any residual explicitly. Keep the original quantity and currency alongside converted values.
+- `instruments`, `trades`, `positions`, `loans`, `repayments`, `budgets`, `goals`, `targets`, `snapshots` and `importBatches` remain profile scoped. Historical snapshots retain valuation time, base currency and referenced quotes. Keep evidence for manual overrides. Index by profile, account and accounting date as needed. Paginate and test query costs before adding live listeners.
+- Use unique occurrence keys for scheduled work and stable batch/row keys for ingestion. Store the source reference and classification decision. Avoid storing raw statements by default. Create auditable correction events instead of silently rewriting the ledger.
+
+## Migration and rollback boundary
+
+1. Document the deployed rules and environment in a separate authorized review. Implement emulator rules and tests for owner, editor, viewer, revoked member and stranger.
+2. Export a user-controlled backup. Prove restore in a non-production environment. Calculate per-array counts, currency totals, snapshot values and linked IDs. Keep the original source intact.
+3. Dry-run a deterministic adapter against synthetic versions. Quarantine unknown currencies, invalid dates, unsafe values and duplicate IDs. Preserve originals and report discrepancies. Never assume a number already represents minor units.
+4. Stage a shadow profile with stable mappings, batch checkpoints and invariant reports. Repeat the migration to prove idempotency. Compare counts, per-currency totals, net worth and historical values. Require approval before irreversible production steps.
+5. Use a per-profile read switch and a write barrier during cutover. Preserve the old document read-only. Roll back the switch only after exporting and reconciling any new events. Never drop post-cutover writes. Keep destructive cleanup separate.
+
+## Capacity and failure behavior
+
+These are planning envelopes from public documentation, not measurements from the owner's project. Check current plans again before deployment. No new service has been activated.
+
+| Dependency | Free-first envelope | Usage model and fallback |
+|---|---|---|
+| [Firestore](https://firebase.google.com/docs/firestore/quotas) | One eligible database, 1 GiB stored, 50k reads, 20k writes and 20k deletes daily, 10 GiB monthly outbound. A document is limited to 1 MiB. Managed backups cost extra. | For 100 users with two daily logins and 12 edits each, about 200 initial reads and 1,200 writes/day before retries, sign-ups and rules reads. At 100 KiB per profile this is about 586 MiB/month of initial reads over 30 days. Measure document size, cap history queries and pause sync with a retry on quota errors. |
+| [Firebase Auth](https://firebase.google.com/docs/auth/limits) | Reuse Google login. Limits vary by provider and Identity Platform configuration. No SMS provider. | Model 200 session openings/day with token reuse. Throttle user retries. Show sign-in errors without opening an empty tracker. |
+| [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) | 1 GB published site, 100 GB/month soft bandwidth. Static assets only. Hosting restrictions apply to commercial SaaS and sensitive transactions. | 6,000 cold loads at roughly 0.47 MB compressed JS cost about 2.82 GB of JS transfer/month. Keep auth on Google and records in Firestore. Recheck hosting suitability before releasing expanded services or handling sensitive transactions. |
+| Scheduled work | No always-on service selected. Foreground catch-up has no server runtime bill. | A once-daily pass over 100 profiles could require 100 dispatches before retries. Use cursors and idempotency. If unavailable, show last-run time and allow manual catch-up. |
+| Market data and AI | Manual values, local files and calculations work without provider charges. Paid entitlements and inference vary. | Deduplicate and cache eligible requests. Back off on throttling and show last verified age. Keep AI disabled without consent and configuration. Never replace a missing price with zero or silently send records elsewhere. |
+
+## Market data shortlist
+
+Current manual prices and [MFapi.in](https://www.mfapi.in/) fund lookup remain. Validate source freshness, licensing and request limits before relying on an external service. For each quote, keep instrument, exchange, currency, observation time, retrieval time, source and manual or delayed status. Never transmit a user's balance or portfolio documents to a quote provider.
+
+- India equities and ETFs need an entitled feed. [NSE real-time data](https://www.nseindia.com/market-data/real-time-data-subscription) is a subscription offering. Keep manual and broker-statement values available for NSE and BSE. Check symbol resolution, splits and closing dates before enabling refresh.
+- For international data, [Alpha Vantage](https://www.alphavantage.co/support/) describes 25 requests per day for the standard free allowance on most datasets. A 40-symbol watchlist at one call per symbol already exceeds this. Validate exchange coverage and rights per endpoint. Avoid promising continuous prices.
+- [ECB reference rates](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) are a candidate for dated EUR cross-rates. Store observation dates and show non-trading-day gaps. Support manual FX values for unsupported currencies. Treat these as reference observations.
+- Metals, crypto and other markets stay manual until terms, attribution, refresh rates and fallback coverage are verified. No new provider has been enabled.
