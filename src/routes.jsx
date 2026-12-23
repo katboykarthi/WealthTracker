@@ -63,7 +63,6 @@ export function renderAppRoute({
           snapshots={snapshots}
           onSnapshot={() => takeSnapshot(false)}
           onAddAsset={openAssetComposer}
-          isMobile={isMobile}
           onToast={pushToast}
           onNavigate={setActiveNav}
         />
@@ -77,7 +76,6 @@ export function renderAppRoute({
           onAdd={addAsset}
           onUpdate={updateAsset}
           onDelete={deleteAsset}
-          onImportHoldings={importAssetHoldings}
           openAssetComposerRequest={assetComposerRequest}
           onConsumeAssetComposerRequest={() => setAssetComposerRequest(null)}
         />
@@ -102,7 +100,6 @@ export function renderAppRoute({
           currency={currency}
           snapshots={snapshots}
           onSnapshot={() => takeSnapshot(true)}
-          isMobile={isMobile}
         />
       );
 
