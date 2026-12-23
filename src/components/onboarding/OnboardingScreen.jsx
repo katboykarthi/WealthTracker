@@ -14,7 +14,7 @@ export default function OnboardingScreen({
     <div
       style={{
         minHeight: "100dvh",
-        background: "linear-gradient(135deg, #020617 0%, #0b1220 48%, #111827 100%)",
+        background: "var(--md-sys-color-background)",
         display: "flex",
         position: "relative",
         alignItems: isMobile ? "flex-start" : "center",
@@ -24,15 +24,15 @@ export default function OnboardingScreen({
         overflowY: "auto",
       }}
     >
-      <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
       <div
         style={{
           width: "100%",
           maxWidth: 640,
           background: "var(--card-bg, #fff)",
-          borderRadius: isMobile ? 16 : 24,
+          border: "1px solid var(--md-sys-color-outline-variant)",
+          borderRadius: isMobile ? 24 : 32,
           padding: isMobile ? "24px 16px" : "52px 48px",
-          boxShadow: "0 24px 80px rgba(0,0,0,0.08)",
+          boxShadow: "var(--elevation-2)",
           margin: isMobile ? "8px 0 24px" : 0,
         }}
       >

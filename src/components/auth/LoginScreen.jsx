@@ -9,7 +9,7 @@ export default function LoginScreen({ onLogin, busy, error, configError }) {
         alignItems: "center",
         justifyContent: "center",
         background: "var(--bg, #f8fafc)",
-        color: "rgba(255, 255, 255, 0.95)",
+        color: "var(--md-sys-color-on-surface)",
         fontFamily,
         padding: 20,
       }}
@@ -20,17 +20,17 @@ export default function LoginScreen({ onLogin, busy, error, configError }) {
           maxWidth: 440,
           background: "var(--card-bg, #fff)",
           border: "1px solid var(--border, #e2e8f0)",
-          borderRadius: 18,
+          borderRadius: 28,
           padding: "34px 26px",
           textAlign: "center",
-          boxShadow: "0 12px 32px rgba(0,0,0,0.12)",
+          boxShadow: "var(--elevation-2)",
         }}
       >
-        <div style={{ fontSize: 48, marginBottom: 12 }}>{"\u{1F33F}"}</div>
-        <h1 style={{ fontFamily: serifFontFamily, fontSize: 28, margin: "0 0 8px", color: "rgba(255, 255, 255, 0.95)" }}>
+        <div style={{ width: 64, height: 64, borderRadius: 22, display: "grid", placeItems: "center", margin: "0 auto 16px", background: "var(--md-sys-color-primary-container)", color: "var(--md-sys-color-on-primary-container)", fontSize: 28 }}>₹</div>
+        <h1 style={{ fontFamily: serifFontFamily, fontSize: 28, margin: "0 0 8px", color: "var(--md-sys-color-on-surface)", letterSpacing: "-.03em" }}>
           Karthick Wealth Tracker
         </h1>
-        <p style={{ margin: "0 0 22px", color: "rgba(255, 255, 255, 0.65)", fontSize: 14, lineHeight: 1.5 }}>
+        <p style={{ margin: "0 0 22px", color: "var(--md-sys-color-on-surface-variant)", fontSize: 14, lineHeight: 1.5 }}>
           Sign in with Google to securely load and save your data from anywhere.
         </p>
         {configError ? (
