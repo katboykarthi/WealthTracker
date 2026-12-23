@@ -1,3 +1,5 @@
+import { decimal } from "../features/wealth/amounts";
+
 /**
  * PriceService — Google Finance price lookup with 15-minute sessionStorage cache.
  *
@@ -34,7 +36,7 @@ export function getCachedPrice(symbol, exchange = "NSE") {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!Number.isFinite(parsed.ts) || parsed.ts > Date.now() ||
-        !(Number(parsed.price) > 0) || !Number.isFinite(Number(parsed.price)) ||
+        !decimal(parsed.price)?.gt(0) ||
         Date.now() - parsed.ts > CACHE_TTL_MS) {
       sessionStorage.removeItem(key);
       return null;
@@ -49,7 +51,7 @@ export function getCachedPrice(symbol, exchange = "NSE") {
  * Writes a price entry to sessionStorage.
  * @param {string} symbol
  * @param {string} exchange
- * @param {number} price
+ * @param {number|string} price
  */
 export function setCachedPrice(symbol, exchange, price) {
   try {
@@ -66,7 +68,7 @@ export function setCachedPrice(symbol, exchange, price) {
  *
  * @param {string} symbol
  * @param {string} exchange
- * @returns {{ cached: boolean, price: number|null, updatedAt: Date|null }}
+ * @returns {{ cached: boolean, price: number|string|null, updatedAt: Date|null }}
  */
 export function openGoogleFinance(symbol, exchange = "NSE", cacheExchange = exchange) {
   const cached = getCachedPrice(symbol, cacheExchange);
