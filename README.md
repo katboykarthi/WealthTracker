@@ -5,12 +5,14 @@ WealthTracker is a React personal finance tracker with Google sign-in and Firest
 | Section | What works today |
 |---|---|
 | Overview | Dashboard, holdings, cash flow and manual snapshots |
-| Wealth | Asset forms, liabilities, net worth and historical charts |
+| Wealth | Fractional positions, deposit estimates, liability balances, EMI schedules and net worth history |
 | Money | Income, expenses, date filters and monthly insights |
-| Plan | Goals with manual or linked progress and allocation estimates |
+| Plan | Goals with manual or linked progress and saved allocation targets |
 | Tools | HDFC statement and Angel One holdings import |
 
-The default reporting currency is INR. Some records carry a currency field, but mixed-currency conversion remains unfinished. Loan estimates use a limited EMI calculation. HDFC imports now include [review and undo](docs/IMPORTS.md). Check possible duplicates before confirming. Undo is available until you leave Import. Angel One update mode still matches holdings by name. The allocation target editor does not persist changes yet. See the [audit](docs/AUDIT.md) for details.
+Net worth and new snapshots use INR. Assets, Liabilities and Allocation show other currencies separately without exchange-rate conversion. Review the price date and cost coverage before interpreting gains. Fixed deposits can use a recorded balance or a quarterly estimate. Loan schedules estimate principal and interest. Net worth uses the saved outstanding balance. See the [calculation assumptions](docs/AUDIT.md#valuation-and-repayment-assumptions).
+
+[Import review](docs/IMPORTS.md) supports HDFC statements, Angel One holdings and standard formats. Statement batches can be undone from history after reload. Holding updates require review and have no undo. Check ISIN, account nickname, quantity and value before confirming.
 
 ## Run locally
 

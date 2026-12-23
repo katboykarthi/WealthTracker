@@ -99,6 +99,22 @@ Run `npm --prefix qa run firestore` with the root and QA dependencies, Firebase 
 
 Chrome replaced cloud I/O with fixtures. The emulator ran separately against the repository and local rules. Deployed permissions, live OAuth, offline recovery, real files, cross-device behavior and assistive technology remain unverified.
 
+## Portfolio valuation, loan schedules and linked goals
+
+24 December 2026. Resumed at `2a958a5` with valuation changes in progress. Verified through `9311ec2`. Used synthetic accounts and records, the demo Firestore emulator and intercepted fund requests. The [calculation assumptions](AUDIT.md#valuation-and-repayment-assumptions) describe the estimates and currency boundaries.
+
+| Check | Evidence |
+|---|---|
+| Lint and tests | Clean lint. All 225 tests in 12 suites passed with both `TZ=Asia/Kolkata` and `TZ=America/Los_Angeles`. The initial 195 tests missed a broker cost changing from ₹4 to ₹3.99 on edit, a stale quote source on import and digits lost on a fractional holding. Added failing regressions and confirmed the fixes. |
+| Production build | `CI=true` in a fresh external `BUILD_PATH`. Main JS 370.07 kB and CSS 7.06 kB gzip. Main JS increased 5.74 kB since the preceding phase. Largest deferred chunk 110.1 kB. No synthetic hostname, sample holding, test fund or gallery button markers in shipped JS or CSS. Browserslist and Node fs.F_OK notices remain. |
+| Portfolio | Chrome at 320 px AMOLED, 390 px light and 1440 px dark reconciled ₹10,824.32 at deposit maturity plus ₹1.01 in shares less ₹0.33 in debt to ₹10,825 in the dashboard and new snapshot. The original ₹503.17 snapshot survived. USD assets and debt stayed separate. Checked a manual deposit override, missing cost, stale prices, NAV dates, changed scheme, fractional purchases and invalid balances blocking snapshots. |
+| Goals | A linked deposit reached 50%. The delete review disclosed the zero fallback. Verified the dashboard and Goals after removal and reconnected a different asset. Tests cover numeric and string ID collisions, exact matches with invalid amounts or different currencies and unaffected manual savings. |
+| Loans | A synthetic ₹1,000 loan at 12% with ₹400 monthly payments starting one month after 31 January 2024 produced ₹18.26 interest and a ₹218.26 final payment. Verified the leap-day instalment, a non-amortizing EMI warning, pagination, Escape focus return and the saved ₹725.25 balance after an EMI change. Tests reconcile monthly principal, interest and balances. |
+| Firestore | `npm --prefix qa run firestore` passed the previous isolation, concurrency and 2,000-row checks. A second client read a decimal string quantity, null cost and tagged snapshot. A concurrent goal edit blocked both the asset deletion and fallback change. A retry from the fresh baseline committed both, preserving the edited fallback and snapshot. |
+| Browser and visual review | `npm --prefix qa run check` passed all eight navigation widths. Zero reported violations in 62 main and 68 finance axe scans. Reviewed mobile and desktop images, separated finance preview styles from the theme picker and widened the desktop payment table. 79 local current PNGs. `node qa/compare.cjs` decoded all 128 pairs from [the viewer](../qa/compare.html) and checked widths. The optional comparison script requires the historical capture folders in this checkout. |
+
+The browser and emulator tests run separately. Actual payment history, live market data, production OAuth and Firestore rules, FX conversion, real devices and assistive technology remain unverified. No production rollout, data repair or migration took place.
+
 ## Release and rollback
 
 1. Use the [phase checklist](PROGRESS.md). Keep development commits on the rebuild branch. Review rules and data migration evidence before enabling writes to a new schema. Verify real project settings privately. Example fallback values only show that a string exists.

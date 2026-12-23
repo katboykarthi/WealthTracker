@@ -24,11 +24,11 @@ Start with local computation and foreground work. For scheduled jobs, private pr
 
 | Array | Observed fields and conventions |
 |---|---|
-| assets | id, typeId, name, value, currency, notes and type-specific purchase, quantity or valuation fields. Reviewed imports may carry ISIN and holdingImport metadata |
-| liabilities | id, name, value and optional principal, emi, startDate and endDate |
+| assets | id, typeId, name, value, currency, notes and type-specific purchase, quantity or valuation fields. Reviewed imports may carry ISIN and holdingImport metadata. Optional priceSource, priceAsOf, priceUpdatedAt and deposit valuationMode. Quantities, prices and rates can be numbers or decimal strings. Unknown costs and gains can be null |
+| liabilities | id, name, value and optional principal, emi, interest, startDate and endDate. endDateEstimated identifies a calculated end date. Monthly schedules are derived in memory |
 | incomes, expenses | id, name, amount in major units, month, optional date and type-specific metadata. New [HDFC entries](../IMPORTS.md) use a date-only string, batch-scoped string ID and optional statement metadata |
-| goals | id, target, trackBy, linkedAssetId, current or manualCurrent and form fields |
-| snapshots | id, ISO timestamp, localized date label and numeric value |
+| goals | id, target, trackBy, linkedAssetId, current or manualCurrent and form fields. linkedAssetDeleted keeps a removed link inactive until the user reconnects it |
+| snapshots | id, ISO timestamp, localized date label and numeric value. New rows also include currency, excluded, estimatedCount and reviewCount |
 
 Initial read and creation use one Firestore transaction. Missing legacy arrays are treated as empty in memory. Malformed array containers stop hydration. Read errors keep the workspace locked with retry and sign-out. Account changes invalidate pending results. Each [transaction](https://firebase.google.com/docs/firestore/manage-data/transactions) reads the latest profile before writing, including on retries. Budget for the additional reads. The repository compares only the changed groups against the session's last acknowledged values. Equal replays are skipped. A stale group blocks the entire change, including both sides of an import. Users must copy unsaved edits before reloading and reconciling a conflict. Other failures can be retried. The browser warns on unsaved exit where supported. There is no durable offline queue, row validation guarantee or automatic merge for two writers changing the same array. A new session needs connectivity.
 
