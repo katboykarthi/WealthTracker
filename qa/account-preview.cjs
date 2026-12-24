@@ -45,8 +45,17 @@ async function preview() {
     page.on("pageerror", error => errors.push(error.message));
     page.on("request", request => { if (/^https?:/.test(request.url())) errors.push("External request"); });
     await page.goto(pathToFileURL(file).href);
-    await page.getByRole("combobox").selectOption("everyday");
+    await page.getByRole("button", { name: "Try updated refund" }).click();
+    await page.getByText("2 records need accounts").waitFor();
+    await page.getByRole("combobox", { name: "Account for groceries" }).selectOption("everyday");
+    await page.getByRole("combobox", { name: "Account for refund" }).selectOption("everyday");
     await page.getByText("Both statements match").waitFor();
+    const history = page.getByRole("region", { name: "Account history" });
+    const finalBalance = history.locator(".wt-history-summary strong");
+    assert.equal(await finalBalance.innerText(), "₹54,650");
+    await history.getByText("−₹300", { exact: true }).waitFor();
+    await history.getByRole("radio", { name: "Rainy day" }).check();
+    assert.equal(await finalBalance.innerText(), "₹85,000");
     await page.getByRole("button", { name: "Reset", exact: true }).click();
     await page.getByText("1 record needs an account").waitFor();
     await page.getByRole("button", { name: "Open theme settings" }).click();
