@@ -109,6 +109,33 @@ async function checkCashMigration() {
   const again = await dryRunCash(reordered, statements, recovered.decisions);
   assert.deepEqual(again.steps, plan.steps);
   assert(compareCashLinks(again, stored).matches);
+  const history = path.join(root, "artifacts/v2/accounts/history.cjs");
+  buildSync({ entryPoints: [path.join(root, "src/features/accounts/history.js")],
+    platform: "node", format: "cjs", bundle: true, outfile: history });
+  const { rebuildAccountHistory } = require(history);
+  const saved = new Map(statements.map(row => [row.id, {
+    ...unit, openedOn: row.from, openingMinor: row.openingMinor, balanceMinor: row.closingMinor,
+    revision: 0, lastTransfer: null,
+  }]));
+  const transfers = [];
+  for (const { links, transfer } of plan.steps) {
+    if (transfer) transfers.push({ key: links[0].data.transferId, data: {
+      ...transfer, debitSource: links[0].key, creditSource: links[1].key,
+    } });
+    for (const link of links) {
+      const account = saved.get(link.data.accountId);
+      account.revision++;
+      if (transfer) account.lastTransfer = link.data.transferId;
+      else account.lastCash = link.key;
+    }
+  }
+  const docs = { accounts: Array.from(saved, ([key, data]) => ({ key, data })),
+    transfers: transfers.reverse(), sources: stored, corrections: [] };
+  const rebuilt = rebuildAccountHistory(docs);
+  assert.equal(rebuilt.reduce((sum, row) => sum + row.entries.length, 0), 2000);
+  for (const row of rebuilt) assert.equal(row.balanceMinor, saved.get(row.id).balanceMinor);
+  assert.deepEqual(rebuildAccountHistory({ ...docs, sources: [...stored, ...stored] }), rebuilt);
+  console.log("Rebuilt 50 balances from 2,000 links and 400 paired transfers after repeated reads.");
   console.log("Recovered 2,000 source links across 50 accounts. All 1,600 steps and five category totals matched.");
 }
 checkCashMigration().catch(error => { console.error(error); process.exitCode = 1; });
