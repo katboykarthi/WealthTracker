@@ -35,7 +35,7 @@ jobs:
         run: |
           npm run lint
           npm test -- --silent
-          npm audit --audit-level=critical
+          npm audit --audit-level=low
 
       - name: Prepare Firebase env
         env:
