@@ -8,7 +8,7 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 - [ ] 2. Foundation (core implemented). Complete the remaining controls and migrate legacy components and page-local icons.
 - [ ] 3. Application shell (implemented in synthetic sessions). Chrome covers Back, Forward, dialog handling and zoom. Firefox covers selection interactions. Real sign-in, device accessibility and broader engine checks remain open.
 - [ ] 4. Existing screens (underway). All ten active routes use shared controls. Synthetic checks cover import retries, holdings recovery, repeated IDs, cash flow by currency, allocation drafts and ordinary save conflicts. Physical devices and assistive technology still need verification.
-- [ ] 5. Financial expansion. Transfer exclusions, refunds, goal changes and JSON backups are available. Durable account mappings, INR cash postings and balanced transfers passed isolated tests. Account screens, migration rollback, other ledger entries, portfolio, planning, restore, market data, automation and sharing remain open.
+- [ ] 5. Financial expansion. Transfer exclusions, refunds, goal changes and JSON backups are available. The account review uses sample data. Account mappings, INR cash postings, corrections and cash rollback passed isolated tests. Saved account screens, full migration and restore, other ledger entries, portfolio, planning, market data, automation and sharing remain open.
 - [ ] 6. Advanced integrations. Consent-based AI providers, MCP, PWA and offline support.
 - [ ] 7. Quality. Cleanup, security, accessibility, visual coverage and performance.
 - [ ] 8. Release. Production build, PR, checks, merge, deployment, live verification and rollback evidence.
@@ -153,11 +153,20 @@ Resumed from `35f7cdcc19716bc34f08934a09d806a356267ff2` on 24 December after fet
 - [x] `eefd237` creates a [cash migration dry run](architecture/0001-backend.md#durable-cash-source-links) covering income, expenses, refunds and paired transfers. The offline check recovered 2,000 reordered source links and reproduced all 1,600 steps.
 - [x] `e3d0fb9` persists committed mappings with account balances in the demo emulator. A fresh client recovered the winning transfer ID. Changed or deleted sources blocked stale retries. The rules rejected a second assignment of the same source under another transfer or account.
 
-### Resume with migration recovery and account review
+### Cash rollback and account review
+
+Resumed from `844095f9f667a2c7ab54aefc8a1515b68bd9273a` on 24 December after fetching origin. Preserved earlier captures locally under `artifacts/v2/preaccounts`. See the [test results](VERIFICATION.md#cash-rollback-and-account-review).
+
+- [x] `5f0d399` identifies each rehearsal by the reviewed source IDs, plans corrections in reverse order and rejects broken transfer pairs.
+- [x] `c71f270` tests [cash rollback](architecture/0001-backend.md#cash-corrections-and-rollback) after partial and complete runs in the demo emulator. A fresh client resumed around a later transfer. Original records, net worth and snapshots matched the backup. Measured transaction reads on a 2,000-row sample.
+- [x] `d3c1096` adds a [development preview](DESIGN_SYSTEM.md#account-review-preview) at `#account-review`. Trial assignments show both matching and mismatched statement balances. `08bb52c` packages and verifies the example offline with `node qa/account-preview.cjs`.
+- [x] `8bf63de` separates Firefox interactions from its axe initialization error. Account review interactions passed at eight widths in Chrome and Firefox. Firefox accessibility scans still need a working host.
+
+### Resume with account history and larger reviews
 
 1. Fetch origin and check the development branch. Preserve the Essentials worktree. Read [the plan](MASTER_PLAN.md) §§15–16, 23 and 36–41 and [the backend decision](architecture/0001-backend.md). Keep builds outside the checkout.
-2. Test correction of ordinary cash postings and rollback of interrupted or completed shadow runs in the emulator. Preserve later activity, verify restored balances and compare original IDs, counts, totals, net worth and snapshots. Measure reads for larger profiles. Keep the original document intact through the [migration checks](architecture/0001-backend.md#migration-and-rollback-boundary).
-3. Build a read-only account and mapping review with synthetic profiles. Show matches, unresolved rows, statement differences and the impact of changes before enabling any production writes.
+2. Rebuild current balances from complete account history, including manual transfers, cash corrections and reversals, without counting a paired transfer twice. Test missing events, corrections after import and repeat reads. Extend the synthetic review to show history, multiple unresolved records and changes to reviewed data.
+3. Test bounded reads, resumable batches and a trusted migration manifest against larger profiles. Preserve the original tracker and verify the [migration checks](architecture/0001-backend.md#migration-and-rollback-boundary) before any production cutover.
 4. Track [currency scales, conversion, lots, deposits, loan payments, prepayments and charges](AUDIT.md#separate-financial-work-still-open) independently. Follow the [restore checks](BACKUP.md#restore-boundary) before implementing a user-facing replacement.
 5. Complete the isolated OAuth, physical Back, screen reader and other browser checks. Extend RTL and zoom coverage beyond the selection flows. Check focus after interruptions and audit remaining compatibility styles.
 

@@ -58,6 +58,14 @@ Review rows share a clickable label, including the amount and reason a row is un
 
 The top bar, sync notice and tabs stay pinned when they fit within half of the available scrolling region. A taller heading scrolls with the records. The dock remains available. Short dialogs scroll as one panel so footer buttons remain reachable. See [selection checks](VERIFICATION.md#selection-reporting-and-backups).
 
+## Account review preview
+
+Open the development server at `#account-review` and reload, or generate the [standalone example](../qa/account-preview.cjs). The [preview](../src/features/accounts/AccountPreview.jsx) uses the existing theme and finance controls with six fictional records. Its account selection is local and temporary. The two sample statements show opening balances, calculated balances, reported balances and the direction of each difference. Text and icons identify mismatches in addition to color.
+
+Choose **Everyday** for the unassigned ₹1,850 grocery expense. Both balances agree. Choose **Rainy day** and the calculated balances differ from the statements by ₹1,850 in opposite directions. The assignment count alone cannot establish that a review reconciles. **Reset** restores the unassigned state. Keyboard users can change the selection with the arrow keys and tab to Reset. A status region reports the outcome. Amounts keep their sign before the currency symbol when the surrounding layout is right-to-left.
+
+This is a single example for [testing the review](VERIFICATION.md#cash-rollback-and-account-review). It does not edit saved accounts or offer a migration action.
+
 ## Motion and remaining work
 
 The sampled CSS `linear()` curves in `variables.css` use a unit-mass step response sampled every 5% of the interval. Fast spatial uses damping 0.70 and stiffness 650 over 380 ms. Default spatial uses 0.82 and 300 over 500 ms. Effects use critical damping at 1300 over 220 ms. A cubic Bézier fallback and the 380 ms rail easing are provided. CSS transitions can reverse, but they do not maintain Compose's continuous spring velocity. Reduced motion shortens animations and transitions and suppresses dashboard GSAP and chart animation.
