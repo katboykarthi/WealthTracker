@@ -1,5 +1,13 @@
 # Baseline and verification
 
+## Writable transfer session · 25 December 2026
+
+Two emulator clients attempted distinct transfers from the same account revisions. One committed and the other received a ledger conflict. A fresh client verified the balances. The session rejected writes outside the journal, a conflicting event ID, early preview deletion, late transfers and reopening after closure. Retrying an accepted transfer returned its existing result.
+
+Rollback resumed from a fresh client. Reads stayed paused during return. The reviewed copy preserved two cross-day INR transfers and one reversal in commit order. A missing or stale copy blocked release. Final readback and retry confirmed the book had no duplicate entries.
+
+Lint and 515 tests in each of Asia/Kolkata and America/Los_Angeles passed. The external production build and Chrome offline/update checks passed with the existing bundle size warning. The writable session is isolated to the demo project. Production rules and data were unchanged.
+
 ## Cross-day transfer recovery · 25 December 2026
 
 The Firestore emulator returned a March 31 debit and April 1 credit to the original book, then recovered another cross-day transfer and reversal. A fresh client verified both dates, the unchanged profile fields and a retry without duplicates. Unit checks covered credit-first ordering, account opening dates, month-end statements and the earliest valid reversal day.

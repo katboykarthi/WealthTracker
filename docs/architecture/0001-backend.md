@@ -192,7 +192,15 @@ The demo repository uses `profiles/{uid}/locks/preview` to select a single sourc
 3. Fresh clients read either legacy cash rows or ledger history. A changed marker invalidates an in-flight read. A failed page surfaces an error. Do not add the two views together.
 4. Use `stopCashPreview` with the run ID to cancel a failed check or return to legacy. Confirm the original rows before closing the run, compensating postings and releasing the legacy lock.
 
-There is no production switch, privileged reviewer service or deployed lock. The read-only preview stays separate from the writable rollback rehearsal.
+There is no production switch, privileged reviewer service or deployed lock.
+
+### Writable transfer session
+
+The demo supports one optional writable interval after a verified read-only preview. Call `startCashWrites` with the approved plan and original backup. The client checks the existing book for matching active INR accounts, opening dates and balances. A mismatched account or missing book stops the switch.
+
+Pass the run ID to `postTransfer` during this interval. The client checks the resulting book and document capacity before committing both account revisions, the transfer and its recovery event in one transaction. The candidate rules require the new event to describe the paired posting. Only transfers and reversals of transfers from this session are supported. Reads rebuild the postings and compare every event with the journal. The saved event order handles independent accounts that replay in a different order.
+
+Call `stopCashWrites` to close intake. This transition is one-way. The journal remains locked during compensation. A fresh client sees `ledger-returning` until the reviewed return finishes. Close the run, resume rollback, then use the recovery process below. The final transaction removes the journal alongside the legacy lock and creates the retirement receipt. The journal fits in one demo document. A longer session requires a bounded storage and review strategy before deployment.
 
 ### Returning with later transfers
 
