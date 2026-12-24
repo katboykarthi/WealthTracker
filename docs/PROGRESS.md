@@ -11,7 +11,7 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 - [ ] 5. Financial expansion. Saved accounts, paired transfers, cash links, history, budgets, recurring templates, actual loan activity and [reviewed restore](BACKUP.md#restore-reviewed-records) are implemented. Production rules, separate ledger migration, [remaining portfolio and cash features](AUDIT.md#separate-financial-work-still-open), automation and sharing remain open.
 - [ ] 6. Advanced integrations. A scoped offline shell, monthly export, read-only MCP server and local model adapter have isolated verification. See [local setup](INTEGRATIONS.md). Live provider and device checks remain open.
 - [ ] 7. Quality. Cleanup, security, accessibility, visual coverage and performance.
-- [ ] 8. Release. Production build, PR, checks, merge, deployment, live verification and rollback evidence.
+- [ ] 8. Release. Production build passed locally. [Draft PR #4](https://github.com/katboykarthi/WealthTracker/pull/4) targets main. Confirm hosted checks, production rules and sign-in before merge, deployment and live rollback verification.
 
 ## 2026-12-23
 
@@ -201,5 +201,9 @@ Resumed from `565f32758d24fe7a09966e147141d8145b96935a` on 24 December after fet
 - [x] Added a fixed-loopback local model adapter that rejects remote/cloud models, redirects and missing consent.
 
 Verified the unshipped fixture with the production build, integration tests and a Chromium PWA run. The browser check loaded the scoped manifest and service worker, kept private requests out of the cache and accepted a replacement worker. Live install prompts, managed model availability and OAuth are not verified.
+
+### Hosted checks
+
+The first [PR run](https://github.com/katboykarthi/WealthTracker/actions/runs/51632965951) used npm 10.9.9 and stopped at installation because the lockfile omitted the YAML 2 peer required by the nested PostCSS config loader. Regenerating that entry with the runner's npm version passed clean-install dry runs with npm 10.9.9 and 11.9.0. Pages now uses the same Node major and locked install, checks the source before building and only publishes main. Check the newest run on [PR #4](https://github.com/katboykarthi/WealthTracker/pull/4/checks) before release. The Firebase CLI could not authenticate for project verification. Production rules and sign-in remain unverified.
 
 Phases 2–7 have partial implementations. Release verification is underway. The V2 changes have not been merged into main or published to production.
