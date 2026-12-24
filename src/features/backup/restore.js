@@ -8,6 +8,7 @@ import { validEvent } from "../goals/contributions";
 import { validTargets } from "../allocation/targets";
 import { decimal } from "../wealth/amounts";
 import { validatePaymentHistory } from "../wealth/payments";
+import { stockHistory } from "../wealth/trades";
 
 const groups = ["assets", "liabilities", "incomes", "expenses", "goals", "snapshots"];
 const textFields = new Set(["name", "notes", "type", "typeId", "label", "icon", "templateId", "incomeType",
@@ -62,6 +63,11 @@ function validateRow(group, row, nested = false) {
           check(item.id === row.id && item.typeId === row.typeId && validateRow(group, item, true) === unit);
         }
       }
+    } else if (group === "assets" && key === "realizedMinor") {
+      check(Array.isArray(row.trades) && Number.isSafeInteger(value));
+    } else if (group === "assets" && key === "trades") {
+      check(Array.isArray(value));
+      stockHistory(row);
     } else if (group === "liabilities" && key === "payments") {
       check(Array.isArray(value));
       validatePaymentHistory(row);

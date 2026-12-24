@@ -10,6 +10,8 @@ import { assetSummary } from "../../features/wealth/valuation";
 import { holdingFilters } from "../../features/wealth/holdingFilters";
 import { useCurrencyView } from "../../features/wealth/CurrencyView";
 import { linkCandidates } from "../../features/goals/progress";
+import { TradeDialog, TrackedStockEditor } from "../../features/wealth/TradeDialog";
+import { display } from "../../features/accounts/book";
 import "./assets.css";
 
 const symbols = {
@@ -31,7 +33,7 @@ function quantity(asset) {
   const grams = asset.holdingType === "physical" || (asset.weightGrams != null && asset.units == null);
   const qty = grams ? asset.weightGrams : asset.shares ?? asset.units ?? asset.quantity;
   if (qty == null) return "—";
-  const unit = asset.shares != null ? "shares" : grams ? "g" : "units";
+  const unit = asset.shares != null ? (String(qty) === "1" ? "share" : "shares") : grams ? "g" : "units";
   return qty.toLocaleString("en-IN", { maximumFractionDigits: 18 }) + " " + unit;
 }
 
@@ -43,7 +45,7 @@ export default function AssetsPage({
   holdings, goals, currency: primary, onAdd, onUpdate, onDelete, openAssetComposerRequest, onConsumeAssetComposerRequest,
 }) {
   const [editor, setEditor] = useState(null);
-  const { rows: assets, currency, picker } = useCurrencyView(holdings, primary);
+  const { rows: assets, currency, picker, setCurrency } = useCurrencyView(holdings, primary);
   const { totalAssets: total, cost, gain, covered } = assetSummary(assets);
   const close = () => setEditor(null);
 
@@ -66,7 +68,12 @@ export default function AssetsPage({
 
   const columns = [
     { label: "Asset", render: a => <>{a.name}<span className="wt-caption">{typeOf(a).label}</span>
-      {a.note && <span className="wt-caption">{a.note}</span>}</> },
+      {a.note && <span className="wt-caption">{a.note}</span>}
+      {a.trades && Number.isSafeInteger(a.realizedMinor) && ["INR", "USD"].includes(currency) &&
+        <span className="wt-caption">Realized {display(a.realizedMinor || 0, currency)}</span>}
+      {a.typeId === "stocks" && ["INR", "USD"].includes(currency) &&
+        <div><Button variant="text" aria-label={"Trades for " + a.name}
+          onClick={() => setEditor({ trade: true, record: a.record })}>Trades</Button></div>}</> },
     { label: "Quantity", numeric: true, render: quantity },
     { label: "Current value", numeric: true, render: a => formatBalance(a.value, a.currency || currency) },
     { label: "Invested", numeric: true, render: a => formatBalance(a.cost, currency) },
@@ -82,9 +89,12 @@ export default function AssetsPage({
   ];
 
   return (
-    <FinancePage title="Assets" action={<Button icon="add" onClick={() => setEditor({})}>Add asset</Button>}>
+    <FinancePage title="Assets" action={<div className="wt-form-actions">
+      <Button variant="tonal" onClick={() => setEditor({ trade: true })}>Buy stock</Button>
+      <Button icon="add" onClick={() => setEditor({})}>Add asset</Button>
+    </div>}>
       {picker}
-      {currency !== primary && <span className="wt-caption">{currency} holdings are excluded from {primary} net worth. New assets use {primary}.</span>}
+      {currency !== primary && <span className="wt-caption">{currency} holdings are excluded from {primary} snapshots.</span>}
       {assets.length === 0
         ? <EmptyState icon="wallet" title="No assets yet">Add savings, investments or property to track your wealth.</EmptyState>
         : <>
@@ -103,6 +113,7 @@ export default function AssetsPage({
               rowKey={row => assets.indexOf(row)} selectionKey={row => row.record}
               describe={a => <>
                 {a.name} · {typeOf(a).label} · {formatBalance(a.value, currency)}
+                {a.record.trades && <span className="wt-caption">This also deletes the stock’s entire trade history.</span>}
                 {goals.filter(goal => linkCandidates(goal, holdings).includes(a)).map((goal, index) =>
                   <span key={index} className="wt-caption">
                     {goal.name} will use its fallback balance of {formatBalance(goal.manualCurrent ?? goal.current ?? 0, primary)}.
@@ -111,7 +122,9 @@ export default function AssetsPage({
               filter={{ label: "Asset type", options: ASSET_TYPES, value: a => typeOf(a).id }}
               onEdit={({ record }) => setEditor({ record, typeId: record.typeId || "other" })} onDelete={onDelete} />
           </>}
-      {editor && !editor.typeId && (
+      {editor?.trade && <TradeDialog stock={editor.record} currency={currency} close={close}
+        save={asset => { save(asset); setCurrency(asset.currency); }} />}
+      {editor && !editor.typeId && !editor.trade && (
         <BottomSheet title="Choose asset type" wide onDismiss={close}>
           <div className="wt-asset-types">
             {ASSET_TYPES.map(t => (
@@ -124,8 +137,10 @@ export default function AssetsPage({
       )}
       {editor?.typeId && (
         <Modal title={(editor.record ? "Edit " : "Add ") + typeOf(editor).label} wide onDismiss={close}>
-          <AddAssetForm typeId={editor.typeId} editData={editor.record} onSave={save}
-            onCancel={editor.record ? close : () => setEditor({})} />
+          {editor.record?.trades !== undefined
+            ? <TrackedStockEditor stock={editor.record} save={save} close={close} />
+            : <AddAssetForm typeId={editor.typeId} editData={editor.record} onSave={save}
+              onCancel={editor.record ? close : () => setEditor({})} />}
         </Modal>
       )}
     </FinancePage>

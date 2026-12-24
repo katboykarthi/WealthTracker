@@ -3,6 +3,7 @@ import { Blob as NodeBlob } from "buffer";
 import { makeBackup } from "./archive";
 import { reviewRestore } from "./restore";
 import { recordPayment } from "../wealth/payments";
+import { recordTrade } from "../wealth/trades";
 
 global.Blob = NodeBlob;
 const row = { id: 1, name: "Test", date: "2024-02-29", amount: 100 };
@@ -28,6 +29,21 @@ test.each([{ expenses: [row, row] }, { expenses: [{ ...row, date: "2024-02-30" }
   { assets: [{ id: "a", value: 100, name: "a".repeat(1050000) }] },
 ])("blocks unsafe input %#", async patch => { await expect(review(patch)).rejects.toThrow(); });
 test("rejects a different owner", async () => { await expect(review({}, "other")).rejects.toThrow(); });
+
+test("stock trades replay to the saved balances before restoration", async () => {
+  const stock = recordTrade(null, { id: "t1", name: "Example", currency: "INR", date: row.date,
+    kind: "buy", quantity: "2.25", price: "10", fee: "0.05" });
+  expect((await review({ assets: [stock] })).patch.assets).toEqual([stock]);
+  const sale = recordTrade(stock, { id: "s1", kind: "sell", date: row.date, currency: "INR",
+    quantity: "1", price: "12", fee: "0.03" });
+  expect((await review({ assets: [sale] })).patch.assets).toEqual([sale]);
+  const altered = { ...sale, trades: [sale.trades[0], { ...sale.trades[1], feeMinor: 4 }] };
+  await expect(review({ assets: [altered] })).rejects.toThrow();
+  for (const patch of [{ invested: 20 }, { shares: 3 }, { value: 50 }, { currency: "USD" },
+    { trades: [...stock.trades, ...stock.trades] }, { trades: [{ ...stock.trades[0], grossMinor: 1 }] }]) {
+    await expect(review({ assets: [{ ...stock, ...patch }] })).rejects.toThrow();
+  }
+});
 
 test("loan activity must reconcile with the liability in both directions", async () => {
   const posted = recordPayment({ id: 7, value: 100 }, {

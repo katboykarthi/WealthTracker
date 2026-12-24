@@ -35,6 +35,8 @@ Check excluded rows even when the totals match. Possible duplicates may already 
 
 ## Holdings
 
+When a stock has trade history, **Update matches** blocks changes to that holding. Use **Assets → Trades** to record purchases and sales, or **Edit** for a market price. Appending the same stock creates a separate holding and can double count it. A holdings report alone cannot recover purchase dates, fees or past sales.
+
 Choose Assets → Angel One for a holdings report, or Standard import for a sheet with Name and Value in INR. Accepts CSV, XLS and XLSX up to 10 MiB, with up to 2,000 holding rows. Only the first worksheet is read. The header must be within the first 25 rows. Supported value headings include Current Value, Market Value and Value. Optional columns include Type, ISIN, Symbol, Exchange, Quantity, Avg Price and LTP. A missing type defaults to stocks for Angel One and Other for standard files. Unrecognized types, invalid quantities, unsupported currencies and nonpositive values are marked for review and excluded. An unrecognized report may need its headings adjusted in a copy.
 
 - **Update matches** offers a single match by ISIN within type, currency and portfolio nickname. A unique normalized name can match when at least one record has no ISIN. A legacy holding without a nickname can appear as a candidate. All matches start unchecked. Inspect each proposed update. Ambiguous matches and repeated identities cannot update a record.
