@@ -10,13 +10,15 @@ const { checkStatement } = require("./import.cjs");
 const { checkFinance } = require("./finance.cjs");
 const { checkSync, firebase } = require("./sync.cjs");
 const { checkNavigation } = require("./navigation.cjs");
+const { checkControls } = require("./controls.cjs");
 const root = path.resolve(__dirname, "..");
 const baseline = process.argv.includes("--baseline");
 const financeOnly = process.argv.includes("--finance");
 const importOnly = process.argv.includes("--imports");
 const syncOnly = process.argv.includes("--sync");
 const navigationOnly = process.argv.includes("--navigation");
-const out = path.join(root, "artifacts", "v2", navigationOnly ? "navigation" : syncOnly ? "sync" : importOnly ? "imports" : financeOnly ? "finance" : baseline ? "before" : "current");
+const controlsOnly = process.argv.includes("--controls");
+const out = path.join(root, "artifacts", "v2", controlsOnly ? "controls" : navigationOnly ? "navigation" : syncOnly ? "sync" : importOnly ? "imports" : financeOnly ? "finance" : baseline ? "before" : "current");
 const widths = [320, 360, 390, 412, 768, 1024, 1440, 1920];
 const sections = {
   Overview: ["Dashboard"], Wealth: ["Assets", "Liabilities", "Net Worth"],
@@ -43,6 +45,18 @@ const fixture = `
       state.setPhase("app");
       const scenario = new URLSearchParams(window.location.search).get("records");
       if (scenario === "empty") return;
+      if (scenario === "filters") {
+        const holdingImport = { batchId: "sample", account: "Example broker" };
+        state.setAssets([
+          { id: 1, name: "Maple Fund", typeId: "mutual_funds", holdingImport, value: 25, notes: "Growth" },
+          { id: 2, name: "Oak Fund", typeId: "mutual_funds", value: 60, notes: "Income" },
+          { id: 3, name: "Pocket", typeId: "cash", value: 10, holdingImport },
+        ]);
+        const date = new Date().toLocaleDateString("sv-SE");
+        state.setIncomes([{ id: 1, name: "Salary", amount: 100, date },
+          { id: 2, name: "Interest", amount: 2, statement: { account: "Sample bank" } }]);
+        return;
+      }
       if (scenario === "cash") {
         const date = new Date().toLocaleDateString("sv-SE");
         state.setIncomes([
@@ -167,7 +181,8 @@ async function run() {
   const results = [];
   const errors = [];
   try {
-    const context = await browser.newContext({ serviceWorkers: "block", colorScheme: "light", reducedMotion: "reduce" });
+    const context = await browser.newContext({ serviceWorkers: "block", colorScheme: "light", reducedMotion: "reduce",
+      hasTouch: controlsOnly });
     await context.route("**/*", route => {
       const url = new URL(route.request().url());
       const file = files.get(url.pathname);
@@ -178,6 +193,19 @@ async function run() {
       const types = { ".css": "text/css", ".js": "text/javascript" };
       return route.fulfill({ body: file, contentType: types[path.extname(url.pathname)] || "text/html" });
     });
+    if (!baseline && !importOnly && !financeOnly && !syncOnly && !navigationOnly) {
+      const controls = {};
+      const original = files;
+      files = await bundle(true);
+      await checkControls(context, out, errors, controls, controlsOnly);
+      files = original;
+      await fs.writeFile(path.join(out, "controls.json"), JSON.stringify(controls, null, 2));
+      console.log("Control scans:", Object.keys(controls).length);
+      if (controlsOnly) {
+        if (errors.length) throw Error(errors.join("\n"));
+        return;
+      }
+    }
     if (!baseline && !importOnly && !financeOnly) {
       const sync = {};
       const original = files;
