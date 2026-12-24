@@ -1,6 +1,7 @@
-import { collection, doc, getDocsFromServer, runTransaction, serverTimestamp } from "firebase/firestore";
+import { collection, doc, getDocFromServer, getDocsFromServer, query, runTransaction, serverTimestamp, where } from "firebase/firestore";
 import { calendarDay, ledgerId } from "../../features/accounts/identity";
-import { sameLink } from "../../features/accounts/migration";
+import { compareCashLinks, sameLink } from "../../features/accounts/migration";
+import { cashCorrection, cashKey, rollbackSteps } from "../../features/accounts/rollback";
 import { projectedBalances, reversal, validateTransfer } from "../../features/accounts/transfers";
 import { equal } from "./equal";
 import { readTracker } from "./profile";
@@ -93,8 +94,9 @@ export async function postTransfer(db, owner, id, input) {
   });
 }
 
-export async function readSourceLinks(db, owner) {
-  const saved = await getDocsFromServer(collection(profileRef(db, owner), "sources"));
+export async function readSourceLinks(db, owner, runId) {
+  const sources = collection(profileRef(db, owner), "sources");
+  const saved = await getDocsFromServer(runId === undefined ? sources : query(sources, where("runId", "==", runId)));
   return saved.docs.map(snapshot => ({ key: snapshot.id, data: snapshot.data() }));
 }
 
@@ -109,6 +111,9 @@ export async function postCashStep(db, owner, plan, stepIndex) {
   const event = transfer ? reference(db, owner, "transfers", id) : null;
   const payload = transfer ? { ...transfer, debitSource: links[0].key, creditSource: links[1].key } : null;
   return commit(db, async tx => {
+    if ((await tx.get(reference(db, owner, "rollbacks", plan.runId))).exists()) {
+      throw Object.assign(Error("Cash migration closed for rollback"), { code: "ledger-closed" });
+    }
     const legacy = await tx.get(doc(db, "wealthtrackerUsers", owner));
     const positions = legacy.exists() && plan.locate(readTracker(legacy.data()));
     if (!positions) throw Object.assign(Error("Review changed cash records"), { code: "source-conflict" });
@@ -138,4 +143,96 @@ export async function postCashStep(db, owner, plan, stepIndex) {
       return "posted";
     };
   });
+}
+
+// Each source has exactly one correction ID. Standalone corrections require
+// the reviewed revision. During rollback an earlier correction counts once.
+async function offsetCash(tx, db, owner, key, day, revision, runId) {
+  const original = (await tx.get(reference(db, owner, "sources", key))).data();
+  if (!original || (runId && original.runId !== runId)) conflict();
+  const ref = reference(db, owner, "corrections", key);
+  const prior = (await tx.get(ref)).data();
+  if (prior) {
+    if (!runId && (prior.date !== day || prior.revision !== revision)) conflict();
+    return null;
+  }
+  const account = reference(db, owner, "accounts", original.accountId);
+  const current = (await tx.get(account)).data();
+  if (!current) conflict();
+  const { event, update } = cashCorrection(key, original, day, current, runId ? current.revision : revision);
+  return () => {
+    tx.set(ref, { ...event, createdAt: serverTimestamp() });
+    tx.update(account, update);
+    return "corrected";
+  };
+}
+
+export function correctCash(db, owner, key, day, revision) {
+  return commit(db, tx => offsetCash(tx, db, owner, key, day, revision));
+}
+
+// Check the reviewed set before closing it. Reload after the barrier so that
+// a posting which won a race with the close is included in recovery.
+export async function closeCashRun(db, owner, plan, day) {
+  if (!plan.ready || !cashKey(plan.runId) || !calendarDay(day) ||
+      plan.steps.some(step => step.links.some(link => link.data.date > day))) throw Error("Invalid rollback date or plan");
+  const stored = await readSourceLinks(db, owner, plan.runId);
+  const comparison = compareCashLinks(plan, stored);
+  if (comparison.extra.length || comparison.changed.length) conflict();
+  rollbackSteps(plan.runId, day, stored);
+  const ref = reference(db, owner, "rollbacks", plan.runId);
+  return commit(db, async tx => {
+    const prior = (await tx.get(ref)).data();
+    if (prior) {
+      if (prior.date !== day) conflict();
+      return null;
+    }
+    return () => {
+      tx.set(ref, { date: day, anchor: stored[0].key, createdAt: serverTimestamp() });
+      return "closed";
+    };
+  });
+}
+
+async function offsetPair(tx, db, owner, step, day) {
+  const original = (await tx.get(reference(db, owner, "transfers", step.transferId))).data();
+  if (!original || original.debitSource !== step.debitSource || original.creditSource !== step.creditSource) conflict();
+  const id = "r-" + step.transferId;
+  const ref = reference(db, owner, "transfers", id);
+  if ((await tx.get(ref)).exists()) return null;
+  const source = reference(db, owner, "accounts", original.to);
+  const target = reference(db, owner, "accounts", original.from);
+  const [from, to] = await Promise.all([source, target].map(account => tx.get(account).then(s => s.data())));
+  if (!from || !to) conflict();
+  const undo = reversal(step.transferId, original, day, from.revision, to.revision);
+  const [debit, credit] = projectedBalances(id, undo, from, to);
+  return () => {
+    tx.set(ref, { ...undo, createdAt: serverTimestamp() });
+    tx.update(source, debit);
+    tx.update(target, credit);
+    return "corrected";
+  };
+}
+
+// The immutable marker closes the forward path. Every completed step leaves
+// its own receipt, so a different device can resume without a local cursor.
+export async function rollbackCash(db, owner, runId, limit = Infinity) {
+  if (!cashKey(runId) || !(limit === Infinity || (Number.isSafeInteger(limit) && limit > 0))) {
+    throw Error("Invalid rollback request");
+  }
+  const marker = await getDocFromServer(reference(db, owner, "rollbacks", runId));
+  if (!marker.exists()) throw Error("Close the cash migration before rollback");
+  const day = marker.data().date;
+  const steps = rollbackSteps(runId, day, await readSourceLinks(db, owner, runId));
+  let corrected = 0;
+  let replayed = 0;
+  for (const step of steps) {
+    if (corrected >= limit) break;
+    const status = await commit(db, tx => step.transferId
+      ? offsetPair(tx, db, owner, step, day)
+      : offsetCash(tx, db, owner, step.key, day, undefined, runId));
+    if (status === "replayed") replayed++;
+    else corrected++;
+  }
+  return { corrected, replayed, remaining: steps.length - corrected - replayed };
 }

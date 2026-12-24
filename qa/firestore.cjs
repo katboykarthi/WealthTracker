@@ -28,6 +28,7 @@ buildSync({
     mapping: path.join(root, "src/features/accounts/mapping.js"),
     migration: path.join(root, "src/features/accounts/migration.js"),
     balances: path.join(root, "src/features/accounts/reconcile.js"),
+    valuation: path.join(root, "src/features/wealth/valuation.js"),
   },
   bundle: true, packages: "external", platform: "node", outdir, outExtension: { ".js": ".cjs" },
 });
@@ -268,6 +269,7 @@ async function run() {
   console.log("Passed backup round trip with timestamps and isolated demo restore.");
   await require("./ledger.cjs").checkLedger(client, outdir);
   await require("./migration.cjs").checkMigration(client, outdir);
+  await require("./rollback.cjs").checkRollback(client, outdir);
 }
 
 run().catch(error => { console.error(error); process.exitCode = 1; })
