@@ -31,6 +31,16 @@ service cloud.firestore {
       function source(id) {
         return /databases/$(database)/documents/profiles/$(uid)/sources/$(id);
       }
+      function correction(id) {
+        return /databases/$(database)/documents/profiles/$(uid)/corrections/$(id);
+      }
+      function rollback(id) {
+        return /databases/$(database)/documents/profiles/$(uid)/rollbacks/$(id);
+      }
+      function newCorrectionFor(accountId, id) {
+        let entry = getAfter(correction(id)).data;
+        return !exists(correction(id)) && entry.accountId == accountId;
+      }
       function newCashFor(accountId, id) {
         let entry = getAfter(source(id)).data;
         return !exists(source(id)) && entry.accountId == accountId && entry.transferId == null;
@@ -52,13 +62,45 @@ service cloud.firestore {
         allow create: if owner() && key(id) && validOpening(request.resource.data);
         function validChange(data) {
           let fields = data.diff(resource.data).affectedKeys();
-          return fields.hasAny(['lastCash'])
+          return fields.hasAny(['lastCorrection'])
+            ? fields.hasOnly(['balanceMinor', 'revision', 'lastCorrection']) &&
+              key(data.lastCorrection) && newCorrectionFor(id, data.lastCorrection)
+            : fields.hasAny(['lastCash'])
             ? fields.hasOnly(['balanceMinor', 'revision', 'lastCash']) &&
               key(data.lastCash) && newCashFor(id, data.lastCash)
             : fields.hasOnly(['balanceMinor', 'revision', 'lastTransfer']) &&
               key(data.lastTransfer) && newTransferFor(id, data.lastTransfer);
         }
         allow update: if owner() && validChange(request.resource.data);
+      }
+      match /rollbacks/{id} {
+        function closesRun(data) {
+          let anchor = get(source(data.anchor)).data;
+          return data.keys().hasOnly(['date', 'anchor', 'createdAt']) &&
+            key(data.anchor) && anchor.runId == id && day(data.date) && data.date >= anchor.through &&
+            data.createdAt == request.time;
+        }
+        allow get: if owner();
+        allow create: if owner() && closesRun(request.resource.data);
+      }
+      match /corrections/{id} {
+        function offsets(data) {
+          let original = get(source(id)).data;
+          let path = account(original.accountId);
+          let before = get(path).data;
+          let after = getAfter(path).data;
+          let legacy = /databases/$(database)/documents/wealthtrackerUsers/$(uid);
+          return data.keys().hasOnly(['accountId', 'currency', 'scale', 'date', 'revision', 'amountMinor', 'createdAt']) &&
+            original.transferId == null && original.accountId == data.accountId && unit(data) && unit(before) &&
+            safe(data.amountMinor) && data.amountMinor == -original.amountMinor &&
+            day(data.date) && data.date >= original.date && data.createdAt == request.time &&
+            safe(data.revision) && before.revision == data.revision && data.revision > original.revision &&
+            safe(after.revision) && after.revision == before.revision + 1 && after.lastCorrection == id &&
+            safe(after.balanceMinor) && after.balanceMinor == before.balanceMinor + data.amountMinor &&
+            get(legacy).data == getAfter(legacy).data;
+        }
+        allow get: if owner();
+        allow create: if owner() && offsets(request.resource.data);
       }
       match /sources/{id} {
         // A typed ID and direction identify an INR source across edits and
@@ -115,7 +157,9 @@ service cloud.firestore {
         }
         function validSource(data) {
           return data.keys().hasOnly(['index', 'accountId', 'amountMinor', 'date', 'kind', 'currency',
-            'scale', 'revision', 'transferId', 'version', 'createdAt']) &&
+            'scale', 'revision', 'transferId', 'version', 'createdAt', 'runId', 'sequence', 'through']) &&
+            data.runId.matches('[0-9a-f]{64}') && !existsAfter(rollback(data.runId)) &&
+            safe(data.sequence) && data.sequence >= 0 && day(data.through) && data.through >= data.date &&
             key(data.accountId) && safe(data.amountMinor) && safe(data.revision) && unit(data) &&
             day(data.date) && data.createdAt == request.time && data.version.matches('[0-9a-f]{64}') &&
             data.index is int && data.index >= 0 && matchesRow(data) &&
@@ -125,12 +169,16 @@ service cloud.firestore {
         allow create: if owner() && validSource(request.resource.data);
       }
       match /transfers/{id} {
+        function sameStep(data) {
+          let debit = getAfter(source(data.debitSource)).data;
+          let credit = getAfter(source(data.creditSource)).data;
+          return debit.transferId == id && credit.transferId == id && debit.runId == credit.runId &&
+            debit.sequence == credit.sequence && debit.through == credit.through;
+        }
         function linked(data) {
           return !data.keys().hasAny(['debitSource', 'creditSource']) ||
             (data.reversalOf == null && key(data.debitSource) && key(data.creditSource) &&
-              data.debitSource != data.creditSource &&
-              getAfter(source(data.debitSource)).data.transferId == id &&
-              getAfter(source(data.creditSource)).data.transferId == id);
+              data.debitSource != data.creditSource && sameStep(data));
         }
         function posted(accountId, revision, date, change) {
           let path = account(accountId);
