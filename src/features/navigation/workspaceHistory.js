@@ -31,7 +31,9 @@ export function createWorkspaceHistory() {
       ? "dashboard-view-" + visit.tab : "section-view-" + visit.page);
     const rect = tab?.getBoundingClientRect();
     const bounds = region.contains(tab) ? region.getBoundingClientRect() : { top: 0, bottom: browser.innerHeight };
-    const visible = rect && rect.top >= bounds.top && rect.bottom <= bounds.bottom;
+    const pinned = region.querySelector?.("[data-pinned]");
+    const top = pinned && !pinned.contains(tab) ? pinned.getBoundingClientRect().bottom : bounds.top;
+    const visible = rect && rect.top >= top && rect.bottom <= bounds.bottom;
     const target = visible ? tab : doc.querySelector('nav [aria-current="page"]');
     target?.focus({ preventScroll: true });
   }

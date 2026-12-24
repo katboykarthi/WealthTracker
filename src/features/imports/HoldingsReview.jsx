@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ASSET_TYPES } from "../../constants";
 import { TextField } from "../../design-system/components/Controls";
-import { ImportReview, useImportReview } from "./ImportReview";
+import { ImportReview, ReviewRows, useImportReview } from "./ImportReview";
 import { formatBalance } from "../../utils/formatting";
 import { invalidNickname } from "./history";
 import { holdingsBatch, reviewHoldings } from "./holdings";
@@ -29,26 +29,18 @@ export default function HoldingsReview({ rows, mode, assets, standard, onConfirm
         <span>{selected.length - updates} new · {updates} updates · {entries.filter(row => row.error).length} unavailable</span>
         {safe ? <strong>{formatBalance(total / 100)}</strong> : <span role="alert">Choose fewer holdings.</span>}
       </div>
-      {review.bulk}
-      <div className="wt-review-list">
-        {review.visible.map(row => (
-          <label key={row.line}>
-            <input type="checkbox" disabled={Boolean(row.error)} checked={review.checked(row)}
-              onChange={event => review.toggle(row, event.target.checked)} />
-            <span>
-              <strong>{row.name || "Row " + row.line}</strong>
-              <span className="wt-caption">{[ASSET_TYPES.find(item => item.id === row.typeId)?.label,
-                row.isin, row.symbol, row.quantity && "Qty " + row.quantity].filter(Boolean).join(" · ")}</span>
-              <span className="wt-caption">{row.error ? "Row " + row.line + " · " + row.error
-                : row.existing ? "Update by " + (row.byIsin ? "ISIN" : "name") + " · " +
-                  row.existing.name + " · previously " + formatBalance(row.existing.value)
-                  : row.duplicate ? "Append · possible duplicate" : "New holding"}</span>
-            </span>
-            {row.minor > 0 && <span className="money">{formatBalance(row.minor / 100)}</span>}
-          </label>
-        ))}
-      </div>
-      {review.pager}
+      <ReviewRows review={review}>{row => <>
+        <span>
+          <strong>{row.name || "Row " + row.line}</strong>
+          <span className="wt-caption">{[ASSET_TYPES.find(item => item.id === row.typeId)?.label,
+            row.isin, row.symbol, row.quantity && "Qty " + row.quantity].filter(Boolean).join(" · ")}</span>
+          <span className="wt-caption">{row.error ? "Row " + row.line + " · " + row.error
+            : row.existing ? "Update by " + (row.byIsin ? "ISIN" : "name") + " · " +
+              row.existing.name + " · previously " + formatBalance(row.existing.value)
+              : row.duplicate ? "Append · possible duplicate" : "New holding"}</span>
+        </span>
+        {row.minor > 0 && <span className="money">{formatBalance(row.minor / 100)}</span>}
+      </>}</ReviewRows>
     </ImportReview>
   );
 }

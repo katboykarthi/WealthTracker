@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button, ChoiceGroup } from "../../design-system/components/Controls";
+import { Checkbox } from "../../design-system/components/Checkbox";
 import { BottomSheet } from "../../design-system/components/Modal";
 import { formatBalance } from "../../utils/formatting";
 import { groupNames, resolveReview } from "./reconcile";
@@ -134,12 +135,10 @@ function ConflictReview({ review, resolve, dismiss }) {
           <summary>{automatic.length} independent {automatic.length === 1 ? "change" : "changes"} included</summary>
           <ChangeList entries={automatic} />
         </details>}
-        {detached.length > 0 && <label className="wt-sync-confirm">
-          <input type="checkbox" checked={confirm} onChange={event => setConfirm(event.target.checked)} />
-          <span>Use the saved fallback balance for these goals because a linked asset was removed
-            {detached.map((goal, index) => <strong key={index}>{goal.name} · {formatBalance(goal.manualCurrent ?? goal.current ?? 0)}</strong>)}
-          </span>
-        </label>}
+        {detached.length > 0 && <Checkbox className="wt-sync-confirm" checked={confirm} onChange={setConfirm}>
+          Use the saved fallback balance for these goals because a linked asset was removed
+          {detached.map((goal, index) => <strong key={index}>{goal.name} · {formatBalance(goal.manualCurrent ?? goal.current ?? 0)}</strong>)}
+        </Checkbox>}
         <span className="wt-caption">Choose Later to keep working here. Unsaved edits are lost if you reload or sign out.</span>
       </div>
     </BottomSheet>

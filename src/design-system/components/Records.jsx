@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { Checkbox } from "./Checkbox";
 import { Button, IconButton, SelectField, TextField } from "./Controls";
 import { ChoiceMenu } from "./ChoiceMenu";
 import { FilterChip, InputChip } from "./Chips";
@@ -87,17 +88,6 @@ export function recordSorts(amount, extra = []) {
   ];
 }
 
-function PageCheckbox({ checked, mixed, toggle }) {
-  const ref = useRef(null);
-  useEffect(() => { ref.current.indeterminate = mixed; }, [mixed]);
-  return (
-    <label className="wt-checkbox">
-      <input type="checkbox" checked={checked} ref={ref} onChange={toggle} />
-      Select page
-    </label>
-  );
-}
-
 // The same column definitions and cells supply the table and narrow card views.
 export function Records({ rows, label, columns, onEdit, onDelete, rowKey = row => JSON.stringify(row.id),
   selectionKey = row => row.id, describe = row => row.name }) {
@@ -140,9 +130,9 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowKey = row =
   return (
     <div className="wt-records">
       <div className="wt-record-status" tabIndex={-1} ref={status}>
-        {onDelete && <PageCheckbox checked={checked} mixed={count > 0 && !checked}
-          toggle={() => toggle(visible, checked)} />}
-        <span role="status">
+        {onDelete && <Checkbox checked={checked} mixed={count > 0 && !checked}
+          onChange={next => toggle(visible, !next)}>Select page</Checkbox>}
+        <span role="status" dir="ltr">
           {pages > 1 ? (start + 1) + "–" + (start + visible.length) + " of " + rows.length
             : rows.length + (rows.length === 1 ? " record" : " records")}
         </span>
@@ -165,10 +155,8 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowKey = row =
             <tr key={rowKey(row)} data-selected={ids.has(selectionKey(row))}>
               {onDelete && (
                 <td className="wt-record-action">
-                  <label className="wt-checkbox">
-                    <input type="checkbox" checked={ids.has(selectionKey(row))} aria-label={"Select " + row.name}
-                      onChange={event => toggle([row], !event.target.checked)} />
-                  </label>
+                  <Checkbox checked={ids.has(selectionKey(row))} label={"Select " + row.name}
+                    onChange={next => toggle([row], !next)} />
                 </td>
               )}
               {columns.map(({ label: heading, render, numeric }, index) => index === 0
@@ -189,7 +177,7 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowKey = row =
         <div className="wt-pager">
           <Button variant="text" disabled={page === 1} onClick={() => move(1)}>First</Button>
           <Button variant="tonal" disabled={page === 1} onClick={() => move(page - 1)}>Previous</Button>
-          <span>{page} / {pages}</span>
+          <span dir="ltr">{page} / {pages}</span>
           <Button variant="tonal" disabled={page === pages} onClick={() => move(page + 1)}>Next</Button>
           <Button variant="text" disabled={page === pages} onClick={() => move(pages)}>Last</Button>
         </div>

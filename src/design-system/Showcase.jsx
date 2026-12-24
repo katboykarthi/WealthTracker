@@ -3,6 +3,7 @@ import ThemePicker from "../features/settings/appearance/ThemePicker";
 import { Button, ChoiceGroup, ConnectedGroup, Progress, Switch, TextField } from "./components/Controls";
 import { Modal, BottomSheet } from "./components/Modal";
 import { ChoiceMenu } from "./components/ChoiceMenu";
+import { Checkbox } from "./components/Checkbox";
 import { FilterChip, InputChip } from "./components/Chips";
 import "./showcase.css";
 
@@ -14,6 +15,7 @@ export default function Showcase() {
   const [sort, setSort] = useState("high");
   const [imported, setImported] = useState(false);
   const [sample, setSample] = useState(true);
+  const [rows, setRows] = useState([true, false]);
   const controls = useRef(null);
   const dismiss = () => setOverlay("");
   const Dialog = overlay === "Sheet" ? BottomSheet : Modal;
@@ -62,6 +64,16 @@ export default function Showcase() {
                 onRemove={() => { setSample(false); controls.current.focus(); }} />
             : <Button variant="text" onClick={() => { setSample(true); controls.current.focus(); }}>Restore example</Button>}
         </div>
+      </section>
+      <section>
+        <h2>Selection</h2>
+        <Checkbox checked={rows.every(Boolean)} mixed={rows[0] !== rows[1]}
+          onChange={next => setRows([next, next])}>Select available records</Checkbox>
+        {["Household purchases and recurring monthly payments", "Travel"].map((name, index) => (
+          <Checkbox key={name} checked={rows[index]}
+            onChange={next => setRows(rows.map((row, i) => i === index ? next : row))}>{name}</Checkbox>
+        ))}
+        <Checkbox disabled checked={false}>Unavailable until the date is corrected</Checkbox>
       </section>
       <section>
         <h2>Overlays</h2>

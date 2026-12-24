@@ -1,6 +1,6 @@
 import "./tabs.css";
 
-export function TabList({ id, label, tabs, active, onSelect }) {
+export function TabList({ id, panelId = id, label, tabs, active, onSelect }) {
   function move(event) {
     const { key, currentTarget } = event;
     const index = tabs.findIndex(tab => tab.id === active);
@@ -23,7 +23,7 @@ export function TabList({ id, label, tabs, active, onSelect }) {
     <div className="wt-tabs" role="tablist" aria-label={label} onKeyDown={move}>
       {tabs.map(tab => (
         <button type="button" role="tab" key={tab.id} id={id + "-" + tab.id}
-          aria-controls={id} aria-selected={tab.id === active} tabIndex={tab.id === active ? 0 : -1}
+          aria-controls={panelId} aria-selected={tab.id === active} tabIndex={tab.id === active ? 0 : -1}
           onClick={() => onSelect(tab.id)}>
           {tab.label}
         </button>

@@ -60,8 +60,10 @@ export function ChoiceMenu({ label, value, options, onChange, disabled }) {
       // A scrolled-away trigger must not leave a floating menu over the list.
       if (event?.type === "scroll") {
         const rect = button.getBoundingClientRect();
-        const bounds = button.closest("#section-view")?.getBoundingClientRect();
-        if (rect.bottom <= (bounds?.top ?? 0) || rect.top >= (bounds?.bottom ?? window.innerHeight)) {
+        const region = button.closest("#section-view");
+        const bounds = region?.getBoundingClientRect();
+        const top = region?.querySelector("[data-pinned]")?.getBoundingClientRect().bottom ?? bounds?.top ?? 0;
+        if (rect.bottom <= top || rect.top >= (bounds?.bottom ?? window.innerHeight)) {
           setInitial(null);
           return;
         }

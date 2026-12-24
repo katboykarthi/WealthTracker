@@ -1,28 +1,62 @@
 import styled from "@emotion/styled";
+import { useLayoutEffect, useRef } from "react";
 import { TabList } from "../../design-system/components/Tabs";
 import SyncNotice from "../../features/sync/SyncNotice";
 
-const Surface = styled.main(({ $isMobile }) => ({ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", position: "relative", paddingTop: $isMobile ? "calc(64px + env(safe-area-inset-top, 0px))" : 0, background: "var(--md-sys-color-background)" }));
-const Scroll = styled.div(({ $isMobile }) => ({ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", paddingBottom: $isMobile ? 12 : 24, scrollPaddingBlock: 24, "&:focus-visible": { outlineOffset: -3 } }));
+const Surface = styled.main({
+  flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column",
+  background: "var(--md-sys-color-background)",
+});
+const Scroll = styled.div(({ $isMobile }) => ({
+  flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", paddingBottom: $isMobile ? 12 : 24,
+  scrollPaddingBlock: "calc(var(--pinned, 0px) + 12px) 12px",
+  "&:focus-visible, & > [role=tabpanel]:focus-visible": { outlineOffset: -3 },
+}));
+const Heading = styled.div({
+  display: "flex", flexDirection: "column", background: "var(--md-sys-color-background)",
+  "&[data-pinned]": { position: "sticky", insetBlockStart: 0, zIndex: 140 },
+});
 const SectionTabs = styled.div({
   alignSelf: "center", maxInlineSize: "calc(100% - 32px)", marginBlockStart: "var(--space-3)",
 });
 
 export default function PageContainer({ isMobile, topBar, syncMessage, activeSectionItems, activeNav, onTabSelect, onScroll, bottomBar, children, scroll }) {
   const hasTabs = activeSectionItems.length > 1;
+  const heading = useRef(null);
+  // A tall notice or enlarged tabs can leave no room for records. Let the
+  // heading scroll away then, without remounting an open review or editor.
+  useLayoutEffect(() => {
+    const region = scroll.current;
+    const top = heading.current;
+    const measure = () => {
+      const height = top.offsetHeight;
+      const pin = height <= region.clientHeight / 2;
+      top.toggleAttribute("data-pinned", pin);
+      region.style.setProperty("--pinned", (pin ? height : 0) + "px");
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(region);
+    observer.observe(top);
+    measure();
+    return () => observer.disconnect();
+  }, [scroll]);
   return (
-    <Surface $isMobile={isMobile}>
-      {topBar}
-      {syncMessage && <SyncNotice {...syncMessage} />}
-      {hasTabs && (
-        <SectionTabs>
-          <TabList id="section-view" label="Section pages" tabs={activeSectionItems} active={activeNav} onSelect={onTabSelect} />
-        </SectionTabs>
-      )}
-      <Scroll ref={scroll} $isMobile={isMobile} onScroll={onScroll} id="section-view"
-        role={hasTabs ? "tabpanel" : undefined} tabIndex={hasTabs ? 0 : undefined}
-        aria-labelledby={hasTabs ? "section-view-" + activeNav : undefined}>
-        {children}
+    <Surface>
+      <Scroll ref={scroll} $isMobile={isMobile} onScroll={onScroll} id="section-view">
+        <Heading ref={heading}>
+          {topBar}
+          {syncMessage && <SyncNotice {...syncMessage} />}
+          {hasTabs && (
+            <SectionTabs>
+              <TabList id="section-view" panelId="section-content" label="Section pages"
+                tabs={activeSectionItems} active={activeNav} onSelect={onTabSelect} />
+            </SectionTabs>
+          )}
+        </Heading>
+        <div id="section-content" role={hasTabs ? "tabpanel" : undefined} tabIndex={hasTabs ? 0 : undefined}
+          aria-labelledby={hasTabs ? "section-view-" + activeNav : undefined}>
+          {children}
+        </div>
       </Scroll>
       {bottomBar}
     </Surface>
