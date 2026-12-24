@@ -59,6 +59,32 @@ function sumMinor(rows, currency) {
   return total;
 }
 
+export function payoutType(row) {
+  if (row.cashTreatment && row.cashTreatment !== "standard") return null;
+  return ["dividend", "interest"].includes(row.incomeType) ? row.incomeType : null;
+}
+
+// These receipts are already part of reported income. Group the same rows
+// by their recorded source without guessing a holding or converting currency.
+export function investmentIncome(incomes, currency) {
+  const rows = incomes.filter(row => payoutType(row) && cashUnit(row) === currency);
+  if (!rows.length) return null;
+  const total = items => major(sumMinor(items, currency));
+  const sources = new Map();
+  for (const row of rows) {
+    const source = row.name?.trim() || "Unspecified";
+    if (!sources.has(source)) sources.set(source, []);
+    sources.get(source).push(row);
+  }
+  return {
+    total: total(rows),
+    dividends: total(rows.filter(row => row.incomeType === "dividend")),
+    interest: total(rows.filter(row => row.incomeType === "interest")),
+    sources: [...sources].map(([name, items]) => ({ name, count: items.length, amount: total(items) }))
+      .sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name)),
+  };
+}
+
 export function cashTotals(incomes, expenses) {
   const currency = cashUnit(incomes[0] ?? expenses[0] ?? {});
   const { earnings, purchases, refunds } = reportGroups(incomes, expenses);

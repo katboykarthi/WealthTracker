@@ -2,6 +2,10 @@
 
 Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §41. The summary roadmap groups phases 3 and 4 together. Keep this file updated in each implementation session.
 
+## Investment income · 25 December 2026
+
+- [x] Record [dividends and interest](VERIFICATION.md#dividends-and-interest) with the payment date. Review INR and USD separately by period and source, filter the list by payment type and classify existing statement credits in place.
+
 ## Stock trades · 25 December 2026
 
 - [x] Record manual INR and USD stock purchases and sales. Include fees, match fractional shares in first-in, first-out order and keep realized gains separate from changes in market value. [Verification](VERIFICATION.md#stock-trades) covers partial sales, closed positions, import protection, backup review and concurrent edits.
