@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { formatBalance } from "../../utils/formatting";
 import { valueWealth } from "../wealth/valuation";
 import { reviewHoldingUndo } from "./holdingUndo";
-import { ImportReview, useImportReview } from "./ImportReview";
+import { ImportReview, ReviewRows, useImportReview } from "./ImportReview";
 
 function description(asset) {
   const qty = asset.shares ?? asset.units ?? asset.quantity;
@@ -39,20 +39,12 @@ export default function HoldingsUndo({ batch, assets, goals, onConfirm, onDismis
         {review.selected.length - updates} to remove · {updates} to restore · {entries.filter(row => row.error).length} unavailable
       </div>
       {!entries.length && <span>No holdings remain from this import.</span>}
-      {review.bulk}
-      <div className="wt-review-list">
-        {review.visible.map(row => (
-          <label key={row.line}>
-            <input type="checkbox" disabled={Boolean(row.error)} checked={review.checked(row)}
-              onChange={event => review.toggle(row, event.target.checked)} />
-            <span>
-              <strong>{description(row.asset)}</strong>
-              <Consequences row={row} />
-            </span>
-          </label>
-        ))}
-      </div>
-      {review.pager}
+      <ReviewRows review={review}>{row => <>
+        <span>
+          <strong>{description(row.asset)}</strong>
+          <Consequences row={row} />
+        </span>
+      </>}</ReviewRows>
     </ImportReview>
   );
 }

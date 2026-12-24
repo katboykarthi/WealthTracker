@@ -3,7 +3,6 @@ import Icon from "../../design-system/Icon";
 import ThemePicker from "../../features/settings/appearance/ThemePicker";
 
 const Header = styled.header(({ $isMobile, $scrolled }) => ({
-  position: $isMobile ? "fixed" : "sticky", top: 0, left: 0, right: 0, zIndex: 140,
   height: $isMobile ? "calc(64px + env(safe-area-inset-top, 0px))" : 72,
   padding: $isMobile ? "env(safe-area-inset-top, 0px) 16px 0" : "0 28px",
   display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12,

@@ -1,5 +1,6 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../../design-system/components/Controls";
+import { Checkbox } from "../../design-system/components/Checkbox";
 import { BottomSheet } from "../../design-system/components/Modal";
 import { documentLimit } from "../../services/database/capacity";
 import "./statement.css";
@@ -86,22 +87,45 @@ export function useImportReview(entries, buildBatch, onConfirm, { undo = false }
   const pager = pages > 1 && (
     <div className="wt-review-pages">
       <Button variant="text" disabled={pending || !page} onClick={() => setPage(page - 1)}>Previous</Button>
-      <span>{page + 1} / {pages}</span>
+      <span role="status" dir="ltr">{page + 1} / {pages}</span>
       <Button variant="text" disabled={pending || page + 1 === pages} onClick={() => setPage(page + 1)}>Next</Button>
     </div>
   );
   return {
-    selected, visible, checked, bulk, pager, pending, error, apply, undo,
+    selected, visible, checked, bulk, page, pager, pending, error, apply, undo,
     toggle: (row, value) => change(new Map(choices).set(row.line, value)),
     reset: () => { change(new Map(), true); setPage(0); },
   };
+}
+
+export function ReviewRows({ review, children }) {
+  const list = useRef(null);
+  const previous = useRef(review.page);
+  useLayoutEffect(() => {
+    if (review.page !== previous.current) {
+      previous.current = review.page;
+      list.current.focus();
+      list.current.scrollIntoView({ block: "start" });
+    }
+  }, [review.page]);
+  return <>
+    {review.bulk}
+    <div ref={list} className="wt-review-list" role="group" tabIndex={-1}
+      aria-label={"Rows for page " + (review.page + 1)}>
+      {review.visible.map(row => (
+        <Checkbox key={row.line} disabled={Boolean(row.error)} checked={review.checked(row)}
+          onChange={next => review.toggle(row, next)}>{children(row)}</Checkbox>
+      ))}
+    </div>
+    {review.pager}
+  </>;
 }
 
 export function ImportReview({ title, review, invalid, onDismiss, children }) {
   const { selected, pending, error, apply, undo } = review;
   const dismiss = pending ? undefined : onDismiss;
   return (
-    <BottomSheet wide title={title} onDismiss={dismiss} backWarning="Close this review and discard your selection?" actions={<>
+    <BottomSheet wide title={title} contentLabel="Import details" onDismiss={dismiss} backWarning="Close this review and discard your selection?" actions={<>
       {error && <span role="alert" className="wt-review-error">{failureMessage(error, undo)}</span>}
       {pending && <span role="status" className="wt-caption">Checking and saving…</span>}
       <Button variant="text" disabled={pending} onClick={dismiss}>Cancel</Button>

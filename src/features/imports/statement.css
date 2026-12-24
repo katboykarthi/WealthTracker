@@ -15,18 +15,15 @@
   color: var(--md-sys-color-on-primary-container);
 }
 .wt-review-totals strong { display: block; font: var(--type-title); }
-.wt-review-list { min-inline-size: 0; }
+.wt-review-list { min-inline-size: 0; container-type: inline-size; }
 .wt-review-list label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-block-size: var(--target);
-  padding-block: var(--space-3);
+  padding-block: var(--space-2);
   border-block-end: 1px solid var(--md-sys-color-outline-variant);
-  font: var(--type-label);
-  cursor: pointer;
-  overflow-wrap: anywhere;
 }
-.wt-review-list input { flex: none; margin: var(--space-1); width: 20px; height: 20px; accent-color: var(--md-sys-color-primary); }
-.wt-review-list label:has(:disabled) { cursor: default; }
-.wt-review-list .money { flex: none; max-inline-size: 45%; margin-inline-start: auto; text-align: end; }
+.wt-review-list .wt-check-text { display: flex; align-items: center; gap: var(--space-2); }
+.wt-review-list .money { flex: none; max-inline-size: 45%; margin-inline-start: auto; text-align: end; unicode-bidi: isolate; direction: ltr; }
+@container (max-width: 23rem) {
+  .wt-review-list label { align-items: start; }
+  .wt-review-list .wt-check-text { display: grid; grid-template-columns: minmax(0, 1fr); padding-block: var(--space-1); }
+  .wt-review-list .money { max-inline-size: 100%; margin-inline-start: 0; text-align: start; }
+}

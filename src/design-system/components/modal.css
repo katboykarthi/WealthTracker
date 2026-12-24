@@ -22,6 +22,9 @@ html:has(.wt-modal[open]) { overflow: hidden; }
   display: flex;
   flex-direction: column;
   max-block-size: calc(100dvh - 2 * var(--gutter));
+  overflow-wrap: anywhere;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 .wt-modal-panel > header, .wt-modal-panel > footer {
   display: flex;
@@ -57,9 +60,10 @@ html:has(.wt-modal[open]) { overflow: hidden; }
     max-block-size: calc(100dvh - max(48px, env(safe-area-inset-top)));
   }
 }
-@media (max-height: 480px) {
+@media (max-height: 32rem), (max-height: 520px) {
   .wt-modal-panel > header, .wt-modal-panel > footer { padding-block: var(--space-1); }
   .wt-modal-panel { max-block-size: calc(100dvh - 16px); }
+  .wt-modal-content { overflow: visible; flex: none; }
 }
 @keyframes wt-scrim-in { from { opacity: 0; } }
 @keyframes wt-dialog-in { from { transform: translateY(16px) scale(.94); } }

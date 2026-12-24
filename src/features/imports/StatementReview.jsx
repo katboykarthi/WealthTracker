@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { TextField } from "../../design-system/components/Controls";
-import { ImportReview, useImportReview } from "./ImportReview";
+import { ImportReview, ReviewRows, useImportReview } from "./ImportReview";
 import { reviewStatement, statementBatch } from "./statement";
 import { invalidNickname } from "./history";
 
@@ -34,23 +34,15 @@ export default function StatementReview({ rows, incomes, expenses, standard, onD
           <span>Expenses <strong>{format.format(debit / 100)}</strong></span>
         </>}
       </div>
-      {review.bulk}
-      <div className="wt-review-list">
-        {review.visible.map(row => (
-          <label key={row.line}>
-            <input type="checkbox" disabled={Boolean(row.error)} checked={review.checked(row)}
-              onChange={e => review.toggle(row, e.target.checked)} />
-            <span>
-              <strong>{row.name || "Row " + row.line}</strong>
-              <span className="wt-caption">{[row.date, row.reference && "Ref " + row.reference].filter(Boolean).join(" · ")}</span>
-              {row.duplicate && <span className="wt-caption">Possible duplicate</span>}
-              {row.error && <span className="wt-caption">Row {row.line} · {row.error}</span>}
-            </span>
-            {Boolean(row.minor) && <span className="money">{format.format(row.minor / 100)}</span>}
-          </label>
-        ))}
-      </div>
-      {review.pager}
+      <ReviewRows review={review}>{row => <>
+        <span>
+          <strong>{row.name || "Row " + row.line}</strong>
+          <span className="wt-caption">{[row.date, row.reference && "Ref " + row.reference].filter(Boolean).join(" · ")}</span>
+          {row.duplicate && <span className="wt-caption">Possible duplicate</span>}
+          {row.error && <span className="wt-caption">Row {row.line} · {row.error}</span>}
+        </span>
+        {Boolean(row.minor) && <span className="money">{format.format(row.minor / 100)}</span>}
+      </>}</ReviewRows>
       <span className="wt-caption">Selected entries, nicknames and references sync with your tracker. The file stays on this device. Undo is available in Import history while these records remain.</span>
     </ImportReview>
   );
