@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const fs = require("node:fs/promises");
 const { audit } = require("./appearance.cjs");
 
 module.exports = async function checkBook(context, out, errors, checks) {
@@ -50,6 +51,13 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await save();
       await page.getByText("INR 109.95", { exact: true }).waitFor();
       assert(await button("Posted").isDisabled());
+      await button("Review report export").click();
+      assert(await button("Download monthly report").isDisabled());
+      await page.getByRole("checkbox", { name: /private totals/ }).check();
+      const [file] = await Promise.all([page.waitForEvent("download"), button("Download monthly report").click()]);
+      const summary = JSON.parse(await fs.readFile(await file.path(), "utf8"));
+      assert.deepEqual(summary, { format: "wealthtracker-month-v1", month: await field("Plan month").inputValue(), scale: 2,
+        currency: "INR", expenseMinor: 19005, netMinor: -19005, incomeMinor: 0, budgetMinor: 30000 });
       const saved = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
       assert.equal(saved.expenses.length, 3);
       assert.equal(saved.accountBook.events.length, 11);
