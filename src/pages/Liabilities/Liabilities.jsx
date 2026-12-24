@@ -9,11 +9,14 @@ import LiabilityForm from "../../features/wealth/LiabilityForm";
 import { formatBalance } from "../../utils/formatting";
 import { recordedBalance, formatClosingIn } from "../../utils/liabilityCalc";
 import LoanSchedule from "../../features/wealth/LoanSchedule";
+import PaymentDialog from "../../features/wealth/PaymentDialog";
+import { scales } from "../../features/accounts/book";
 
 const sorts = recordSorts(recordedBalance);
 
 export default function LiabilitiesPage({ liabilities: loans, currency: primary, day, onAdd, onUpdate, onDelete }) {
   const [editor, setEditor] = useState(null);
+  const [activity, setActivity] = useState(null);
   const close = () => setEditor(null);
   const { rows: liabilities, currency, picker } = useCurrencyView(loans, primary);
   const { total, payments, principal } = debtSummary(liabilities);
@@ -34,6 +37,8 @@ export default function LiabilitiesPage({ liabilities: loans, currency: primary,
       const balance = recordedBalance(loan);
       return <>
         <span className={balance > 0 ? "wt-loss" : "wt-gain"}>{formatBalance(balance, currency)}</span>
+        {balance !== null && scales[currency] === 2 && <div><Button variant="text" aria-label={"Activity for " + loan.name}
+          onClick={() => setActivity(loan)}>Activity</Button></div>}
         {balance !== null && loan.principal > 0 && balance <= loan.principal && (
           <Meter label={loan.name + " paid"} percent={Math.round(100 * (1 - balance / loan.principal))} suffix="% paid" />
         )}
@@ -71,6 +76,7 @@ export default function LiabilitiesPage({ liabilities: loans, currency: primary,
               describe={loan => loan.name + " · " + formatBalance(recordedBalance(loan), currency) + " outstanding"}
               onEdit={record => setEditor({ record })} onDelete={onDelete} />
           </>}
+      {activity && <PaymentDialog loan={activity} today={day} close={() => setActivity(null)} save={onUpdate} />}
       {editor && (
         <Modal wide title={editor.record ? "Edit liability" : "Add liability"} onDismiss={close}>
           <LiabilityForm record={editor.record} currency={primary} day={day} onSave={save} onCancel={close} />

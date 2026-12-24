@@ -264,6 +264,28 @@ async function checkFinance(context, out, errors, checks) {
       await button("Done").click();
       await button("Overview").click();
       await page.locator(".wt-balance").getByText("−₹725.25", { exact: true }).waitFor();
+      await button("Wealth").click();
+      await tab("Liabilities");
+      await button("Activity for Training").click();
+      await field("Principal repaid").fill("25");
+      await field("Interest paid").fill("2.50");
+      await field("Fee paid").fill("1");
+      await button("Record activity").click();
+      await table.getByText("₹700.25", { exact: true }).waitFor();
+      await button("Activity for Training").click();
+      await dialog.getByText("INR 28.50", { exact: true }).waitFor();
+      await page.keyboard.press("Escape");
+      await button("Overview").click();
+      await page.locator(".wt-balance").getByText("−₹700.25", { exact: true }).waitFor();
+      await button("Wealth").click();
+      await tab("Liabilities");
+      await button("Edit Training").click();
+      await dialog.getByRole("textbox", { name: /Outstanding balance/ }).fill("690");
+      await button("Save changes").click();
+      await button("Activity for Training").click();
+      await dialog.getByText(/Balance reconciliation/).waitFor();
+      await dialog.getByText("Balance INR 700.25 → INR 690.00", { exact: true }).waitFor();
+      await page.keyboard.press("Escape");
     }
     await load(390, "invalid-amount", "light");
     await page.getByRole("alert").filter({ hasText: /Check missing/ }).waitFor();

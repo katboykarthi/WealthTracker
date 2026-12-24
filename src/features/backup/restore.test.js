@@ -2,6 +2,7 @@
 import { Blob as NodeBlob } from "buffer";
 import { makeBackup } from "./archive";
 import { reviewRestore } from "./restore";
+import { recordPayment } from "../wealth/payments";
 
 global.Blob = NodeBlob;
 const row = { id: 1, name: "Test", date: "2024-02-29", amount: 100 };
@@ -27,6 +28,15 @@ test.each([{ expenses: [row, row] }, { expenses: [{ ...row, date: "2024-02-30" }
   { assets: [{ id: "a", value: 100, name: "a".repeat(1050000) }] },
 ])("blocks unsafe input %#", async patch => { await expect(review(patch)).rejects.toThrow(); });
 test("rejects a different owner", async () => { await expect(review({}, "other")).rejects.toThrow(); });
+
+test("loan activity must reconcile with the liability in both directions", async () => {
+  const posted = recordPayment({ id: 7, value: 100 }, {
+    kind: "payment", date: row.date, id: "p1", principal: "25", interest: "2.50",
+  }, row.date);
+  expect((await review({ liabilities: [posted] })).patch.liabilities).toEqual([posted]);
+  await expect(review({ liabilities: [{ ...posted, value: 95 }] })).rejects.toThrow();
+  await expect(review({ liabilities: [{ ...posted, payments: [...posted.payments, ...posted.payments] }] })).rejects.toThrow();
+});
 
 test("validates nested holding recovery and goal history before restoring either", async () => {
   const holdingImport = { account: "Broker", batchId: "x", importedAt: "2024-02-29T00:00:00.000Z" };
