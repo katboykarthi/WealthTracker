@@ -113,10 +113,18 @@ Resumed from `bfd043b25978e6ae3f6b28ca6d13fbe58c5faaa7` after fetching origin on
 - [x] `ee81235` preserves incomplete allocation inputs across navigation and blocks submission of the earlier valid mix. A session reset clears that text.
 - [x] `3f32ae7` covers actual Chrome traversal, focus, sign-out, a second synthetic account, a pending import and history privacy. The isolated navigation run includes mobile, tablet and wide layouts.
 
-### Resume with shared controls and accessibility
+### Menus and record filters
+
+Resumed from `f6c989993798fb19f7c81c64765f0d5a7f06a11a` on 24 December after fetching origin. Preserved the earlier captures in `artifacts/v2/precontrols`. See [the controls](DESIGN_SYSTEM.md#menus-and-list-filters), [filter scope](AUDIT.md#menus-and-record-filters) and [verification](VERIFICATION.md#menus-and-record-filters).
+
+- [x] `14bcbba` adds a choice menu, filter chips and removable input chips to the shared components and gallery. Menus and dialogs share browser Back handling.
+- [x] `122eec2` combines search terms and quick filters in record lists. Changing the list clears pending row selections. Summary calculations stay unchanged. The dashboard asset picker uses the shared select.
+- [x] `a190669` covers keyboard and simulated touch input, viewport placement, focus, long labels, the native fallback and filter behavior in Chrome.
+
+### Resume with selection controls and accessibility
 
 1. Fetch origin and check the development branch. Read [the plan](MASTER_PLAN.md) §§12, 33–34 and 36–41. Preserve local files and the separate Essentials worktree. Keep generated builds outside the checkout.
-2. Continue the shared controls audit for phases 2–4. Review menus, filter chips and remaining page-local controls against the design system. Test keyboard use, focus, touch targets, long labels and narrow layouts in the gallery and on active screens.
+2. Continue phases 2–4 with the checkbox layouts in record tables, import reviews and sync confirmations. Preserve partial selection, disabled rows, explicit consent and keyboard focus. Check long labels and visible focus at enlarged text sizes and in right-to-left layouts. Keep the screens usable on short mobile viewports.
 3. Verify manual savings, transfers, refunds, account identity and goal contributions as the ledger develops. Track currency scales, FX rates, broker lots, recurring deposits, actual loan payments, prepayment scenarios and charges separately from the current estimates.
 4. Finish shell checks including real OAuth in isolation, physical back gestures, screen readers, true browser zoom and RTL. Plan full export, backup and restore separately from import undo. Review [the backend decision](architecture/0001-backend.md) before any migration.
 
