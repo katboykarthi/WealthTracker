@@ -1,0 +1,218 @@
+import { useMemo, useRef, useState } from "react";
+import { Button, SelectField, TextField } from "../../design-system/components/Controls";
+import { EmptyState, FinancePage } from "../../design-system/components/Finance";
+import { Modal } from "../../design-system/components/Modal";
+import { cashTotals, cashUnit } from "../money/cashFlow";
+import ReportExport from "../money/ReportExport";
+import { getMonthValueFromEntry } from "../../utils/dateFilters";
+import { localDay } from "../wealth/calendar";
+import { availableCash, display, matchesSource, minor, readBook, scales, types } from "./book";
+
+const titles = {
+  open: "Add account", edit: "Edit account", archive: "Archive", reopen: "Reopen",
+  check: "Reconcile", transfer: "Transfer", adjust: "Adjustment", link: "Link record", undo: "Reverse entry",
+  budget: "Set budget", template: "New monthly template", stop: "Stop template", repeat: "Post this month",
+};
+
+function Editor({ action, account, targets, choices, save, close, month, unit }) {
+  const { kind, prior } = action;
+  const [currency, setCurrency] = useState(["budget", "template"].includes(kind) ? unit : account?.currency || "INR");
+  const [to, setTo] = useState(targets[0]?.id);
+  const destination = targets.find(row => row.id === to);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const attempt = useRef(null);
+  const today = localDay();
+  const planning = ["budget", "template", "repeat"].includes(kind);
+  const first = month + "-01";
+  const start = kind === "repeat" && prior.date > first ? prior.date : first;
+  async function submit(e) {
+    e.preventDefault();
+    if (busy) return;
+    const input = Object.fromEntries(new FormData(e.currentTarget));
+    try {
+      const details = { name: input.name?.trim(), group: input.group?.trim(), type: input.type };
+      const data = { kind, date: input.date ?? today };
+      if (kind === "open") Object.assign(data, details, { currency, value: minor(input.value, currency) });
+      else if (kind === "edit") Object.assign(data, details, { account: account.id });
+      else if (kind === "link") Object.assign(data, choices.find(item => item.key === input.source), { account: account.id });
+      else if (kind === "undo") data.original = prior.id;
+      else if (kind === "budget") Object.assign(data, { currency, value: minor(input.value, currency) });
+      else if (kind === "template") Object.assign(data, { currency, value: minor(input.value, currency),
+        name: details.name, group: details.group });
+      else if (kind === "stop" || kind === "repeat") data.template = prior.id;
+      else {
+        data.account = account.id;
+        if (input.value != null) data.value = minor(input.value, currency);
+        if (input.note != null) data.note = input.note.trim();
+        if (kind === "transfer") Object.assign(data, { to, received: destination.currency === currency
+          ? data.value : minor(input.received, destination.currency) });
+      }
+      if (JSON.stringify(attempt.current?.data) !== JSON.stringify(data)) {
+        attempt.current = { data, id: crypto.randomUUID() };
+      }
+      setBusy(true);
+      await save({ ...data, id: attempt.current.id });
+      close(kind === "open" ? attempt.current.id : null);
+    } catch (failure) {
+      setError(failure.code === "book-invalid" ? failure.message : failure.code === "book-stale"
+        ? "Another device changed your records. Reload to review the latest values."
+        : failure.code === "tracker-capacity" ? "This change would exceed profile storage."
+        : "Save could not be confirmed. Check sync and retry the same change.");
+      setBusy(false);
+    }
+  }
+  const amountLabel = { open: "Opening balance", adjust: "Signed adjustment", check: "Statement closing balance",
+    transfer: "Amount sent", budget: "Monthly spending limit", template: "Amount" }[kind];
+  return <Modal title={titles[kind]} onDismiss={busy ? undefined : () => close()} contentLabel="Entry details">
+    <form className="wt-form" onSubmit={submit}>
+      {!planning && kind !== "open" && kind !== "stop" && <strong>{account.name} · {display(account.balance, currency)}</strong>}
+      {["open", "edit"].includes(kind) && <>
+        <TextField label="Account name" name="name" required maxLength={80} defaultValue={kind === "edit" ? account.name : ""} />
+        <SelectField name="type" label="Account type" defaultValue={kind === "edit" ? account.type : types[0]}>
+          {types.map(type => <option key={type}>{type}</option>)}
+        </SelectField>
+        <TextField label="Group (optional)" name="group" maxLength={80} defaultValue={kind === "edit" ? account.group : ""} />
+      </>}
+      {kind === "open" && <SelectField label="Currency" value={currency} onChange={e => setCurrency(e.target.value)}>
+        {Object.keys(scales).map(code => <option key={code}>{code}</option>)}
+      </SelectField>}
+      {kind === "link" && <SelectField name="source" label="Unlinked cash record" required>
+        {choices.map(row => <option key={row.key} value={row.key}>
+          {row.date} · {display(row.value, currency)} · {row.group} · {typeof row.sourceId} {row.sourceId}
+        </option>)}
+      </SelectField>}
+      {kind === "template" && <>
+        <TextField label="Recurring item" name="name" required maxLength={80} />
+        <SelectField label="Record as" name="group"><option value="expenses">Expense</option><option value="incomes">Income</option></SelectField>
+      </>}
+      {["stop", "repeat"].includes(kind) && <strong>{prior.name} · {display(prior.value, prior.currency)} · {prior.group}</strong>}
+      {kind === "transfer" && <SelectField label="Send to" value={to} onChange={e => setTo(e.target.value)}>
+        {targets.map(row => <option key={row.id} value={row.id}>{row.name} · {row.currency}</option>)}
+      </SelectField>}
+      {amountLabel && <TextField label={amountLabel + " (" + currency + ")"} name="value" required inputMode="decimal"
+        hint={kind === "budget" ? "Enter zero to remove this month's limit." : undefined} />}
+      {kind === "transfer" && destination.currency !== currency &&
+        <TextField label={"Amount received (" + destination.currency + ")"} name="received" required inputMode="decimal"
+          hint="Use the amount actually credited after conversion." />}
+      {["transfer", "adjust"].includes(kind) && <TextField name="note" label={kind === "adjust" ? "Reason" : "Note (optional)"}
+        required={kind === "adjust"} maxLength={80} />}
+      {kind === "undo" && <span>Reverse the {prior.kind} from {prior.date}. Both sides of a transfer are reversed.
+        Original cash records stay in place.</span>}
+      {kind === "archive" && <span>History stays available. Reopen this account to add entries.</span>}
+      {!["link", "archive", "reopen", "edit", "stop"].includes(kind) &&
+        <TextField label={kind === "check" ? "Statement date" : "Date"} type="date" name="date"
+          min={planning ? start : kind === "undo" ? prior.date : kind === "open" ? undefined : account.date}
+          max={planning ? new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).toISOString().slice(0, 10) : today}
+          defaultValue={planning ? start : today} required />}
+      {error && <span role="alert" className="wt-loss">{error}</span>}
+      <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Confirm and save"}</Button>
+    </form>
+  </Modal>;
+}
+
+function Planning({ state, incomes, expenses, month, setMonth, unit, setUnit, open }) {
+  const matches = row => cashUnit(row) === unit && getMonthValueFromEntry(row) === month;
+  const totals = cashTotals(incomes.filter(matches), expenses.filter(matches));
+  const { expense } = totals;
+  const limit = state.budgets.get(unit + month);
+  const remaining = expense === null || !limit ? null : limit - Math.round(expense * 100);
+  return <section className="wt-finance-panel">
+    <h2>Monthly plan</h2>
+    <div className="wt-form-row">
+      <TextField label="Plan month" type="month" value={month}
+        onChange={e => { if (e.target.value && e.target.validity.valid) setMonth(e.target.value); }} />
+      <SelectField label="Plan currency" value={unit} onChange={e => setUnit(e.target.value)}>
+        {Object.keys(scales).filter(code => scales[code] === 2).map(code => <option key={code}>{code}</option>)}
+      </SelectField>
+    </div>
+    <div className="wt-finance-preview">
+      <div>Spending after refunds <strong>{expense === null ? "Review amounts" : display(Math.round(expense * 100) || 0, unit)}</strong></div>
+      <div>Budget <strong>{limit ? display(limit, unit) : "No limit set"}</strong></div>
+      {Number.isSafeInteger(remaining) && <div>{remaining < 0 ? "Over budget" : "Available"}
+        <strong>{display(Math.abs(remaining), unit)}</strong></div>}
+    </div>
+    <div className="wt-form-row">
+      <Button variant="tonal" onClick={() => open("budget")}>Set budget</Button>
+      <Button variant="tonal" onClick={() => open("template")}>New monthly template</Button>
+    </div>
+    <span className="wt-caption">Dated income and expenses only. Transfers are excluded. Confirm each recurring item once per month.</span>
+    <ReportExport key={month + unit} month={month} currency={unit} {...totals} limit={limit} />
+    {[...state.templates.values()].filter(row => row.currency === unit).map(row => {
+      const posted = state.posted.has(row.id + month);
+      return <div key={row.id} className="wt-finance-preview">
+        <div>{row.name} · {row.group} · from {row.date}<strong>{display(row.value, unit)}</strong></div>
+        <div><Button variant="tonal" disabled={posted || month < row.date.slice(0, 7)} onClick={() => open("repeat", row)}>
+          {posted ? "Posted" : "Post this month"}</Button>
+          <Button variant="text" onClick={() => open("stop", row)}>Stop template</Button></div>
+      </div>;
+    })}
+  </section>;
+}
+
+export default function AccountPage({ book, save, incomes, expenses }) {
+  const [selected, setSelected] = useState("");
+  const [action, setAction] = useState(null);
+  const [month, setMonth] = useState(localDay().slice(0, 7));
+  const [unit, setUnit] = useState("INR");
+  const [search, setSearch] = useState("");
+  const state = useMemo(() => {
+    try { return readBook(book); } catch { return null; }
+  }, [book]);
+  const sources = useMemo(() => availableCash({ incomes, expenses }), [incomes, expenses]);
+  if (!state || !save) return <FinancePage title="Accounts"><span role="alert">Account history unavailable. Saving is paused.</span></FinancePage>;
+  const rows = [...state.accounts.values()].sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
+  const current = state.accounts.get(selected) ?? rows.find(row => !row.archived) ?? rows[0];
+  const targets = rows.filter(row => !row.archived && row !== current);
+  const choices = [...sources.values()].filter(row => row && row.currency === current?.currency && row.date >= current.date &&
+    !state.linked.has(row.key));
+  const open = (kind, prior) => setAction({ kind, prior });
+  const close = id => {
+    if (id) setSelected(id);
+    setSearch("");
+    setAction(null);
+  };
+  return <FinancePage title="Accounts" action={<Button icon="add" onClick={() => open("open")}>Add account</Button>}>
+    <span className="wt-caption">These balances are tracked separately from net worth. Link existing income and expenses to
+      reflect them here. Transfers only change these accounts.</span>
+    {!current ? <EmptyState icon="wallet" title="Start with an opening balance">Add an account using a statement or cash count.</EmptyState>
+      : <section className="wt-finance-panel">
+        <SelectField label="Account" value={current.id} onChange={e => { setSelected(e.target.value); setSearch(""); }}>
+          {rows.map(row => <option key={row.id} value={row.id}>
+            {row.group && row.group + " · "}{row.name} · {row.currency}{row.archived && " · Archived"}
+          </option>)}
+        </SelectField>
+        <div className="wt-finance-preview">
+          <div>{current.type} · {current.archived ? "Archived" : "Current balance"}<strong>{display(current.balance, current.currency)}</strong></div>
+          <div>Opening · {current.date}<strong>{display(current.history[0].delta, current.currency)}</strong></div>
+        </div>
+        <div className="wt-form-row">
+          {(current.archived ? ["reopen"] : ["link", "transfer", "adjust", "check", "edit", "archive"]).map(kind =>
+            <Button variant="tonal" key={kind} disabled={(kind === "transfer" && !targets.length) || (kind === "link" && !choices.length)}
+              onClick={() => open(kind)}>{titles[kind]}</Button>)}
+        </div>
+        {!current.archived && <span className="wt-caption">{choices.length} eligible unlinked records with a unique ID,
+          matching currency and a date since opening. Add another account to transfer funds.</span>}
+        <h2>Account history</h2>
+        <TextField label="Find a date, entry or note" value={search} onChange={e => setSearch(e.target.value)} />
+        {current.history.slice().reverse().map(({ event, delta, balance }) => {
+          const other = event.kind === "transfer" && state.accounts.get(event.account === current.id ? event.to : event.account);
+          const summary = [event.date, titles[event.kind], other?.name, event.note,
+            event.kind === "link" && event.group + " " + event.sourceId,
+            event.kind === "check" && display(event.value, current.currency)].filter(Boolean).join(" · ");
+          if (!summary.toLowerCase().includes(search.trim().toLowerCase())) return null;
+          const reversed = state.undone.has(event.id);
+          return <div className="wt-finance-preview" key={event.id}>
+            <div>{summary}{reversed && " · Reversed"}<strong>{display(delta, current.currency)}</strong></div>
+            <div>Balance after posting · {display(balance, current.currency)}
+              {!current.archived && !reversed && ["link", "transfer", "adjust"].includes(event.kind) &&
+                <Button variant="text" onClick={() => open("undo", event)}>Reverse entry</Button>}</div>
+            {event.kind === "link" && !reversed && !matchesSource(event, sources) &&
+              <span role="alert">The linked record changed or is missing. Review this posting and reverse it before relinking.</span>}
+          </div>;
+        })}
+      </section>}
+    <Planning {...{ state, incomes, expenses, month, setMonth, unit, setUnit, open }} />
+    {action && <Editor {...{ action, account: current, targets, choices, save, close, month, unit }} />}
+  </FinancePage>;
+}

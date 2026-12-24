@@ -1,0 +1,23 @@
+.wt-import-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.wt-import-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  padding: var(--space-6) var(--space-3);
+  gap: var(--space-3);
+  background: var(--md-sys-color-surface-container);
+  border: 1px dashed var(--md-sys-color-outline);
+  border-radius: var(--radius-lg);
+}
+.wt-import-picker[data-dragging="true"] {
+  background: var(--md-sys-color-secondary-container);
+  border-color: var(--md-sys-color-primary);
+}
+@container (max-width: 23rem) {
+  .wt-import-options .wt-button { flex-grow: 1; padding-inline: var(--space-2); }
+}

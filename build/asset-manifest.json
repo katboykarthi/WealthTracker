@@ -1,13 +1,13 @@
 {
   "files": {
-    "main.css": "/WealthTracker/static/css/main.afb50526.css",
-    "main.js": "/WealthTracker/static/js/main.0ad2b47c.js",
+    "main.css": "/WealthTracker/static/css/main.f0e07ea6.css",
+    "main.js": "/WealthTracker/static/js/main.81dbcbac.js",
     "index.html": "/WealthTracker/index.html",
-    "main.afb50526.css.map": "/WealthTracker/static/css/main.afb50526.css.map",
-    "main.0ad2b47c.js.map": "/WealthTracker/static/js/main.0ad2b47c.js.map"
+    "main.f0e07ea6.css.map": "/WealthTracker/static/css/main.f0e07ea6.css.map",
+    "main.81dbcbac.js.map": "/WealthTracker/static/js/main.81dbcbac.js.map"
   },
   "entrypoints": [
-    "static/css/main.afb50526.css",
-    "static/js/main.0ad2b47c.js"
+    "static/css/main.f0e07ea6.css",
+    "static/js/main.81dbcbac.js"
   ]
 }

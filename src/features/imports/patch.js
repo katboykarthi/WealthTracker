@@ -1,0 +1,22 @@
+import { undoHoldingsPatch } from "./holdingUndo";
+
+// Prepare replacements without changing the visible records before acknowledgement.
+export function importPatch(state, batch) {
+  if (Object.hasOwn(batch, "undoHoldings")) return undoHoldingsPatch(state, batch);
+  const { assets, incomes, expenses } = state;
+  if (batch.changes instanceof Map) {
+    const { changes, additions } = batch;
+    if (!changes.size && !additions.length) throw Error("Empty import");
+    const known = new Set(assets);
+    for (const existing of changes.keys()) {
+      if (!known.has(existing)) throw Error("Holding is no longer available");
+    }
+    return { assets: [...assets.map(row => changes.get(row) ?? row), ...additions] };
+  }
+  const { incomeEntries, expenseEntries } = batch;
+  if (!incomeEntries.length && !expenseEntries.length) throw Error("Empty import");
+  const patch = {};
+  if (incomeEntries.length) patch.incomes = [...incomes, ...incomeEntries];
+  if (expenseEntries.length) patch.expenses = [...expenses, ...expenseEntries];
+  return patch;
+}

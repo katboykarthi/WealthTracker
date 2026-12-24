@@ -1,0 +1,101 @@
+import { useId } from "react";
+import Icon from "../Icon";
+import "./controls.css";
+
+export function Button({ icon, variant = "filled", children, ...props }) {
+  return (
+    <button type="button" className="wt-button" data-variant={variant} {...props}>
+      {icon && <Icon name={icon} size={20} />}{children}
+    </button>
+  );
+}
+
+export function IconButton({ icon, label, ...props }) {
+  return (
+    <button type="button" className="wt-button wt-icon-button" aria-label={label} title={label} {...props}>
+      <Icon name={icon} />
+    </button>
+  );
+}
+
+export function ConnectedGroup({ children }) {
+  return <div className="wt-group">{children}</div>;
+}
+
+export function Switch({ icon, label, description, checked, onChange, disabled }) {
+  const title = useId();
+  const hint = useId();
+  return (
+    <label className="wt-switch">
+      {icon && <span className="wt-leading"><Icon name={icon} size={20} /></span>}
+      <span>
+        <span id={title}>{label}</span>
+        {description && <span id={hint} className="wt-caption">{description}</span>}
+      </span>
+      <input className="wt-overlay" type="checkbox" role="switch" checked={checked} disabled={disabled}
+        aria-labelledby={title} aria-describedby={description ? hint : undefined}
+        onChange={event => onChange(event.target.checked)} />
+      <span className="wt-track" aria-hidden="true"><span><Icon name="check" size={16} /></span></span>
+    </label>
+  );
+}
+
+export function TextField({ label, hint, error, ...props }) {
+  const id = useId();
+  return (
+    <label className="wt-field">
+      <span>{label}</span>
+      <input type="text" {...props} aria-invalid={Boolean(error)}
+        aria-describedby={error || hint ? id : undefined} />
+      {(error || hint) && <span className="wt-caption" id={id} role={error ? "alert" : undefined}>{error || hint}</span>}
+    </label>
+  );
+}
+
+export function SelectField({ label, children, ...props }) {
+  return (
+    <label className="wt-field">
+      <span>{label}</span>
+      <select {...props}>{children}</select>
+    </label>
+  );
+}
+
+// Native radios keep arrow-key movement and a single tab stop for the group.
+export function ChoiceGroup({ label, options, value, onChange, disabled = false, swatches = false }) {
+  const name = useId();
+  return (
+    <fieldset className="wt-choices" disabled={disabled} data-swatches={swatches}>
+      <legend>{label}</legend>
+      <div>
+        {options.map(({ id, label: text, icon, swatch }) => (
+          <label key={id}>
+            <input className="wt-overlay" type="radio" name={name} value={id}
+              checked={id === value} onChange={() => onChange(id)} />
+            <span className="wt-choice">
+              {swatches ? swatch : icon && <Icon name={icon} size={22} />}
+              <span>{text}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+export function Slider({ label, min = 0, max = 100, step = 1, ...props }) {
+  return (
+    <input className="wt-slider" type="range" aria-label={label}
+      min={min} max={max} step={step} {...props} />
+  );
+}
+
+export function Progress({ label, value }) {
+  const percent = Math.min(100, Math.max(0, value));
+  return (
+    <div role="progressbar" className="wt-progress" aria-label={label}
+      aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+      <span style={{ inlineSize: percent + "%" }} />
+    </div>
+  );
+}

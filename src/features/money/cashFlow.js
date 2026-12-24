@@ -1,0 +1,68 @@
+import { parsePaise } from "../../utils/amounts";
+
+// Legacy rows without a unit were entered in INR. Preserve the original
+// records for editing and use the normalized code only for comparisons.
+export function cashUnit(row) {
+  return String(row.currency ?? "").trim().toUpperCase() || "INR";
+}
+
+export function selectCash(incomes, expenses, selected) {
+  const units = [...new Set(["INR", ...incomes.map(cashUnit), ...expenses.map(cashUnit)])];
+  const currency = units.includes(selected) ? selected : "INR";
+  const matches = row => cashUnit(row) === currency;
+  return { units, currency, incomes: incomes.filter(matches), expenses: expenses.filter(matches) };
+}
+
+function cashMinor({ amount }) {
+  return typeof amount === "number" || typeof amount === "string" ? parsePaise(amount) : null;
+}
+
+function major(minor) {
+  if (minor === null || !Number.isSafeInteger(minor)) return null;
+  const value = minor / 100;
+  return Math.round(value * 100) === minor ? value : null;
+}
+
+export function cashAmount(row) {
+  return major(cashMinor(row));
+}
+
+// These are reporting choices on individual source records. Never match an
+// account or infer a second posting from the narration or a rounded amount.
+export function cashLabel(row, credit) {
+  if (row.cashTreatment === "transfer") return credit ? "Transfer in" : "Transfer out";
+  if (credit && row.cashTreatment === "refund") return "Expense refund";
+  return credit ? "Income" : "Expense";
+}
+
+export function reportGroups(incomes, expenses) {
+  const earnings = incomes.filter(row => !["transfer", "refund"].includes(row.cashTreatment));
+  const refunds = incomes.filter(row => row.cashTreatment === "refund");
+  const purchases = expenses.filter(row => row.cashTreatment !== "transfer");
+  const transfers = incomes.length + expenses.length - earnings.length - purchases.length - refunds.length;
+  return { earnings, purchases, refunds, transfers };
+}
+
+function sumMinor(rows, currency) {
+  let total = 0;
+  for (const row of rows) {
+    const minor = cashMinor(row);
+    if (minor === null || cashUnit(row) !== currency) return null;
+    total += minor;
+    if (!Number.isSafeInteger(total)) return null;
+  }
+  return total;
+}
+
+export function cashTotals(incomes, expenses) {
+  const currency = cashUnit(incomes[0] ?? expenses[0] ?? {});
+  const { earnings, purchases, refunds } = reportGroups(incomes, expenses);
+  const credits = sumMinor(earnings, currency);
+  const spent = sumMinor(purchases, currency);
+  const returned = sumMinor(refunds, currency);
+  const debits = spent === null || returned === null ? null : spent - returned;
+  const income = major(credits);
+  const expense = major(debits);
+  const net = income === null || expense === null ? null : major(credits - debits);
+  return { income, expense, net };
+}

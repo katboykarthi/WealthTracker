@@ -1,0 +1,225 @@
+import { calendarDay, ledgerId } from "./identity";
+import { cashUnit } from "../money/cashFlow";
+import { equal } from "../../services/database/equal";
+import { parsePaise } from "../../utils/amounts";
+
+export const types = ["Savings", "Current", "Cash", "Wallet", "Credit card", "Investment", "Brokerage",
+  "Foreign currency", "Custom"];
+export const scales = Object.freeze({ INR: 2, USD: 2, EUR: 2, GBP: 2, AED: 2, SGD: 2, AUD: 2, CAD: 2, JPY: 0, KWD: 3 });
+export const emptyBook = Object.freeze({ version: 1, events: Object.freeze([]) });
+
+function requireValue(condition, message = "Invalid account history.") {
+  if (!condition) throw Object.assign(Error(message), { code: "book-invalid" });
+}
+
+function amount(value) {
+  requireValue(Number.isSafeInteger(value) && !Object.is(value, -0), "Check the amount and currency precision.");
+  return value;
+}
+
+export function minor(raw, currency) {
+  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(String(raw).trim());
+  const scale = scales[currency];
+  requireValue(Number.isInteger(scale) && match && (match[3]?.length ?? 0) <= scale,
+    "Enter an amount in " + currency + " with up to " + scale + " decimal places.");
+  return amount(Number(match[1] + match[2] + (match[3] || "").padEnd(scale, "0")));
+}
+
+export function display(value, currency) {
+  const scale = scales[currency];
+  const text = String(Math.abs(amount(value))).padStart(scale + 1, "0");
+  return currency + " " + (value < 0 ? "−" : "") + (scale ? text.slice(0, -scale) + "." + text.slice(-scale) : text);
+}
+
+function label(text, optional = false) {
+  return typeof text === "string" && (optional || Boolean(text.trim())) && text.length <= 80;
+}
+
+function fields(row, expected) {
+  return Object.keys(row).length === expected.length && expected.every(key => Object.hasOwn(row, key));
+}
+
+function ref(group, id) {
+  return JSON.stringify([group, id]);
+}
+
+// A typed source identity survives reordering. Ambiguous IDs and transfers
+// cannot be linked by guessing. A changed source requires an explicit undo.
+export function availableCash(profile) {
+  const result = new Map();
+  for (const group of ["incomes", "expenses"]) {
+    for (const row of profile[group] ?? []) {
+      if (!row || !(Number.isSafeInteger(row.id) || (typeof row.id === "string" && row.id.trim()))) continue;
+      const key = ref(group, row.id);
+      if (result.has(key)) {
+        result.set(key, null);
+        continue;
+      }
+      result.set(key, null);
+      if (!calendarDay(row.date) || ![undefined, "standard", ...(group === "incomes" ? ["refund"] : [])]
+        .includes(row.cashTreatment)) continue;
+      const currency = cashUnit(row);
+      try {
+        const value = minor(row.amount, currency);
+        if (value > 0) result.set(key, { key, group, sourceId: row.id, date: row.date, currency,
+          value: group === "incomes" ? value : -value, refund: row.cashTreatment === "refund" });
+      } catch { /* Keep malformed amounts out of posting choices. */ }
+    }
+  }
+  return result;
+}
+
+export function readBook(book = emptyBook) {
+  requireValue(book && fields(book, ["version", "events"]) && book.version === 1 && Array.isArray(book.events));
+  const accounts = new Map();
+  const events = new Map();
+  const linked = new Map();
+  const undone = new Set();
+  const budgets = new Map();
+  const templates = new Map();
+  const posted = new Set();
+  for (const event of book.events) {
+    requireValue(event && ledgerId(event.id) && !events.has(event.id) && calendarDay(event.date));
+    const { id, kind, date, account, value, currency, group, name, type } = event;
+    const exact = (...keys) => requireValue(fields(event, ["kind", "id", "date", ...keys]));
+    const active = key => {
+      const row = accounts.get(key);
+      requireValue(row && !row.archived && date >= row.date, "Choose an active account open on this date.");
+      return row;
+    };
+    function post(key, delta) {
+      const row = active(key);
+      row.balance = amount(row.balance + amount(delta));
+      row.history.push({ event, delta, balance: row.balance });
+    }
+    switch (kind) {
+      case "open":
+      case "edit": {
+        requireValue(label(name) && label(group, true) && types.includes(type), "Check the account name, type and group.");
+        requireValue(![...accounts.values()].some(row => (kind === "open" || row.id !== account) &&
+          row.name.trim().toLowerCase() === name.trim().toLowerCase()), "Choose a distinct account name.");
+        if (kind === "open") {
+          exact("name", "group", "type", "value", "currency");
+          requireValue(Object.hasOwn(scales, currency));
+          accounts.set(id, { id, name, group, type, currency, date, archived: false, balance: 0, history: [] });
+          post(id, value);
+        } else {
+          exact("name", "group", "type", "account");
+          Object.assign(active(account), { name, group, type });
+          post(account, 0);
+        }
+        break;
+      }
+      case "archive":
+      case "reopen": {
+        exact("account");
+        const row = accounts.get(account);
+        requireValue(row && row.archived === (kind === "reopen"));
+        row.archived = false;
+        post(account, 0);
+        row.archived = kind === "archive";
+        break;
+      }
+      case "transfer": {
+        exact("account", "to", "value", "received", "note");
+        const source = active(account);
+        const target = active(event.to);
+        requireValue(account !== event.to && amount(value) > 0 && amount(event.received) > 0 &&
+          (source.currency !== target.currency || value === event.received) && label(event.note, true),
+        "Choose two different accounts and positive amounts.");
+        post(account, -value);
+        post(event.to, event.received);
+        break;
+      }
+      case "adjust":
+        exact("account", "value", "note");
+        requireValue(label(event.note) && value !== 0, "Enter a nonzero adjustment and a reason.");
+        post(account, value);
+        break;
+      case "check": {
+        exact("account", "value");
+        const row = active(account);
+        const asOf = row.history.reduce((sum, item) => item.event.date <= date ? amount(sum + item.delta) : sum, 0);
+        requireValue(amount(value) === asOf, "Statement differs. Balance on that day was " + display(asOf, row.currency) + ".");
+        post(account, 0);
+        break;
+      }
+      case "link": {
+        exact("account", "group", "sourceId", "value", "currency", "refund", "key");
+        const key = ref(group, event.sourceId);
+        requireValue((Number.isSafeInteger(event.sourceId) || (typeof event.sourceId === "string" && event.sourceId.trim())) &&
+          event.key === key && typeof event.refund === "boolean" && currency === active(account).currency &&
+          (group === "incomes" ? value > 0 : group === "expenses" && !event.refund && value < 0) && !linked.has(key),
+        "This record is already linked or does not match the account.");
+        post(account, value);
+        linked.set(key, event);
+        break;
+      }
+      case "undo": {
+        exact("original");
+        const prior = events.get(event.original);
+        requireValue(prior && ["adjust", "transfer", "link"].includes(prior.kind) && !undone.has(prior.id) &&
+          date >= prior.date, "This entry cannot be reversed on that date.");
+        if (prior.kind === "transfer") {
+          post(prior.account, prior.value);
+          post(prior.to, -prior.received);
+        } else post(prior.account, -prior.value);
+        if (prior.kind === "link") linked.delete(prior.key);
+        undone.add(prior.id);
+        break;
+      }
+      case "budget":
+        exact("currency", "value");
+        requireValue(Object.hasOwn(scales, currency) && amount(value) >= 0);
+        budgets.set(currency + date.slice(0, 7), value);
+        break;
+      case "template":
+        exact("currency", "value", "name", "group");
+        requireValue(label(name) && ["incomes", "expenses"].includes(group) && scales[currency] === 2 &&
+          amount(value) > 0 && parsePaise(value / 100) === value, "Enter a name and a valid positive amount.");
+        templates.set(id, event);
+        break;
+      case "stop":
+        exact("template");
+        requireValue(templates.delete(event.template));
+        break;
+      case "repeat": {
+        exact("template");
+        const template = templates.get(event.template);
+        const key = event.template + date.slice(0, 7);
+        requireValue(template && date >= template.date && !posted.has(key), "Choose an unposted month after the start date.");
+        posted.add(key);
+        break;
+      }
+      default: requireValue(false);
+    }
+    events.set(id, event);
+  }
+  return { accounts, linked, undone, budgets, templates, posted };
+}
+
+export function matchesSource(event, sources) {
+  const { account, id, kind, ...source } = event;
+  return equal(sources.get(event.key), source);
+}
+
+export function bookPatch(profile, event) {
+  const book = profile.accountBook === undefined ? emptyBook : profile.accountBook;
+  const before = readBook(book);
+  const existing = book.events.find(item => item.id === event.id);
+  if (existing && equal(existing, event)) return {};
+  const accountBook = { version: 1, events: [...book.events, event] };
+  readBook(accountBook);
+  const patch = { accountBook };
+  if (event.kind === "link") requireValue(matchesSource(event, availableCash(profile)), "The cash record changed. Refresh first.");
+  if (event.kind === "repeat") {
+    const template = before.templates.get(event.template);
+    const rows = profile[template.group] ?? [];
+    const month = event.date.slice(0, 7);
+    const id = "repeat-" + template.id + "-" + month;
+    requireValue(!rows.some(row => row.id === id));
+    patch[template.group] = [...rows, { id, name: template.name, currency: template.currency,
+      amount: template.value / 100, month, date: event.date }];
+  }
+  return patch;
+}

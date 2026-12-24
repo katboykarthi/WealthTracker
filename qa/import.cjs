@@ -1,0 +1,186 @@
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const XLSX = require("xlsx");
+const { audit } = require("./appearance.cjs");
+
+async function checkStatement(page, width, out, errors, checks) {
+  await page.getByRole("button", { name: "Income & Expenses" }).click();
+  const file = {
+    name: "example.csv", mimeType: "text/csv",
+    buffer: Buffer.from("Date,Narration,Amount,Ref No\n01/03/26,Cafe,-2.55,A\n02/03/26,Cafe,-3.99,B\n02/03/26,Refund,1.50,C\n31/02/26,Invalid,88.00,D")
+  };
+  const upload = () => page.locator('input[type="file"]').setInputFiles(file);
+  const dialog = page.getByRole("dialog", { name: "Review statement" });
+  const button = name => page.getByRole("button", { name, exact: true });
+  await upload();
+  await dialog.waitFor();
+  assert.equal(await dialog.locator("input:checked").count(), 3);
+  assert.equal(await dialog.locator("input:disabled").count(), 1);
+  await dialog.getByText("₹6.54", { exact: true }).waitFor();
+  assert(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth));
+  await page.screenshot({ path: path.join(out, width + "-Statement.png") });
+  await audit(page, "statement", errors, checks);
+  const balances = dialog.getByText("Check statement balances");
+  await balances.press("Enter");
+  const opening = dialog.getByLabel("Opening balance (INR)");
+  const closing = dialog.getByLabel("Closing balance (INR)");
+  await opening.fill("-10.01");
+  await closing.fill("-15.051");
+  await dialog.getByText(/Enter amounts with up to two decimal/).waitFor();
+  await closing.fill("-15.05");
+  await dialog.getByText(/Selected entries match the closing balance/).waitFor();
+  await dialog.getByText(/1 row is excluded/).waitFor();
+  await dialog.getByRole("checkbox").first().press("Space");
+  await dialog.getByText(/Statement is ₹2.55 lower/).waitFor();
+  await closing.focus();
+  await closing.scrollIntoViewIfNeeded();
+  assert(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth));
+  await page.screenshot({ path: path.join(out, width + "-Reconciliation.png") });
+  await audit(page, "statement-balance", errors, checks);
+  await dialog.getByRole("textbox", { name: /Account nickname/ }).fill("Another account");
+  assert.equal(await opening.inputValue(), "");
+  assert.equal(await closing.inputValue(), "");
+  assert.equal(await dialog.locator("input:checked").count(), 3);
+  await button("Cancel").click();
+
+  await page.evaluate(() => sessionStorage.setItem("fixture.full", "yes"));
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "capacity.csv", mimeType: "text/csv",
+    buffer: Buffer.from("Date,Narration,Amount,Ref No\n" + Array.from({ length: 75 }, (_, i) =>
+      "01/03/26,Sample transaction " + i + ",-1.00,T" + i).join("\n")),
+  });
+  await button("Import 75").click();
+  await dialog.getByRole("alert").filter({ hasText: /Estimated profile size/ }).waitFor();
+  assert(await button("Import 75").isDisabled());
+  assert.equal(await dialog.locator("input:checked").count(), 25);
+  await page.screenshot({ path: path.join(out, width + "-Capacity.png") });
+  await audit(page, "capacity", errors, checks);
+  await button("Clear selection").click();
+  await dialog.getByRole("button", { name: "Next" }).click();
+  await button("Select new on page").click();
+  await button("Import 25").click();
+  await page.getByText("Saved 25 records.").waitFor();
+  await page.evaluate(() => sessionStorage.removeItem("fixture.full"));
+  await button("Undo").click();
+  await button("Undo import").click();
+  await page.getByText("No imports yet").waitFor();
+
+  await upload();
+  await page.evaluate(() => sessionStorage.setItem("fixture.import", "offline"));
+  await button("Import 3").click();
+  await dialog.getByRole("alert").filter({ hasText: /retry this selection/ }).waitFor();
+  assert.equal(await dialog.locator("input:checked").count(), 3);
+  await button("Import 3").click();
+  await button("Undo").waitFor();
+  await upload();
+  await dialog.getByText(/3 possible duplicates/).waitFor();
+  assert(await button("Import 0").isDisabled());
+  await dialog.getByRole("textbox", { name: /Account nickname/ }).fill("Second account");
+  assert(await button("Import 3").isEnabled());
+  await button("Cancel").click();
+  await button("Overview").click();
+  await button("Tools").click();
+  await audit(page, "history", errors, checks);
+  await button("Undo").click();
+  await button("Undo import").click();
+  await button("Income & Expenses").click();
+  await upload();
+  await button("Import 3").waitFor();
+  const choices = dialog.getByRole("checkbox");
+  await choices.nth(1).uncheck();
+  await page.evaluate(() => sessionStorage.setItem("fixture.import", "conflict"));
+  await button("Import 2").click();
+  await dialog.getByRole("alert").filter({ hasText: /Cloud records changed/ }).waitFor();
+  await dialog.getByText(/1 possible duplicate/).waitFor();
+  assert.equal(await choices.nth(0).isChecked(), false);
+  assert.equal(await choices.nth(1).isChecked(), false);
+  assert.equal(await choices.nth(2).isChecked(), true);
+  assert(await button("Import 1").isEnabled());
+  await button("Cancel").click();
+  await button("Undo").click();
+  await button("Undo import").click();
+
+  await button("Assets").click();
+  const holdings = page.getByRole("dialog", { name: "Review holdings" });
+  async function broker(value) {
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([
+      ["Name", "Current Value (Rs.)", "Qty", "Avg Price", "ISIN", "Client Code"],
+      ["Sample equity", value, 8, 80, "INE123456789", "Unneeded client code"],
+      ["Check quantity", 30, -2, 40, "", ""], ["Grand Total", 850, "", "", "", ""],
+    ]));
+    const buffer = XLSX.write(book, { type: "buffer", bookType: "xlsx" });
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "example.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer,
+    });
+    await holdings.waitFor();
+    assert.equal(await holdings.locator("input:disabled").count(), 1);
+    assert(!(await holdings.innerText()).includes("Unneeded client code"));
+  }
+  await broker(800);
+  await button("Cancel").press("Enter");
+  await page.getByText("No imports yet").waitFor();
+  await broker(800);
+  await button("Import 1").click();
+  await broker(888.25);
+  await holdings.getByText(/Update by ISIN/).waitFor();
+  assert(await button("Import 0").isDisabled());
+  await holdings.getByRole("checkbox").first().press("Space");
+  await page.screenshot({ path: path.join(out, width + "-Holdings.png") });
+  await audit(page, "broker", errors, checks);
+  await page.evaluate(() => sessionStorage.setItem("fixture.import", "conflict"));
+  await button("Import 1").click();
+  await holdings.getByRole("alert").filter({ hasText: /Cloud records changed/ }).waitFor();
+  await holdings.getByText(/previously ₹812.75/).waitFor();
+  assert(await button("Import 0").isDisabled());
+  await holdings.getByRole("checkbox").first().check();
+  await button("Import 1").click();
+  await page.getByRole("radio", { name: "Append" }).check();
+  await broker(888.25);
+  await holdings.getByText(/Append · possible duplicate/).waitFor();
+  assert(await button("Import 0").isDisabled());
+  await button("Cancel").click();
+  await page.getByRole("combobox", { name: "Source" }).selectOption("standard");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "assets.csv", mimeType: "text/csv", buffer: Buffer.from("Name,Value,Type\nMint,4.75,cash"),
+  });
+  await button("Import 1").click();
+  await button("Wealth").click();
+  await page.getByRole("tab", { name: "Assets", exact: true }).click();
+  const assets = page.locator(".wt-record-table");
+  await assets.getByText("₹888.25", { exact: true }).waitFor();
+  await assets.getByRole("rowheader", { name: /^Mint/ }).waitFor();
+  assert.equal(await assets.getByRole("rowheader", { name: /^Sample equity/ }).count(), 1);
+  await button("Tools").click();
+  const undo = page.getByRole("dialog", { name: "Undo holdings import" });
+  const reviewUndo = account => page.getByRole("row").filter({ hasText: account }).getByRole("button", { name: "Review undo" });
+  await reviewUndo("Angel One").press("Enter");
+  await undo.getByText(/Restore Sample equity · ₹812.75/).waitFor();
+  assert(await undo.evaluate(el => el.scrollWidth <= el.clientWidth));
+  await page.screenshot({ path: path.join(out, width + "-HoldingUndo.png") });
+  await audit(page, "holding undo", errors, checks);
+  await button("Cancel").click();
+  await reviewUndo("Angel One").click();
+  await button("Undo 1").click();
+  await page.getByText("No undo", { exact: true }).waitFor();
+  await reviewUndo("Portfolio").click();
+  await page.evaluate(() => sessionStorage.setItem("fixture.import", "conflict"));
+  await button("Undo 1").click();
+  await undo.getByRole("alert").filter({ hasText: /refreshed holdings and goals/ }).waitFor();
+  assert(await button("Undo 0").isDisabled());
+  await undo.getByText(/Emergency fund will use its fallback balance of ₹1/).waitFor();
+  await page.screenshot({ path: path.join(out, width + "-HoldingFallback.png") });
+  await audit(page, "holding fallback", errors, checks);
+  await undo.getByRole("checkbox").press("Space");
+  await page.evaluate(() => sessionStorage.setItem("fixture.import", "offline"));
+  await button("Undo 1").click();
+  await undo.getByRole("alert").filter({ hasText: /retry this selection/ }).waitFor();
+  await button("Undo 1").click();
+  await page.getByText("Undid 1 holding change.").waitFor();
+  await button("Wealth").click();
+  await page.getByRole("tab", { name: "Assets", exact: true }).click();
+  await assets.getByText("₹812.75", { exact: true }).waitFor();
+  assert.equal(await assets.getByRole("rowheader", { name: /^Mint/ }).count(), 0);
+}
+
+module.exports = { checkStatement };

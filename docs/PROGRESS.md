@@ -1,0 +1,214 @@
+# WealthTracker V2 progress
+
+Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §41. The summary roadmap groups phases 3 and 4 together. Keep this file updated in each implementation session.
+
+## Dependency remediation · 24 December 2026
+
+- [x] Replace react-scripts with Vite and separate Jest and ESLint tooling. Root, QA and integrations audits now report zero findings. Verification and Pages builds fail on low or higher findings.
+- [ ] Track ESLint 10 compatibility in the React lint plugins and remove Jest dependency overrides when upstream ranges include fixes. See [verification](VERIFICATION.md#dependency-remediation).
+
+## Phase checklist
+
+- [x] 1. Discovery and risk reduction. Audit source, public documentation, architecture, build, calculations and visual baseline.
+- [ ] 2. Foundation (core implemented). Complete the remaining controls and migrate legacy components and page-local icons.
+- [ ] 3. Application shell (implemented in synthetic sessions). Chrome covers Back, Forward, dialog handling and zoom. Firefox covers selection interactions. Real sign-in, device accessibility and broader engine checks remain open.
+- [ ] 4. Existing screens. Shared controls cover the ten original routes and the new Accounts route. Physical devices and assistive technology still need verification.
+- [ ] 5. Financial expansion. Saved accounts, paired transfers, cash links, history, budgets, recurring templates, actual loan activity and [reviewed restore](BACKUP.md#restore-reviewed-records) are implemented. Production rules, separate ledger migration, [remaining portfolio and cash features](AUDIT.md#separate-financial-work-still-open), automation and sharing remain open.
+- [ ] 6. Advanced integrations. A scoped offline shell, monthly export, read-only MCP server and local model adapter have isolated verification. See [local setup](INTEGRATIONS.md). Live provider and device checks remain open.
+- [ ] 7. Quality. Cleanup, security, accessibility, visual coverage and performance.
+- [ ] 8. Release. Production build passed locally. [Draft PR #4](https://github.com/katboykarthi/WealthTracker/pull/4) targets main. Confirm hosted checks, production rules and sign-in before merge, deployment and live rollback verification.
+
+## 2026-12-23
+
+Fetched both origins. WealthTracker starts from the previously pushed redesign at `96131094212bbf486ad193711d7119771fc8b3d1`. Default branch `main` was `94359b476e2b73f16bac9b603eb795ef69b7444d`. Essentials was inspected at `origin/main` without touching the local conflict. Saved the complete attachment in [MASTER_PLAN.md](MASTER_PLAN.md).
+
+### Evidence and decisions
+
+- [x] [Audit and cleanup findings](AUDIT.md) cover ten active routes, calculations, hooks, deployment and known risks.
+- [x] [Essentials source map](ESSENTIALS.md) identifies 18 Compose references at `6dce7cd` and web translations.
+- [x] [FinBoom inventory](FINBOOM.md) compares 36 publicly documented workflows, tier evidence, gaps and acceptance tests. No private access.
+- [x] [ADR 0001](architecture/0001-backend.md) retains Firebase Auth and Firestore, records the legacy schema, proposes profile-scoped ledger migration, and compares costs, hosting and market data. No migration, billing or provider enrollment.
+- [x] [Verification](VERIFICATION.md) records the baseline, 14 passing tests, clean lint, production build, 20 before and 20 current viewport captures, eight navigation widths and two dashboard axe scans. Screenshots remain local under `artifacts/v2/`.
+
+### Commits on the development branch
+
+| Commit | Scope |
+|---|---|
+| `0d58b13` | Original prompt, contributor instructions and progress checklist |
+| `f253659` | Isolated visual fixture, financial tests, lint, Hook cleanup |
+| `e31a00c` | Cloud hydration guard, stale-session isolation and retryable changed-field saves |
+| `63e6f31` | Shared rounded icons, five aligned destinations, theme controls, selected foreground and reduced dashboard motion |
+| `985020c` | Local calendar-day filtering and end-of-day regression test |
+| `63a75b5` | Allocation and Import contrast, accessible inputs and [local screenshot viewer](../qa/compare.html) |
+| `4cdc4fb` | Phase 1 handoff, audit, research, architecture and verification |
+| `3c91086` | Generated palettes, device-local preview and image extraction, type, motion, controls and development gallery |
+| `a35d0ab` | Dashboard summaries and charts, keyboard tabs, dialogs and expanded theme checks |
+| `cdb162c` | Adaptive rail and dock, sign-in, loading, onboarding and recovery states |
+| `48ca574` | HDFC review and undo, calendar-day validation, duplicate matching and deferred spreadsheet loading |
+
+### Continuation on 23 December
+
+Resumed at `63a75b5ac5bcaba1fd4c8035f88d9cc849b8556b` with two unpushed commits and the completed discovery notes. Fetched origin, checked the attached brief against the master plan, preserved the notes in `4cdc4fb` and saved the previous local viewport captures in `artifacts/v2/phase1`. The Essentials checkout still has the original conflict.
+
+- [x] [Design system](DESIGN_SYSTEM.md) documents HCT roles, previous preference keys, local image selection, system font, reduced motion, controls and component locations. The local dashboard uses connected summaries and named tabs. The development gallery uses `#design-system`.
+- [x] Entry gates keep loading, failed reads and onboarding separate. The 768 px rail starts compact. Mobile scrolling ends above the dock. Google identity and cloud writes use the existing hook.
+- [x] [Statement review](IMPORTS.md) replaces HDFC name-based overwrites with append-only selection and batch undo. Invalid dates stay unposted. Excel processing loads on demand. No historical records or deployed rules were changed.
+- [x] [Verification](VERIFICATION.md#foundation-shell-and-statement-review) covers 92 tests, lint, production build, 57 current synthetic captures, eight widths, 36 axe scans and 54 local comparison pairs.
+
+## 2026-12-24
+
+Resumed at `e2498b2` after fetching origin and checking the clean development branch. Preserved the earlier screenshots locally under `artifacts/v2/phase3`. See the [current checks](VERIFICATION.md#wealth-money-and-goals) and [calculation decisions](AUDIT.md#wealth-money-and-goals-follow-up).
+
+- [x] `50cd2fa` adds responsive tables and cards, a labeled keyboard-scrollable deletion review, filters, chart and amount helpers.
+- [x] `50e6669` rebuilds Assets, the generic and five specialized investment editors, Liabilities and Net Worth. Totals and snapshots use the recorded balance. The separate EMI estimate excludes interest.
+- [x] `b43c0a7` unifies Income, Expenses and Insights. Editing notes preserves original statement dates and IDs. Changing the reporting month explicitly moves the entry to the first of that month.
+- [x] `fe784df` moves dashboard lists and Goals to the same records view. Goal progress resolves old string links to numeric asset IDs, with a manual fallback when the asset is unavailable.
+- [x] `a009150` adds synthetic browser scenarios, including linked goals, fund lookup fixtures, cross-page deletion and cross-month editing. Lint and CI build passed. Seven suites passed 127 tests. Chrome recorded 69 current captures, 87 axe scans without reported violations and 80 verified local comparison pairs.
+
+### Allocation, Import and concurrent writes
+
+Resumed from `bb411c8ab99e7ae59cfa21d7ffafea55892c29f8` after fetching origin and checking status. Saved the previous screenshots locally in `artifacts/v2/phase4`. See [verification](VERIFICATION.md#allocation-import-and-concurrent-writes), [calculation notes](AUDIT.md#allocation-and-import-follow-up) and [import support](IMPORTS.md).
+
+- [x] `ca61e1d` adds a profile repository, conflict detection, per-owner allocation drafts and an isolated Firestore emulator check. Tested concurrent sessions, account isolation and 2,000 synthetic entries. No rules deployed.
+- [x] `34acba5` connects the Allocation editor, reset, save, retry, conflict recovery, keyboard controls, portfolio details and currency-specific comparisons.
+- [x] `9aa6566` adds Angel One review, standard files with fixed columns and history derived from surviving records. Saved statement batches can be undone across sessions. Holding updates require explicit selection.
+- [x] `9a32881` and `6014355` extend browser checks and fix the Allocation legend. Lint, 164 tests, CI build, eight navigation widths and 112 axe scans passed. Captured 73 current images and checked 104 local comparison pairs.
+
+### Portfolio valuation, loan schedules and linked goals
+
+Resumed on 24 December at `2a958a57bf96551374e2c4564f9c274c01105dd3` after fetching origin. Continued the unfinished valuation changes and retained the earlier images in `artifacts/v2/prevaluation`. See [calculation assumptions](AUDIT.md#valuation-and-repayment-assumptions) and [verification](VERIFICATION.md#portfolio-valuation-loan-schedules-and-linked-goals).
+
+- [x] `9fe0375` adds calendar-based deposit estimates, recorded balance overrides, decimal positions, unknown costs, price dates and safer statement updates.
+- [x] `24dcc23` shares per-currency valuation across Assets, Allocation, Dashboard, Net Worth, Goals and new snapshots. Deleting a linked asset shows its effect and saves the inactive link with the removal.
+- [x] `5934292` adds monthly fixed-rate amortization, interest and principal breakdowns, payoff date checks and a responsive schedule. The recorded balance still drives net worth.
+- [x] `9311ec2` keeps quotes with their instrument, validates cached prices and extends browser coverage. Lint, 225 tests in each of two time zones, the CI build, the demo emulator and eight Chrome widths passed. No violations reported across 130 axe scans. The local viewer decoded 128 pairs.
+
+### Import recovery and cash flow
+
+Resumed from `eecffb9` on 24 December after fetching origin. Preserved the earlier screenshots locally under `artifacts/v2/preflight`. See [verification](VERIFICATION.md#import-recovery-and-cash-flow), [import instructions](IMPORTS.md#saving-and-retrying) and [calculation assumptions](AUDIT.md#cash-flow-by-currency).
+
+- [x] `adbad30` estimates the size of the latest profile with the proposed import. In the demo emulator an oversized selection left both statement directions untouched. A smaller selection saved once across two attempts.
+- [x] `c3e5f3d` and `cda084c` keep reviews open through failed saves, preserve retry IDs and refresh statements and holdings after conflicts. Users can reduce the selection by page and recheck changed matches.
+- [x] `2ab194c` and `7265e8b` reconcile Dashboard and Money using integer hundredths and one selected currency. Missing amounts remain editable. Statement rows with recognized foreign currency markers are excluded from INR posting.
+- [x] `693aaf2` extends Chrome coverage. Lint, 248 tests in each of two time zones, the external production build, the demo emulator and eight browser widths passed. No violations were reported across 141 axe scans. The viewer decoded 152 local pairs.
+
+### Ordinary save conflicts
+
+Resumed from `258471245317d8da32256844c53bcc329627c956` on 24 December after fetching origin. Kept earlier images in `artifacts/v2/preconflict`. See [how concurrent changes are reviewed](architecture/0001-backend.md#reviewing-concurrent-edits) and [verification](VERIFICATION.md#ordinary-save-conflicts).
+
+- [x] `aebe2e5` compares last synced, local and cloud records. A second demo client confirmed that a stale review could not write either array and a refreshed save retained independent changes.
+- [x] `58ebccb` pauses ordinary saves during a conflict, keeps local edits available and lets the user choose which records to keep. An asset deletion that breaks a new goal link requires explicit fallback confirmation.
+- [x] `9c876c3` protects individual income and expense rows when IDs repeat within one currency. Cross-device review compares ambiguous records together.
+- [x] `6ee6553` exercises the application sync hook and repository in Chrome using a simulated Firebase boundary. Checked repeat conflicts, retries, goal links, keyboard interaction and duplicate IDs in light, dark and AMOLED.
+
+### Holdings recovery and record identity
+
+Resumed from `dfc3dc29b65d7370689095e4921f32dfcd768c51` on 24 December after fetching origin. Kept the earlier images in `artifacts/v2/preundo`. See [undo in history](IMPORTS.md#undo-a-holdings-import), [the storage decision](architecture/0001-backend.md#holdings-recovery) and [verification](VERIFICATION.md#holdings-recovery-and-record-identity).
+
+- [x] `68dc744` keeps one recovery step per holding on new imports. The size check includes both recovery copies for updates. A new goal on another device blocks the entire undo until reviewed.
+- [x] `2e00aac` adds a selection for removals and restorations. Linked holdings need individual confirmation. Changed records and records without usable recovery data stay protected.
+- [x] `d6c37aa` targets individual assets, liabilities and goals when IDs repeat. Ambiguous asset links use fallback balances and stay inactive after a possible match is removed.
+- [x] `69387e6` exercises these changes in Chrome with light, dark and AMOLED themes. The test sessions use synthetic profiles. See the verification log for the emulator, build and browser results.
+
+### Browser navigation and drafts
+
+Resumed from `bfd043b25978e6ae3f6b28ca6d13fbe58c5faaa7` after fetching origin on 24 December. Preserved earlier captures in `artifacts/v2/prenavigation`. See [navigation behavior](DESIGN_SYSTEM.md#navigation-and-drafts), [the audit](AUDIT.md#browser-navigation-and-drafts) and [verification](VERIFICATION.md#browser-navigation-and-drafts).
+
+- [x] `a894d11` tracks pages, section tabs, dashboard views and scroll positions within a signed-in session. Back protects edited forms and import selections. Traversal cannot replay a confirmed action.
+- [x] `ee81235` preserves incomplete allocation inputs across navigation and blocks submission of the earlier valid mix. A session reset clears that text.
+- [x] `3f32ae7` covers actual Chrome traversal, focus, sign-out, a second synthetic account, a pending import and history privacy. The isolated navigation run includes mobile, tablet and wide layouts.
+
+### Menus and record filters
+
+Resumed from `f6c989993798fb19f7c81c64765f0d5a7f06a11a` on 24 December after fetching origin. Preserved the earlier captures in `artifacts/v2/precontrols`. See [the controls](DESIGN_SYSTEM.md#menus-and-list-filters), [filter scope](AUDIT.md#menus-and-record-filters) and [verification](VERIFICATION.md#menus-and-record-filters).
+
+- [x] `14bcbba` adds a choice menu, filter chips and removable input chips to the shared components and gallery. Menus and dialogs share browser Back handling.
+- [x] `122eec2` combines search terms and quick filters in record lists. Changing the list clears pending row selections. Summary calculations stay unchanged. The dashboard asset picker uses the shared select.
+- [x] `a190669` covers keyboard and simulated touch input, viewport placement, focus, long labels, the native fallback and filter behavior in Chrome.
+
+### Selection, reporting and backups
+
+Resumed from `13fd98e7d7d5ecfcafd9a2f4dfe33a32ef8149fe` on 24 December after fetching origin. Saved earlier captures in `artifacts/v2/preselection`. See [the test report](VERIFICATION.md#selection-reporting-and-backups).
+
+- [x] `a0c01d4` shares the [checkbox and focus behavior](DESIGN_SYSTEM.md#selection-and-zoom) across tables, import reviews and sync consent. Tall headings can scroll away.
+- [x] `f304a25` checks partial selection, keyboard focus, short screens, disabled rows, enlarged labels, RTL, forced colors and Chrome zoom up to 400%.
+- [x] `611d619` adds [transfer and refund reporting](AUDIT.md#reporting-choices-and-goal-balances), manual contributions and withdrawals, event history and conflict tests. Statement nicknames remain distinct in duplicate checks.
+- [x] `01d0b16` enables separate browser runs. Firefox passed the selection interactions. Its axe scan and the WebKit launch remain blocked on this host.
+- [x] `3f49150` adds owner-scoped [backup export and local comparison](BACKUP.md), separate from import undo. Restored a synthetic profile in an isolated emulator test.
+
+### Statement reconciliation
+
+Resumed from `edbbf687ca147ec39f00c21a15a82df69f192bb8` on 24 December after fetching origin. Preserved prior captures in `artifacts/v2/prereconciliation`. See [the verification log](VERIFICATION.md#statement-reconciliation).
+
+- [x] `e3ec6cb` checks typed account identities, statement periods, opening balances, duplicate events and explicit cross-month transfer pairs in a [read-only model](architecture/0001-backend.md#read-only-account-reconciliation).
+- [x] `e0d8681` adds an optional [closing balance check](IMPORTS.md#check-statement-balances) to bank statement review. The check follows the selected rows and leaves the saved profile unchanged.
+- [x] `5f0ccab` compares 25,000 calculations against independent integer arithmetic and reconciles 50 synthetic accounts after retrying 20,000 postings.
+
+### Account mapping and transfer storage
+
+Resumed from `c5fba31868d57bf0e2aa32ae393d70a6e7095181` on 24 December after fetching origin. See the [test results](VERIFICATION.md#account-mapping-and-transfer-storage).
+
+- [x] `c8c59b6` checks [explicit account mappings](architecture/0001-backend.md#account-mapping-and-transfer-rehearsal) against reviewed rows and statement balances. Ambiguous records remain unresolved.
+- [x] `1e1507a` tests owner access, atomic transfers, retries, competing revisions and compensating entries with two clients in the demo emulator. Replaying the saved history restores both opening balances after reversal. The existing tracker document stays intact.
+
+### Durable source links and cash postings
+
+Resumed from `35f7cdcc19716bc34f08934a09d806a356267ff2` on 24 December after fetching origin. See the [test results](VERIFICATION.md#durable-source-links-and-cash-postings).
+
+- [x] `eefd237` creates a [cash migration dry run](architecture/0001-backend.md#durable-cash-source-links) covering income, expenses, refunds and paired transfers. The offline check recovered 2,000 reordered source links and reproduced all 1,600 steps.
+- [x] `e3d0fb9` persists committed mappings with account balances in the demo emulator. A fresh client recovered the winning transfer ID. Changed or deleted sources blocked stale retries. The rules rejected a second assignment of the same source under another transfer or account.
+
+### Cash rollback and account review
+
+Resumed from `844095f9f667a2c7ab54aefc8a1515b68bd9273a` on 24 December after fetching origin. Preserved earlier captures locally under `artifacts/v2/preaccounts`. See the [test results](VERIFICATION.md#cash-rollback-and-account-review).
+
+- [x] `5f0d399` identifies each rehearsal by the reviewed source IDs, plans corrections in reverse order and rejects broken transfer pairs.
+- [x] `c71f270` tests [cash rollback](architecture/0001-backend.md#cash-corrections-and-rollback) after partial and complete runs in the demo emulator. A fresh client resumed around a later transfer. Original records, net worth and snapshots matched the backup. Measured transaction reads on a 2,000-row sample.
+- [x] `d3c1096` adds a [development preview](DESIGN_SYSTEM.md#account-review-preview) at `#account-review`. Trial assignments show both matching and mismatched statement balances. `08bb52c` packages and verifies the example offline with `node qa/account-preview.cjs`.
+- [x] `8bf63de` separates Firefox interactions from its axe initialization error. Account review interactions passed at eight widths in Chrome and Firefox. Firefox accessibility scans still need a working host.
+
+### Account history and changed statements
+
+Resumed from `28dfe14845a48e545354f3d01e3829e4fd70179c` on 24 December after fetching origin. Preserved the previous captures under `artifacts/v2/prehistory`. See [verification](VERIFICATION.md#account-history-and-changed-statements).
+
+- [x] `f4c4d59` reconstructs current INR balances from opening balances, original cash records, manual and imported transfers, corrections and reversals. The [history model](architecture/0001-backend.md#reading-account-history) rejects incomplete and conflicting records.
+- [x] `4a1143a` and `7426d9d` add owner-only paged reads in the demo emulator. All 201 account balances matched across two page sizes. A later transfer survived rollback and repeated reads.
+- [x] `b59f5ef` adds a [changed refund example and running balances](DESIGN_SYSTEM.md#account-review-preview). Chrome and Firefox passed interactions at eight widths. Run `node qa/account-preview.cjs` to package and verify the offline sample.
+
+### Reviewed cash batches
+
+Resumed after pushing `875444fadde269b348f19b1a11edf5cdbafa8a67` on 24 December. See [verification](VERIFICATION.md#reviewed-cash-batches) and [the approval boundary](architecture/0001-backend.md#reviewed-cash-batches).
+
+- [x] `fe1e925` binds the synthetic migration to a reviewed set of source versions, step numbers, account openings, statement periods and transfer IDs. A separate mock reviewer seals the manifest in the demo emulator.
+- [x] `8d11501` resumes from committed links, groups adjacent ordinary postings for distinct accounts and keeps each transfer atomic. Exercised an interruption, unposted edits, concurrent devices, a missing account, a partial rollback and repeated reads. Measured 50 full tracker reads for 100 independent postings.
+
+### Forward checkpoints and full rollback
+
+Resumed from `565f32758d24fe7a09966e147141d8145b96935a` on 24 December after fetching origin. See [the recovery design](architecture/0001-backend.md#forward-checkpoints) and [measurements](VERIFICATION.md#forward-checkpoints-and-full-rollback).
+
+- [x] `2fba241` tracks unfinished steps in pages and updates a checkpoint alongside each posting. Forward recovery checks the last committed group and skips completed pages. The full receipt audit runs before closing.
+- [x] `0a33824` adds `npm --prefix qa run firestore:volume`. The demo emulator posted all 2,000 synthetic rows and resumed interrupted rollback. All 4,000 postings reconciled and the original tracker matched the backup.
+
+### Reverse recovery, accounts and restore
+
+- [x] `e091070` and `37ef821` page backward through immutable receipts, keep transfer pairs together and save progress with each compensation. The closing audit still reads the full run. The interrupted 2,000-row rehearsal restored both balances and preserved the original document.
+- [x] `d3d3288` adds **Money → Accounts** to the signed-in workspace. The existing owner profile stores opening balances, history, adjustments, reconciliations, archiving, transfers, typed cash links and reversals. Balances stay separate from holdings in net worth. Recurring templates require a monthly confirmation.
+- [x] `f27c40b` adds [restore and reversal](BACKUP.md#restore-reviewed-records). The emulator verified the write, stale rejection and rollback.
+- [x] `91a90ab` supplies the payment module missing from `051b6eb`, records principal, interest, fees and unpaid charges, and checks the full balance chain on restore. Later balance edits create reconciliation entries. `7e846e0` checks monthly export consent and contents. `4e64b57` incorporates the statement exclusions from main.
+- [x] `11a6d85` compares early settlement, keeping the existing EMI and reducing the EMI within the original term. User-entered fees and taxes reduce estimated savings. No scenario posts a transaction.
+- [ ] Verify deployed owner rules, [production migration boundaries](architecture/0001-backend.md#migration-and-rollback-boundary), isolated OAuth, physical Back and assistive technology before release. Do not deploy the mock reviewer rules.
+
+### PWA and local integrations
+
+- [x] Added install and offline-shell status, a scoped static asset cache and an update confirmation for the GitHub Pages subpath.
+- [x] Added a consented monthly JSON export containing only minor-unit totals, month and currency.
+- [x] Added an MCP stdio server that exposes one immutable monthly aggregate and rejects extra arguments and write scopes.
+- [x] Added a fixed-loopback local model adapter that rejects remote/cloud models, redirects and missing consent.
+
+Verified the unshipped fixture with the production build, integration tests and a Chromium PWA run. The browser check loaded the scoped manifest and service worker, kept private requests out of the cache and accepted a replacement worker. Live install prompts, managed model availability and OAuth are not verified.
+
+### Hosted checks
+
+The first [PR run](https://github.com/katboykarthi/WealthTracker/actions/runs/51632965951) used npm 10.9.9 and stopped at installation because the lockfile omitted the YAML 2 peer required by the nested PostCSS config loader. Regenerating that entry with the runner's npm version passed clean-install dry runs with npm 10.9.9 and 11.9.0. Pages now uses the same Node major and locked install, checks the source before building and only publishes main. Check the newest run on [PR #4](https://github.com/katboykarthi/WealthTracker/pull/4/checks) before release. The Firebase CLI could not authenticate for project verification. Production rules and sign-in remain unverified.
+
+Phases 2–7 have partial implementations. Release verification is underway. The V2 changes have not been merged into main or published to production.

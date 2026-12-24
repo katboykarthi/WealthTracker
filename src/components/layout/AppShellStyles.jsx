@@ -1,51 +1,22 @@
 import styled from "@emotion/styled";
 import { keyframes } from "@emotion/react";
 
-const TYPE_SCALE = {
-  meta: 13,
-};
-
-const APP_FONT_STACK = "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif";
-
 const toastIn = keyframes`
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(16px) scale(.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 `;
 
 export const AppShell = styled.div(({ $isMobile }) => ({
-  display: "flex",
-  height: "100dvh",
-  overflow: "hidden",
-  position: "relative",
-  fontFamily: APP_FONT_STACK,
-  background: "transparent",
-  color: "rgba(255, 255, 255, 0.95)",
-  flexDirection: $isMobile ? "column" : "row",
+  display: "flex", height: "100dvh", overflow: "hidden", position: "relative",
+  fontFamily: "var(--font-family)",
+  background: "var(--md-sys-color-background)", color: "var(--md-sys-color-on-surface)",
+  flexDirection: $isMobile ? "column" : "row", transition: "background var(--motion-medium) ease, color var(--motion-medium) ease",
 }));
 
-export const ToastStack = styled.div({
-  position: "fixed",
-  right: 12,
-  bottom: 12,
-  zIndex: 180,
-});
-
+export const ToastStack = styled.div({ position: "fixed", insetInlineEnd: "var(--gutter)", bottom: 20, zIndex: 500, pointerEvents: "none", "@media(max-width: 767px)": { bottom: "calc(98px + env(safe-area-inset-bottom))" } });
 export const ToastChip = styled.div(({ $type }) => ({
-  minWidth: 220,
-  maxWidth: 320,
-  borderRadius: 10,
-  border: "1px solid transparent",
-  background: $type === "error" ? "rgba(220, 38, 38, 0.92)" : $type === "success" ? "rgba(22, 163, 74, 0.92)" : "rgba(15, 23, 42, 0.9)",
-  color: "#fff",
-  padding: "10px 12px",
-  fontSize: TYPE_SCALE.meta,
-  fontWeight: 600,
-  boxShadow: "0 10px 24px rgba(2, 6, 23, 0.28)",
-  animation: `${toastIn} 140ms ease`,
+  minWidth: 240, maxWidth: "min(360px, 100vw - 2 * var(--gutter))", borderRadius: 18, padding: "14px 16px", fontSize: 14, fontWeight: 650,
+  background: $type === "error" ? "var(--md-sys-color-error-container)" : $type === "success" ? "var(--md-sys-color-success-container)" : "var(--md-sys-color-inverse-surface, var(--md-sys-color-surface-container-highest))",
+  color: $type === "error" ? "var(--md-sys-color-on-error-container)" : $type === "success" ? "var(--md-sys-color-on-success-container)" : "var(--md-sys-color-inverse-on-surface)",
+  boxShadow: "var(--elevation-2)", animation: `${toastIn} var(--motion-medium) var(--motion-emphasized)`,
 }));
