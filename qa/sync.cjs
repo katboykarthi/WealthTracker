@@ -17,6 +17,13 @@ const firebase = `
   const charge = { id: 1, name: "Train pass", date, amount: 150, currency: "INR" };
   const profile = { phase: "app", expenses: [charge, { ...charge, id: 2, name: "Lunch", amount: 35 }] };
   if (location.search.includes("same-id")) profile.expenses[1].id = 1;
+  if (location.search.includes("duplicates")) {
+    profile.assets = [{ id: 7, name: "First wallet", typeId: "cash", value: 15 },
+      { id: 7, name: "Second wallet", typeId: "cash", value: 25 }];
+    profile.liabilities = [{ id: 8, name: "First debt", value: 35 }, { id: 8, name: "Second debt", value: 45 }];
+    profile.goals = [{ id: 9, name: "First goal", target: 200, trackBy: "asset", linkedAssetId: 7, manualCurrent: 5 },
+      { id: 9, name: "Second goal", target: 100, trackBy: "manual", current: 10 }];
+  }
   if (location.search.includes("linked")) profile.assets = [{ id: 4, name: "Rainy day", typeId: "cash", value: 100 }];
   export async function runTransaction(db, work) {
     const event = sessionStorage.getItem("fixture.device");
@@ -37,6 +44,7 @@ const firebase = `
     if (patch) {
       Object.assign(profile, structuredClone(patch));
       sessionStorage.setItem("fixture.written", JSON.stringify(profile.expenses));
+      sessionStorage.setItem("fixture.profile", JSON.stringify(profile));
     }
     return value;
   }
@@ -114,6 +122,45 @@ async function checkSync(context, out, errors, checks) {
       await button("Delete permanently").click();
       await table.getByText("Lunch", { exact: true }).waitFor({ state: "hidden" });
       assert.deepEqual((await saved()).map(row => [row.id, row.name, row.amount]), [[1, "Train pass", 175.5]]);
+
+      await page.goto("https://fixture.test/?scenario=duplicates&mode=" + theme);
+      const profile = () => page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
+      const remove = async name => {
+        await table.getByRole("checkbox", { name: "Select " + name }).check();
+        await button("Delete (1)").click();
+        await button("Delete permanently").click();
+        await button("Edit " + name).waitFor({ state: "hidden" });
+      };
+      await button("Plan").click();
+      await table.getByText("Using fallback balance").waitFor();
+      await button("Edit First goal").click();
+      const linked = page.getByRole("combobox", { name: "Linked asset" });
+      await linked.waitFor();
+      assert.equal(await linked.locator("option").count(), 1);
+      await page.getByLabel("Goal name", { exact: true }).fill("Trip");
+      await button("Save changes").click();
+      await button("Edit Trip").waitFor();
+      await remove("Second goal");
+      assert.deepEqual((await profile()).goals.map(row => [row.id, row.name]), [[9, "Trip"]]);
+      await button("Wealth").click();
+      await button("Edit First wallet").click();
+      await page.getByLabel("Value", { exact: true }).fill("18.50");
+      await button("Save changes").click();
+      await table.getByText("₹18.5", { exact: true }).first().waitFor();
+      await remove("Second wallet");
+      const after = await profile();
+      assert.deepEqual(after.assets.map(row => [row.id, row.value]), [[7, 18.5]]);
+      assert.equal(after.goals[0].linkedAssetDeleted, true);
+      await page.getByRole("tab", { name: "Liabilities", exact: true }).click();
+      await button("Edit First debt").click();
+      await page.getByLabel("Loan name", { exact: true }).fill("Study loan");
+      await button("Save changes").click();
+      await button("Edit Study loan").waitFor();
+      await remove("Second debt");
+      assert.deepEqual((await profile()).liabilities.map(row => [row.id, row.name]), [[8, "Study loan"]]);
+      await button("Plan").click();
+      await table.getByText("Using fallback balance").waitFor();
+      await audit(page, width + "-duplicate-ids", errors, checks);
 
       await page.goto("https://fixture.test/?scenario=linked&mode=" + theme);
       await button("Wealth").click();

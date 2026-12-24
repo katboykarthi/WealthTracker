@@ -190,8 +190,9 @@ async function run() {
       }
     }
     if (importOnly) {
-      for (const width of [320, 390, 1440]) {
+      for (const [width, theme] of [[320, "amoled"], [390, "light"], [1440, "dark"]]) {
         const page = await context.newPage();
+        await page.addInitScript(mode => localStorage.setItem("wealthtracker.theme.mode", mode), theme);
         page.on("pageerror", error => errors.push(error.message));
         page.setDefaultTimeout(6000);
         await page.setViewportSize({ width, height: 844 });
