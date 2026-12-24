@@ -6,8 +6,12 @@ const { audit } = require("./appearance.cjs");
 // boundary is simulated. A second client changes the in-memory document.
 const firebase = `
   export const auth = {}, db = {}, googleProvider = {}, isFirebaseConfigured = true;
-  export const signInWithPopup = async () => {}, signOut = async () => {}, getRedirectResult = async () => {};
+  let notify;
+  export const signInWithPopup = async () => notify({ uid: "second" });
+  export const signOut = async () => notify(null);
+  export const getRedirectResult = async () => {};
   export function onAuthStateChanged(auth, listener) {
+    notify = listener;
     const id = setTimeout(() => listener({ uid: "owner", displayName: "Sample user" }), 0);
     return () => clearTimeout(id);
   }
@@ -16,6 +20,9 @@ const firebase = `
   const date = new Date().toLocaleDateString("sv-SE");
   const charge = { id: 1, name: "Train pass", date, amount: 150, currency: "INR" };
   const profile = { phase: "app", expenses: [charge, { ...charge, id: 2, name: "Lunch", amount: 35 }] };
+  if (location.search.includes("navigation")) profile.assets = Array.from({ length: 12 }, (_, index) => ({
+    id: index + 10, name: "Wallet " + (index + 1), typeId: "cash", value: 100 - index,
+  }));
   if (location.search.includes("same-id")) profile.expenses[1].id = 1;
   if (location.search.includes("duplicates")) {
     profile.assets = [{ id: 7, name: "First wallet", typeId: "cash", value: 15 },
@@ -28,6 +35,7 @@ const firebase = `
   export async function runTransaction(db, work) {
     const event = sessionStorage.getItem("fixture.device");
     sessionStorage.removeItem("fixture.device");
+    if (event === "pause") await new Promise(resolve => window.addEventListener("fixture.resume", resolve, { once: true }));
     if (event === "compete") {
       profile.expenses[0] = { ...charge, amount: 180, notes: "Monthly pass" };
       profile.expenses.push({ ...charge, id: 3, name: "Cloud addition", amount: 10 });
@@ -38,7 +46,8 @@ const firebase = `
     if (event === "offline") throw Object.assign(Error("offline"), { code: "unavailable" });
     let patch;
     const value = await work({
-      get: async () => ({ exists: () => true, data: () => structuredClone(profile) }),
+      get: async ref => ({ exists: () => true, data: () => ref.path.endsWith("/second")
+        ? { phase: "app" } : structuredClone(profile) }),
       update: (_, next) => { patch = next; },
     });
     if (patch) {
