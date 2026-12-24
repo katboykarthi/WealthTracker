@@ -7,3 +7,6 @@ node_modules
 /artifacts/
 /qa/*-debug.log*
 /qa/.firebase/
+
+# Keep personal bank exports out of version control.
+[Aa][Cc][Cc][Tt]_[Ss][Tt][Aa][Tt][Ee][Mm][Ee][Nn][Tt]*
