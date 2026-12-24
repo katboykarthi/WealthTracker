@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import { webcrypto } from "crypto";
 import { TextEncoder as NodeEncoder } from "util";
-import { cashManifest, compareCashLinks, dryRunCash, recoverCashDecisions } from "./migration";
+import { cashManifest, compareCashLinks, dryRunCash, pendingCashGroups, recoverCashDecisions } from "./migration";
 
 global.crypto = webcrypto;
 global.TextEncoder = NodeEncoder;
@@ -134,6 +134,10 @@ test("pairing preserves both posting dates, account sequences and the reviewed t
   expect(last.links.map(link => link.before.balanceMinor)).toEqual([125, 100]);
   expect(last.links.map(link => link.data.amountMinor)).toEqual([-525, 525]);
   expect(plan.totals).toMatchObject({ count: 5, transferIn: 525, transferOut: 525 });
+  const receipts = saved(plan);
+  expect(() => pendingCashGroups(plan, receipts.slice(0, -1), 1)).toThrow("Incomplete transfer");
+  expect(pendingCashGroups(plan, receipts.slice(0, 3), 1)).toEqual({ groups: [[last]], completed: 3, remaining: 0 });
+  expect(pendingCashGroups(plan, [], 10).groups.map(group => group.length)).toEqual([1, 1, 1, 1]);
   expect((await recoverCashDecisions(mixed, saved(plan))).decisions).toEqual(decisions);
 });
 
@@ -161,4 +165,18 @@ test("manifest pages preserve reviewed decisions without source IDs or narration
   }
   expect(() => cashManifest({ ready: false })).toThrow("Nothing reviewed");
   expect(() => cashManifest({ ready: true, steps: [] })).toThrow("Nothing reviewed");
+});
+
+test("resume skips independent completed steps and validates receipts outside the next batch", async () => {
+  const profile = { incomes: [{ ...salary, id: 1 }, { ...salary, id: 2 }, { ...salary, id: 3 }], expenses: [] };
+  const decisions = choices(profile);
+  decisions[1].accountId = "b";
+  const plan = await dryRunCash(profile, [{ ...account, closingMinor: 1150 }, { ...account, id: "b", closingMinor: 625 }], decisions);
+  const [first, second, third] = saved(plan);
+  expect(pendingCashGroups(plan, [], 2)).toEqual({ groups: [plan.steps.slice(0, 2)], completed: 0, remaining: 1 });
+  expect(pendingCashGroups(plan, [second], 2)).toEqual({ groups: [[plan.steps[0]], [plan.steps[2]]], completed: 1, remaining: 0 });
+  expect(pendingCashGroups(plan, [first, second, third], 1)).toEqual({ groups: [], completed: 3, remaining: 0 });
+  expect(() => pendingCashGroups(plan, [second, second], 1)).toThrow("changed cash receipts");
+  expect(() => pendingCashGroups(plan, [{ ...third, data: { ...third.data, revision: 999 } }], 1)).toThrow("changed cash receipts");
+  for (const budget of [0, -1, 1.5, Infinity]) expect(() => pendingCashGroups(plan, [], budget)).toThrow("Invalid cash batch");
 });

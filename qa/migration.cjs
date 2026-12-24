@@ -70,6 +70,13 @@ async function checkMigration(client, outdir) {
   }
   await require("./reviewer.cjs").approve(client, outdir, owner, original, accounts, decide(original, "transfer1"));
   assert.deepEqual(await read(header), manifest.header);
+  const reviewer = client("demo-reviewer", { cashReviewerFor: owner });
+  const sealed = ref("manifests", plan.runId, reviewer);
+  await denied(updateDoc(sealed, { sourceCount: 1 }));
+  await denied(deleteDoc(sealed));
+  await denied(setDoc(doc(sealed, "pages", "0"), manifest.pages[0]));
+  await denied(setDoc(doc(sealed, "pages", "1"), manifest.pages[0]));
+  await denied(read(ref("accounts", "a", reviewer)));
   await denied(read(ref("manifests", plan.runId, client("not-owner"))));
   await denied(read(page));
   await denied(updateDoc(header, { stepCount: 999 }));
@@ -77,6 +84,12 @@ async function checkMigration(client, outdir) {
   await denied(rawCash(first.key, { sequence: 1 }));
   await denied(rawCash(first.key, { version: "0".repeat(64) }));
   await denied(rawCash(first.key, { runId: "f".repeat(64) }));
+  await openAccount(db, owner, "other", a);
+  const wrongAccount = writeBatch(db);
+  wrongAccount.set(link, { ...details, accountId: "other" });
+  wrongAccount.update(ref("accounts", "other"), { revision: 1, balanceMinor: details.amountMinor, lastCash: first.key });
+  await denied(wrongAccount.commit());
+  assert.equal((await read(ref("accounts", "other"))).revision, 0);
   await denied(setDoc(link, details));
   await denied(rawCash("0".repeat(64)));
   await denied(rawCash(first.key, { index: 1 }));

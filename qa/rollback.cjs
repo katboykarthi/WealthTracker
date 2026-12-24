@@ -179,7 +179,75 @@ async function checkRollback(client, outdir) {
   }
   console.log("Passed partial and full cash rollback, corrections, preserved later activity and legacy backup checks.");
   console.log("Rebuilt identical owner history with 1, 2 and 100 document pages after rollback.");
+  await checkBatches(client, outdir, ledger, dryRunCash);
   await sampleReads(client, ledger, dryRunCash, outdir);
+}
+
+async function checkBatches(client, outdir, ledger, dryRunCash) {
+  const owner = "batch-resume";
+  const db = client(owner);
+  const other = client(owner);
+  const fresh = client(owner);
+  const legacy = doc(db, "wealthtrackerUsers", owner);
+  const items = Array.from({ length: 102 }, (_, id) => ({
+    ...cash, id: String(id).padStart(3, "0"), amount: 1,
+  }));
+  const profile = { incomes: [...items, { ...debit, date: "2024-02-01" }], expenses: [debit] };
+  const accounts = [{ ...a, closingMinor: 4600 }, { ...b, closingMinor: 6800 }];
+  function decisions(input) {
+    return [
+      ...input.incomes.map(row => ({ group: "incomes", row,
+        accountId: row.cashTreatment || Number(row.id) % 2 ? "b" : "a",
+        ...(row.cashTreatment && { transferId: "pair" }) })),
+      { group: "expenses", row: debit, accountId: "a", transferId: "pair" },
+    ];
+  }
+  const prepare = data => dryRunCash(data, accounts, decisions(data));
+  const plan = await prepare(profile);
+  assert(plan.ready && plan.steps.length === 103);
+  await setDoc(legacy, profile);
+  await ledger.openAccount(db, owner, a.id, a);
+  await require("./reviewer.cjs").approve(client, outdir, owner, profile, accounts, decisions(profile));
+  const batch = (user, review, budget) => ledger.postCashBatch(user, owner, review, budget);
+  await denied(batch(client("foreign"), plan, 1));
+  await assert.rejects(batch(db, plan, 0), /Invalid cash batch/);
+  // The second account is still missing. No source or balance from the
+  // first half of this group may be committed on its own.
+  await assert.rejects(batch(db, plan, 2), { code: "ledger-conflict" });
+  assert.deepEqual(await ledger.readSourceLinks(other, owner), []);
+  assert.equal((await read(doc(db, "profiles", owner, "accounts", a.id))).revision, 0);
+  await ledger.openAccount(db, owner, b.id, b);
+  assert.equal(await ledger.postCashStep(other, owner, plan, 1), "posted");
+  assert.deepEqual(await batch(db, plan, 1), { completed: 1, posted: 1, replayed: 0, remaining: 101 });
+  const edited = { ...profile, incomes: profile.incomes.map(row => row.id === "099" ? { ...row, notes: "changed" } : row) };
+  await setDoc(legacy, edited);
+  await assert.rejects(batch(db, plan, 10), { code: "source-conflict" });
+  await assert.rejects(batch(other, await prepare(edited), 10), { code: "ledger-conflict" });
+  assert.equal((await ledger.readSourceLinks(db, owner)).length, 2);
+  const reordered = { ...profile, incomes: profile.incomes.slice().reverse() };
+  await setDoc(legacy, reordered);
+  const resumed = await prepare(reordered);
+  assert.equal(resumed.reviewId, plan.reviewId);
+  const calls = await measure(async () => {
+    assert.deepEqual(await batch(fresh, resumed, 100), { completed: 2, posted: 100, replayed: 0, remaining: 1 });
+  });
+  assert.equal(calls.legacy, 50);
+  assert.equal((await ledger.readSourceLinks(db, owner)).length, 102);
+  assert.equal(await read(doc(db, "profiles", owner, "transfers", "pair")), undefined);
+  const race = await Promise.all([batch(db, plan, 1), batch(other, resumed, 1)]);
+  assert.equal(race[0].posted + race[1].posted, 1);
+  for (const result of race) assert.equal(result.completed + result.posted + result.replayed, 103);
+  assert.deepEqual(await batch(fresh, resumed, 5), { completed: 103, posted: 0, replayed: 0, remaining: 0 });
+  const report = await ledger.readAccountHistory(fresh, owner);
+  assert.deepEqual(report.map(item => item.balanceMinor), [4600, 6800]);
+  assert.deepEqual(report.map(item => item.revision), [52, 52]);
+  assert.equal(await ledger.closeCashRun(db, owner, plan, day), "closed");
+  await assert.rejects(batch(fresh, resumed, 1), { code: "ledger-closed" });
+  assert.deepEqual(await ledger.rollbackCash(other, owner, plan.runId, 1), { corrected: 1, replayed: 0, remaining: 102 });
+  const after = await ledger.readAccountHistory(db, owner);
+  assert.deepEqual(after.map(item => item.balanceMinor), [6600, 4800]);
+  assert.deepEqual(await read(legacy), reordered);
+  console.log("Resumed 103 steps across devices. 100 independent postings used transaction.get calls", calls);
 }
 
 // Count client transaction.get calls, including any retries. This probe runs
@@ -212,32 +280,39 @@ async function sampleReads(client, ledger, dryRunCash, outdir) {
       const row = { id, date: "2024-01-01", currency: "INR", amount: group === "incomes" ? "1.00" : "0.01",
         name: "Synthetic cash entry", statement: { batchId: "demo", reference: "row/" + id } };
       profile[group].push(row);
-      decisions.push({ group, row, accountId: a.id });
+      decisions.push({ group, row, accountId: id % 2 ? b.id : a.id });
     }
   }
   await setDoc(legacy, profile);
-  const statements = [{ ...a, closingMinor: a.openingMinor + 99000 }];
+  const statements = [a, b].map(account => ({ ...account, closingMinor: account.openingMinor + 49500 }));
   const plan = await dryRunCash(profile, statements, decisions);
   assert(plan.ready && plan.steps.length === 2000);
   const manifest = await require("./reviewer.cjs").approve(client, outdir, owner, profile, statements, decisions);
   assert.equal(manifest.pages.length, 40);
+  const largestPage = Math.max(...manifest.pages.map(page => Buffer.byteLength(JSON.stringify(page))));
   assert(!JSON.stringify(manifest).includes("Synthetic cash entry"));
-  await ledger.openAccount(db, owner, a.id, a);
+  for (const account of statements) await ledger.openAccount(db, owner, account.id, account);
   const forward = await measure(async () => {
     for (let i = 0; i < 3; i++) assert.equal(await ledger.postCashStep(db, owner, plan, i), "posted");
   });
   const replay = await measure(async () => assert.equal(await ledger.postCashStep(db, owner, plan, 0), "replayed"));
+  const resumed = await measure(async () => {
+    assert.deepEqual(await ledger.postCashBatch(client(owner), owner, plan, 3),
+      { completed: 3, posted: 3, replayed: 0, remaining: 1994 });
+  });
   await ledger.closeCashRun(db, owner, plan, day);
   const rollback = await measure(async () => {
     const result = await ledger.rollbackCash(db, owner, plan.runId);
-    assert.deepEqual(result, { corrected: 3, replayed: 0, remaining: 0 });
+    assert.deepEqual(result, { corrected: 6, replayed: 0, remaining: 0 });
   });
-  assert(forward.total >= 12 && forward.legacy >= 3 && replay.total >= 3 && replay.legacy >= 1);
-  assert(rollback.total >= 9 && rollback.legacy === 0);
+  assert(forward.total >= 15 && forward.legacy >= 3 && replay.total >= 4 && replay.legacy >= 1);
+  assert(rollback.total >= 18 && rollback.legacy === 0);
   assert.deepEqual(await read(legacy), profile);
-  assert.equal((await read(doc(db, "profiles", owner, "accounts", a.id))).balanceMinor, a.openingMinor);
+  assert.deepEqual((await ledger.readAccountHistory(db, owner)).map(row => row.balanceMinor), [a.openingMinor, b.openingMinor]);
   console.log("2,000-row profile JSON bytes and transaction.get calls", {
-    bytes: Buffer.byteLength(JSON.stringify(profile)), forward, replay, rollback,
+    bytes: Buffer.byteLength(JSON.stringify(profile)), manifestBytes: Buffer.byteLength(JSON.stringify(manifest)),
+    largestPage,
+    forward, replay, resumed, rollback,
   });
 }
 module.exports = { checkRollback };
