@@ -22,6 +22,8 @@ In **Tools → Prepare backup**, review the privacy warning before downloading t
 
 [Import review](docs/IMPORTS.md) supports HDFC statements, Angel One holdings and standard formats. If a batch is too large, reduce the selection in the open review. A cloud conflict refreshes matches for another review. Check ISIN, account nickname, quantity and value before confirming.
 
+In a bank statement review, open [**Check statement balances**](docs/IMPORTS.md#check-statement-balances). Enter the opening and closing balances in INR to compare them with the selected credits and debits. The balances are temporary. Skipping rows changes the result.
+
 In **Tools → Import history**, use **Undo** for a statement batch or [**Review undo**](docs/IMPORTS.md#undo-a-holdings-import) for holdings. You can undo the latest import on each unchanged holding with recovery data. Check the effect on linked goals before selecting them. Recovery copies use profile storage.
 
 Use **Back** and **Forward** to revisit pages and tabs in the signed-in workspace. Back first closes an open dialog. If you edited a form or opened an import review, Back asks before discarding it. Forward keeps closed dialogs closed. Navigation history resets on reload or sign-out. See [navigation and drafts](docs/DESIGN_SYSTEM.md#navigation-and-drafts).

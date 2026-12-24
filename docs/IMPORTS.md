@@ -16,6 +16,14 @@ Select Income & Expenses → HDFC Bank. For Standard import, provide Date, Narra
 
 **Undo in Import history** removes the remaining entries with the matching statement batch ID after confirmation. This includes later edits. The list is rebuilt from income and expense records and survives navigation. Saved batches reappear after sign-in. Older batches without an import timestamp show “Date unavailable”. Manual entries and other batches remain. An earlier import that already overwrote a row cannot be reconstructed. A local action may still be waiting for cloud sync. Resolve any sync alert before leaving.
 
+### Check statement balances
+
+Open **Check statement balances** in a bank review. Enter the statement opening and closing balances in INR. Use a minus sign for an overdraft, up to two decimals and no grouping separators. Zero is a valid balance. These optional inputs stay in the open review. Changing the account nickname resets them.
+
+The calculated closing balance is the opening balance plus selected credits minus selected debits across all review pages. A positive difference means the statement closed higher than this calculation. For example, an opening balance of ₹100, credits of ₹20 and debits of ₹30 give ₹90. If the statement ends at ₹95, the difference is ₹5 higher.
+
+Check excluded rows even when the totals match. Possible duplicates may already be in the tracker. Two omitted entries could also cancel out. A difference is a prompt to review the selection. It does not prevent importing a deliberate subset. The check creates no adjustment, transfer, account or stored balance. Transfers and refunds still affect statement balances even when they receive a different [reporting treatment](AUDIT.md#reporting-choices-and-goal-balances) later.
+
 ### Statement data contract
 
 - `services/hdfcImportService.js` reads the first worksheet or quoted comma-delimited CSV, searches the first 25 rows for a known header and prefers the transaction date over the value date. Debits are negative and credits positive. With a single Amount column, a direction marker takes precedence when compatible. An unsigned amount without a direction is interpreted as a credit. Conflicting sides and malformed amounts are excluded. Review entries manually when the source uses a different convention.

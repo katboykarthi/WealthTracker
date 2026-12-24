@@ -69,6 +69,16 @@ A manual INR goal can include `savingsEvents` in recording order. Each entry has
 
 [Backup v1](../BACKUP.md) uses the existing authenticated profile path, preserving fields omitted from React state. No new collections, permission changes, migrations or restore endpoints were introduced. Legacy clients that ignore reporting choices can show different cash totals.
 
+### Read-only account reconciliation
+
+The statement review uses [checkBalance](../../src/features/accounts/reconcile.js) with integer paise. User-entered opening and closing values are local to that review. The app continues to save only the previously defined import fields. There is no account migration.
+
+The separate `reconcileAccounts` model accepts one statement period per account in a single profile. Synthetic fixtures provide explicitly assigned IDs. A numeric ID and a string containing those digits remain distinct. The model requires a currency and scale for each account and posting, rejects inconsistent units and compares calendar dates inclusively. It never maps by display name or nickname.
+
+- Repeating the same typed event ID on one account with identical content counts once. Changed content under that ID fails the check. The same event ID on different accounts is allowed.
+- A transfer needs exactly two opposite amounts in the same currency on distinct accounts under one explicit transfer ID. Each side must fall in its own account period. The posting dates can differ. A missing, extra or mismatched side leaves the transfer unresolved, even if all supplied balances match.
+- The result contains each account's calculated balance, difference and posting count, and all unresolved transfer IDs. Arithmetic beyond safe integers stops the calculation. [Tests](../VERIFICATION.md#statement-reconciliation) cover supplied scales of zero, two and three. The model does not supply a currency registry, FX, durable account mappings, transfer suggestions or a production write path.
+
 ## Target schema and invariants
 
 Proposed collections, pending emulator checks and migration approval where required.
