@@ -257,6 +257,7 @@ async function run() {
           return;
         }
       }
+      await require("./book.cjs")(context, out, errors, sync);
       await checkSync(context, out, errors, sync);
       files = original;
       await fs.writeFile(path.join(out, "sync.json"), JSON.stringify(sync, null, 2));

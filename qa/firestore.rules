@@ -344,7 +344,9 @@ service cloud.firestore {
         return d.get("phase", "onboarding") in ["app", "onboarding"] &&
           d.get("assets", []) is list && d.get("liabilities", []) is list &&
           d.get("incomes", []) is list && d.get("expenses", []) is list &&
-          d.get("goals", []) is list && d.get("snapshots", []) is list;
+          d.get("goals", []) is list && d.get("snapshots", []) is list &&
+          (!("accountBook" in d) || (d.accountBook is map && d.accountBook.version == 1 &&
+            d.accountBook.keys().hasOnly(["version", "events"]) && d.accountBook.events is list));
       }
       allow get: if owner();
       allow create: if owner() && validGroups(request.resource.data) &&
@@ -352,7 +354,7 @@ service cloud.firestore {
       allow update: if owner() && validGroups(request.resource.data) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           "phase", "assets", "liabilities", "incomes", "expenses", "goals", "snapshots",
-          "allocationTargets", "updatedAt"
+          "allocationTargets", "updatedAt", "accountBook"
         ]) &&
         (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["allocationTargets"]) ||
           validTargets(request.resource.data.allocationTargets));

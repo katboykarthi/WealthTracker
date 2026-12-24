@@ -75,6 +75,22 @@ test.each(["unavailable", "permission-denied"])("a failed %s read cannot start s
   expect(applyUpdate).not.toHaveBeenCalled();
 });
 
+test("account history persists, stops on a competing change and clears at sign-out", async () => {
+  await mount();
+  await act(() => changeUser(alice));
+  const entry = { kind: "open", date: "2024-01-01", id: "cash", name: "Cash", type: "Cash",
+    group: "", currency: "INR", value: 150 };
+  await act(() => state.saveEvent(entry));
+  expect(stored.accountBook.events).toEqual([entry]);
+  await act(() => changeUser(null));
+  expect(state.accountBook.events).toEqual([]);
+  await act(() => changeUser(alice));
+  expect(state.accountBook.events).toEqual([entry]);
+  stored.accountBook = { version: 1, events: [] };
+  await expect(state.saveEvent({ ...entry, id: "other", name: "Other" })).rejects.toMatchObject({ code: "book-stale" });
+  expect(applyUpdate).toHaveBeenCalledTimes(1);
+});
+
 test("a backup reads the latest whole cloud profile and never creates a missing one", async () => {
   await mount();
   await act(() => changeUser(alice));
