@@ -28,6 +28,13 @@ service cloud.firestore {
       function transfer(id) {
         return /databases/$(database)/documents/profiles/$(uid)/transfers/$(id);
       }
+      function source(id) {
+        return /databases/$(database)/documents/profiles/$(uid)/sources/$(id);
+      }
+      function newCashFor(accountId, id) {
+        let entry = getAfter(source(id)).data;
+        return !exists(source(id)) && entry.accountId == accountId && entry.transferId == null;
+      }
       function newTransferFor(accountId, id) {
         let event = getAfter(transfer(id)).data;
         return !exists(transfer(id)) && (event.from == accountId || event.to == accountId);
@@ -43,11 +50,88 @@ service cloud.firestore {
         }
         allow get: if owner();
         allow create: if owner() && key(id) && validOpening(request.resource.data);
-        allow update: if owner() && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['balanceMinor', 'revision', 'lastTransfer']) &&
-          key(request.resource.data.lastTransfer) && newTransferFor(id, request.resource.data.lastTransfer);
+        function validChange(data) {
+          let fields = data.diff(resource.data).affectedKeys();
+          return fields.hasAny(['lastCash'])
+            ? fields.hasOnly(['balanceMinor', 'revision', 'lastCash']) &&
+              key(data.lastCash) && newCashFor(id, data.lastCash)
+            : fields.hasOnly(['balanceMinor', 'revision', 'lastTransfer']) &&
+              key(data.lastTransfer) && newTransferFor(id, data.lastTransfer);
+        }
+        allow update: if owner() && validChange(request.resource.data);
+      }
+      match /sources/{id} {
+        // A typed ID and direction identify an INR source across edits and
+        // reordering. The array index is only a lookup hint for this commit.
+        function sourceKey(group, raw) {
+          let typed = raw is int ? 'n-' + string(raw) : 's-' + raw;
+          return hashing.sha256(group + '-INR-' + typed).toHexString().lower() == id;
+        }
+        function decimal(text) {
+          let parts = text.split('[.]');
+          let whole = int(parts[0]);
+          return whole > 999999999999 ? -1 : whole * 100 + (parts.size() == 1 ? 0 :
+            int(parts[1]) * (parts[1].size() == 1 ? 10 : 1));
+        }
+        function sameAmount(amount, minor) {
+          return minor > 0 && minor <= 99999999999900 && (amount is number
+            ? amount == minor / 100.0
+            : amount is string && amount.trim().matches('[0-9]+([.][0-9]{1,2})?') &&
+              decimal(amount.trim()) == minor);
+        }
+        function matchesRow(data) {
+          let credit = data.amountMinor > 0;
+          let group = credit ? 'incomes' : 'expenses';
+          let path = /databases/$(database)/documents/wealthtrackerUsers/$(uid);
+          let original = get(path).data;
+          let row = original[group][data.index];
+          let kind = credit ? 'income' : 'expense';
+          return original == getAfter(path).data &&
+            (safe(row.id) || (row.id is string && row.id.trim().size() > 0)) &&
+            sourceKey(group, row.id) && row.currency.trim().upper() == 'INR' && row.date == data.date &&
+            (!('month' in row) || (row.month.matches('[0-9]{4}-[0-9]{2}') &&
+              data.date.matches(row.month + '-[0-9]{2}'))) &&
+            sameAmount(row.amount, credit ? data.amountMinor : -data.amountMinor) &&
+            data.kind == (row.get('cashTreatment', null) == null ? kind : row.cashTreatment) &&
+            (data.kind == kind || (credit && data.kind == 'refund') || data.kind == 'transfer');
+        }
+        function cashPosted(data) {
+          let path = account(data.accountId);
+          let before = get(path).data;
+          let after = getAfter(path).data;
+          return data.transferId == null && unit(before) && data.date >= before.openedOn &&
+            data.revision == before.revision && after.lastCash == id &&
+            safe(after.revision) && after.revision == before.revision + 1 &&
+            safe(after.balanceMinor) && after.balanceMinor == before.balanceMinor + data.amountMinor;
+        }
+        function paired(data) {
+          let path = transfer(data.transferId);
+          let event = getAfter(path).data;
+          return !exists(path) && (data.amountMinor > 0
+            ? event.creditSource == id && event.to == data.accountId && event.creditDate == data.date &&
+              event.toRevision == data.revision && event.amountMinor == data.amountMinor
+            : event.debitSource == id && event.from == data.accountId && event.debitDate == data.date &&
+              event.fromRevision == data.revision && event.amountMinor == -data.amountMinor);
+        }
+        function validSource(data) {
+          return data.keys().hasOnly(['index', 'accountId', 'amountMinor', 'date', 'kind', 'currency',
+            'scale', 'revision', 'transferId', 'version', 'createdAt']) &&
+            key(data.accountId) && safe(data.amountMinor) && safe(data.revision) && unit(data) &&
+            day(data.date) && data.createdAt == request.time && data.version.matches('[0-9a-f]{64}') &&
+            data.index is int && data.index >= 0 && matchesRow(data) &&
+            (data.kind == 'transfer' ? key(data.transferId) && paired(data) : cashPosted(data));
+        }
+        allow get, list: if owner();
+        allow create: if owner() && validSource(request.resource.data);
       }
       match /transfers/{id} {
+        function linked(data) {
+          return !data.keys().hasAny(['debitSource', 'creditSource']) ||
+            (data.reversalOf == null && key(data.debitSource) && key(data.creditSource) &&
+              data.debitSource != data.creditSource &&
+              getAfter(source(data.debitSource)).data.transferId == id &&
+              getAfter(source(data.creditSource)).data.transferId == id);
+        }
         function posted(accountId, revision, date, change) {
           let path = account(accountId);
           let before = get(path).data;
@@ -66,14 +150,14 @@ service cloud.firestore {
         }
         function balanced(data) {
           return data.keys().hasOnly(['from', 'to', 'amountMinor', 'currency', 'scale', 'debitDate',
-            'creditDate', 'fromRevision', 'toRevision', 'reversalOf', 'createdAt']) &&
+            'creditDate', 'fromRevision', 'toRevision', 'reversalOf', 'createdAt', 'debitSource', 'creditSource']) &&
             key(data.from) && key(data.to) && data.from != data.to && unit(data) &&
             safe(data.amountMinor) && data.amountMinor > 0 && data.createdAt == request.time &&
             day(data.debitDate) && day(data.creditDate) &&
             (data.reversalOf == null ? id.size() <= 78 && !id.matches('r-.*') :
               key(data.reversalOf) && reverses(data)) &&
             posted(data.from, data.fromRevision, data.debitDate, -data.amountMinor) &&
-            posted(data.to, data.toRevision, data.creditDate, data.amountMinor);
+            posted(data.to, data.toRevision, data.creditDate, data.amountMinor) && linked(data);
         }
         allow get: if owner();
         allow create: if owner() && key(id) && balanced(request.resource.data);
