@@ -21,10 +21,16 @@ The encoder refuses unsupported objects such as references and binary fields, re
 
 [The emulator test](../qa/firestore.cjs) decodes the timestamps, writes to an isolated synthetic destination, reads it back and compares every field. It verifies that the original document is unchanged. Run it only with the demo configuration described in [verification](VERIFICATION.md#selection-reporting-and-backups).
 
-Before a user-facing restore can write data, complete the [migration and rollback checks](architecture/0001-backend.md#migration-and-rollback-boundary).
+### Restore reviewed records
 
-- Validate every supported field and quarantine invalid dates, amounts, identities, links and unknown types. Enforce current ownership independently of file contents.
-- Produce a dry run showing additions, removals and changes, counts and totals by currency, snapshots and affected goal links. Require a fresh pre-restore copy and explicit confirmation.
-- Rehearse a staged restore and rollback. Check profile capacity and the latest cloud revision before committing. Reject stale reviews. Reconcile the result and any later edits before a rollback.
+The V2 branch supports an explicit restore into the same signed-in owner's existing profile. This replaces the financial groups shown in the review. It preserves authentication, owner metadata, preferences and unrelated fields. Missing groups in the chosen file stay unchanged. A changed group must already exist in the destination so the pre-restore file can reverse it. A file edited by someone else can contain false figures even when validation succeeds. Use only a trusted copy.
 
-Production replacement, scheduled backups and account erasure are pending. The app exposes no restore write.
+1. In **Tools → Prepare backup**, download the current JSON and keep it private. Leave the review open.
+2. Choose **Compare JSON** and select the earlier file. Review additions, removals, changed records, snapshots, linked goals and totals by currency. Transfers are excluded and refunds are shown separately. Check account balances and any replacement of account history, plans or allocation targets.
+3. Reopen the newly downloaded file under **Verify recovery copy**. Its complete text must match the current review. Type **RESTORE** and choose **Restore reviewed records** only when the replacement is intended.
+4. The [transaction](../src/services/database/restore.js) checks the active owner, current document, capacity and reviewed changes. A competing update invalidates the review. The app reads the saved result back and compares all fields except the new update timestamp. Reload when prompted. If verification fails or the connection drops, prepare another copy and compare before taking further action.
+5. To reverse a restore, first download and verify a fresh copy of the current state. Compare the original recovery file and inspect any subsequent edits that would be lost. Reconcile those changes separately before confirming the new replacement.
+
+The [validator](../src/features/backup/restore.js) checks both directions. Unknown record fields, unsupported types, invalid amounts or dates, duplicate identities, broken account or goal links and inconsistent loan activity block restore. Some legacy files therefore support comparison only. See [the restore rehearsal](../qa/restore.cjs) for isolation, metadata preservation, stale review rejection and reversal.
+
+Production migration to separate ledger collections, scheduled backups and account erasure remain open. The [migration and rollback checks](architecture/0001-backend.md#migration-and-rollback-boundary) still apply before any cutover.

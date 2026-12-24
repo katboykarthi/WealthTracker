@@ -7,9 +7,9 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 - [x] 1. Discovery and risk reduction. Audit source, public documentation, architecture, build, calculations and visual baseline.
 - [ ] 2. Foundation (core implemented). Complete the remaining controls and migrate legacy components and page-local icons.
 - [ ] 3. Application shell (implemented in synthetic sessions). Chrome covers Back, Forward, dialog handling and zoom. Firefox covers selection interactions. Real sign-in, device accessibility and broader engine checks remain open.
-- [ ] 4. Existing screens (underway). All ten active routes use shared controls. Synthetic checks cover import retries, holdings recovery, repeated IDs, cash flow by currency, allocation drafts and ordinary save conflicts. Physical devices and assistive technology still need verification.
-- [ ] 5. Financial expansion. Transfer exclusions, refunds, goal changes and JSON backups are available. The account review and history screens use sample data. Account mappings, INR cash postings, corrections, rollback and paged history reads passed isolated tests. Saved account screens, full migration and restore, other ledger entries, portfolio, planning, market data, automation and sharing remain open.
-- [ ] 6. Advanced integrations. Consent-based AI providers, MCP, PWA and offline support. A scoped PWA shell and consented monthly report adapter have isolated verification; live providers and production OAuth remain open.
+- [ ] 4. Existing screens. Shared controls cover the ten original routes and the new Accounts route. Physical devices and assistive technology still need verification.
+- [ ] 5. Financial expansion. Saved accounts, paired transfers, cash links, history, budgets, recurring templates, actual loan activity and [reviewed restore](BACKUP.md#restore-reviewed-records) are implemented. Production rules, separate ledger migration, [remaining portfolio and cash features](AUDIT.md#separate-financial-work-still-open), automation and sharing remain open.
+- [ ] 6. Advanced integrations. A scoped offline shell, monthly export, read-only MCP server and local model adapter have isolated verification. See [local setup](INTEGRATIONS.md). Live provider and device checks remain open.
 - [ ] 7. Quality. Cleanup, security, accessibility, visual coverage and performance.
 - [ ] 8. Release. Production build, PR, checks, merge, deployment, live verification and rollback evidence.
 
@@ -184,13 +184,14 @@ Resumed from `565f32758d24fe7a09966e147141d8145b96935a` on 24 December after fet
 - [x] `2fba241` tracks unfinished steps in pages and updates a checkpoint alongside each posting. Forward recovery checks the last committed group and skips completed pages. The full receipt audit runs before closing.
 - [x] `0a33824` adds `npm --prefix qa run firestore:volume`. The demo emulator posted all 2,000 synthetic rows and resumed interrupted rollback. All 4,000 postings reconciled and the original tracker matched the backup.
 
-### Resume with reverse recovery and migration costs
+### Reverse recovery, accounts and restore
 
-1. Fetch origin and check the development branch. Preserve the Essentials worktree. Read [the plan](MASTER_PLAN.md) §§15–16, 23 and 36–41 and [the backend decision](architecture/0001-backend.md). Keep builds outside the checkout.
-2. Bound reverse recovery. Rollback currently loads all run links on every restart and revisits earlier offsets. Test descending pages with sparse partial runs, transfer pairs across boundaries, corrections before closure, manual transfers between retries and two simultaneous rollback clients. Keep a separate full audit and measure read and write costs against the large fixture.
-3. Preserve the original tracker and verify the [migration checks](architecture/0001-backend.md#migration-and-rollback-boundary) before any production cutover. Saved account screens, migration approval and deployed rule verification remain open.
-4. Track [currency scales, conversion, lots, deposits, loan payments, prepayments and charges](AUDIT.md#separate-financial-work-still-open) independently. Follow the [restore checks](BACKUP.md#restore-boundary) before implementing a user-facing replacement.
-5. Complete the isolated OAuth, physical Back, screen reader and other browser checks. Extend RTL and zoom coverage beyond the selection flows. Check focus after interruptions and audit remaining compatibility styles.
+- [x] `e091070` and `37ef821` page backward through immutable receipts, keep transfer pairs together and save progress with each compensation. The closing audit still reads the full run. The interrupted 2,000-row rehearsal restored both balances and preserved the original document.
+- [x] `d3d3288` adds **Money → Accounts** to the signed-in workspace. The existing owner profile stores opening balances, history, adjustments, reconciliations, archiving, transfers, typed cash links and reversals. Balances stay separate from holdings in net worth. Recurring templates require a monthly confirmation.
+- [x] `f27c40b` adds [restore and reversal](BACKUP.md#restore-reviewed-records). The emulator verified the write, stale rejection and rollback.
+- [x] `91a90ab` supplies the payment module missing from `051b6eb`, records principal, interest, fees and unpaid charges, and checks the full balance chain on restore. Later balance edits create reconciliation entries. `7e846e0` checks monthly export consent and contents. `4e64b57` incorporates the statement exclusions from main.
+- [x] `11a6d85` compares early settlement, keeping the existing EMI and reducing the EMI within the original term. User-entered fees and taxes reduce estimated savings. No scenario posts a transaction.
+- [ ] Verify deployed owner rules, [production migration boundaries](architecture/0001-backend.md#migration-and-rollback-boundary), isolated OAuth, physical Back and assistive technology before release. Do not deploy the mock reviewer rules.
 
 ### PWA and local integrations
 
@@ -201,4 +202,4 @@ Resumed from `565f32758d24fe7a09966e147141d8145b96935a` on 24 December after fet
 
 Verified the unshipped fixture with the production build, integration tests and a Chromium PWA run. The browser check loaded the scoped manifest and service worker, kept private requests out of the cache and accepted a replacement worker. Live install prompts, managed model availability and OAuth are not verified.
 
-Seven phases remain open. Phases 2–5 and 7 have partial implementations. No V2 PR, merge or production deployment has occurred.
+Phases 2–7 have partial implementations. Release verification is underway. The V2 changes have not been merged into main or published to production.

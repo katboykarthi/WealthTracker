@@ -69,6 +69,14 @@ A manual INR goal can include `savingsEvents` in recording order. Each entry has
 
 [Backup v1](../BACKUP.md) uses the existing authenticated profile path, preserving fields omitted from React state. No new collections, permission changes, migrations or restore endpoints were introduced. Legacy clients that ignore reporting choices can show different cash totals.
 
+### Saved accounts and reviewed replacements
+
+The signed-in workspace stores a versioned `accountBook` map with an ordered `events` array in the existing owner document. A missing book starts empty in memory. Only an explicit save initializes it. The [book reader](../../src/features/accounts/book.js) rebuilds balances and activity with integer minor units, keeping each transfer in one event. Amounts in different currencies must be entered on both sides. Balances stay outside net worth to avoid counting the same holding twice. An explicit link references a unique typed ID and direction. Editing or deleting the source flags the linked history for review. Reversal offsets the original event and releases its link.
+
+The [transaction](../../src/services/database/book.js) compares the reviewed book, checks storage capacity, and rejects a stale write. Posting a template changes the book and the relevant cash array together. Ambiguous replays need a reload. The shared profile size limit and whole-book contention remain. The client validates events and the demo profile rules check owner and container format. A client with owner access can replace its own document. This design does not provide a tamper-proof ledger or shared access.
+
+The separate collection model below is still restricted to the emulator. It requires a trusted reviewer and a production rules review. [Reviewed restore](../BACKUP.md#restore-reviewed-records) operates only on the current profile, preserving unrelated metadata. It does not migrate source rows or change Firebase Auth.
+
 ### Read-only account reconciliation
 
 The statement review uses [checkBalance](../../src/features/accounts/reconcile.js) with integer paise. User-entered opening and closing values are local to that review. The app continues to save only the previously defined import fields. There is no account migration.
@@ -134,7 +142,8 @@ The [dry run](../../src/features/accounts/migration.js) computes a run ID from t
 
 1. An ordinary correction creates `corrections/{sourceKey}` under the owner profile and applies the opposite amount to the current account in one transaction. The rules check the original, date, units, amount and revision. The original remains readable. Correcting an individual leg of a transfer is disallowed.
 2. To start rollback, the [demo repository](../../src/services/database/ledger.js) compares the reviewed plan with committed links. Missing steps are expected after an interruption. Extra or changed links require review. The owner writes one immutable `rollbacks/{runId}` marker with a date and an existing source from that run. The [rules check the resulting state](https://firebase.google.com/docs/reference/rules/rules.firestore#existsafter) to block new source links for the closed run.
-3. Load the committed sources again after closing. The [rollback planner](../../src/features/accounts/rollback.js) rejects duplicate keys, unrelated runs and broken transfer pairs. Process steps in reverse order using the current balances. A linked transfer uses the existing two-account reversal. Existing corrections and reversals count as completed. A fresh client can repeat the rollback using just the owner and run ID.
+3. Query only sealed sources below the saved sequence, sorted descending with the [candidate index](../../qa/firestore.indexes.json). If the page cuts through a transfer, defer that leg until the next query so the [rollback planner](../../src/features/accounts/rollback.js) sees both legs together. The owner-only `reverse/{runId}` cursor advances in the same transaction as the correction or two-account reversal. A prior correction counts once. A concurrent client that loses the race reads the winning cursor before resuming.
+4. A finished retry reads the closure, forward count and reverse cursor. It issues no receipt queries or offset transactions. Rules require each advance to identify a compensated source and a strictly lower sequence. A malicious owner could still skip ahead and stall recovery. The forward count prevents a falsely successful completion. Keep the separate closing audit and full history reconciliation.
 
 Each step is atomic. A failure can leave a closed run partly compensated. Retrying checks existing entries before writing. Corrections retain all source claims and activity posted later. The [emulator tests](../../qa/rollback.cjs) check balances independently of the original profile. Matching source links describe the import history, even for corrected rows. Current balance reports must include corrections and reversals.
 

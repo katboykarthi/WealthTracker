@@ -125,11 +125,11 @@ Cash edits and deletions now target the exact selected record in memory. Earlier
 
 | Work | Evidence needed before completion |
 |---|---|
-| Account identity and paired transfers | Preserve typed IDs across edits, link opening balances, post both sides atomically and reconcile imports and retries. |
+| Account identity and paired transfers | The saved book supports paired transfers, reversals, manual cash links and statement checks. Verify deployed ownership rules, production migration and concurrent imports. |
 | Currency scales | Handle zero, two and three decimal currencies across storage, forms, aggregation and display. Existing cash calculations use hundredths. |
 | FX rates | Preserve the original amounts, rate, source, date and rounding residual for each conversion. Keep unpriced balances separate. |
 | Broker lots | Reconcile trades, fees, cost basis and partial disposals against statements. Holdings snapshots alone cannot reconstruct trades. |
 | Recurring deposits | Verify each dated payment and missed instalment separately from a single fixed-deposit estimate. |
-| Loan payments | Reconcile actual dated interest and principal against the recorded balance. Keep planned and paid rows distinct. |
-| Prepayments | Compare revised tenure and instalment scenarios while preserving the original schedule. |
-| Charges | Record fees and penalties separately, reconcile them to statements and prevent duplicate expenses. |
+| Loan payments | Posted principal, interest and fees are separate from the original estimate. Statement matching and payment reminders remain open. |
+| Prepayments | A fixed-rate comparison covers unchanged EMI, reduced EMI and full settlement. Lender-specific rounding, payment dates and variable rates remain open. |
+| Charges | Paid fees and balance-increasing charges are explicit. Automatic statement matching and cross-checking duplicate expenses remain open. |
