@@ -1,5 +1,13 @@
 # Baseline and verification
 
+## Dependency remediation
+
+24 December 2026. The former root audit count of 40 fell to zero after removing react-scripts and overriding vulnerable glob, minimatch and parse5 ranges in the test stack. QA and integrations also reported zero. Recheck these major-version overrides on Jest and jsdom upgrades. npm warned about unsupported ESLint 9 (the React plugin accepts through 9) and deprecated whatwg-encoding. Audit results cover known advisories only.
+
+On Windows with Node 24, a clean npm 10.9.9 install of the staged tree passed lint, all 502 tests in both Asia/Kolkata and America/Los_Angeles, and npm audit. The working tree passed two integration tests, synthetic reconciliation, a separate production build and Chrome offline/update checks. Vite warned about the main bundle exceeding 500 kB. Use Node 22.12+ on the Node 22 line and a fresh external BUILD_PATH for local builds.
+
+## Original baseline
+
 23 December 2026 · Windows · Node 24.14.0 · npm 11.9.0. WealthTracker started at `9613109`. Tests below use synthetic records only. No production Firebase connection, real bank statement or private third-party account was used for QA.
 
 | Check | Entry baseline | After `63a75b5` |

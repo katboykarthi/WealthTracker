@@ -25,6 +25,8 @@ export function Modal({ title, onDismiss, children, actions, sheet = false, wide
   }, []);
 
   return createPortal(
+    // Escape triggers native cancel. The click handler only handles pointer dismissal on the backdrop.
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
     <dialog ref={ref} className="wt-modal" data-sheet={sheet} data-wide={wide} aria-labelledby={heading}
       onChangeCapture={event => { if (event.target.closest("form")) changed.current = true; }}
       onCancel={event => { event.preventDefault(); onDismiss?.(); }}

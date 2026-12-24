@@ -2,6 +2,11 @@
 
 Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §41. The summary roadmap groups phases 3 and 4 together. Keep this file updated in each implementation session.
 
+## Dependency remediation · 24 December 2026
+
+- [x] Replace react-scripts with Vite and separate Jest and ESLint tooling. Root, QA and integrations audits now report zero findings. Verification and Pages builds fail on low or higher findings.
+- [ ] Track ESLint 10 compatibility in the React lint plugins and remove Jest dependency overrides when upstream ranges include fixes. See [verification](VERIFICATION.md#dependency-remediation).
+
 ## Phase checklist
 
 - [x] 1. Discovery and risk reduction. Audit source, public documentation, architecture, build, calculations and visual baseline.

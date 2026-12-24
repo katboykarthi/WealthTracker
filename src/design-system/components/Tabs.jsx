@@ -20,7 +20,7 @@ export function TabList({ id, panelId = id, label, tabs, active, onSelect }) {
   }
 
   return (
-    <div className="wt-tabs" role="tablist" aria-label={label} onKeyDown={move}>
+    <div className="wt-tabs" role="tablist" tabIndex={-1} aria-label={label} onKeyDown={move}>
       {tabs.map(tab => (
         <button type="button" role="tab" key={tab.id} id={id + "-" + tab.id}
           aria-controls={panelId} aria-selected={tab.id === active} tabIndex={tab.id === active ? 0 : -1}

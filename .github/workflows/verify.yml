@@ -39,6 +39,6 @@ jobs:
       - run: node qa/reconcile.cjs
       - run: npm run build
       - run: node qa/pwa.cjs "$BUILD_PATH"
-      - run: npm audit --audit-level=critical
-      - run: npm audit --prefix integrations --audit-level=critical
-      - run: npm audit --prefix qa --audit-level=critical
+      - run: npm audit --audit-level=low
+      - run: npm audit --prefix integrations --audit-level=low
+      - run: npm audit --prefix qa --audit-level=low
