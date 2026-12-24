@@ -1,4 +1,4 @@
-import { recoveryEvent, returnBook, verifiedActivity, verifyReturnAccounts } from "./returnBook";
+import { recoveryEvent, returnBook, reviewDestinations, verifiedActivity, verifyReturnAccounts } from "./returnBook";
 import { bookPatch, readBook } from "./book";
 
 const date = "2026-01-01";
@@ -8,6 +8,43 @@ const row = (id, openingMinor, balanceMinor) => ({ id, currency: "INR", openedOn
 const history = [row("a", 300, 200), row("b", 0, 100)];
 const event = { from: "a", to: "b", debitDate: date, creditDate: date, amountMinor: 100, reversalOf: null };
 const independent = [{ id: "move", event }];
+
+const create = { name: "Reserve", type: "Savings", group: "" };
+const routes = [{ id: "a", target: "daily" }, { id: "b", target: "reserve", create }];
+const prior = { version: 1, events: [opening("daily", 300), opening("unrelated", 700)] };
+
+test("explicit recovery destinations preserve unrelated accounts and original ledger IDs", () => {
+  const destinations = reviewDestinations(prior, history, routes);
+  const updated = returnBook(prior, { history, independent }, destinations);
+  const { accounts } = readBook(updated);
+  expect([...accounts.values()].map(item => [item.id, item.balance])).toEqual([
+    ["daily", 200], ["unrelated", 700], ["reserve", 100],
+  ]);
+  expect(updated.events.slice(0, 2)).toEqual(prior.events);
+  expect(updated.events.at(-1)).toMatchObject({ id: "move", account: "daily", to: "reserve" });
+  expect(independent[0].event).toMatchObject({ from: "a", to: "b" });
+  expect(returnBook(prior, { history: [row("b", 0, 0)], independent: [] }, destinations)).toBe(prior);
+});
+
+test("a missing book requires explicit new openings for both accounts", () => {
+  expect(() => reviewDestinations(undefined, history, routes)).toThrow();
+  const both = [{ ...routes[0], create: { ...create, name: "Daily" } }, routes[1]];
+  const destinations = reviewDestinations(undefined, history, both);
+  const restored = returnBook(undefined, { history, independent }, destinations);
+  expect(restored.events.map(item => item.id)).toEqual(["daily", "reserve", "move"]);
+});
+
+test("partial, conflicting and ambiguous choices block return before posting", () => {
+  for (const bad of [
+    [routes[0]], [routes[0], routes[0]], [routes[0], { id: "b", target: "daily" }],
+    [routes[0], { id: "b", target: "unrelated" }], [routes[0], { ...routes[1], target: "unrelated" }],
+    [routes[0], { ...routes[1], create: { ...create, value: 100 } }],
+    [routes[0], { ...routes[1], create: { ...create, name: "DAILY" } }],
+    [routes[0], { ...routes[1], target: "a" }],
+  ]) expect(() => reviewDestinations(prior, history, bad)).toThrow();
+  expect(() => reviewDestinations({ version: 1, events: [...prior.events, opening("a", 300)] },
+    history, routes)).toThrow();
+});
 
 test("the session journal restores commit order and rejects incomplete or changed activity", () => {
   const other = { id: "second", event: { ...event, from: "c", to: "d" } };

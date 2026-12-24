@@ -15,7 +15,8 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 - [x] Export and reconcile [independent transfers after rollback](architecture/0001-backend.md#returning-with-later-transfers) in the demo. Verify the recovered book from a fresh client and retry without duplicating events.
 - [x] Recover INR transfers with different debit and credit dates in the demo, including month boundaries. Keep one transfer ID and reconcile each account on its own posting day.
 - [x] Rehearse a [writable transfer session](architecture/0001-backend.md#writable-transfer-session) in the demo with paired INR postings, reversal, restart, journal verification and a reviewed return.
-- [ ] Provide a trusted review service, a recovery path for unmatched accounts and repeatable migration runs before deployment. Verify client compatibility before enabling cross-day recovery. New account creation and other ledger entry types remain outside the writable session.
+- [x] Rehearse [unmatched account recovery](architecture/0001-backend.md#unmatched-account-recovery) with explicit destinations, new opening entries and preservation of other accounts.
+- [ ] Provide a trusted review service and repeatable migration runs before deployment. Verify client compatibility before enabling cross-day recovery. New ledger accounts and other ledger entry types remain outside the writable session.
 
 ## Phase checklist
 

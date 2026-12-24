@@ -15,6 +15,8 @@ Use an existing saved profile and a private device. Save a copy as above and clo
 
 For the isolated [writable transfer session](architecture/0001-backend.md#writable-transfer-session), keep the original backup and the newly exported return copy separate. The original predates the new transfers. Wait for recovery and journal verification to finish before reading the returned profile.
 
+If the rehearsal uses [explicit recovery destinations](architecture/0001-backend.md#unmatched-account-recovery), verify the target IDs and any new opening dates and balances in the proposed copy. Check both transfer legs and confirm that unrelated account history is unchanged. Destination choices are part of the initial review and cannot be edited mid-run.
+
 ## Format and failure behavior
 
 The [cloud hook](../src/hooks/useTrackerCloudSync.js) waits for pending saves and verifies the session before and after a read-only transaction. A failed or missing read, unresolved edits or an account switch cannot produce a replacement document. Preparing a snapshot incurs a cloud read. Comparing a local file does not.

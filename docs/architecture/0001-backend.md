@@ -196,11 +196,17 @@ There is no production switch, privileged reviewer service or deployed lock.
 
 ### Writable transfer session
 
-The demo supports one optional writable interval after a verified read-only preview. Call `startCashWrites` with the approved plan and original backup. The client checks the existing book for matching active INR accounts, opening dates and balances. A mismatched account or missing book stops the switch.
+The demo supports one optional writable interval after a verified read-only preview. Call `startCashWrites` with the approved plan and original backup. The client checks active INR accounts, opening dates, balances and the size of the proposed book. The default path requires exact account IDs. Any exceptions must be approved before the run.
 
 Pass the run ID to `postTransfer` during this interval. The client checks the resulting book and document capacity before committing both account revisions, the transfer and its recovery event in one transaction. The candidate rules require the new event to describe the paired posting. Only transfers and reversals of transfers from this session are supported. Reads rebuild the postings and compare every event with the journal. The saved event order handles independent accounts that replay in a different order.
 
 Call `stopCashWrites` to close intake. This transition is one-way. The journal remains locked during compensation. A fresh client sees `ledger-returning` until the reviewed return finishes. Close the run, resume rollback, then use the recovery process below. The final transaction removes the journal alongside the legacy lock and creates the retirement receipt. The journal fits in one demo document. A longer session requires a bounded storage and review strategy before deployment.
+
+### Unmatched account recovery
+
+For the emulator, pass a complete list of `returnChoices` as the fourth argument to `dryRunCash` and in the isolated reviewer's options. Each row names a ledger `id` and a unique account book `target`. To create an opening entry, also provide `create` with a name, type and group. The approved statement supplies the date and opening amount. Existing account IDs cannot be redirected. No account is chosen by name or balance. A missing book requires explicit openings for all accounts.
+
+The reviewer rebuilds the mapping in statement order and seals it in the manifest. Changing a destination changes the review ID while retaining the source run ID. The session keeps ledger IDs in its journal. It translates transfer references only in the proposed book. New openings are included with recovered activity and remain subject to review before release. A clean rollback without new activity leaves the original book alone. Unrelated accounts retain their original events.
 
 ### Returning with later transfers
 
@@ -208,7 +214,7 @@ The demo opens the shadow accounts before locking the legacy profile. The lock p
 
 Check the proposed events and reopen the exported JSON with `releaseLegacy` alongside the original backup. When activity exists, the client compares the complete candidate data with the reopened copy, checks import capacity, and verifies every account revision inside the transaction. An intervening change requires a new review even if balances return to the same values. The account book update, new timestamp, return receipt and lock removal commit together. The receipt retires this demo ledger and lets a retry recognize the completed run. The original ledger remains available for inspection.
 
-The demo supports INR transfers between existing accounts with matching IDs, opening dates and balances. It stops for incompatible books and identifier collisions. Reconciliation and review are client checks. Candidate rules enforce ownership, completion, field scope and retirement. A trusted review service and a strategy for another migration after retirement remain open.
+The demo supports INR transfers with matching or explicitly mapped accounts. It stops for incompatible books and identifier collisions. Reconciliation and review are client checks. Candidate rules enforce ownership, completion, field scope and retirement. A trusted review service and a strategy for another migration after retirement remain open.
 
 Recovered transfers retain one ID. The existing `date` is the debit day. An optional `creditDate` records a different receiving day. Either leg may post first. Each account uses its own posting date for opening checks, history, search and statement reconciliation. A reversal posts to both accounts on the same day, on or after the later posting. Older clients with strict event validation reject the extra field. Keep recovery isolated until all readers support it. Same-day transfers retain the original field set.
 

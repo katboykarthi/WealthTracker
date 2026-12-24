@@ -1,5 +1,11 @@
 # Baseline and verification
 
+## Unmatched account recovery · 25 December 2026
+
+In the demo Firestore suite the reviewer approved the same choices in reverse order. Changing the destination or editing the sealed manifest failed. Recovery linked one ledger account to an existing book ID, created one approved opening and preserved the unrelated account. Two cross-day transfers and one reversal survived restart and retry. Exact-ID recovery still passed.
+
+Lint and 519 tests in each of Asia/Kolkata and America/Los_Angeles passed. Unit cases included an absent book, incomplete choices, duplicate destinations, conflicting IDs, duplicate names and changed opening amounts. The production build passed with the existing bundle size warning. Chrome offline and update checks passed. No live profile or deployed rules changed.
+
 ## Writable transfer session · 25 December 2026
 
 Two emulator clients attempted distinct transfers from the same account revisions. One committed and the other received a ledger conflict. A fresh client verified the balances. The session rejected writes outside the journal, a conflicting event ID, early preview deletion, late transfers and reopening after closure. Retrying an accepted transfer returned its existing result.

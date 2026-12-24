@@ -15,6 +15,22 @@ function choices(profile) {
   return ["incomes", "expenses"].flatMap(group => profile[group].map(row => ({ group, row, accountId: "a" })));
 }
 const run = (profile = data) => dryRunCash(profile, [account], choices(profile));
+
+test("the reviewer seals recovery destinations separately from the stable source identity", async () => {
+  const prepare = target => dryRunCash(data, [account], choices(data), [
+    { id: "a", target, create: { name: "Reserve", type: "Savings", group: "" } },
+  ]);
+  const old = await run();
+  const plan = await prepare("first");
+  const changed = await prepare("second");
+  expect(plan.runId).toBe(old.runId);
+  expect(plan.runId).toBe(changed.runId);
+  expect(new Set([old.reviewId, plan.reviewId, changed.reviewId]).size).toBe(3);
+  expect(cashManifest(old).header).not.toHaveProperty("destinations");
+  expect(cashManifest(plan).header.destinations[0].opening).toMatchObject({
+    id: "first", value: 100, currency: "INR", date: "2024-01-01",
+  });
+});
 function saved(plan) {
   return plan.steps.flatMap(step => step.links.map(({ key, data: entry }) => ({
     key, data: { ...entry, createdAt: 123, index: 0 },
