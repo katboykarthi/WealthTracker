@@ -43,10 +43,6 @@ export function useTrackerRuntime() {
     resetTrackerState,
   } = useTrackerState();
 
-  const cash = useMemo(() => ({
-    ...selectCash(incomes, expenses, cashCurrency), setCurrency: setCashCurrency,
-  }), [incomes, expenses, cashCurrency, setCashCurrency]);
-
   const {
     wealth,
     addAsset,
@@ -113,6 +109,10 @@ export function useTrackerRuntime() {
     setSnapshots,
     resetTrackerState,
   });
+
+  const cash = useMemo(() => ({
+    ...selectCash(incomes, expenses, cashCurrency, accountBook), setCurrency: setCashCurrency,
+  }), [incomes, expenses, cashCurrency, accountBook, setCashCurrency]);
 
   const {
     navSections,

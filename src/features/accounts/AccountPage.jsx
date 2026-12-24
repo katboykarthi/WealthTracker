@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { CURRENCIES } from "../../constants";
 import { Button, SelectField, TextField } from "../../design-system/components/Controls";
 import { EmptyState, FinancePage } from "../../design-system/components/Finance";
 import { Modal } from "../../design-system/components/Modal";
@@ -47,7 +48,8 @@ function ExchangeFields({ sent, from, to, today }) {
 
 function Editor({ action, account, targets, choices, save, close, month, unit }) {
   const { kind, prior } = action;
-  const [currency, setCurrency] = useState(["budget", "template"].includes(kind) ? unit : account?.currency || "INR");
+  const [currency, setCurrency] = useState(["budget", "template"].includes(kind) ? unit :
+    kind === "open" ? CURRENCIES.some(item => item.code === unit) ? unit : "INR" : account?.currency || "INR");
   const [to, setTo] = useState(targets[0]?.id);
   const [sent, setSent] = useState("");
   const destination = targets.find(row => row.id === to);
@@ -111,7 +113,7 @@ function Editor({ action, account, targets, choices, save, close, month, unit })
         <TextField label="Group (optional)" name="group" maxLength={80} defaultValue={kind === "edit" ? account.group : ""} />
       </>}
       {kind === "open" && <SelectField label="Currency" value={currency} onChange={e => setCurrency(e.target.value)}>
-        {Object.keys(scales).map(code => <option key={code}>{code}</option>)}
+        {CURRENCIES.map(({ code }) => <option key={code}>{code}</option>)}
       </SelectField>}
       {kind === "link" && <SelectField name="source" label="Unlinked cash record" required>
         {choices.map(row => <option key={row.key} value={row.key}>
@@ -148,7 +150,7 @@ function Editor({ action, account, targets, choices, save, close, month, unit })
   </Modal>;
 }
 
-function Planning({ state, incomes, expenses, month, setMonth, unit, setUnit, open }) {
+function Planning({ state, incomes, expenses, month, setMonth, unit, cash, open }) {
   const matches = row => cashUnit(row) === unit && getMonthValueFromEntry(row) === month;
   const totals = cashTotals(incomes.filter(matches), expenses.filter(matches));
   const { expense } = totals;
@@ -159,12 +161,14 @@ function Planning({ state, incomes, expenses, month, setMonth, unit, setUnit, op
     <div className="wt-form-row">
       <TextField label="Plan month" type="month" value={month}
         onChange={e => { if (e.target.value && e.target.validity.valid) setMonth(e.target.value); }} />
-      <SelectField label="Plan currency" value={unit} onChange={e => setUnit(e.target.value)}>
-        {Object.keys(scales).filter(code => scales[code] === 2).map(code => <option key={code}>{code}</option>)}
+      <SelectField label="Plan currency" value={unit} onChange={e => cash.setCurrency(e.target.value)}>
+        {cash.units.filter(code => scales[code] === 2).map(code => <option key={code}>{code}</option>)}
       </SelectField>
     </div>
     <div className="wt-finance-preview">
+      <div>Income <strong>{totals.income === null ? "Review amounts" : display(Math.round(totals.income * 100) || 0, unit)}</strong></div>
       <div>Spending after refunds <strong>{expense === null ? "Review amounts" : display(Math.round(expense * 100) || 0, unit)}</strong></div>
+      <div>Net cash flow <strong>{totals.net === null ? "Review amounts" : display(Math.round(totals.net * 100) || 0, unit)}</strong></div>
       <div>Budget <strong>{limit ? display(limit, unit) : "No limit set"}</strong></div>
       {Number.isSafeInteger(remaining) && <div>{remaining < 0 ? "Over budget" : "Available"}
         <strong>{display(Math.abs(remaining), unit)}</strong></div>}
@@ -187,11 +191,11 @@ function Planning({ state, incomes, expenses, month, setMonth, unit, setUnit, op
   </section>;
 }
 
-export default function AccountPage({ book, save, incomes, expenses }) {
+export default function AccountPage({ book, save, incomes, expenses, cash }) {
   const [selected, setSelected] = useState("");
   const [action, setAction] = useState(null);
   const [month, setMonth] = useState(localDay().slice(0, 7));
-  const [unit, setUnit] = useState("INR");
+  const unit = scales[cash.currency] === 2 ? cash.currency : "INR";
   const [search, setSearch] = useState("");
   const state = useMemo(() => {
     try { return readBook(book); } catch { return null; }
@@ -264,7 +268,7 @@ export default function AccountPage({ book, save, incomes, expenses }) {
           </div>;
         })}
       </section>}
-    <Planning {...{ state, incomes, expenses, month, setMonth, unit, setUnit, open }} />
+    <Planning {...{ state, incomes, expenses, month, setMonth, unit, cash, open }} />
     {action && <Editor {...{ action, account: current, targets, choices, save, close, month, unit }} />}
   </FinancePage>;
 }

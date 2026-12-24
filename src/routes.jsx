@@ -150,7 +150,7 @@ export function renderAppRoute({
       );
 
     case "accounts":
-      return <AccountPage book={accountBook} save={saveEvent} incomes={incomes} expenses={expenses} />;
+      return <AccountPage book={accountBook} save={saveEvent} incomes={incomes} expenses={expenses} cash={cash} />;
 
     case "insights":
       return <InsightsPage cash={cash} />;

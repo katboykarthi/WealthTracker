@@ -6,6 +6,20 @@ import { formatBalance, formatCurrency } from "../../utils/formatting";
 
 const input = { currency: "INR", name: "Rent", amount: "100.10", month: "2024-02", notes: "March posting" };
 
+test("INR and USD are available before the first record and after the last deletion", () => {
+  expect(selectCash([], [], "USD")).toEqual({ units: ["INR", "USD"], currency: "USD", incomes: [], expenses: [] });
+  expect(selectCash([], [], undefined).currency).toBe("INR");
+  expect(selectCash([], [{ amount: 1 }], "USD").expenses).toEqual([]);
+});
+
+test("existing other currencies remain selectable without duplicating INR or USD", () => {
+  const book = { events: [{ kind: "budget", currency: "GBP" }, { kind: "template", currency: "SGD" }] };
+  const selected = selectCash([{ currency: " usd " }, { currency: "EUR" }], [], "GBP", book);
+  expect(selected.units).toEqual(["INR", "USD", "EUR", "GBP", "SGD"]);
+  expect(selected.currency).toBe("GBP");
+  expect(selected.incomes).toEqual([]);
+});
+
 test.each([
   ["0.01", 1], ["0.29", 29], ["1.2", 120], ["001.00", 100], ["999999999999.00", 99999999999900],
 ])("parses %s as integer paise", (text, expected) => {
