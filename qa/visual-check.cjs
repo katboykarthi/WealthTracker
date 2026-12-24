@@ -9,12 +9,14 @@ const { checkAppearance, audit } = require("./appearance.cjs");
 const { checkStatement } = require("./import.cjs");
 const { checkFinance } = require("./finance.cjs");
 const { checkSync, firebase } = require("./sync.cjs");
+const { checkNavigation } = require("./navigation.cjs");
 const root = path.resolve(__dirname, "..");
 const baseline = process.argv.includes("--baseline");
 const financeOnly = process.argv.includes("--finance");
 const importOnly = process.argv.includes("--imports");
 const syncOnly = process.argv.includes("--sync");
-const out = path.join(root, "artifacts", "v2", syncOnly ? "sync" : importOnly ? "imports" : financeOnly ? "finance" : baseline ? "before" : "current");
+const navigationOnly = process.argv.includes("--navigation");
+const out = path.join(root, "artifacts", "v2", navigationOnly ? "navigation" : syncOnly ? "sync" : importOnly ? "imports" : financeOnly ? "finance" : baseline ? "before" : "current");
 const widths = [320, 360, 390, 412, 768, 1024, 1440, 1920];
 const sections = {
   Overview: ["Dashboard"], Wealth: ["Assets", "Liabilities", "Net Worth"],
@@ -180,6 +182,16 @@ async function run() {
       const sync = {};
       const original = files;
       files = await bundle(false, true);
+      if (!syncOnly) {
+        const navigation = {};
+        await checkNavigation(context, out, errors, navigation);
+        await fs.writeFile(path.join(out, "navigation.json"), JSON.stringify(navigation, null, 2));
+        console.log("Navigation scans:", Object.keys(navigation).length);
+        if (navigationOnly) {
+          if (errors.length) throw Error(errors.join("\n"));
+          return;
+        }
+      }
       await checkSync(context, out, errors, sync);
       files = original;
       await fs.writeFile(path.join(out, "sync.json"), JSON.stringify(sync, null, 2));
