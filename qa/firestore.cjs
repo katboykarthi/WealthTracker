@@ -14,11 +14,16 @@ assert.equal(process.env.GCLOUD_PROJECT, projectId);
 const root = path.resolve(__dirname, "..");
 const outdir = path.join(root, "artifacts/v2/emulator");
 buildSync({
-  entryPoints: ["profile", "capacity"].map(name => path.join(root, "src/services/database", name + ".js")),
+  entryPoints: {
+    profile: path.join(root, "src/services/database/profile.js"),
+    capacity: path.join(root, "src/services/database/capacity.js"),
+    reconcile: path.join(root, "src/features/sync/reconcile.js"),
+  },
   bundle: true, packages: "external", platform: "node", outdir, outExtension: { ".js": ".cjs" },
 });
 const { writeChanges, readTracker } = require(path.join(outdir, "profile.cjs"));
 const { profileSize } = require(path.join(outdir, "capacity.cjs"));
+const { buildReview, resolveReview } = require(path.join(outdir, "reconcile.cjs"));
 const apps = [];
 function client(uid) {
   const app = initializeApp({ projectId }, "test" + apps.length);
@@ -131,6 +136,35 @@ async function run() {
   assert.deepEqual(reduced.incomes, selection(25).incomes);
   assert.deepEqual(reduced.assets, mixed.assets);
   console.log("Mixed profile estimate in bytes:", { estimate, rejected, reduced: profileSize(own.path, reduced) });
+
+  const demo = ref(bob, "bob");
+  const second = client("bob");
+  const alternate = ref(second, "bob");
+  const saved = { ...initial, expenses: [{ id: 7, amount: 20 }, { id: 8, amount: 80 }] };
+  await setDoc(demo, saved);
+  const local = { ...saved, expenses: [{ id: 7, amount: 25 }, saved.expenses[1], { id: 9, amount: 90 }],
+    incomes: [{ id: 1, amount: 700 }] };
+  const remote = [{ id: 7, amount: 30 }, { id: 8, amount: 81 }];
+  await updateDoc(alternate, { expenses: remote });
+  async function competing(before, patch) {
+    let snapshot;
+    await assert.rejects(writeChanges(bob, demo, before, patch, () => true, { reviewing: true }), error => {
+      snapshot = error.tracker;
+      return error.code === "tracker-conflict";
+    });
+    const review = buildReview(saved, local, snapshot);
+    assert.equal(review.choices.length, 1);
+    return { before: snapshot, patch: resolveReview(review, new Map([[review.choices[0].key, "local"]])).patch };
+  }
+  const first = await competing(saved, { expenses: local.expenses, incomes: local.incomes });
+  await updateDoc(alternate, { expenses: [...remote, { id: 10, amount: 5 }] });
+  const retry = await competing(first.before, first.patch);
+  assert.deepEqual((await getDocFromServer(alternate)).data().incomes, []);
+  await writeChanges(bob, demo, retry.before, retry.patch, () => true, { reviewing: true });
+  const resolved = (await getDocFromServer(alternate)).data();
+  assert.deepEqual(resolved.incomes, local.incomes);
+  assert.deepEqual(resolved.expenses, [local.expenses[0], remote[1], { id: 10, amount: 5 }, local.expenses[2]]);
+  console.log("Passed two-device review, stale confirmation and combined save checks.");
 }
 
 run().catch(error => { console.error(error); process.exitCode = 1; })
