@@ -104,6 +104,10 @@ export async function dryRunCash(profile, accounts, decisions) {
   const review = reviewAccountMapping(profile, accounts, decisions);
   if (!review.ready) return { ready: false, review, steps: [] };
   const records = indexRows(profile);
+  // Scope a rehearsal to this set of typed IDs. Retrying the same rows
+  // under different transfer IDs must not bypass a rollback in progress.
+  const runIdentity = JSON.stringify([...records.keys()].sort());
+  const through = review.entries.reduce((latest, entry) => entry.date > latest ? entry.date : latest, "");
   const balances = new Map();
   const revisions = new Map();
   const openings = new Map();
@@ -127,6 +131,7 @@ export async function dryRunCash(profile, accounts, decisions) {
   }
   groups.push(...pairs.values());
   groups.sort(([a], [b]) => a.date === b.date ? (a.id < b.id ? -1 : 1) : (a.date < b.date ? -1 : 1));
+  const runId = await digest(runIdentity);
   const steps = [];
   for (const group of groups) {
     const transferId = group[0].transferId ?? null;
@@ -139,13 +144,13 @@ export async function dryRunCash(profile, accounts, decisions) {
       const revision = revisions.get(accountId);
       const balanceMinor = balances.get(accountId);
       links.push(Object.freeze({ key, source: id, before: Object.freeze({ ...openings.get(accountId), balanceMinor }),
-        data: Object.freeze({ ...posting, accountId, transferId, revision, version }) }));
+        data: Object.freeze({ ...posting, accountId, transferId, revision, version, runId, through, sequence: steps.length }) }));
       balances.set(accountId, checked(balanceMinor + posting.amountMinor));
       revisions.set(accountId, revision + 1);
     }
     steps.push(Object.freeze({ transfer: transfer && Object.freeze(transfer), links: Object.freeze(links) }));
   }
-  return Object.freeze({ ready: true, review, steps: Object.freeze(steps), locate: current => positions(records, current),
+  return Object.freeze({ ready: true, runId, review, steps: Object.freeze(steps), locate: current => positions(records, current),
     totals: Object.freeze(totals(review.entries)) });
 }
 

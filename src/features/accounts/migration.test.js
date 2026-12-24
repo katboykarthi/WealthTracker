@@ -120,6 +120,10 @@ test("pairing preserves both posting dates, account sequences and the reviewed t
   const plan = await dryRunCash(mixed, accounts, decisions);
   expect(plan.steps).toHaveLength(4);
   const last = plan.steps[3];
+  const renamed = await dryRunCash(mixed, accounts, decisions.map(item =>
+    item.transferId ? { ...item, transferId: "different-id" } : item));
+  expect(renamed.runId).toBe(plan.runId);
+  expect(last.links.every(link => link.data.runId === plan.runId && link.data.sequence === 3)).toBe(true);
   expect(last.transfer).toMatchObject({ debitDate: debit.date, creditDate: credit.date,
     from: "a", to: "b", fromRevision: 3, toRevision: 0, amountMinor: 525 });
   expect(last.links.map(link => link.before.balanceMinor)).toEqual([125, 100]);
