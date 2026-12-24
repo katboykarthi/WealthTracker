@@ -397,9 +397,10 @@ export async function rollbackCash(db, owner, runId, budget = Infinity, pageSize
     const steps = await reversePage(profileRef(db, owner), runId, day, cursor, budget - corrected, pageSize);
     if (steps.length + (cursor?.count ?? 0) > total) conflict();
     for (const step of steps) {
-      const next = { count: (cursor?.count ?? 0) + 1, sequence: step.sequence, key: step.key ?? step.debitSource };
+      const previous = cursor;
+      const next = { count: (previous?.count ?? 0) + 1, sequence: step.sequence, key: step.key ?? step.debitSource };
       const status = await commit(db, async tx => {
-        if (!equal((await tx.get(progress)).data(), cursor)) return null;
+        if (!equal((await tx.get(progress)).data(), previous)) return null;
         const write = step.transferId ? await offsetPair(tx, db, owner, step, day)
           : await offsetCash(tx, db, owner, step.key, day, undefined, runId, step.original);
         return () => {
