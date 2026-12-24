@@ -1,7 +1,7 @@
 import { collection, doc, documentId, getDocFromServer, getDocsFromServer, increment, limit, orderBy, query,
   runTransaction, serverTimestamp, startAfter, where } from "firebase/firestore";
 import { rebuildLedger } from "../../features/accounts/history";
-import { recoveryEvent, returnBook, verifiedActivity, verifyReturnAccounts } from "../../features/accounts/returnBook";
+import { proposedBook, recoveryEvent, returnBook, verifiedActivity, verifyReturnAccounts } from "../../features/accounts/returnBook";
 import { readBook } from "../../features/accounts/book";
 import { checkImportCapacity } from "./capacity";
 import { calendarDay, ledgerId } from "../../features/accounts/identity";
@@ -92,7 +92,8 @@ export async function postTransfer(db, owner, id, input, sessionRun) {
       const profile = await tx.get(doc(db, "wealthtrackerUsers", owner));
       const original = profile.data();
       const events = [...marker.events, recoveryEvent({ id, event: transfer })];
-      const accountBook = { version: 1, events: [...original.accountBook.events, ...events] };
+      const header = (await tx.get(reference(db, owner, "manifests", sessionRun))).data();
+      const accountBook = proposedBook(original.accountBook, events, header.destinations);
       readBook(accountBook);
       checkImportCapacity(profile.ref.path, original, { accountBook });
       checkImportCapacity(ref.path, marker, { events });
@@ -152,7 +153,7 @@ async function readHistorySnapshot(db, owner, pageSize = 100) {
 
 function verifyManifest(plan, header) {
   if (!header || header.reviewId !== plan.reviewId || header.stepCount !== plan.steps.length ||
-      header.sourceCount !== plan.totals.count) conflict();
+      header.sourceCount !== plan.totals.count || !equal(header.destinations, plan.destinations)) conflict();
 }
 
 // Only for reviewed demo runs. Keep the original profile intact through the
@@ -184,6 +185,7 @@ async function changeLegacyLock(db, owner, plan, backupText, action, reviewedTex
     const header = (await tx.get(reference(db, owner, "manifests", plan.runId))).data();
     verifyManifest(plan, header);
     if (header.freezeLegacy !== true) conflict();
+    if (header.destinations) verifyReturnAccounts(legacy.data().accountBook, plan.statements, header.destinations);
     if (release) {
       const progress = (await tx.get(reference(db, owner, "checkpoints", plan.runId))).data();
       if (!snapshot || !auditCashProgress(plan, snapshot.sources, progress)) conflict();
@@ -200,7 +202,7 @@ async function changeLegacyLock(db, owner, plan, backupText, action, reviewedTex
       if (marker && (marker.stage !== "returning" || marker.runId !== plan.runId)) conflict();
       const original = legacy.data();
       const independent = marker ? verifiedActivity(snapshot.independent, marker.events) : snapshot.independent;
-      const accountBook = returnBook(original.accountBook, { ...snapshot, independent });
+      const accountBook = returnBook(original.accountBook, { ...snapshot, independent }, header.destinations);
       const patch = snapshot.independent.length ? { accountBook } : {};
       if (snapshot.independent.length) checkImportCapacity(legacy.ref.path, original, patch);
       const candidate = makeBackup(owner, { ...original, ...patch });
@@ -280,7 +282,7 @@ export async function startCashWrites(db, owner, plan, backupText) {
   const marker = (await getDocFromServer(ref)).data();
   if (!marker?.active || marker.runId !== plan.runId || marker.stage === "returning") conflict();
   const backup = readBackup(backupText, owner);
-  verifyReturnAccounts(backup.accountBook, plan.statements);
+  verifyReturnAccounts(backup.accountBook, plan.statements, plan.destinations);
   if (!marker.stage) await startCashPreview(db, owner, plan, backupText);
   await runTransaction(db, async tx => {
     const current = (await tx.get(ref)).data();
@@ -288,7 +290,11 @@ export async function startCashWrites(db, owner, plan, backupText) {
     const legacy = (await tx.get(doc(db, "wealthtrackerUsers", owner))).data();
     if (!equal(backup, makeBackup(owner, legacy).data)) conflict();
     verifyManifest(plan, (await tx.get(reference(db, owner, "manifests", plan.runId))).data());
-    if (!marker.stage) tx.update(ref, { stage: "writing", events: [] });
+    if (!marker.stage) {
+      const accountBook = proposedBook(legacy.accountBook, [], plan.destinations);
+      checkImportCapacity("wealthtrackerUsers/" + owner, legacy, { accountBook });
+      tx.update(ref, { stage: "writing", events: [] });
+    }
   });
 }
 

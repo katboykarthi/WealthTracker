@@ -191,25 +191,38 @@ async function checkRollback(client, outdir) {
   console.log("Rebuilt identical owner history with 1, 2 and 100 document pages after rollback.");
   await checkReturn(client, outdir, ledger, dryRunCash, makeBackup, readBackup);
   await checkReturn(client, outdir, ledger, dryRunCash, makeBackup, readBackup, true);
+  await checkReturn(client, outdir, ledger, dryRunCash, makeBackup, readBackup, true, true);
   await checkBatches(client, outdir, ledger, dryRunCash);
   await checkSparse(client, outdir, ledger, dryRunCash);
   await sampleReads(client, ledger, dryRunCash, outdir);
 }
 
-async function checkReturn(client, outdir, ledger, dryRunCash, makeBackup, readBackup, writable = false) {
-  const owner = writable ? "writable-session" : "return-activity";
+async function checkReturn(client, outdir, ledger, dryRunCash, makeBackup, readBackup, writable = false, mapped = false) {
+  const owner = mapped ? "mapped-session" : writable ? "writable-session" : "return-activity";
   const db = client(owner);
   const fresh = client(owner);
   const profile = connection => doc(connection, "wealthtrackerUsers", owner);
   const accounts = [a, b];
   const openings = accounts.map(row => ({ id: row.id, kind: "open", date: row.openedOn,
     type: "Cash", name: row.name + row.id, group: "", value: row.openingMinor, currency: "INR" }));
-  const saved = { ...original, accountBook: { version: 1, events: openings } };
+  const returnChoices = mapped ? [
+    { id: "b", target: "new-reserve", create: { name: "Recovery reserve", type: "Savings", group: "" } },
+    { id: "a", target: "daily" },
+  ] : undefined;
+  const existing = mapped ? [{ ...openings[0], id: "daily" },
+    { ...openings[1], id: "unrelated", value: 7800 }] : openings;
+  const saved = { ...original, accountBook: { version: 1, events: existing } };
   await setDoc(profile(db), saved);
   const backup = await makeBackup(owner, saved).file.text();
-  const plan = await dryRunCash(saved, accounts, choices);
-  await require("./reviewer.cjs").approve(client, outdir, owner, saved, accounts, choices, { freezeLegacy: true });
+  const plan = await dryRunCash(saved, accounts, choices, returnChoices);
+  await require("./reviewer.cjs").approve(client, outdir, owner, saved, accounts, choices,
+    { freezeLegacy: true, returnChoices: returnChoices?.slice().reverse() });
   for (const row of accounts) await ledger.openAccount(db, owner, row.id, row);
+  if (mapped) {
+    const changed = await dryRunCash(saved, accounts, choices, [{ ...returnChoices[0], target: "another" }, returnChoices[1]]);
+    await assert.rejects(ledger.freezeLegacy(db, owner, changed, backup), { code: "ledger-conflict" });
+    await denied(updateDoc(doc(db, "profiles", owner, "manifests", plan.runId), { destinations: [] }));
+  }
   await ledger.freezeLegacy(db, owner, plan, backup);
   await ledger.postCashBatch(db, owner, plan, 4);
   const later = { ...unit, from: "b", to: "a", amountMinor: 333, fromRevision: writable ? 1 : 2, toRevision: writable ? 4 : 5,
@@ -221,7 +234,7 @@ async function checkReturn(client, outdir, ledger, dryRunCash, makeBackup, readB
     await ledger.startCashWrites(fresh, owner, plan, backup);
     await denied(ledger.postTransfer(db, owner, "outside", later));
     await denied(updateDoc(profile(db), { incomes: [] }));
-    await assert.rejects(ledger.postTransfer(db, owner, "a", later, session), { code: "book-invalid" });
+    await assert.rejects(ledger.postTransfer(db, owner, mapped ? "new-reserve" : "a", later, session), { code: "book-invalid" });
     await assert.rejects(ledger.stopCashPreview(db, owner, session), { code: "ledger-conflict" });
     await denied(deleteDoc(doc(db, "profiles", owner, "locks", "preview")));
   } else {
@@ -280,8 +293,15 @@ async function checkReturn(client, outdir, ledger, dryRunCash, makeBackup, readB
   assert.equal(reviewed.events, 3);
   const text = await reviewed.file.text();
   const restored = readBackup(text, owner, (s, n) => new Timestamp(s, n));
-  assert.deepEqual(restored.accountBook.events.slice(2).map(event => event.id), [firstId, "second", "r-second"]);
-  assert.deepEqual(restored.accountBook.events.slice(2).map(event => [event.date, event.creditDate]),
+  const events = restored.accountBook.events;
+  assert.deepEqual(events.slice(0, 2), existing);
+  if (mapped) {
+    assert.deepEqual(events[2], { ...openings[1], id: "new-reserve", name: "Recovery reserve", type: "Savings" });
+    assert.deepEqual(events.slice(3, 5).map(row => [row.account, row.to]),
+      [["new-reserve", "daily"], ["new-reserve", "daily"]]);
+  }
+  assert.deepEqual(events.slice(mapped ? 3 : 2).map(event => event.id), [firstId, "second", "r-second"]);
+  assert.deepEqual(events.slice(-3).map(event => [event.date, event.creditDate]),
     [["2024-03-31", "2024-04-01"], ["2024-04-02", "2024-04-03"], ["2024-04-04", undefined]]);
   assert.equal(await release(text), "returned");
   assert.equal(await release(text), "replayed");
@@ -290,7 +310,7 @@ async function checkReturn(client, outdir, ledger, dryRunCash, makeBackup, readB
   assert.deepEqual({ ...result, accountBook: saved.accountBook, updatedAt: saved.updatedAt }, saved);
   await denied(ledger.postTransfer(db, owner, "retired", { ...later, fromRevision: 5, toRevision: 11 }));
   if (writable) assert.equal((await ledger.readCashView(fresh, owner)).source, "legacy");
-  console.log("Recovered transfers and reversal, rejected stale review and verified retry.", { writable });
+  console.log("Recovered transfers and reversal, rejected stale review and verified retry.", { writable, mapped });
 }
 
 async function checkSparse(client, outdir, ledger, dryRunCash) {

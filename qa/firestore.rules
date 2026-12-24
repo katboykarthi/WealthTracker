@@ -72,7 +72,9 @@ service cloud.firestore {
       // reviewer can seal a new run for its assigned owner, never edit it.
       match /manifests/{run} {
         function header(data) {
-          return data.keys().hasOnly(['reviewId', 'stepCount', 'sourceCount', 'freezeLegacy']) &&
+          return data.keys().hasOnly(['reviewId', 'stepCount', 'sourceCount', 'freezeLegacy', 'destinations']) &&
+            (!('destinations' in data) || (data.freezeLegacy == true &&
+              data.destinations is list && data.destinations.size() > 0)) &&
             data.get('freezeLegacy', false) is bool &&
             data.reviewId.matches('[0-9a-f]{64}') && safe(data.stepCount) && data.stepCount > 0 &&
             safe(data.sourceCount) && data.sourceCount >= data.stepCount && data.sourceCount <= 2 * data.stepCount;
