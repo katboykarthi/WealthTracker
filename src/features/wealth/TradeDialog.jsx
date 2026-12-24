@@ -1,0 +1,133 @@
+import { useMemo, useState } from "react";
+import { Button, SelectField, TextField } from "../../design-system/components/Controls";
+import { Modal } from "../../design-system/components/Modal";
+import { sanitizeInput } from "../../utils/security";
+import { display } from "../accounts/book";
+import { localDay } from "./calendar";
+import { recordTrade, repriceStock, stockHistory } from "./trades";
+
+const shareLabel = quantity => quantity + (String(quantity) === "1" ? " share" : " shares");
+
+export function TrackedStockEditor({ stock, save, close }) {
+  const [error, setError] = useState("");
+  function submit(event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    try {
+      const updated = repriceStock(stock, form.get("price"));
+      save({ ...updated, notes: sanitizeInput(form.get("notes"), "text") });
+    } catch (reason) { setError(reason.message); }
+  }
+  return <form className="wt-form" onSubmit={submit}>
+    <strong>{stock.name} · {shareLabel(stock.shares)}</strong>
+    <span className="wt-caption">Record purchases and sales in Trades to change shares and cost.</span>
+    <TextField label={"Current market price (" + stock.currency + ")"} name="price"
+      defaultValue={stock.cmp} inputMode="decimal" required />
+    <TextField label="Notes (optional)" name="notes" defaultValue={stock.notes} maxLength={255} />
+    {error && <span role="alert">{error}</span>}
+    <div className="wt-form-actions">
+      <Button variant="text" onClick={close}>Cancel</Button>
+      <Button type="submit">Save changes</Button>
+    </div>
+  </form>;
+}
+
+function TradeDetails({ row }) {
+  const money = amount => display(amount, row.currency);
+  if (row.kind === "opening") return <div className="wt-finance-preview">
+    <div>Opening lot <strong>{shareLabel(row.quantity)}</strong></div>
+    <div>Original cost <span>{money(row.basis)}</span></div>
+  </div>;
+  const sale = row.kind === "sell";
+  return <div className="wt-finance-preview">
+    <div>{row.date} · {sale ? "Sell" : "Buy"} <strong>{shareLabel(row.quantity)}</strong></div>
+    <div>Price per share <span>{row.currency} {row.price}</span></div>
+    <div>Fees <span>{money(row.feeMinor)}</span></div>
+    {sale ? <>
+      <div>Net proceeds <span>{money(row.grossMinor - row.feeMinor)}</span></div>
+      <div>FIFO cost <span>{money(row.basis)}</span></div>
+      <div>Realized gain / loss <strong>{money(row.gain)}</strong></div>
+    </> : <div>Purchase cost <strong>{money(row.basis)}</strong></div>}
+  </div>;
+}
+
+export function TradeDialog({ stock, currency, save, close }) {
+  const [id] = useState(() => crypto.randomUUID());
+  const [draft, setDraft] = useState({ currency: currency === "USD" ? "USD" : "INR", date: localDay(),
+    name: "", kind: "buy", quantity: "", price: "", fee: "" });
+  const [review, setReview] = useState(null);
+  const [error, setError] = useState("");
+  const money = amount => display(amount, draft.currency);
+  const today = localDay();
+  const { history, problem } = useMemo(() => {
+    try { return { history: stock && stockHistory(stock, today) }; }
+    catch (reason) { return { problem: reason.message }; }
+  }, [stock, today]);
+  if (problem) return <Modal title="Stock trades" onDismiss={close}><span role="alert">{problem}</span></Modal>;
+  function field(key) {
+    return { value: draft[key], onChange: event => {
+      setDraft({ ...draft, [key]: event.target.value });
+      setError("");
+    } };
+  }
+  function preview(event) {
+    event.preventDefault();
+    const name = stock?.name || sanitizeInput(draft.name, "text");
+    if (!name) return setError("Enter the stock name.");
+    try {
+      const next = recordTrade(stock, { ...draft, name, id }, today);
+      setReview({ next, state: stockHistory(next, today) });
+    } catch (reason) { setError(reason.message); }
+  }
+  if (review) return <Modal key="review" title="Review trade" onDismiss={close} actions={<>
+    <Button variant="text" onClick={() => setReview(null)}>Back</Button>
+    <Button onClick={() => save(review.next)}>Record trade</Button>
+  </>}>
+    <div className="wt-form">
+      <strong>{review.next.name}</strong>
+      <TradeDetails row={review.state.activity.at(-1)} />
+      <div className="wt-finance-preview">
+        <div>Shares after trade <strong>{review.state.shares.toFixed()}</strong></div>
+        <div>Remaining cost <span>{money(review.state.cost)}</span></div>
+        <div>Total realized gain / loss <span>{money(review.state.realized)}</span></div>
+      </div>
+      <span className="wt-caption">This updates the holding only. Account balances, income and expenses stay unchanged.</span>
+    </div>
+  </Modal>;
+  return <Modal title={stock ? "Stock trades" : "Buy a new stock"} onDismiss={close} contentLabel="Trade details">
+    <form className="wt-form" onSubmit={preview}>
+      {stock ? <>
+        <strong>{stock.name} · {draft.currency}</strong>
+        <div className="wt-finance-preview">
+          <div>Shares held <strong>{history.shares.toFixed()}</strong></div>
+          <div>Remaining cost <span>{money(history.cost)}</span></div>
+          {stock.avgPrice != null && <div>Average cost per share <span>{draft.currency} {stock.avgPrice}</span></div>}
+          {stock.trades && <div>Total realized gain / loss <span>{money(history.realized)}</span></div>}
+        </div>
+        {!stock.trades && <span className="wt-caption">Existing shares and cost will form one opening lot.
+          Earlier gains are unknown.</span>}
+        <SelectField label="Trade type" {...field("kind")}>
+          <option value="buy">Buy</option><option value="sell">Sell</option>
+        </SelectField>
+      </> : <>
+        <span className="wt-caption">For an existing stock, use Trades on its holding. A new stock starts at its purchase price.</span>
+        <TextField label="Stock name" required maxLength={255} {...field("name")} />
+        <SelectField label="Trade currency" {...field("currency")}><option>INR</option><option>USD</option></SelectField>
+      </>}
+      <TextField label="Trade date" type="date" required min={history?.lastDate || undefined} max={today} {...field("date")} />
+      <div className="wt-form-row">
+        <TextField label="Shares" inputMode="decimal" required {...field("quantity")} />
+        <TextField label={"Price per share (" + draft.currency + ")"} inputMode="decimal" required {...field("price")} />
+      </div>
+      <TextField label={"Fees (" + draft.currency + ")"} inputMode="decimal" placeholder="0.00" {...field("fee")} />
+      <span className="wt-caption">Sales use the oldest shares first (FIFO). Buy fees add to cost and sell fees reduce proceeds.
+        {stock && " Trades keep the saved market price. Use Edit to update it."}</span>
+      {error && <span role="alert" className="wt-loss">{error}</span>}
+      <Button type="submit">Review trade</Button>
+      {history && <>
+        <h3>Trade history</h3>
+        {history.activity.slice().reverse().map(row => <TradeDetails key={row.id || "opening-lot/"} row={row} />)}
+      </>}
+    </form>
+  </Modal>;
+}

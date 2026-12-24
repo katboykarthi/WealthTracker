@@ -1,5 +1,17 @@
 # Baseline and verification
 
+## Stock trades
+
+25 December 2026. In Wealth → Assets, use **Buy stock** for a new INR or USD position. Use **Trades** on an existing stock for later purchases and sales. A pre-existing position needs shares, a known cost and a market price. Its recorded cost takes precedence over the average price. The opening lot has no assumed purchase date. Enter trades in date order, with same-day trades in execution order. The first purchase sets the initial price. Later trades keep the saved market price until it is edited.
+
+FIFO allocates acquisition fees to the purchased shares. Each partial sale takes the difference between cumulative rounded costs before and after the sale. This preserves the original cost down to the last cent or paisa. Sale fees reduce proceeds. The Assets summary tracks gains on shares still held. Closed stocks retain their trades at zero shares. Cash accounts and income reports remain separate.
+
+Chrome bought 2.5 shares at USD 10 with USD 0.50 in fees, blocked a sale of three shares, then sold one at USD 15 with a USD 0.25 fee. Net proceeds of USD 14.75 less USD 10.20 in cost produced a USD 4.55 realized gain. Repricing the 1.5 remaining shares to USD 12 changed the holding value to USD 18 and preserved the USD 15.30 cost and realized gain.
+
+Tests cover multiple lots, tiny fractional remainders, losses, full sale and reopening, retries, mismatched balances, altered sale fees during restore and blocked holdings updates. Trade history is stored with the asset under the existing profile size limit. Confirm client compatibility before release. Earlier clients may allow edits that bypass trade reconciliation.
+
+Lint, 565 tests in each of Asia/Kolkata and America/Los_Angeles, 98 finance scans, import checks, the demo Firestore suite, the production build and offline/update checks passed. A fresh owner client read the partial sale after a competing stale edit was rejected. Inspected the review at 320, 390 and 1440 pixels. Vite still reports a bundle above 500 kB.
+
 ## Combined INR and USD net worth
 
 25 December 2026. Open Wealth → Net Worth with a USD asset or liability. Use Set exchange rate to enter rupees per dollar, the date and the source. Older rates are marked as historical. The quote follows navigation and clears on reload, sign-out or user change. Estimates use portfolio assets and liabilities. Account book balances stay separate to avoid double counting.

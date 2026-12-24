@@ -7,7 +7,7 @@ const major = value => value == null ? null : value / 100;
 
 function costBasis(record) {
   const paid = minor(decimal(record.invested));
-  if (paid > 0) return paid;
+  if (paid > 0 || (paid === 0 && record.trades?.length && decimal(record.shares)?.gt(0))) return paid;
   if (record.typeId === "fd") return minor(decimal(record.principal)) || null;
   if (record.holdingType === "physical") return null;
   const qty = decimal(record.shares ?? record.units);

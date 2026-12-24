@@ -31,6 +31,7 @@ buildSync({
     migration: path.join(root, "src/features/accounts/migration.js"),
     balances: path.join(root, "src/features/accounts/reconcile.js"),
     valuation: path.join(root, "src/features/wealth/valuation.js"),
+    trades: path.join(root, "src/features/wealth/trades.js"),
   },
   bundle: true, packages: "external", platform: "node", outdir, outExtension: { ".js": ".cjs" },
 });
@@ -156,6 +157,22 @@ async function run() {
   assert.deepEqual(final.goals, [fallback]);
   assert.deepEqual(final.snapshots, [snapshot]);
   console.log("Passed fractional holding, snapshot and atomic linked goal deletion checks.");
+
+  const { recordTrade, stockHistory } = require(path.join(outdir, "trades.cjs"));
+  const purchase = { id: "b1", currency: "USD", date: "2024-01-10", kind: "buy",
+    quantity: "2.5", price: "10", fee: "0.50", name: "Example" };
+  const bought = recordTrade(null, purchase);
+  await write(alice, final, { assets: [bought] });
+  const beforeSale = await read(otherDevice);
+  const sold = recordTrade(beforeSale.assets[0], { ...purchase, id: "s1", kind: "sell",
+    quantity: "1", price: "15", fee: "0.25" });
+  await write(otherDevice, beforeSale, { assets: [sold] });
+  await assert.rejects(write(alice, beforeSale, { assets: [] }), { code: "tracker-conflict" });
+  const afterSale = await read(client("alice"));
+  assert.deepEqual(afterSale.assets, [sold]);
+  assert.equal(stockHistory(afterSale.assets[0]).realized, 455);
+  await write(alice, afterSale, { assets: [] });
+  console.log("Passed cross-device stock trade replay and stale edit checks.");
 
   const mixed = {
     assets: Array.from({ length: 350 }, (_, i) => ({ ...position, id: "lot-" + i, name: "Synthetic stock " + i,

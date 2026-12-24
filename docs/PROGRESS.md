@@ -2,6 +2,11 @@
 
 Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §41. The summary roadmap groups phases 3 and 4 together. Keep this file updated in each implementation session.
 
+## Stock trades · 25 December 2026
+
+- [x] Record manual INR and USD stock purchases and sales. Include fees, match fractional shares in first-in, first-out order and keep realized gains separate from changes in market value. [Verification](VERIFICATION.md#stock-trades) covers partial sales, closed positions, import protection, backup review and concurrent edits.
+- [ ] Reconcile trades with broker transaction exports. Holdings reports supply opening balances only. Account postings, corrections to individual trades and corporate actions remain open.
+
 ## Account currencies and exchange rates · 25 December 2026
 
 - [x] Show separate active balances by currency. Cross-currency transfers can record a manual rate, date and source. Keep the actual credited amount, the rounded quote and the exact rounding difference. See [verification](VERIFICATION.md#account-currencies-and-exchange-rates).

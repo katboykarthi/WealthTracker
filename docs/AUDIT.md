@@ -128,7 +128,7 @@ Cash edits and deletions now target the exact selected record in memory. Earlier
 | Account identity and paired transfers | The saved book supports paired transfers, reversals, manual cash links and statement checks. Verify deployed ownership rules, production migration and concurrent imports. |
 | Currency scales | INR and USD are the selected currencies. Both use hundredths in cash reports, budgets and templates. Keep existing account balances at their recorded precision. Other currency expansion is deferred. |
 | FX rates | Account transfers support optional dated manual quotes. Net Worth converts INR and USD with a separate rate for the session. Automatic rate sourcing remains open. |
-| Broker lots | Reconcile trades, fees, cost basis and partial disposals against statements. Holdings snapshots alone cannot reconstruct trades. |
+| Broker lots | Manual INR and USD stock trades use FIFO with fees and partial sales. Reconcile against broker transaction exports. An existing holding supplies one opening lot and cannot establish prior realized gains. |
 | Recurring deposits | Verify each dated payment and missed instalment separately from a single fixed-deposit estimate. |
 | Loan payments | Posted principal, interest and fees are separate from the original estimate. Statement matching and payment reminders remain open. |
 | Prepayments | A fixed-rate comparison covers unchanged EMI, reduced EMI and full settlement. Lender-specific rounding, payment dates and variable rates remain open. |

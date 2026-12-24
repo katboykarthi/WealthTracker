@@ -36,6 +36,9 @@ export function reviewHoldings(rows, assets, account, mode) {
     if (mode === "update" && row.match && !unique.has(row.match.id)) {
       return { ...row, error: "Missing or repeated holding ID. Use Append for a separate holding." };
     }
+    if (mode === "update" && row.match?.trades !== undefined) {
+      return { ...row, error: "This stock has trade history. Review shares and update its market price in Assets." };
+    }
     return { ...row, duplicate, existing: mode === "update" ? row.match : null };
   });
 }
@@ -82,7 +85,8 @@ export function holdingsBatch(selected, account, source, batchId, importedAt = n
   const changes = new Map();
   const additions = [];
   for (const row of selected) {
-    if (row.error || !Number.isSafeInteger(row.minor) || row.minor <= 0 || changes.has(row.existing)) {
+    if (row.error || row.existing?.trades !== undefined || !Number.isSafeInteger(row.minor) ||
+        row.minor <= 0 || changes.has(row.existing)) {
       throw Error("Invalid selection");
     }
     const item = holding(row, account, source, batchId, importedAt);

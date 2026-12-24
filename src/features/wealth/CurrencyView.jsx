@@ -11,5 +11,5 @@ export function useCurrencyView(records, primary) {
       {units.map(code => <option key={code}>{code}</option>)}
     </SelectField>
   );
-  return { rows, currency, picker };
+  return { rows, currency, picker, setCurrency: setSelected };
 }

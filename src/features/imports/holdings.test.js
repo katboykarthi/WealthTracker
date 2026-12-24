@@ -18,6 +18,13 @@ const batch = selected => holdingsBatch(selected, account, "angelone", "batch", 
 const existing = { id: 42, name: "Previous name", typeId: "stocks", isin: sample[6], value: 55,
   notes: "Keep", priceUpdatedAt: time, holdingImport: { account, batchId: "prior" } };
 
+test("statement updates cannot overwrite active trade lots", () => {
+  const tracked = { ...existing, trades: [{ kind: "buy" }] };
+  expect(review([tracked])[0].error).toMatch(/trade history/);
+  expect(() => batch([{ ...rows[0], existing: tracked }])).toThrow();
+  expect(review([tracked], "append")[0]).toMatchObject({ duplicate: true, existing: null });
+});
+
 test("only explicit columns determine valuation and summary labels must match in full", () => {
   const records = parseHoldingRows([header, sample, ["", "Grand Total", "", "123.45"]]);
   expect(records).toHaveLength(1);
