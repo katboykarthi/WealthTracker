@@ -9,13 +9,16 @@ async function approve(client, outdir, owner, profile, accounts, decisions) {
   assert.equal(process.env.GCLOUD_PROJECT, "demo-wealthtracker");
   const { cashManifest, dryRunCash } = require(path.join(outdir, "migration.cjs"));
   const reviewed = await dryRunCash(profile, accounts, decisions);
-  const { header, pages } = cashManifest(reviewed);
+  const { header, pages, pending } = cashManifest(reviewed);
   const db = client("demo-reviewer", { cashReviewerFor: owner });
   const ref = doc(db, "profiles", owner, "manifests", reviewed.runId);
   const batch = writeBatch(db);
   batch.set(ref, header);
+  const progress = doc(db, "profiles", owner, "checkpoints", reviewed.runId);
+  batch.set(progress, { reviewId: header.reviewId, completed: 0, sequences: [], keys: [] });
+  pending.forEach(page => batch.set(doc(progress, "pending", String(page.number)), page));
   pages.forEach((page, i) => batch.set(doc(ref, "pages", String(i)), page));
   await batch.commit();
-  return { header, pages };
+  return { header, pages, pending };
 }
 module.exports = { approve };

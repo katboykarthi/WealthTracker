@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import { webcrypto } from "crypto";
 import { TextEncoder as NodeEncoder } from "util";
-import { cashManifest, compareCashLinks, dryRunCash, pendingCashGroups, recoverCashDecisions } from "./migration";
+import { auditCashProgress, cashManifest, compareCashLinks, dryRunCash, pendingCashGroups, recoverCashDecisions } from "./migration";
 
 global.crypto = webcrypto;
 global.TextEncoder = NodeEncoder;
@@ -135,9 +135,13 @@ test("pairing preserves both posting dates, account sequences and the reviewed t
   expect(last.links.map(link => link.data.amountMinor)).toEqual([-525, 525]);
   expect(plan.totals).toMatchObject({ count: 5, transferIn: 525, transferOut: 525 });
   const receipts = saved(plan);
-  expect(() => pendingCashGroups(plan, receipts.slice(0, -1), 1)).toThrow("Incomplete transfer");
-  expect(pendingCashGroups(plan, receipts.slice(0, 3), 1)).toEqual({ groups: [[last]], completed: 3, remaining: 0 });
-  expect(pendingCashGroups(plan, [], 10).groups.map(group => group.length)).toEqual([1, 1, 1, 1]);
+  const checkpoint = { reviewId: plan.reviewId, completed: 4 };
+  expect(auditCashProgress(plan, receipts, checkpoint)).toBe(true);
+  expect(auditCashProgress(plan, receipts.slice(0, -1), checkpoint)).toBe(false);
+  expect(auditCashProgress(plan, receipts.slice(0, -2), checkpoint)).toBe(false);
+  expect(auditCashProgress(plan, receipts.slice(0, -2), { ...checkpoint, completed: 3 })).toBe(true);
+  expect(pendingCashGroups(plan, [{ number: 0, sequences: [3] }], 1)).toEqual([[last]]);
+  expect(pendingCashGroups(plan, cashManifest(plan).pending, 10).map(group => group.length)).toEqual([1, 1, 1, 1]);
   expect((await recoverCashDecisions(mixed, saved(plan))).decisions).toEqual(decisions);
 });
 
@@ -158,6 +162,8 @@ test("manifest pages preserve reviewed decisions without source IDs or narration
   const manifest = cashManifest(plan);
   expect(manifest.header).toEqual({ reviewId: plan.reviewId, stepCount: 101, sourceCount: 101 });
   expect(manifest.pages.map(page => Object.keys(page.entries).length)).toEqual([50, 50, 1]);
+  expect(manifest.pending.map(page => page.sequences.length)).toEqual([50, 50, 1]);
+  expect(manifest.pending[2]).toEqual({ number: 2, sequences: [100] });
   expect(JSON.stringify(manifest)).not.toContain("fictional");
   for (const [i, step] of plan.steps.entries()) {
     const { key, data: posting, before } = step.links[0];
@@ -173,10 +179,26 @@ test("resume skips independent completed steps and validates receipts outside th
   decisions[1].accountId = "b";
   const plan = await dryRunCash(profile, [{ ...account, closingMinor: 1150 }, { ...account, id: "b", closingMinor: 625 }], decisions);
   const [first, second, third] = saved(plan);
-  expect(pendingCashGroups(plan, [], 2)).toEqual({ groups: [plan.steps.slice(0, 2)], completed: 0, remaining: 1 });
-  expect(pendingCashGroups(plan, [second], 2)).toEqual({ groups: [[plan.steps[0]], [plan.steps[2]]], completed: 1, remaining: 0 });
-  expect(pendingCashGroups(plan, [first, second, third], 1)).toEqual({ groups: [], completed: 3, remaining: 0 });
-  expect(() => pendingCashGroups(plan, [second, second], 1)).toThrow("changed cash receipts");
-  expect(() => pendingCashGroups(plan, [{ ...third, data: { ...third.data, revision: 999 } }], 1)).toThrow("changed cash receipts");
+  expect(pendingCashGroups(plan, cashManifest(plan).pending, 2)).toEqual([plan.steps.slice(0, 2)]);
+  expect(pendingCashGroups(plan, [{ number: 0, sequences: [0, 2] }], 2)).toEqual([[plan.steps[0]], [plan.steps[2]]]);
+  expect(pendingCashGroups(plan, [], 1)).toEqual([]);
+  const checkpoint = { completed: 2, reviewId: plan.reviewId };
+  expect(auditCashProgress(plan, [first, third], checkpoint)).toBe(true);
+  expect(auditCashProgress(plan, [second, second], checkpoint)).toBe(false);
+  expect(auditCashProgress(plan, [first, { ...third, data: { ...third.data, revision: 999 } }], checkpoint)).toBe(false);
+  expect(auditCashProgress(plan, [first, third], { ...checkpoint, reviewId: "other" })).toBe(false);
   for (const budget of [0, -1, 1.5, Infinity]) expect(() => pendingCashGroups(plan, [], budget)).toThrow("Invalid cash batch");
+});
+
+test.each([[], [0, 0], [2, 1], [0, 3], [-1], [0.5], ["1"]])("reject malformed pending sequences %p", (...sequences) => {
+  const plan = { steps: [{}, {}, {}] };
+  expect(() => pendingCashGroups(plan, [{ number: 0, sequences }], 1)).toThrow(/Invalid pending/);
+});
+
+test("independent adjacent steps across a checkpoint page use separate transactions", () => {
+  const steps = Array.from({ length: 51 }, (_, i) => ({ links: [{ data: { accountId: i } }] }));
+  const pages = [{ number: 0, sequences: [49] }, { number: 1, sequences: [50] }];
+  expect(pendingCashGroups({ steps }, pages, 2)).toEqual([[steps[49]], [steps[50]]]);
+  expect(() => pendingCashGroups({ steps }, pages.reverse(), 2)).toThrow(/Invalid pending/);
+  expect(() => pendingCashGroups({ steps }, [{ number: 1, sequences: [49] }], 1)).toThrow(/Invalid pending/);
 });

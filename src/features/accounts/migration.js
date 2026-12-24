@@ -164,17 +164,23 @@ export async function dryRunCash(profile, accounts, decisions) {
 
 // Sealed in one batch by the isolated reviewer fixture. Only fingerprints
 // and the fields needed to authorize postings leave the reviewed plan.
+export const stepsPerPage = 50;
+
 export function cashManifest(plan) {
   if (!plan.ready || !plan.steps.length) throw Error("Nothing reviewed for migration");
   const header = { reviewId: plan.reviewId, stepCount: plan.steps.length, sourceCount: plan.totals.count };
   const pages = [];
   for (const [i, step] of plan.steps.entries()) {
-    if (i % 50 === 0) pages.push({ reviewId: plan.reviewId, entries: {} });
+    if (i % stepsPerPage === 0) pages.push({ reviewId: plan.reviewId, entries: {} });
     for (const { key, data, before } of step.links) {
       pages[pages.length - 1].entries[key] = { posting: data, before };
     }
   }
-  return { header, pages };
+  const pending = pages.map((_, number) => {
+    const start = number * stepsPerPage;
+    return { number, sequences: Array.from({ length: Math.min(stepsPerPage, header.stepCount - start) }, (_, i) => start + i) };
+  });
+  return { header, pages, pending };
 }
 
 export function sameLink(saved, expected) {
@@ -200,30 +206,49 @@ export function compareCashLinks(plan, stored) {
   return { matches, missing, changed, extra, expected: plan.totals, actual };
 }
 
-export function pendingCashGroups(plan, stored, budget) {
-  if (!Number.isSafeInteger(budget) || budget <= 0) throw Error("Invalid cash batch");
+// Compare all immutable receipts at the audit boundary, away from routine
+// restarts. A missing debit and credit can leave the totals unchanged.
+export function auditCashProgress(plan, stored, checkpoint) {
   const { missing, changed, extra } = compareCashLinks(plan, stored);
-  if (changed.length || extra.length) {
-    throw Object.assign(Error("Review changed cash receipts"), { code: "ledger-conflict" });
-  }
+  if (changed.length || extra.length || checkpoint?.reviewId !== plan.reviewId) return false;
   const absent = new Set(missing);
-  const groups = [];
   let completed = 0;
-  let remaining = 0;
-  let selected = 0;
-  for (const step of plan.steps) {
-    const count = step.links.filter(link => absent.has(link.key)).length;
-    if (count === 0) completed++;
-    else if (count !== step.links.length) throw Error("Incomplete transfer receipts");
-    else if (selected >= budget) remaining++;
-    else {
-      const last = groups[groups.length - 1];
+  for (const { links } of plan.steps) {
+    const count = links.filter(link => absent.has(link.key)).length;
+    if (!count) completed++;
+    else if (count !== links.length) return false;
+  }
+  return completed === checkpoint.completed;
+}
+
+// Only the current page can change in a single transaction. Keep consecutive
+// independent postings together without crossing a page or splitting a pair.
+export function pendingCashGroups(plan, pages, budget) {
+  if (!Number.isSafeInteger(budget) || budget <= 0) throw Error("Invalid cash batch");
+  const groups = [];
+  let previous = -1;
+  let lastPage = -1;
+  for (const { number, sequences } of pages) {
+    if (!Number.isSafeInteger(number) || number <= lastPage || !Array.isArray(sequences) || !sequences.length) {
+      throw Error("Invalid pending page");
+    }
+    lastPage = number;
+    let last;
+    for (const sequence of sequences) {
+      if (!Number.isSafeInteger(sequence) || sequence <= previous || sequence >= plan.steps.length ||
+          Math.floor(sequence / stepsPerPage) !== number) throw Error("Invalid pending sequence");
+      previous = sequence;
+      if (!budget) continue;
+      const step = plan.steps[sequence];
       if (!step.transfer && last?.length === 1 && !last[0].transfer &&
           last[0].links[0].data.accountId !== step.links[0].data.accountId) {
         last.push(step);
-      } else groups.push([step]);
-      selected++;
+      } else {
+        last = [step];
+        groups.push(last);
+      }
+      budget--;
     }
   }
-  return { groups, completed, remaining };
+  return groups;
 }

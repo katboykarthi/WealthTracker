@@ -43,27 +43,81 @@ service cloud.firestore {
       function manifest(id) {
         return /databases/$(database)/documents/profiles/$(uid)/manifests/$(id);
       }
+      function checkpoint(id) {
+        return /databases/$(database)/documents/profiles/$(uid)/checkpoints/$(id);
+      }
+      function pendingPath(run, page) {
+        return /databases/$(database)/documents/profiles/$(uid)/checkpoints/$(run)/pending/$(page);
+      }
+      function reviewer(run) {
+        return request.auth != null && request.auth.uid != uid &&
+          request.auth.token.get('cashReviewerFor', '') == uid && run.matches('[0-9a-f]{64}');
+      }
       // This mock claim exists only in the isolated reviewer fixture. A
       // reviewer can seal a new run for its assigned owner, never edit it.
       match /manifests/{run} {
-        function reviewer() {
-          return request.auth != null && request.auth.uid != uid &&
-            request.auth.token.get('cashReviewerFor', '') == uid && run.matches('[0-9a-f]{64}');
-        }
         function header(data) {
           return data.keys().hasOnly(['reviewId', 'stepCount', 'sourceCount']) &&
             data.reviewId.matches('[0-9a-f]{64}') && safe(data.stepCount) && data.stepCount > 0 &&
             safe(data.sourceCount) && data.sourceCount >= data.stepCount && data.sourceCount <= 2 * data.stepCount;
         }
         allow get: if owner();
-        allow create: if reviewer() && header(request.resource.data);
+        allow create: if reviewer(run) && header(request.resource.data) &&
+          getAfter(checkpoint(run)).data.reviewId == request.resource.data.reviewId;
         match /pages/{page} {
-          allow create: if reviewer() && !exists(manifest(run)) &&
+          allow create: if reviewer(run) && !exists(manifest(run)) &&
             page.matches('0|[1-9][0-9]*') && int(page) * 50 < getAfter(manifest(run)).data.stepCount &&
             request.resource.data.keys().hasOnly(['reviewId', 'entries']) &&
             request.resource.data.reviewId == getAfter(manifest(run)).data.reviewId &&
             request.resource.data.entries is map && request.resource.data.entries.size() > 0 &&
             request.resource.data.entries.size() <= 100;
+        }
+      }
+      // One mark per new ordinary source or transfer debit. A transfer's
+      // two immutable links and event are already required by paired().
+      match /checkpoints/{run} {
+        function startsReview() {
+          return reviewer(run) && !exists(manifest(run));
+        }
+        function newMark(id, sequence) {
+          let row = getAfter(source(id)).data;
+          return !exists(source(id)) && row.runId == run && row.sequence == sequence &&
+            (row.kind != 'transfer' || row.amountMinor < 0);
+        }
+        function advances(data) {
+          let n = data.sequences.size();
+          let page = string(int(data.sequences[0] / 50));
+          let before = get(pendingPath(run, page)).data.sequences;
+          let after = getAfter(pendingPath(run, page)).data.sequences;
+          return data.keys().hasOnly(['completed', 'reviewId', 'keys', 'sequences']) &&
+            data.reviewId == resource.data.reviewId &&
+            data.sequences is list && data.keys is list && data.keys.size() == n &&
+            (n == 1 || (n == 2 && data.sequences[0] < data.sequences[1] &&
+              newMark(data.keys[1], data.sequences[1]))) &&
+            newMark(data.keys[0], data.sequences[0]) &&
+            safe(data.completed) && data.completed == resource.data.completed + n &&
+            before.size() == after.size() + n && after == before.removeAll(data.sequences);
+        }
+        allow get: if owner();
+        allow create: if startsReview() && request.resource.data.completed == 0 &&
+          request.resource.data.keys == [] && request.resource.data.sequences == [] &&
+          request.resource.data.reviewId == getAfter(manifest(run)).data.reviewId;
+        allow update: if owner() && advances(request.resource.data);
+        match /pending/{page} {
+          function followsMark(data) {
+            let marks = getAfter(checkpoint(run)).data.sequences;
+            return getAfter(checkpoint(run)).data.completed > get(checkpoint(run)).data.completed &&
+              page == string(int(marks[0] / 50)) && data.keys().hasOnly(['number', 'sequences']) &&
+              data.sequences is list && data.sequences == resource.data.sequences.removeAll(marks) &&
+              data.number == (data.sequences.size() == 0 ? -1 : resource.data.number);
+          }
+          allow get: if owner();
+          allow list: if historyPage();
+          allow create: if startsReview() && page == string(request.resource.data.number) &&
+            request.resource.data.number >= 0 && request.resource.data.number * 50 < getAfter(manifest(run)).data.stepCount &&
+            request.resource.data.sequences is list && request.resource.data.sequences.size() <= 50 &&
+            request.resource.data.sequences.size() > 0;
+          allow update: if owner() && followsMark(request.resource.data);
         }
       }
       function newCorrectionFor(accountId, id) {
@@ -194,6 +248,7 @@ service cloud.firestore {
           let entry = records.entries[id];
           let before = get(account(data.accountId)).data;
           return data.sequence < header.stepCount && records.reviewId == header.reviewId &&
+            (data.kind == 'transfer' && data.amountMinor > 0 || id in getAfter(checkpoint(run)).data.keys) &&
             data.diff(entry.posting).affectedKeys().hasOnly(['index', 'createdAt']) &&
             before.openedOn == entry.before.openedOn && before.openingMinor == entry.before.openingMinor &&
             before.balanceMinor == entry.before.balanceMinor;
