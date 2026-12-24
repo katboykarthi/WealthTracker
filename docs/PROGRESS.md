@@ -131,10 +131,18 @@ Resumed from `13fd98e7d7d5ecfcafd9a2f4dfe33a32ef8149fe` on 24 December after fet
 - [x] `01d0b16` enables separate browser runs. Firefox passed the selection interactions. Its axe scan and the WebKit launch remain blocked on this host.
 - [x] `3f49150` adds owner-scoped [backup export and local comparison](BACKUP.md), separate from import undo. Restored a synthetic profile in an isolated emulator test.
 
-### Resume with account identity and reconciliation
+### Statement reconciliation
+
+Resumed from `edbbf687ca147ec39f00c21a15a82df69f192bb8` on 24 December after fetching origin. Preserved prior captures in `artifacts/v2/prereconciliation`. See [the verification log](VERIFICATION.md#statement-reconciliation).
+
+- [x] `e3ec6cb` checks typed account identities, statement periods, opening balances, duplicate events and explicit cross-month transfer pairs in a [read-only model](architecture/0001-backend.md#read-only-account-reconciliation).
+- [x] `e0d8681` adds an optional [closing balance check](IMPORTS.md#check-statement-balances) to bank statement review. The check follows the selected rows and leaves the saved profile unchanged.
+- [x] `5f0ccab` compares 25,000 calculations against independent integer arithmetic and reconciles 50 synthetic accounts after retrying 20,000 postings.
+
+### Resume with account mapping and storage
 
 1. Fetch origin and check the development branch. Preserve the Essentials worktree. Read [the plan](MASTER_PLAN.md) §§15–16, 23 and 36–41 and [the backend decision](architecture/0001-backend.md). Keep builds outside the checkout.
-2. Verify stable account IDs and opening balances with a read-only reconciliation against synthetic statements. Model paired postings with retries, cross-month reporting and same-name accounts. Keep manual reporting choices reversible. Do not infer balances from names or import metadata.
+2. Test explicit mappings from legacy bank records to stable account IDs. Use an isolated emulator to verify owner access, atomically balanced postings, replay, stale revisions and rollback. Keep ambiguous records for review. Do not infer balances from names or import metadata. Preserve the existing document until the migration checks pass.
 3. Track [currency scales, conversion, lots, deposits, loan payments, prepayments and charges](AUDIT.md#separate-financial-work-still-open) independently. Follow the [restore checks](BACKUP.md#restore-boundary) before implementing a user-facing replacement.
 4. Complete the isolated OAuth, physical Back, screen reader and other browser checks. Extend RTL and zoom coverage beyond the selection flows. Check focus after interruptions and audit remaining compatibility styles.
 

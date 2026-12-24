@@ -207,6 +207,16 @@ Physical touch, screen readers, actual browser zoom and other browser engines re
 
 Still pending are a real Google sign-in against an isolated test project, physical touch and Back gestures, screen-reader output, full-route scaling and RTL checks, WebKit and live release checks. ADB reported no attached device. Accessibility tree inspection cannot establish how an assistive technology announces a change.
 
+## Statement reconciliation
+
+24 December 2026. Changes from `edbbf68` through `5f0ccab`. The [statement check](IMPORTS.md#check-statement-balances) uses temporary INR balances. No profile fields, validation rules or database calls changed in this step.
+
+- Lint passed. All 345 tests in 20 suites passed in both Asia/Kolkata and America/Los_Angeles. Covered same-name accounts with different typed IDs, malformed dates, debit and credit direction, cross-month transfers, duplicate retries, an unmatched leg, currency and scale mismatches, refunds and negative opening balances.
+- `node qa/reconcile.cjs` checked 25,000 deterministic cases with BigInt. All 18,842 safe results matched. The other 6,158 raised an error for unsafe arithmetic. The 50 synthetic accounts reconciled after 10,000 transfer pairs and 20,000 repeated postings. Removing a single side identified its transfer ID. This exercises the in-memory model only.
+- `node qa/visual-check.cjs --imports` passed at 320 px AMOLED, 390 px light and 1440 px dark. Inspected all three captures. The review rejected an over-precise input, matched a negative closing balance, flagged skipped rows and showed a ₹2.55 difference after deselection. Changing the account cleared both local amounts.
+- The production build passed with CI enabled and a fresh external output directory. Main JS was 385.57 kB gzipped, CSS 8.06 kB and the largest deferred chunk 110.1 kB. No QA markers appeared in the generated scripts. The previous Node and Browserslist warnings remain.
+- `npm --prefix qa run check` passed all eight Chrome widths. The 217 axe scans reported no violations across 70 main, 83 finance, 18 sync, 8 navigation, 20 menu and 18 selection checks. The run produced 134 current PNGs. `node qa/compare.cjs` decoded 288 local screenshot pairs.
+
 ## Release and rollback
 
 1. Use the [phase checklist](PROGRESS.md). Keep development commits on the rebuild branch. Review rules and data migration evidence before enabling writes to a new schema. Verify real project settings privately. Example fallback values only show that a string exists.
