@@ -8,7 +8,7 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 - [ ] 2. Foundation (core implemented). Complete the remaining controls and migrate legacy components and page-local icons.
 - [ ] 3. Application shell (implemented in synthetic sessions). Chrome covers Back, Forward, dialog handling and zoom. Firefox covers selection interactions. Real sign-in, device accessibility and broader engine checks remain open.
 - [ ] 4. Existing screens (underway). All ten active routes use shared controls. Synthetic checks cover import retries, holdings recovery, repeated IDs, cash flow by currency, allocation drafts and ordinary save conflicts. Physical devices and assistive technology still need verification.
-- [ ] 5. Financial expansion. Transfer exclusions, refunds, goal changes and JSON backups are available. Accounts, ledger postings, portfolio, planning, restore, market data, automation and sharing need more work.
+- [ ] 5. Financial expansion. Transfer exclusions, refunds, goal changes and JSON backups are available. Account mapping and balanced transfers passed isolated tests. Durable mappings, account screens, other ledger entries, portfolio, planning, restore, market data, automation and sharing remain open.
 - [ ] 6. Advanced integrations. Consent-based AI providers, MCP, PWA and offline support.
 - [ ] 7. Quality. Cleanup, security, accessibility, visual coverage and performance.
 - [ ] 8. Release. Production build, PR, checks, merge, deployment, live verification and rollback evidence.
@@ -139,10 +139,17 @@ Resumed from `edbbf687ca147ec39f00c21a15a82df69f192bb8` on 24 December after fet
 - [x] `e0d8681` adds an optional [closing balance check](IMPORTS.md#check-statement-balances) to bank statement review. The check follows the selected rows and leaves the saved profile unchanged.
 - [x] `5f0ccab` compares 25,000 calculations against independent integer arithmetic and reconciles 50 synthetic accounts after retrying 20,000 postings.
 
-### Resume with account mapping and storage
+### Account mapping and transfer storage
+
+Resumed from `c5fba31868d57bf0e2aa32ae393d70a6e7095181` on 24 December after fetching origin. See the [test results](VERIFICATION.md#account-mapping-and-transfer-storage).
+
+- [x] `c8c59b6` checks [explicit account mappings](architecture/0001-backend.md#account-mapping-and-transfer-rehearsal) against reviewed rows and statement balances. Ambiguous records remain unresolved.
+- [x] `1e1507a` tests owner access, atomic transfers, retries, competing revisions and compensating entries with two clients in the demo emulator. Replaying the saved history restores both opening balances after reversal. The existing tracker document stays intact.
+
+### Resume with durable source links
 
 1. Fetch origin and check the development branch. Preserve the Essentials worktree. Read [the plan](MASTER_PLAN.md) §§15–16, 23 and 36–41 and [the backend decision](architecture/0001-backend.md). Keep builds outside the checkout.
-2. Test explicit mappings from legacy bank records to stable account IDs. Use an isolated emulator to verify owner access, atomically balanced postings, replay, stale revisions and rollback. Keep ambiguous records for review. Do not infer balances from names or import metadata. Preserve the existing document until the migration checks pass.
+2. Store reviewed source links in an isolated emulator. Check that a second device cannot assign the same legacy row to another transfer ID. Test changed or deleted source rows and interrupted retries. Extend the dry run to ordinary cash entries and compare counts, links and totals. Preserve the original document through the [migration checks](architecture/0001-backend.md#migration-and-rollback-boundary).
 3. Track [currency scales, conversion, lots, deposits, loan payments, prepayments and charges](AUDIT.md#separate-financial-work-still-open) independently. Follow the [restore checks](BACKUP.md#restore-boundary) before implementing a user-facing replacement.
 4. Complete the isolated OAuth, physical Back, screen reader and other browser checks. Extend RTL and zoom coverage beyond the selection flows. Check focus after interruptions and audit remaining compatibility styles.
 

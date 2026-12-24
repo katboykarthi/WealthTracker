@@ -79,6 +79,21 @@ The separate `reconcileAccounts` model accepts one statement period per account 
 - A transfer needs exactly two opposite amounts in the same currency on distinct accounts under one explicit transfer ID. Each side must fall in its own account period. The posting dates can differ. A missing, extra or mismatched side leaves the transfer unresolved, even if all supplied balances match.
 - The result contains each account's calculated balance, difference and posting count, and all unresolved transfer IDs. Arithmetic beyond safe integers stops the calculation. [Tests](../VERIFICATION.md#statement-reconciliation) cover supplied scales of zero, two and three. The model does not supply a currency registry, FX, durable account mappings, transfer suggestions or a production write path.
 
+### Account mapping and transfer rehearsal
+
+The [mapping review](../../src/features/accounts/mapping.js) reads the supplied income and expense arrays and a separate set of decisions. Each decision names a stable account ID and includes the reviewed source row. A key includes the array, normalized currency and original ID with its type preserved. A matching key still requires equal source content. Missing, duplicated, changed and unassigned items stay visible for review. Neither nicknames nor import references determine ownership or balances.
+
+Only explicit INR amounts with up to two decimal places qualify. The review requires a calendar day in the statement period and checks any reporting month against that day. It reconciles income, expenses, refunds and both sides of each explicitly linked transfer against independently supplied balances. A request for one transfer requires a resolved review and both account revisions.
+
+The [demo repository](../../src/services/database/ledger.js) accepts only the `demo-wealthtracker` project. The [isolated rules](../../qa/firestore.rules) scope access to the signed-in owner under `profiles/{uid}`. They permit individual reads and deny collection listing, deletion and edits to the profile itself.
+
+- Opening an account at `accounts/{id}` sets the balance to the signed opening amount in paise and starts revision zero. Reopening with identical details leaves later activity intact.
+- A [transaction](https://firebase.google.com/docs/firestore/manage-data/transactions) creates an immutable `transfers/{id}` event and advances both account revisions. The two [postings](../../src/features/accounts/transfers.js) have opposite signs and can have different dates. The rules [restrict changed fields](https://firebase.google.com/docs/firestore/security/rules-fields) and check both resulting balances with [getAfter](https://firebase.google.com/docs/firestore/security/rules-conditions). Each account update must reference the same new event.
+- An identical request under the same ID is a replay. A changed payload or stale revision is a conflict. After a denied write following successful reads, the repository checks once more without writing. If it cannot confirm a replay or conflict, access remains denied.
+- A reversal uses the reserved ID `r-{originalId}` and swaps the accounts for the original amount. Its date must be on or after both posting days. The original remains intact. Replaying it after reversal does not move money again.
+
+The [emulator evidence](../VERIFICATION.md#account-mapping-and-transfer-storage) covers owner-only transfers. Mapping decisions are in memory. There is no durable link preventing reuse of the same source rows under a different transfer ID. Ordinary cash postings, shared profiles, migration and account screens remain open. The running app still uses `wealthtrackerUsers/{uid}`.
+
 ## Target schema and invariants
 
 Proposed collections, pending emulator checks and migration approval where required.
