@@ -6,7 +6,7 @@ import { validateTransfer } from "./transfers";
 
 // A review binds an explicit decision to the original record. Never resolve
 // an ambiguous key by position, account nickname or the transaction amount.
-function sourceKey(group, row) {
+export function sourceKey(group, row) {
   const id = row?.id;
   if (!(typeof id === "string" && id.trim()) && !Number.isSafeInteger(id)) return null;
   const unit = typeof row.currency === "string" && row.currency.trim() ? row.currency.trim().toUpperCase() : "INR";
@@ -87,9 +87,15 @@ export function reviewAccountMapping(profile, accounts, decisions) {
 export function transferFromReview(plan, id, revisions) {
   if (!plan.ready || !transferId(id)) throw Error("Unresolved account review");
   const pair = plan.entries.filter(entry => entry.transferId === id);
+  return transferFromPair(pair, id, revisions);
+}
+
+export function transferFromPair(pair, id, revisions) {
   const debit = pair.find(entry => entry.amountMinor < 0);
   const credit = pair.find(entry => entry.amountMinor > 0);
-  if (pair.length !== 2 || !debit || !credit || debit.amountMinor !== -credit.amountMinor) {
+  if (pair.length !== 2 || !debit || !credit || debit.amountMinor !== -credit.amountMinor ||
+      pair.some(entry => entry.transferId !== id || entry.kind !== "transfer" ||
+        entry.currency !== debit.currency || entry.scale !== debit.scale)) {
     throw Error("Missing or unbalanced transfer pair");
   }
   const transfer = { from: debit.accountId, to: credit.accountId, currency: debit.currency, scale: debit.scale,

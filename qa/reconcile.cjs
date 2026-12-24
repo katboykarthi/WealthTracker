@@ -66,3 +66,49 @@ const missing = reconcileAccounts(accounts, entries.slice(1));
 assert.deepEqual(missing.unpaired, [0]);
 assert.equal(missing.reconciled, false);
 console.log("Reconciled 50 accounts and 10,000 pairs after 20,000 replays. Detected the omitted leg.");
+
+// Mixed legacy rows, independent expected totals and a second dry run after
+// all source arrays change order. No Firestore client is involved.
+async function checkCashMigration() {
+  const migration = path.join(root, "artifacts/v2/accounts/migration.cjs");
+  buildSync({ entryPoints: [path.join(root, "src/features/accounts/migration.js")],
+    platform: "node", format: "cjs", bundle: true, outfile: migration });
+  const { dryRunCash, compareCashLinks, recoverCashDecisions } = require(migration);
+  const statements = accounts.map(a => ({ ...a, id: "a" + a.id, closingMinor: a.openingMinor }));
+  const profile = { incomes: [], expenses: [] };
+  const decisions = [];
+  const expected = { count: 2000, income: 0, refund: 0, expense: 0, transferIn: 0, transferOut: 0 };
+  function add(group, id, account, minor, category, transferId) {
+    const row = { id, amount: (minor / 100).toFixed(2), currency: "INR", date: "2024-02-29" };
+    if (transferId) row.cashTreatment = "transfer";
+    if (category === "refund") row.cashTreatment = "refund";
+    profile[group].push(row);
+    decisions.push({ group, row, accountId: account.id, ...(transferId && { transferId }) });
+    account.closingMinor += group === "expenses" ? -minor : minor;
+    expected[category] += minor;
+  }
+  for (let i = 0; i < 400; i++) {
+    const a = statements[i % statements.length], b = statements[(i + 1) % statements.length];
+    add("incomes", i, a, next() % 100000 + 1, "income");
+    add("incomes", String(i), b, next() % 1000 + 1, "refund");
+    add("expenses", i, a, next() % 10000 + 1, "expense");
+    const minor = next() % 50000 + 1;
+    add("expenses", "file/" + i, a, minor, "transferOut", "pair" + i);
+    add("incomes", "file/" + i, b, minor, "transferIn", "pair" + i);
+  }
+  const plan = await dryRunCash(profile, statements, decisions);
+  assert(plan.ready);
+  assert.equal(plan.steps.length, 1600);
+  assert.deepEqual(plan.totals, expected);
+  const indexes = plan.locate(profile);
+  const stored = plan.steps.flatMap(step => step.links.map(({ key, data, source }) =>
+    ({ key, data: { ...data, index: indexes.get(source), createdAt: 1 } })));
+  const reordered = { incomes: profile.incomes.slice().reverse(), expenses: profile.expenses.slice().reverse() };
+  const recovered = await recoverCashDecisions(reordered, stored.reverse());
+  assert.deepEqual(recovered.issues, []);
+  const again = await dryRunCash(reordered, statements, recovered.decisions);
+  assert.deepEqual(again.steps, plan.steps);
+  assert(compareCashLinks(again, stored).matches);
+  console.log("Recovered 2,000 source links across 50 accounts. All 1,600 steps and five category totals matched.");
+}
+checkCashMigration().catch(error => { console.error(error); process.exitCode = 1; });
