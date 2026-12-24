@@ -56,6 +56,7 @@ The palette button opens Appearance from the sign-in screen or workspace. Previe
 ## Development and verification
 
 - Open the development server with `#design-system` in the URL and reload to view the component gallery. The [local screenshot viewer](qa/compare.html) compares the original, Phase 1 and current captures, theme pairs and entry states.
+- Open `#account-review` on the development server and reload for the [sample account review](docs/DESIGN_SYSTEM.md#account-review-preview). To try the same example offline, install the QA dependencies and run `node qa/account-preview.cjs` with Chrome installed. Open `artifacts/v2/accounts/AccountReview.html`. The sample uses fictional records. The assignment resets on reload.
 
 - Run `npm run lint` and `npm test`. For the isolated Chrome fixture run `npm ci --prefix qa` and `npm --prefix qa run check`. It does not sign into Firebase.
 - Set `BUILD_PATH` to an empty external folder before `npm run build` to keep historical tracked artifacts intact. See [verification and rollback](docs/VERIFICATION.md).
