@@ -14,15 +14,18 @@ export function useAllocation() {
     setState({ saved, draft: saved ?? getDefaultTargets() });
   }, []);
 
-  const dirty = Boolean(state?.draft && !sameTargets(state.draft, state.saved ?? getDefaultTargets()));
-  function edit(draft) {
+  // Keep incomplete text separate from the valid targets used in comparisons.
+  // It must survive tab changes and block saving the last valid keystroke.
+  const incomplete = Object.keys(state?.invalidInputs ?? {}).length > 0;
+  const dirty = incomplete || Boolean(state?.draft && !sameTargets(state.draft, state.saved ?? getDefaultTargets()));
+  function edit(draft, invalidInputs = {}) {
     if (!validTargets(draft)) return;
-    setState(prev => prev?.draft && !prev.pending ? { ...prev, draft, error: "", confirmed: false } : prev);
+    setState(prev => prev?.draft && !prev.pending ? { ...prev, draft, invalidInputs, error: "", confirmed: false } : prev);
   }
 
   async function save() {
     const owner = session.current;
-    if (!owner || !dirty || owner.busy || state.conflict) return;
+    if (!owner || !dirty || incomplete || owner.busy || state.conflict) return;
     owner.busy = true;
     setState({ ...state, pending: true, error: "" });
     try {
