@@ -159,6 +159,7 @@ export async function dryRunCash(profile, accounts, decisions) {
   const approved = steps.map(step => step.links.map(({ key, data }) => [key, data]));
   const reviewId = await digest(JSON.stringify(["cash-v1", statements, approved]));
   return Object.freeze({ ready: true, runId, reviewId, review, steps: Object.freeze(steps), locate: current => positions(records, current),
+    statements: Object.freeze(statements.map(row => Object.freeze(row))),
     totals: Object.freeze(totals(review.entries)) });
 }
 

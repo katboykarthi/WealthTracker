@@ -1,5 +1,5 @@
 import { getDocFromServer, getDocsFromServer, runTransaction } from "firebase/firestore";
-import { postCashBatch, readAccountHistory } from "./ledger";
+import { postCashBatch, readAccountHistory, readCashView } from "./ledger";
 
 jest.mock("firebase/firestore", () => ({
   doc: (_, group, id) => ({ group, id }), collection: (_, group) => group, documentId: () => "id",
@@ -14,6 +14,45 @@ const account = { currency: "INR", scale: 2, openedOn: "2026-01-01",
   openingMinor: 10, balanceMinor: 10, revision: 0, lastTransfer: null };
 const page = (...docs) => ({ docs, size: docs.length });
 const first = { id: "a", data: () => account };
+
+test("a missing legacy profile is not an empty view", async () => {
+  getDocFromServer.mockResolvedValueOnce({ data: () => undefined })
+    .mockResolvedValueOnce({ exists: () => false });
+  await expect(readCashView(db, "owner")).rejects.toThrow("Missing profile");
+});
+
+test("activation during a legacy read invalidates the result", async () => {
+  const pending = { active: false, runId: "a".repeat(64), startedAt: 1 };
+  getDocFromServer.mockResolvedValueOnce({ data: () => pending })
+    .mockResolvedValueOnce({ exists: () => true, data: () => ({ incomes: [] }) })
+    .mockResolvedValueOnce({ data: () => ({ ...pending, active: true }) });
+  await expect(readCashView(db, "owner")).rejects.toMatchObject({ code: "ledger-conflict" });
+});
+
+test("a failed ledger page never falls back to legacy records", async () => {
+  getDocFromServer.mockResolvedValueOnce({ data: () => ({ active: true, runId: "a".repeat(64) }) });
+  getDocsFromServer.mockRejectedValueOnce(Error("Offline"));
+  await expect(readCashView(db, "owner")).rejects.toThrow("Offline");
+  expect(getDocFromServer).toHaveBeenCalledTimes(1);
+});
+
+test.each(["restart", "other run"])("a ledger view rejects a %s even with matching balances", async scenario => {
+  const marker = { active: true, runId: "a".repeat(64), startedAt: 1 };
+  const key = "b".repeat(64);
+  const saved = { ...account, balanceMinor: 30, revision: 1, lastCash: key };
+  const source = { kind: "income", amountMinor: 20, currency: "INR", scale: 2, accountId: "a",
+    transferId: null, revision: 0, sequence: 0, date: account.openedOn, through: account.openedOn,
+    version: "c".repeat(64), runId: scenario === "restart" ? marker.runId : "d".repeat(64) };
+  getDocsFromServer.mockImplementation(({ group }) => {
+    if (group === "accounts") return page({ id: "a", data: () => saved });
+    if (group === "sources") return page({ id: key, data: () => source });
+    return page();
+  });
+  getDocFromServer.mockResolvedValueOnce({ data: () => marker })
+    .mockResolvedValueOnce({ data: () => ({ ...marker, startedAt: 2 }) });
+  await expect(readCashView(db, "owner")).rejects.toMatchObject({ code: "ledger-conflict" });
+  expect(getDocFromServer).toHaveBeenCalledTimes(scenario === "restart" ? 2 : 1);
+});
 
 test("an intervening account revision stops the read even when balances agree", async () => {
   let reads = 0;

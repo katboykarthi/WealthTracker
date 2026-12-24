@@ -74,8 +74,13 @@ async function checkVolume(client, outdir) {
     { completed: 1999, posted: 0, replayed: 0, remaining: 0 });
   const links = await ledger.readSourceLinks(restart, owner, plan.runId);
   assert(compareCashLinks(plan, links).matches);
-  const history = await ledger.readAccountHistory(restart, owner);
+  await ledger.startCashPreview(restart, owner, rerun, await backup.file.text());
+  const { source, history } = await ledger.readCashView(client(owner), owner);
+  assert.equal(source, "ledger");
   assert.deepEqual(history.map(row => [row.revision, row.balanceMinor]), [[1000, 37025], [1000, 39225]]);
+  await ledger.stopCashPreview(other, owner, plan.runId);
+  assert.deepEqual(await ledger.readCashView(restart, owner),
+    { source: "legacy", checking: false, incomes: original.incomes, expenses: original.expenses });
   const day = "2026-03-01";
   await ledger.closeCashRun(restart, owner, plan, day);
   await assert.rejects(ledger.postCashBatch(db, owner, plan, 1), { code: "ledger-closed" });

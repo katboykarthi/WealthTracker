@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { doc, setDoc, deleteDoc, getDocFromServer, updateDoc, writeBatch } = require("firebase/firestore");
+const { doc, setDoc, deleteDoc, getDocFromServer, serverTimestamp, updateDoc, writeBatch } = require("firebase/firestore");
 const { approve } = require("./reviewer.cjs");
 
 module.exports = async function checkLegacyLock(client, outdir) {
@@ -53,9 +53,36 @@ module.exports = async function checkLegacyLock(client, outdir) {
   await freeze(db);
   await denied(deleteDoc(lock(client("other-owner"))));
   await denied(save(fresh, { incomes: [] }));
+  const preview = connection => doc(connection, "profiles", owner, "locks", "preview");
+  const start = connection => ledger.startCashPreview(connection, owner, plan, backup);
+  const marker = { runId: plan.runId, active: false, startedAt: serverTimestamp() };
+  await ledger.postCashStep(db, owner, plan, 0);
+  await assert.rejects(start(fresh), { code: "ledger-conflict" });
+  await denied(setDoc(preview(db), marker));
   await ledger.postCashBatch(db, owner, plan, 2);
   await denied(deleteDoc(lock(db)));
+  await denied(setDoc(preview(db), { ...marker, active: true }));
+  await denied(setDoc(preview(client("other-owner")), marker));
+  // Stop between acquiring the read barrier and publishing the new view.
+  await setDoc(preview(db), marker);
+  assert.deepEqual(await ledger.readCashView(fresh, owner), { source: "legacy", incomes, expenses: [], checking: true });
+  await denied(ledger.openAccount(fresh, owner, "later", account));
+  await start(fresh);
+  await start(db);
+  const view = await ledger.readCashView(client(owner), owner);
+  assert.equal(view.source, "ledger");
+  assert.deepEqual(view.history.map(row => [row.id, row.balanceMinor, row.revision]), [["a", 300, 2]]);
+  await denied(ledger.readCashView(client("other-owner"), owner));
+  await denied(deleteDoc(preview(client("other-owner"))));
+  await denied(save(db, { incomes: [] }));
+  await denied(ledger.closeCashRun(db, owner, plan, day));
+  await denied(ledger.correctCash(db, owner, plan.steps[0].links[0].key, day, 2));
+  await assert.rejects(ledger.stopCashPreview(fresh, owner, "wrong"), { code: "ledger-conflict" });
+  await ledger.stopCashPreview(fresh, owner, plan.runId);
+  assert.deepEqual(await ledger.readCashView(db, owner), { source: "legacy", incomes, expenses: [], checking: false });
+  await denied(save(fresh, { incomes: [] }));
   await ledger.closeCashRun(db, owner, plan, day);
+  await denied(setDoc(preview(db), marker));
   await ledger.rollbackCash(db, owner, plan.runId, 1);
   await assert.rejects(release(fresh), { code: "ledger-conflict" });
   await denied(deleteDoc(lock(fresh)));

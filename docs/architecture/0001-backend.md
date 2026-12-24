@@ -183,7 +183,16 @@ The isolated reviewer can set `freezeLegacy` on a cash manifest. The owner's `fr
 
 Cancel before the first posting or close the run and resume compensation until the reverse count matches the forward count. Call `releaseLegacy` with the same plan and backup. The transaction compares the profile again. The rules enforce ownership and checkpoint counts. They cannot attest that a private backup was retained. Reviewers can still create unguarded shadow fixtures for concurrency tests.
 
-This rehearsal leaves the legacy document authoritative. There is no production read switch, privileged reviewer service or deployed lock. A production rollout still needs reconciliation of later activity and a tested switch back without losing writes.
+### Read-only cash preview
+
+The demo repository uses `profiles/{uid}/locks/preview` to select a single source for `readCashView`. It does not change the deployed app. The legacy profile remains the recovery copy.
+
+1. After all reviewed steps are posted, call `startCashPreview` with the approved plan and reopened backup. The transaction checks the locked profile, manifest and checkpoint. The candidate rules freeze account writes and rollback while the preview exists, including during verification.
+2. An interrupted check leaves reads on legacy. Repeat the start call to resume. The repository reconstructs history, checks every source link and total, rejects unrelated activity, then checks each reviewed account's opening date and opening and closing balances. It activates only the same preview it inspected. The owner client performs reconciliation. The rules enforce the write barrier and completed checkpoint but cannot independently verify paged results.
+3. Fresh clients read either legacy cash rows or ledger history. A changed marker invalidates an in-flight read. A failed page surfaces an error. Do not add the two views together.
+4. Use `stopCashPreview` with the run ID to cancel a failed check or return to legacy. Confirm the original rows before closing the run, compensating postings and releasing the legacy lock.
+
+There is no production switch, privileged reviewer service or deployed lock. A writable cutover still needs durable export and reconciliation of later activity before returning to the old store.
 
 ## Capacity and failure behavior
 
