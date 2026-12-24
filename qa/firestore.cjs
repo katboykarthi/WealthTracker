@@ -1,0 +1,293 @@
+// Run only under the demo emulator. Build the same repository module used by React.
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { buildSync } = require("esbuild");
+const { initializeApp, deleteApp } = require("firebase/app");
+const {
+  getFirestore, connectFirestoreEmulator, doc, setDoc, getDocFromServer,
+  updateDoc, getDocs, collection, setLogLevel, Timestamp,
+} = require("firebase/firestore");
+
+const projectId = "demo-wealthtracker";
+assert.equal(process.env.FIRESTORE_EMULATOR_HOST, "127.0.0.1:8189", "Run npm --prefix qa run firestore");
+assert.equal(process.env.GCLOUD_PROJECT, projectId);
+const root = path.resolve(__dirname, "..");
+const outdir = path.join(root, "artifacts/v2/emulator");
+buildSync({
+  entryPoints: {
+    profile: path.join(root, "src/services/database/profile.js"),
+    book: path.join(root, "src/services/database/book.js"),
+    restore: path.join(root, "src/services/database/restore.js"),
+    capacity: path.join(root, "src/services/database/capacity.js"),
+    reconcile: path.join(root, "src/features/sync/reconcile.js"),
+    holdings: path.join(root, "src/features/imports/holdings.js"),
+    imports: path.join(root, "src/features/imports/patch.js"),
+    contributions: path.join(root, "src/features/goals/contributions.js"),
+    cash: path.join(root, "src/features/money/cashFlow.js"),
+    archive: path.join(root, "src/features/backup/archive.js"),
+    ledger: path.join(root, "src/services/database/ledger.js"),
+    transfers: path.join(root, "src/features/accounts/transfers.js"),
+    mapping: path.join(root, "src/features/accounts/mapping.js"),
+    migration: path.join(root, "src/features/accounts/migration.js"),
+    balances: path.join(root, "src/features/accounts/reconcile.js"),
+    valuation: path.join(root, "src/features/wealth/valuation.js"),
+  },
+  bundle: true, packages: "external", platform: "node", outdir, outExtension: { ".js": ".cjs" },
+});
+const { writeChanges, readTracker } = require(path.join(outdir, "profile.cjs"));
+const { profileSize } = require(path.join(outdir, "capacity.cjs"));
+const { buildReview, resolveReview } = require(path.join(outdir, "reconcile.cjs"));
+const { holdingsBatch } = require(path.join(outdir, "holdings.cjs"));
+const { importPatch } = require(path.join(outdir, "imports.cjs"));
+const { adjustGoal } = require(path.join(outdir, "contributions.cjs"));
+const { cashTotals } = require(path.join(outdir, "cash.cjs"));
+const { readBackup, makeBackup, compareBackup } = require(path.join(outdir, "archive.cjs"));
+const apps = [];
+function client(uid, claims = {}) {
+  const app = initializeApp({ projectId }, "test" + apps.length);
+  apps.push(app);
+  const db = getFirestore(app);
+  connectFirestoreEmulator(db, "127.0.0.1", 8189, uid ? { mockUserToken: { ...claims, sub: uid } } : {});
+  return db;
+}
+const ref = (db, uid) => doc(db, "wealthtrackerUsers", uid);
+const denied = promise => assert.rejects(promise, { code: "permission-denied" });
+async function run() {
+  setLogLevel("silent");
+  if (process.argv.includes("--volume")) return require("./volume.cjs").checkVolume(client, outdir);
+  const alice = client("alice");
+  await require("./restore.cjs")(client, outdir);
+  const { saveBookEvent } = require(path.join(outdir, "book.cjs"));
+  const bookRef = ref(client("accounts"), "accounts");
+  const emptyProfile = { accountBook: { version: 1, events: [] } };
+  const opening = { kind: "open", id: "daily", name: "Daily", type: "Cash", currency: "INR", group: "",
+    date: "2024-01-01", value: 100 };
+  await setDoc(bookRef, { phase: "app" });
+  await denied(updateDoc(bookRef, { accountBook: { version: 2, events: [] } }));
+  await denied(updateDoc(ref(alice, "accounts"), emptyProfile));
+  const savedBook = await saveBookEvent(bookRef.firestore, bookRef, emptyProfile, opening, () => true);
+  assert.deepEqual(await saveBookEvent(bookRef.firestore, bookRef, emptyProfile, opening, () => true), savedBook);
+  assert.deepEqual((await getDocFromServer(ref(client("accounts"), "accounts"))).data().accountBook.events, [opening]);
+  await assert.rejects(saveBookEvent(bookRef.firestore, bookRef, emptyProfile,
+    { ...opening, name: "Other", id: "second" }, () => true), { code: "book-stale" });
+  const otherDevice = client("alice");
+  const bob = client("bob");
+  const guest = client();
+  const own = ref(alice, "alice");
+  const initial = readTracker({ phase: "app" });
+  await setDoc(own, initial);
+  await setDoc(ref(bob, "bob"), initial);
+  for (const db of [bob, guest]) {
+    await denied(getDocFromServer(ref(db, "alice")));
+    await denied(updateDoc(ref(db, "alice"), { expenses: [{ id: 42 }] }));
+    await denied(setDoc(ref(db, "unowned"), initial));
+  }
+  await denied(getDocs(collection(alice, "wealthtrackerUsers")));
+  const targets = { stocks: 40, fixed_income: 20, mutual_funds: 10, gold: 10, real_estate: 10,
+    cash: 10, crypto: 0, insurance: 0, commodities: 0, other: 0 };
+  for (const invalid of [{ ...targets, cash: 15 }, { ...targets, cash: -1, gold: 21 },
+    { ...targets, cash: 9.5, gold: 10.5 }, { ...targets, extra: 0 }, null]) {
+    await denied(updateDoc(own, { allocationTargets: invalid }));
+  }
+  const write = (db, before, changes) => writeChanges(db, ref(db, "alice"), before, changes, () => true);
+  await write(alice, initial, { allocationTargets: targets });
+  const read = async db => (await getDocFromServer(ref(db, "alice"))).data();
+  assert.deepEqual((await read(otherDevice)).allocationTargets, targets);
+  assert.equal((await getDocFromServer(ref(bob, "bob"))).data().allocationTargets, undefined);
+  // A stale draft cannot overwrite saved targets. Disjoint changes remain independent.
+  await assert.rejects(write(otherDevice, initial, { allocationTargets: { ...targets, stocks: 35, cash: 15 } }),
+    { code: "tracker-conflict" });
+  const parallel = await Promise.allSettled([alice, otherDevice].map((db, i) =>
+    write(db, initial, { assets: [{ id: i + 1, value: 150 + i }] })));
+  assert.equal(parallel.filter(r => r.status === "fulfilled").length, 1);
+  assert.equal(parallel.find(r => r.status === "rejected").reason.code, "tracker-conflict");
+  await write(alice, initial, { expenses: [{ id: 1, amount: 60 }] });
+  await assert.rejects(write(otherDevice, initial, {
+    incomes: [{ id: 45, amount: 6 }], expenses: [{ id: 78, amount: 30 }],
+  }), { code: "tracker-conflict" });
+  const current = await read(alice);
+  assert.equal(current.assets.length, 1);
+  assert.deepEqual(current.incomes, []);
+  assert.deepEqual(current.expenses, [{ id: 1, amount: 60 }]);
+  assert.deepEqual(current.allocationTargets, targets);
+  console.log("Passed owner isolation, target validation, reload, concurrent edits and atomic conflict checks.");
+  const sample = Array.from({ length: 2000 }, (_, i) => ({
+    id: "00000000-0000-4000-8000-000000000000/" + i, amount: 125.75, currency: "INR", date: "2026-01-10", month: "2026-01",
+    name: "Synthetic purchase", statement: { batchId: "00000000-0000-4000-8000-000000000000", importedAt: "2026-12-23T16:15:00.000Z",
+      reference: String(i), account: "Sample", occurrence: 1 },
+  }));
+  await write(alice, current, { expenses: sample });
+  const loaded = await read(alice);
+  assert.deepEqual(loaded.expenses, sample);
+  console.log("Synthetic 2000-row round trip. JSON bytes (not Firestore storage bytes):", Buffer.byteLength(JSON.stringify(loaded)));
+
+  const position = { id: "lot", typeId: "stocks", currency: "INR", shares: "1.000000000000000001",
+    cmp: 4, value: 4, invested: null, pnl: null, priceSource: "manual", priceAsOf: "2026-12-24" };
+  const goal = { id: 7, trackBy: "asset", linkedAssetId: "lot", target: 8, manualCurrent: 0 };
+  const snapshot = { id: "example", currency: "INR", value: 4, excluded: 0, estimatedCount: 0, reviewCount: 0 };
+  await write(alice, loaded, { assets: [position], goals: [goal], snapshots: [snapshot] });
+  const linked = await read(otherDevice);
+  assert.deepEqual(linked.assets, [position]);
+  assert.deepEqual(linked.snapshots, [snapshot]);
+  await write(otherDevice, linked, { goals: [{ ...goal, manualCurrent: 1 }] });
+  const unlink = { assets: [], goals: [{ ...goal, linkedAssetDeleted: true }] };
+  await assert.rejects(write(alice, linked, unlink), { code: "tracker-conflict" });
+  const latest = await read(alice);
+  assert.deepEqual(latest.assets, [position]);
+  const fallback = { ...latest.goals[0], linkedAssetDeleted: true };
+  await write(alice, latest, { assets: [], goals: [fallback] });
+  const final = await read(otherDevice);
+  assert.deepEqual(final.assets, []);
+  assert.deepEqual(final.goals, [fallback]);
+  assert.deepEqual(final.snapshots, [snapshot]);
+  console.log("Passed fractional holding, snapshot and atomic linked goal deletion checks.");
+
+  const mixed = {
+    assets: Array.from({ length: 350 }, (_, i) => ({ ...position, id: "lot-" + i, name: "Synthetic stock " + i,
+      holdingImport: { batchId: "00000000-0000-4000-8000-000000000000", importedAt: "2026-12-23T16:15:00.000Z", account: "Broker" } })),
+    liabilities: Array.from({ length: 6 }, (_, i) => ({ id: i, name: "Loan", principal: 18000, value: 15000, emi: 800, interest: 10 })),
+    goals: Array.from({ length: 12 }, (_, i) => ({ ...goal, id: i, linkedAssetId: "lot-" + i })),
+    snapshots: Array.from({ length: 120 }, (_, i) => ({ ...snapshot, id: i, timestamp: new Date(2026, 0, i + 1).toISOString() })),
+    incomes: sample.slice(0, 200).map((row, i) => ({ ...row, id: "income/" + i, name: "Synthetic payment" })),
+  };
+  await write(alice, final, mixed);
+  const before = await read(otherDevice);
+  const estimate = profileSize(own.path, before);
+  const submit = changes => writeChanges(alice, own, before, changes, () => true, { importing: true });
+  const extra = sample.map((row, i) => ({ ...row, id: "extra/" + i, name: "Monthly purchase ₹" }));
+  const selection = n => ({
+    incomes: [...before.incomes, { id: "extra/in", amount: 12.5 }],
+    expenses: [...before.expenses, ...extra.slice(0, n)],
+  });
+  const rejected = profileSize(own.path, { ...before, ...selection(1500) });
+  await assert.rejects(submit(selection(1500)), { code: "tracker-capacity", bytes: rejected });
+  assert.deepEqual(await read(otherDevice), before);
+  await submit(selection(25));
+  await submit(selection(25)); // repeat after a simulated lost response
+  const reduced = await read(otherDevice);
+  assert.deepEqual(reduced.expenses, selection(25).expenses);
+  assert.deepEqual(reduced.incomes, selection(25).incomes);
+  assert.deepEqual(reduced.assets, mixed.assets);
+  console.log("Mixed profile estimate in bytes:", { estimate, rejected, reduced: profileSize(own.path, reduced) });
+
+  const demo = ref(bob, "bob");
+  const second = client("bob");
+  const alternate = ref(second, "bob");
+  const saved = { ...initial, expenses: [{ id: 7, amount: 20 }, { id: 8, amount: 80 }] };
+  await setDoc(demo, saved);
+  const local = { ...saved, expenses: [{ id: 7, amount: 25 }, saved.expenses[1], { id: 9, amount: 90 }],
+    incomes: [{ id: 1, amount: 700 }] };
+  const remote = [{ id: 7, amount: 30 }, { id: 8, amount: 81 }];
+  await updateDoc(alternate, { expenses: remote });
+  async function competing(before, patch) {
+    let snapshot;
+    await assert.rejects(writeChanges(bob, demo, before, patch, () => true, { reviewing: true }), error => {
+      snapshot = error.tracker;
+      return error.code === "tracker-conflict";
+    });
+    const review = buildReview(saved, local, snapshot);
+    assert.equal(review.choices.length, 1);
+    return { before: snapshot, patch: resolveReview(review, new Map([[review.choices[0].key, "local"]])).patch };
+  }
+  const first = await competing(saved, { expenses: local.expenses, incomes: local.incomes });
+  await updateDoc(alternate, { expenses: [...remote, { id: 10, amount: 5 }] });
+  const retry = await competing(first.before, first.patch);
+  assert.deepEqual((await getDocFromServer(alternate)).data().incomes, []);
+  await writeChanges(bob, demo, retry.before, retry.patch, () => true, { reviewing: true });
+  const resolved = (await getDocFromServer(alternate)).data();
+  assert.deepEqual(resolved.incomes, local.incomes);
+  assert.deepEqual(resolved.expenses, [local.expenses[0], remote[1], { id: 10, amount: 5 }, local.expenses[2]]);
+  console.log("Passed two-device review, stale confirmation and combined save checks.");
+
+  const original = { ...position, name: "Original" };
+  await updateDoc(demo, { assets: [original], goals: [goal] });
+  const prior = (await getDocFromServer(demo)).data();
+  const holdings = holdingsBatch([
+    { line: 2, existing: prior.assets[0], name: "Revalued", typeId: "stocks", minor: 825 },
+    { line: 3, name: "New holding", typeId: "cash", minor: 475 },
+  ], "Broker", "standard", "example");
+  const commit = (base, patch) => writeChanges(bob, demo, base, patch, () => true, { importing: true });
+  await commit(prior, importPatch(prior, holdings));
+  const imported = (await getDocFromServer(alternate)).data();
+  const undo = state => importPatch(state,
+    { undoHoldings: "example", selected: state.assets, reviewedGoals: state.goals });
+  const late = { ...goal, id: 8, linkedAssetId: "example/3", manualCurrent: 2 };
+  await updateDoc(alternate, { goals: [goal, late] });
+  let refreshed;
+  await assert.rejects(commit(imported, undo(imported)), error => {
+    refreshed = error.refresh;
+    return error.code === "tracker-conflict" && error.field === "goals";
+  });
+  assert.deepEqual(refreshed.goals, [goal, late]);
+  assert.deepEqual((await getDocFromServer(alternate)).data().assets, imported.assets);
+  const restore = undo(refreshed);
+  await commit(refreshed, restore);
+  const restored = (await getDocFromServer(alternate)).data();
+  assert.deepEqual(restored.assets, [original]);
+  assert.deepEqual(restored.goals, [goal, { ...late, linkedAssetDeleted: true }]);
+  assert.deepEqual(restored.expenses, resolved.expenses);
+  await commit(refreshed, restore);
+  assert.deepEqual((await getDocFromServer(alternate)).data(), restored);
+  console.log("Passed holdings undo, competing link and retry. Profile bytes before and after import:",
+    profileSize(demo.path, prior), profileSize(demo.path, imported));
+
+  const twins = [original, { ...original, name: "Another lot", value: 6 }];
+  await updateDoc(demo, { assets: twins, goals: [] });
+  const ambiguous = (await getDocFromServer(demo)).data();
+  await updateDoc(alternate, { goals: [goal] });
+  await assert.rejects(writeChanges(bob, demo, ambiguous, { assets: [original] }, () => true),
+    { code: "tracker-conflict", field: "goals" });
+  const stillBoth = (await getDocFromServer(alternate)).data();
+  assert.deepEqual(stillBoth.assets, twins);
+  assert.deepEqual(stillBoth.goals, [goal]);
+  console.log("Passed duplicate holding ID and concurrent goal check.");
+
+  const manual = { id: 16, name: "Deposit", current: 0.1, trackBy: "savings", target: 200 };
+  const leg = { id: "batch/1", amount: 500, currency: "INR", cashTreatment: "transfer" };
+  const movements = {
+    incomes: [{ ...leg, statement: { account: "Savings" } },
+      { id: "batch/2", amount: 1.1, currency: "INR", cashTreatment: "refund" }],
+    expenses: [{ ...leg, statement: { account: "Wallet" } }, { id: "batch/3", amount: 2.3, currency: "INR" }],
+    goals: [manual],
+  };
+  await writeChanges(bob, demo, stillBoth, movements, () => true);
+  const applied = (await getDocFromServer(alternate)).data();
+  assert.deepEqual(applied.incomes, movements.incomes);
+  assert.deepEqual(applied.expenses, movements.expenses);
+  assert.deepEqual(cashTotals(applied.incomes, applied.expenses), { income: 0, expense: 1.2, net: -1.2 });
+  const contribution = id => adjustGoal(manual, { id, date: "2024-02-29", currency: "INR",
+    amount: "0.20", direction: "add" }).updated;
+  const savings = { goals: [contribution("first")] };
+  await writeChanges(bob, demo, applied, savings, () => true);
+  await writeChanges(bob, demo, applied, savings, () => true);
+  await assert.rejects(writeChanges(second, alternate, applied, { goals: [contribution("other")] }, () => true),
+    { code: "tracker-conflict", field: "goals" });
+  const result = (await getDocFromServer(alternate)).data();
+  assert.deepEqual(result.goals, savings.goals);
+  assert.equal(result.goals[0].manualCurrent, 0.3);
+  assert.deepEqual(result.assets, applied.assets);
+  assert.deepEqual(result.incomes, applied.incomes);
+  assert.deepEqual(result.expenses, applied.expenses);
+  console.log("Passed transfer and refund reporting, goal contribution replay and stale device checks.");
+
+  // Exercise the typed round trip on a separate synthetic profile. No restore
+  // writer is exposed to application clients.
+  const prepared = makeBackup("bob", result);
+  const content = await prepared.file.text();
+  assert.equal(compareBackup(content, prepared).same, true);
+  assert.throws(() => readBackup(content, "alice"));
+  const decoded = readBackup(content, "bob", (seconds, nanos) => new Timestamp(seconds, nanos));
+  assert.deepEqual(decoded, result);
+  const scratch = client("restore-test");
+  const copy = ref(scratch, "restore-test");
+  await setDoc(copy, decoded);
+  assert.deepEqual((await getDocFromServer(copy)).data(), result);
+  assert.deepEqual((await getDocFromServer(alternate)).data(), result);
+  console.log("Passed backup round trip with timestamps and isolated demo restore.");
+  await require("./ledger.cjs").checkLedger(client, outdir);
+  await require("./migration.cjs").checkMigration(client, outdir);
+  await require("./rollback.cjs").checkRollback(client, outdir);
+}
+
+run().catch(error => { console.error(error); process.exitCode = 1; })
+  .finally(() => Promise.all(apps.map(app => deleteApp(app))));

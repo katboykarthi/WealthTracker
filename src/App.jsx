@@ -1,6 +1,6 @@
 import { isFirebaseConfigured } from "./firebase";
 import { useTrackerRuntime } from "./hooks/useTrackerRuntime";
-import { renderEntryGate } from "./components/app/renderEntryGate";
+import EntryGate from "./features/auth/EntryGate";
 import AppWorkspace from "./components/layout/AppWorkspace";
 import { renderAppRoute } from "./routes";
 
@@ -8,6 +8,9 @@ export default function App() {
   const {
     isMobile,
     currency,
+    cash,
+    allocation,
+    wealth,
     toast,
     pushToast,
     phase,
@@ -20,13 +23,8 @@ export default function App() {
     setGoals,
     snapshots,
     activeNav,
+    dashboardTab,
     setActiveNav,
-    sidebarCollapsed,
-    setSidebarCollapsed,
-    sidebarSearch,
-    setSidebarSearch,
-    mobileProfileMenuOpen,
-    setMobileProfileMenuOpen,
     assetComposerRequest,
     setAssetComposerRequest,
     headerScrolled,
@@ -42,9 +40,11 @@ export default function App() {
     addExpense,
     updateExpense,
     deleteExpense,
-    importIncomeEntries,
-    importExpenseEntries,
-    importAssetHoldings,
+    accountBook,
+    saveEvent,
+    prepareBackup,
+    saveImport,
+    undoStatement,
     takeSnapshot,
     openAssetComposer,
     authUser,
@@ -55,46 +55,34 @@ export default function App() {
     authError,
     handleGoogleSignIn,
     handleSignOut,
-    userName,
-    userAvatar,
     navSections,
     activeSection,
     activeSectionItems,
-    activeSectionTabIndex,
-    visibleSections,
-    mobileNavItems,
-    activeMobileSection,
-    mobileNavTrackRef,
-    mobileBubbleRef,
-    setMobileNavButtonRef,
-    moveMobileNavBubble,
     navigateToSection,
     handleMainScroll,
     syncMessage,
-    auroraStyles,
   } = useTrackerRuntime();
 
-  const entryScreen = renderEntryGate({
-    authLoading,
-    isFirebaseConfigured,
-    handleGoogleSignIn,
-    signInBusy,
-    authError,
-    authUser,
-    cloudLoading,
-    cloudHydrated,
-    phase,
-    isMobile,
-    syncMessage,
-    onStart: () => setPhase("app"),
-  });
-
-  if (entryScreen) {
-    return entryScreen;
+  if (authLoading || !isFirebaseConfigured || !authUser || !cloudHydrated || phase === "onboarding") {
+    return (
+      <EntryGate
+        authLoading={authLoading}
+        isFirebaseConfigured={isFirebaseConfigured}
+        handleSignOut={handleSignOut}
+        handleGoogleSignIn={handleGoogleSignIn}
+        signInBusy={signInBusy}
+        authError={authError}
+        authUser={authUser}
+        cloudLoading={cloudLoading}
+        cloudHydrated={cloudHydrated}
+        onStart={() => setPhase("app")}
+      />
+    );
   }
 
   const renderedPage = renderAppRoute({
     activeNav,
+    dashboardTab,
     assets,
     liabilities,
     incomes,
@@ -102,6 +90,9 @@ export default function App() {
     goals,
     setGoals,
     currency,
+    cash,
+    allocation,
+    wealth,
     snapshots,
     isMobile,
     takeSnapshot,
@@ -122,47 +113,31 @@ export default function App() {
     addExpense,
     updateExpense,
     deleteExpense,
-    importIncomeEntries,
-    importExpenseEntries,
-    importAssetHoldings,
+    accountBook,
+    saveEvent,
+    prepareBackup,
+    saveImport,
+    undoStatement,
     onToast: pushToast,
   });
 
   return (
-    <>
-      <div className="app-bg-blob" />
     <AppWorkspace
+      key={authUser.uid}
       isMobile={isMobile}
-      auroraStyles={auroraStyles}
-      sidebarCollapsed={sidebarCollapsed}
-      setSidebarCollapsed={setSidebarCollapsed}
-      userAvatar={userAvatar}
-      userName={userName}
-      visibleSections={visibleSections}
       activeSection={activeSection}
       navigateToSection={navigateToSection}
       handleSignOut={handleSignOut}
       headerScrolled={headerScrolled}
-      sidebarSearch={sidebarSearch}
-      setSidebarSearch={setSidebarSearch}
       setActiveNav={setActiveNav}
-      mobileProfileMenuOpen={mobileProfileMenuOpen}
-      setMobileProfileMenuOpen={setMobileProfileMenuOpen}
       syncMessage={syncMessage}
       activeSectionItems={activeSectionItems}
-      activeSectionTabIndex={activeSectionTabIndex}
       activeNav={activeNav}
+      dashboardTab={dashboardTab}
       handleMainScroll={handleMainScroll}
-      mobileNavTrackRef={mobileNavTrackRef}
-      mobileBubbleRef={mobileBubbleRef}
-      mobileNavItems={mobileNavItems}
-      activeMobileSection={activeMobileSection}
-      setMobileNavButtonRef={setMobileNavButtonRef}
       navSections={navSections}
-      moveMobileNavBubble={moveMobileNavBubble}
       renderedPage={renderedPage}
       toast={toast}
     />
-    </>
   );
 }

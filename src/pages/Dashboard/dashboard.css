@@ -1,0 +1,66 @@
+.wt-dashboard {
+  container-type: inline-size;
+  inline-size: 100%;
+  max-inline-size: 1180px;
+  margin-inline: auto;
+  padding: var(--space-5) var(--gutter);
+}
+.wt-balance {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding: var(--space-6);
+  border-radius: var(--radius-xl);
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+.wt-balance h1 { margin: 0; font: var(--type-label); }
+.wt-balance .money {
+  font: var(--type-display);
+  margin-block: var(--space-1);
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+.wt-balance > div:first-child { font: var(--type-caption); min-inline-size: 0; }
+.wt-actions { display: flex; gap: var(--space-2); flex: none; }
+.wt-actions .wt-button[data-variant="tonal"] {
+  background: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+}
+.wt-dashboard > .wt-summary { margin-block: var(--space-3) var(--space-5); }
+.wt-dashboard > .wt-tabs { max-inline-size: 30rem; margin-block-end: var(--space-4); }
+.wt-panel-grid { display: grid; gap: var(--space-4); }
+.wt-panel {
+  min-inline-size: 0;
+  padding: var(--gutter);
+  background: var(--md-sys-color-surface-container-low);
+  border-radius: var(--radius-group);
+  color: var(--md-sys-color-on-surface);
+}
+.wt-panel > .wt-button { width: 100%; margin-block-start: var(--space-4); }
+.wt-panel > .wt-field, .wt-panel > .wt-caption { display: grid; margin-block-end: var(--space-3); }
+.wt-dashboard-empty {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: center;
+  text-align: center;
+  padding-block: var(--space-6);
+  font: var(--type-label);
+  color: var(--md-sys-color-on-surface-variant);
+}
+.wt-dashboard-empty > span:first-child { color: var(--md-sys-color-primary); }
+@container (min-width: 42rem) {
+  .wt-panel-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+}
+@container (max-width: 42rem) {
+  .wt-balance { flex-direction: column; align-items: stretch; padding: var(--space-5); }
+  .wt-actions .wt-button { flex: 1 0 auto; padding-inline: var(--space-3); }
+}
+@container (max-width: 21rem) {
+  .wt-actions .wt-button { font-size: .8125rem; padding-inline: var(--space-2); gap: var(--space-1); }
+  .wt-balance { padding: var(--space-4); }
+}
+@container (max-width: 17rem) {
+  .wt-actions { flex-direction: column; }
+}

@@ -6,13 +6,15 @@ export function useTrackerState() {
   const [liabilities, setLiabilities] = useState([]);
   const [incomes, setIncomes] = useState([]);
   const [expenses, setExpenses] = useState([]);
+  const [cashCurrency, setCashCurrency] = useState("INR");
   const [goals, setGoals] = useState([]);
   const [snapshots, setSnapshots] = useState([]);
-  const [activeNav, setActiveNav] = useState("dashboard");
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [sidebarSearch, setSidebarSearch] = useState("");
+  const [{ activeNav, dashboardTab }, setRoute] = useState({ activeNav: "dashboard", dashboardTab: "overview" });
+  const setActiveNav = useCallback((activeNav, dashboardTab = "overview") => {
+    setRoute(previous => previous.activeNav === activeNav && previous.dashboardTab === dashboardTab
+      ? previous : { activeNav, dashboardTab });
+  }, []);
   const [sectionSelection, setSectionSelection] = useState({});
-  const [mobileProfileMenuOpen, setMobileProfileMenuOpen] = useState(false);
   const [assetComposerRequest, setAssetComposerRequest] = useState(null);
   const [headerScrolled, setHeaderScrolled] = useState(false);
 
@@ -22,13 +24,14 @@ export function useTrackerState() {
     setLiabilities([]);
     setIncomes([]);
     setExpenses([]);
+    setCashCurrency("INR");
     setGoals([]);
     setSnapshots([]);
     setActiveNav("dashboard");
+    setHeaderScrolled(false);
     setSectionSelection({});
-    setMobileProfileMenuOpen(false);
     setAssetComposerRequest(null);
-  }, []);
+  }, [setActiveNav]);
 
   return {
     phase,
@@ -41,20 +44,17 @@ export function useTrackerState() {
     setIncomes,
     expenses,
     setExpenses,
+    cashCurrency,
+    setCashCurrency,
     goals,
     setGoals,
     snapshots,
     setSnapshots,
     activeNav,
+    dashboardTab,
     setActiveNav,
-    sidebarCollapsed,
-    setSidebarCollapsed,
-    sidebarSearch,
-    setSidebarSearch,
     sectionSelection,
     setSectionSelection,
-    mobileProfileMenuOpen,
-    setMobileProfileMenuOpen,
     assetComposerRequest,
     setAssetComposerRequest,
     headerScrolled,

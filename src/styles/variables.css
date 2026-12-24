@@ -1,3 +1,91 @@
 :root {
+  --md-sys-color-background: #121411;
+  --md-sys-color-surface: #121411;
+  --md-sys-color-surface-container-lowest: #0c0f0c;
+  --md-sys-color-surface-container-low: #1a1c19;
+  --md-sys-color-surface-container: #1e201d;
+  --md-sys-color-surface-container-high: #282b27;
+  --md-sys-color-surface-container-highest: #333531;
+  --md-sys-color-on-surface: #e2e3dd;
+  --md-sys-color-on-surface-variant: #c3c8bc;
+  --md-sys-color-outline: #8d9387;
+  --md-sys-color-outline-variant: #43483f;
+  --md-sys-color-primary: #9dd5a2;
+  --md-sys-color-on-primary: #073914;
+  --md-sys-color-primary-container: #20512b;
+  --md-sys-color-on-primary-container: #b9f2bf;
+  --md-sys-color-secondary-container: #3b4b3a;
+  --md-sys-color-on-secondary-container: #d5e8d0;
+  --md-sys-color-tertiary-container: #1f4d52;
+  --md-sys-color-error: #ffb4ab;
+  --md-sys-color-error-container: #93000a;
+  --md-sys-color-on-error-container: #ffdad6;
+  --elevation-1: 0 1px 2px rgb(0 0 0 / 12%), 0 2px 5px rgb(0 0 0 / 10%);
+  --elevation-2: 0 2px 6px rgb(0 0 0 / 14%), 0 6px 18px rgb(0 0 0 / 10%);
+  --motion-short: 150ms;
+  --motion-medium: 300ms;
+  --motion-emphasized: cubic-bezier(.2, 0, 0, 1);
   --app-shell-max-width: 100%;
+
+  --font-family: 'Roboto Flex', Roboto, system-ui, sans-serif;
+  --type-display: 760 clamp(2.25rem, 5vw, 3.5625rem)/1.12 var(--font-family);
+  --type-headline: 670 clamp(1.5rem, 3vw, 2rem)/1.2 var(--font-family);
+  --type-title: 650 1.125rem/1.33 var(--font-family);
+  --type-body: 450 1rem/1.5 var(--font-family);
+  --type-label: 650 .875rem/1.4 var(--font-family);
+  --type-caption: 480 .8125rem/1.4 var(--font-family);
+  --type-money: 720 clamp(1.375rem, 3vw, 1.75rem)/1.2 var(--font-family);
+  --gap-join: 2px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --gutter: clamp(16px, 4vw, 24px);
+  --target: 48px;
+  --radius-join: 4px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-group: 24px;
+  --radius-xl: 32px;
+  --radius-full: 999px;
+  --motion-rail: 380ms;
+  --motion-fast: 380ms var(--motion-emphasized);
+  --motion-spatial: 500ms var(--motion-emphasized);
+  --motion-effect: 220ms var(--motion-emphasized);
+
+  --md-sys-color-gain: var(--md-sys-color-success);
+  --md-sys-color-loss: var(--md-sys-color-error);
+  --md-sys-color-income: var(--md-sys-color-success);
+  --md-sys-color-expense: var(--md-sys-color-error);
+
+  /* Existing pages still consume these aliases. */
+  --primary: var(--md-sys-color-primary);
+  --accent-dark: var(--md-sys-color-primary-container);
+  --bg: var(--md-sys-color-background);
+  --sidebar-bg: var(--md-sys-color-surface-container);
+  --card-bg: var(--md-sys-color-surface-container-low);
+  --card-border: var(--md-sys-color-outline-variant);
+  --border: var(--md-sys-color-outline-variant);
+  --input-bg: var(--md-sys-color-surface-container-highest);
+  --input-border: var(--md-sys-color-outline);
+  --text-color: var(--md-sys-color-on-surface);
+  --heading-color: var(--md-sys-color-on-surface);
+  --muted: var(--md-sys-color-on-surface-variant);
+  --error: var(--md-sys-color-error);
+  --btn-bg: var(--md-sys-color-primary);
+  --btn-text: var(--md-sys-color-on-primary);
+}
+:root[data-font="system"] { --font-family: system-ui, sans-serif; }
+
+/* Unit-mass damped step responses sampled every 5% of the duration. */
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    --motion-fast: 380ms linear(0, .093, .2918, .511, .704, .8514, .9511, 1.0098, 1.038, 1.046, 1.0423, 1.0334, 1.0233, 1.0143, 1.0073, 1.0025, .9997, .9983, .9979, .998, 1);
+    --motion-spatial: 500ms linear(0, .0739, .2326, .4121, .578, .7153, .8205, .8959, .9467, .9787, .9973, 1.0068, 1.0105, 1.011, 1.0098, 1.0079, 1.0059, 1.0042, 1.0027, 1.0017, 1);
+    --motion-effect: 220ms linear(0, .0606, .1888, .3337, .4707, .5894, .6871, .7649, .8252, .8713, .9059, .9317, .9506, .9645, .9746, .9819, .9871, .9909, .9935, .9954, 1);
+  }
 }

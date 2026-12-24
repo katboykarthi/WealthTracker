@@ -6,7 +6,6 @@
  */
 
 import AssetAllocation from "./pages/Allocation/AssetAllocation";
-import PlanPage        from "./pages/Plan/Plan";
 import Dashboard       from "./pages/Dashboard/Dashboard";
 import AssetsPage      from "./pages/Assets/Assets";
 import LiabilitiesPage from "./pages/Liabilities/Liabilities";
@@ -16,17 +15,21 @@ import NetWorthPage    from "./pages/NetWorth/NetWorth";
 import GoalsPage       from "./pages/Goals/Goals";
 import InsightsPage    from "./pages/Insights/Insights";
 import ImportPage      from "./pages/Import/Import";
-import { cardStyle, serifFontFamily } from "./styles";
+import AccountPage from "./features/accounts/AccountPage";
 
 export function renderAppRoute({
   activeNav,
+  dashboardTab,
   assets,
+  wealth,
+  cash,
   liabilities,
   incomes,
   expenses,
   goals,
   setGoals,
   currency,
+  allocation,
   snapshots,
   isMobile,
   takeSnapshot,
@@ -47,25 +50,25 @@ export function renderAppRoute({
   addExpense,
   updateExpense,
   deleteExpense,
-  importIncomeEntries,
-  importExpenseEntries,
-  importAssetHoldings,
+  accountBook,
+  saveEvent,
+  prepareBackup,
+  saveImport,
+  undoStatement,
   onToast,
 }) {
   switch (activeNav) {
     case "dashboard":
       return (
         <Dashboard
-          assets={assets}
-          liabilities={liabilities}
-          incomes={incomes}
-          expenses={expenses}
+          activeTab={dashboardTab}
+          wealth={wealth}
+          cash={cash}
           goals={goals}
           currency={currency}
           snapshots={snapshots}
           onSnapshot={() => takeSnapshot(false)}
           onAddAsset={openAssetComposer}
-          isMobile={isMobile}
           onToast={pushToast}
           onNavigate={setActiveNav}
         />
@@ -74,12 +77,12 @@ export function renderAppRoute({
     case "assets":
       return (
         <AssetsPage
-          assets={assets}
+          holdings={wealth.holdings}
+          goals={goals}
           currency={currency}
           onAdd={addAsset}
           onUpdate={updateAsset}
           onDelete={deleteAsset}
-          onImportHoldings={importAssetHoldings}
           openAssetComposerRequest={assetComposerRequest}
           onConsumeAssetComposerRequest={() => setAssetComposerRequest(null)}
         />
@@ -89,6 +92,7 @@ export function renderAppRoute({
       return (
         <LiabilitiesPage
           liabilities={liabilities}
+          day={wealth.day}
           currency={currency}
           onAdd={addLiability}
           onUpdate={updateLiability}
@@ -99,19 +103,17 @@ export function renderAppRoute({
     case "networth":
       return (
         <NetWorthPage
-          assets={assets}
-          liabilities={liabilities}
+          wealth={wealth}
           currency={currency}
           snapshots={snapshots}
           onSnapshot={() => takeSnapshot(true)}
-          isMobile={isMobile}
         />
       );
 
     case "goals":
       return (
         <GoalsPage
-          assets={assets}
+          assets={wealth.holdings}
           goals={goals}
           setGoals={setGoals}
           currency={currency}
@@ -121,57 +123,48 @@ export function renderAppRoute({
     case "allocation":
       return (
         <AssetAllocation
-          assets={assets}
+          assets={wealth.holdings}
           currency={currency}
-          isMobile={isMobile}
+          allocation={allocation}
         />
       );
 
     case "income":
       return (
         <IncomePage
-          incomes={incomes}
-          expenses={expenses}
-          currency={currency}
+          cash={cash}
           onAdd={addIncome}
           onUpdate={updateIncome}
           onDelete={deleteIncome}
-          onImportIncome={importIncomeEntries}
-          onImportExpense={importExpenseEntries}
         />
       );
 
     case "expenses":
       return (
         <ExpensesPage
-          incomes={incomes}
-          expenses={expenses}
-          currency={currency}
+          cash={cash}
           onAdd={addExpense}
           onUpdate={updateExpense}
           onDelete={deleteExpense}
-          onImportIncome={importIncomeEntries}
-          onImportExpense={importExpenseEntries}
         />
       );
 
+    case "accounts":
+      return <AccountPage book={accountBook} save={saveEvent} incomes={incomes} expenses={expenses} />;
+
     case "insights":
-      return (
-        <InsightsPage
-          incomes={incomes}
-          expenses={expenses}
-          currency={currency}
-        />
-      );
+      return <InsightsPage cash={cash} />;
 
     case "import":
       return (
         <ImportPage
-          currency={currency}
-          isMobile={isMobile}
-          onImportHoldings={importAssetHoldings}
-          onImportIncome={importIncomeEntries}
-          onImportExpense={importExpenseEntries}
+          assets={assets}
+          goals={goals}
+          incomes={incomes}
+          expenses={expenses}
+          prepareBackup={prepareBackup}
+          onImport={saveImport}
+          onUndoStatement={undoStatement}
         />
       );
 

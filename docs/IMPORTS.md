@@ -1,0 +1,57 @@
+# Import review and recovery
+
+All imports start in Tools. The app reads a single file locally and shows a selection before changing records. The filename, file contents and client code column are not added to the profile. Selected record fields, including descriptions, references and account nicknames, sync through the existing tracker. Use a nickname without an account number. Reuse it for the same account. An account nickname is a user-supplied label and cannot establish account ownership.
+
+## Saving and retrying
+
+Confirming an import checks the latest cloud profile. Wait for the saved count before leaving. If you see a sync alert for an earlier edit, resolve it first. The review and pending file exist only in the open page. Cancelling or reloading closes the review.
+
+- **Size warning.** The app estimates the whole profile after the proposed import, including records from other screens. An oversized selection stays checked and nothing is written. Uncheck individual rows, or use **Clear selection**, navigate to a page and choose **Select new on page**. This adds up to 25 valid unmatched rows. Check the count and totals before confirming. A smaller selection can still exceed the remaining space.
+- **Interrupted save.** Retry the unchanged selection to reuse its IDs and timestamp. If the cloud already holds the same result, the retry leaves it in place. After leaving the page, check history before uploading again.
+- **Another device changed records.** The conflicting save stops. The app refreshes the affected lists and checks the file against them. Excluded rows stay excluded. Review matches and duplicates again, including any you explicitly approved before the conflict. No retry runs automatically.
+
+## Bank statements
+
+Select Income & Expenses → HDFC Bank. For Standard import, provide Date, Narration and Amount in INR with negative expenses. Standard mode uses the same date and amount conventions. Choose a CSV, XLS or XLSX file up to 10 MiB. The file is parsed locally. Give each account a distinct nickname and reuse it across uploads. A full account number is unnecessary. Check dates, signed values, transfers and duplicate warnings. Invalid rows are excluded and possible duplicates start unchecked. Confirm the selected count or cancel without changing the ledger.
+
+**Undo in Import history** removes the remaining entries with the matching statement batch ID after confirmation. This includes later edits. The list is rebuilt from income and expense records and survives navigation. Saved batches reappear after sign-in. Older batches without an import timestamp show “Date unavailable”. Manual entries and other batches remain. An earlier import that already overwrote a row cannot be reconstructed. A local action may still be waiting for cloud sync. Resolve any sync alert before leaving.
+
+### Check statement balances
+
+Open **Check statement balances** in a bank review. Enter the statement opening and closing balances in INR. Use a minus sign for an overdraft, up to two decimals and no grouping separators. Zero is a valid balance. These optional inputs stay in the open review. Changing the account nickname resets them.
+
+The calculated closing balance is the opening balance plus selected credits minus selected debits across all review pages. A positive difference means the statement closed higher than this calculation. For example, an opening balance of ₹100, credits of ₹20 and debits of ₹30 give ₹90. If the statement ends at ₹95, the difference is ₹5 higher.
+
+Check excluded rows even when the totals match. Possible duplicates may already be in the tracker. Two omitted entries could also cancel out. A difference is a prompt to review the selection. It does not prevent importing a deliberate subset. The check creates no adjustment, transfer, account or stored balance. Transfers and refunds still affect statement balances even when they receive a different [reporting treatment](AUDIT.md#reporting-choices-and-goal-balances) later.
+
+### Statement data contract
+
+- `services/hdfcImportService.js` reads the first worksheet or quoted comma-delimited CSV, searches the first 25 rows for a known header and prefers the transaction date over the value date. Debits are negative and credits positive. With a single Amount column, a direction marker takes precedence when compatible. An unsigned amount without a direction is interpreted as a credit. Conflicting sides and malformed amounts are excluded. Review entries manually when the source uses a different convention.
+- `features/imports/statement.js` validates Gregorian dates, takes day first for slash and hyphen dates, maps two-digit years into 2000–2099, and supports English month names, ISO days and modern Excel serials with either epoch. Missing and impossible days stay invalid. Calendar dates are stored as YYYY-MM-DD with a matching YYYY-MM reporting month. No fallback to today's date is used.
+- INR values are parsed into signed integer paise for comparison and preview totals. The reader checks recognized currency columns and parenthesized units on the amount headings. Explicit non-INR values and amounts with more than two decimal places are excluded. Unlabelled amounts are assumed to be INR. Verify the source currency before import. The write boundary converts to positive rupees in the existing income or expense array. Existing amounts, IDs, auth identities and older records are left in place.
+- Identity for review uses normalized account nickname, date, signed paise and reference, falling back to narration. Occurrences are matched against existing rows individually. Repeated references with the same key inside a file are flagged. Legacy rows with no statement metadata use date, signed amount and narration. Matching is advisory. Changes to references, nicknames, dates or amounts and historical timezone errors can defeat a match. Identical legitimate transactions can also be flagged. Review is required.
+- Each confirmed record has a unique batch and row ID, plus optional metadata under `statement` containing account nickname, reference, occurrence, batchId and importedAt. The import transaction saves both directions together before they appear in the tracker. Undo uses the ordinary sync queue. Editing a record in the same reporting month retains its date and metadata.
+- The file reader loads the spreadsheet dependency on demand. CSV imports do not require that chunk. Excel formatting, leading zeros and precision can vary by export. A source file size guard does not bound decompressed data or guarantee a Firestore document will fit. Quota, conflict and concurrent-edit limitations in [ADR 0001](architecture/0001-backend.md) still apply.
+
+## Holdings
+
+Choose Assets → Angel One for a holdings report, or Standard import for a sheet with Name and Value in INR. Accepts CSV, XLS and XLSX up to 10 MiB, with up to 2,000 holding rows. Only the first worksheet is read. The header must be within the first 25 rows. Supported value headings include Current Value, Market Value and Value. Optional columns include Type, ISIN, Symbol, Exchange, Quantity, Avg Price and LTP. A missing type defaults to stocks for Angel One and Other for standard files. Unrecognized types, invalid quantities, unsupported currencies and nonpositive values are marked for review and excluded. An unrecognized report may need its headings adjusted in a copy.
+
+- **Update matches** offers a single match by ISIN within type, currency and portfolio nickname. A unique normalized name can match when at least one record has no ISIN. A legacy holding without a nickname can appear as a candidate. All matches start unchecked. Inspect each proposed update. Ambiguous matches and repeated identities cannot update a record.
+- **Append** keeps separate holdings, including individually selected repeated rows. Possible duplicates start unchecked. File lines are scoped by a fresh batch ID. Existing IDs and notes are preserved on updates. New rows do not copy a client code into notes. This does not remove notes written by older versions.
+- The parser checks rupee values as integer paise. Stock and fund imports accept up to 12 decimal places for quantities and prices. The application stores a decimal string when conversion to a number would lose digits. It calculates cost in decimal and rounds once to paise. A partial update can combine an imported quantity with an existing average or vice versa. Check the result against the broker’s report, especially after trades. Spreadsheet precision already lost in the file cannot be recovered.
+- The report value takes precedence over a rounded quote. When absent, the unit price can be derived from value and quantity. An update clears previous quote dates and source labels. File upload time is separate from observation time. Imported deposits use the recorded balance until the user chooses an estimate.
+- Import history counts holdings by the most recent batch attached to each remaining record. Replaced holdings no longer count toward an earlier batch.
+
+### Undo a holdings import
+
+1. In **Tools → Import history**, find the portfolio and time, then choose **Review undo**. **No undo** means the remaining holdings have no supported recovery copies.
+2. Check the removal and restoration counts across all pages. An addition will be removed. An update will restore the previous record, including its ID, notes, quantity, price details and valuation settings. Uncheck any changes you want to keep. Holdings with later edits, missing or repeated IDs or unverifiable recovery data are unavailable.
+3. Select each linked holding individually. A restored holding keeps its links. Removing a holding switches its goals to the fallback balances shown in the review. The goals and their saved link IDs remain. Edit a goal to reconnect it.
+4. Confirm the selected count and wait for the saved result. A connection failure lets you retry. If holdings or goals changed on another device, check the refreshed lists and select again. The app saves both groups together.
+
+New imports keep [one recovery step per holding](architecture/0001-backend.md#holdings-recovery). A second update replaces the first recovery step. Undoing that update can bring back the earlier batch label, without a further undo for that row. The copies count toward the profile size limit and can include existing notes. Deleting a holding deletes its recovery data. History cannot reconstruct earlier versions of a manually deleted holding or serve as a full backup.
+
+## Remaining limits
+
+These are fixed formats tested with synthetic files. Column mapping, broker-specific variants, trade lot matching, durable account identities, transfer pairing, worker isolation and user-facing restore remain open. Exclude transfers at review time or mark each imported side as a transfer in Money. Mark an incoming refund on its credit record. The [mixed profile checks](VERIFICATION.md#import-recovery-and-cash-flow) cover an estimate. File size and row count alone cannot predict whether a save will succeed. [Profile backups](BACKUP.md) are independent of import undo.

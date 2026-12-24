@@ -1,0 +1,50 @@
+.wt-sync-notice, .wt-sync-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font: var(--type-label);
+}
+.wt-sync-notice {
+  margin: var(--space-3) var(--gutter) 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  color: var(--md-sys-color-on-error-container);
+  background: var(--md-sys-color-error-container);
+}
+.wt-sync-notice > span { flex: 1 1 16rem; overflow-wrap: anywhere; }
+.wt-sync-error { color: var(--md-sys-color-error); flex-basis: 100%; font: var(--type-label); }
+.wt-sync-review, .wt-sync-compare, .wt-sync-version, .wt-sync-record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+.wt-sync-review h3 { font: var(--type-title); margin: 0; }
+.wt-sync-compare { border-block-start: 1px solid var(--md-sys-color-outline-variant); padding-block-start: var(--space-3); }
+.wt-sync-review summary { cursor: pointer; font: var(--type-label); padding-block: var(--space-4); }
+.wt-sync-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: var(--space-2); }
+.wt-sync-version {
+  background: var(--md-sys-color-surface-container-high);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  align-content: start;
+  gap: var(--space-2);
+}
+.wt-sync-version[data-selected="true"] { outline: 2px solid var(--md-sys-color-primary); outline-offset: -2px; }
+.wt-sync-record { gap: var(--space-1); }
+.wt-sync-record .money { font: var(--type-title); }
+.wt-sync-review dl { font: var(--type-caption); margin-block: var(--space-2); }
+.wt-sync-review dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--space-2); padding-block: var(--space-1); }
+.wt-sync-review dd { margin: 0; white-space: pre-wrap; }
+.wt-sync-review dt { color: var(--md-sys-color-on-surface-variant); }
+.wt-checkbox.wt-sync-confirm {
+  align-items: start;
+  padding-block: var(--space-2);
+  padding-inline-end: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--md-sys-color-surface-container-high);
+}
+.wt-sync-confirm .wt-check-text { padding-block: var(--space-2); }
+.wt-sync-confirm strong { display: block; margin-block-start: var(--space-1); }

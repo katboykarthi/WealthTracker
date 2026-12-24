@@ -1,14 +1,26 @@
-import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import ShellStatus from "./features/navigation/ShellStatus";
+import { ThemeProvider } from "./design-system/theme/ThemeProvider";
 import "./styles/variables.css";
 import "./styles/globals.css";
-import "./styles/glass.css";
 
 export function mountApp(container = document.getElementById("root")) {
   if (!container) return;
   const root = createRoot(container);
-  root.render(<App />);
+  if (process.env.NODE_ENV === "development" && window.location.hash === "#account-review") {
+    import("./features/accounts/AccountPreview").then(({ default: AccountPreview }) => {
+      root.render(<ThemeProvider><AccountPreview /></ThemeProvider>);
+    });
+    return;
+  }
+  if (process.env.NODE_ENV === "development" && window.location.hash === "#design-system") {
+    import("./design-system/Showcase").then(({ default: Showcase }) => {
+      root.render(<ThemeProvider><Showcase /></ThemeProvider>);
+    });
+    return;
+  }
+  root.render(<ThemeProvider><App /><ShellStatus /></ThemeProvider>);
 }
 
 export default mountApp;

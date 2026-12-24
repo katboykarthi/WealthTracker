@@ -1,179 +1,44 @@
 import styled from "@emotion/styled";
-import SidebarGlyph from "./SidebarGlyph";
+import { useState } from "react";
+import { useIsMobile } from "../../hooks/useWindowSize";
+import Icon from "../../design-system/Icon";
 
-const DASHBOARD_LAYOUT = {
-  sidebarWidth: 260,
-  sidebarPadding: 20,
-};
-
-const SidebarRail = styled.aside(({ $collapsed }) => ({
-  width: $collapsed ? 84 : DASHBOARD_LAYOUT.sidebarWidth,
-  background: "rgba(10, 15, 25, 0.25)",
-  backdropFilter: "blur(24px) saturate(1.2)",
-  WebkitBackdropFilter: "blur(24px) saturate(1.2)",
-  borderRight: "1px solid rgba(255,255,255,0.08)",
-  display: "flex",
-  flexDirection: "column",
-  minHeight: 0,
-  flexShrink: 0,
-  overflow: "hidden", // Essential for smooth collapse
-  transition: "width 350ms cubic-bezier(0.22, 1, 0.36, 1)",
-  willChange: "width",
-  zIndex: 100, // keep above background
+const Rail = styled.aside(({ $collapsed }) => ({
+  width: $collapsed ? 88 : 272, minHeight: 0, flexShrink: 0, overflow: "hidden", zIndex: 150,
+  display: "flex", flexDirection: "column", background: "var(--md-sys-color-surface-container-low)",
+  borderInlineEnd: "1px solid var(--md-sys-color-outline-variant)", transition: "width var(--motion-rail) var(--motion-emphasized), background var(--motion-medium) ease",
 }));
+const RailTop = styled.div(({ $collapsed }) => ({ minHeight: 72, padding: "14px 20px", display: "flex", alignItems: "center", justifyContent: $collapsed ? "center" : "flex-end" }));
+const Toggle = styled.button({ width: 44, height: 44, borderRadius: "50%", border: "none", display: "grid", placeItems: "center", background: "transparent", color: "var(--md-sys-color-on-surface)", "&:hover": { background: "var(--md-sys-color-secondary-container)" } });
+const Nav = styled.nav({ display: "grid", alignContent: "start", gap: 4, padding: "8px 12px", overflowY: "auto", flex: 1 });
+const MenuButton = styled.button(({ $active, $collapsed }) => ({ minHeight: $collapsed ? 62 : 52, width: "100%", flexDirection: $collapsed ? "column" : "row", padding: $collapsed ? 0 : "0 14px", border: "none", borderRadius: $collapsed ? 20 : 26, display: "flex", gap: $collapsed ? 3 : 14, alignItems: "center", justifyContent: $collapsed ? "center" : "flex-start", color: $active ? "var(--md-sys-color-on-secondary-container)" : "var(--md-sys-color-on-surface-variant)", background: $active ? "var(--md-sys-color-secondary-container)" : "transparent", fontSize: $collapsed ? 11 : 14, fontWeight: $active ? 750 : 600, transition: "background var(--motion-short) ease, color var(--motion-short) ease", "&:hover": { background: $active ? "var(--md-sys-color-secondary-container)" : "var(--md-sys-color-surface-container-high)" } }));
 
-const SidebarTop = styled.div(({ $collapsed }) => ({
-  padding: $collapsed ? "16px 12px" : `16px ${DASHBOARD_LAYOUT.sidebarPadding}px`,
-  borderBottom: "1px solid rgba(255,255,255,0.08)",
-  display: "flex",
-  alignItems: "center",
-  flexShrink: 0,
-  minHeight: 74,
-  transition: "padding 350ms cubic-bezier(0.22, 1, 0.36, 1)",
-}));
-
-const ToggleButton = styled.button(({ $collapsed }) => ({
-  width: 40,
-  height: 40,
-  borderRadius: 12,
-  border: "1px solid transparent",
-  background: "transparent",
-  color: "rgba(229,231,235,0.85)",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  cursor: "pointer",
-  flexShrink: 0,
-  transition: "background 200ms ease, color 200ms ease, transform 350ms cubic-bezier(0.22, 1, 0.36, 1)",
-  transform: $collapsed ? "translateX(10px)" : "translateX(0)",
-  "&:hover": {
-    background: "rgba(255,255,255,0.1)",
-    color: "#f8fafc",
-    transform: $collapsed ? "translateX(10px) scale(1.08)" : "scale(1.08)",
-  },
-  "&:active": {
-    transform: $collapsed ? "translateX(10px) scale(0.93)" : "scale(0.93)",
-  }
-}));
-
-const SidebarNav = styled.nav({
-  flex: 1,
-  minHeight: 0,
-  padding: `${DASHBOARD_LAYOUT.sidebarPadding}px 12px`,
-  overflowX: "hidden",
-  overflowY: "auto",
-  overscrollBehavior: "contain",
-  "&::-webkit-scrollbar": {
-    width: "4px",
-  },
-  "&::-webkit-scrollbar-thumb": {
-    background: "rgba(255,255,255,0.1)",
-    borderRadius: "4px",
-  },
-});
-
-const SectionBlock = styled.div({
-  marginBottom: 8,
-});
-
-const MenuButton = styled.button(({ $active, $collapsed }) => ({
-  width: "100%",
-  border: "1px solid transparent",
-  borderRadius: 12, // softer radius
-  padding: $collapsed ? "14px 22px" : "12px 16px",
-  background: $active ? "rgba(255,255,255,0.12)" : "transparent",
-  color: $active ? "#f8fafc" : "rgba(229,231,235,0.65)",
-  display: "flex",
-  alignItems: "center",
-  gap: 12,
-  cursor: "pointer",
-  fontSize: 14,
-  fontWeight: $active ? 600 : 500,
-  position: "relative",
-  transition: "background 200ms ease, color 200ms ease, padding 350ms cubic-bezier(0.22, 1, 0.36, 1)",
-  textShadow: $active ? "0 1px 8px rgba(0,0,0,0.5)" : "none",
-  "&:hover": {
-    background: "rgba(255,255,255,0.08)",
-    color: "#f8fafc",
-  },
-  "&::before": {
-    content: '""',
-    position: "absolute",
-    left: 4,
-    top: "50%",
-    transform: "translateY(-50%)",
-    height: "60%",
-    width: 3,
-    borderRadius: 99,
-    background: "linear-gradient(180deg, rgba(125,211,252,0.95) 0%, rgba(56,189,248,0.78) 100%)",
-    boxShadow: "0 0 16px rgba(56,189,248,0.5)",
-    opacity: $active && !$collapsed ? 1 : 0,
-    transition: "opacity 200ms ease",
-  },
-}));
-
-const LabelText = styled.span(({ $collapsed }) => ({
-  opacity: $collapsed ? 0 : 1,
-  transform: $collapsed ? "translateX(-15px)" : "translateX(0)",
-  transition: "opacity 300ms cubic-bezier(0.22, 1, 0.36, 1), transform 300ms cubic-bezier(0.22, 1, 0.36, 1)",
-  whiteSpace: "nowrap",
-}));
-
-const SidebarBottom = styled.div(({ $collapsed }) => ({
-  borderTop: "1px solid rgba(255,255,255,0.08)",
-  padding: $collapsed ? "12px" : `12px 12px ${DASHBOARD_LAYOUT.sidebarPadding}px`,
-  display: "grid",
-  gap: 8,
-  flexShrink: 0,
-  transition: "padding 350ms cubic-bezier(0.22, 1, 0.36, 1)",
-}));
-
-export default function Sidebar({
-  collapsed,
-  userAvatar,
-  userName,
-  visibleSections,
-  activeSection,
-  onToggleCollapsed,
-  onNavigateSection,
-  onSignOut,
-}) {
+export default function Sidebar({ sections, activeSection, onNavigateSection }) {
+  const compact = useIsMobile(1024);
+  const [override, setOverride] = useState({});
+  const collapsed = override[compact] ?? compact;
+  const onToggleCollapsed = () => setOverride({ ...override, [compact]: !collapsed });
   return (
-    <SidebarRail $collapsed={collapsed}>
-      <SidebarTop $collapsed={collapsed}>
-        <ToggleButton
-          className="sidebar-toggle-btn"
-          $collapsed={collapsed}
-          onClick={onToggleCollapsed}
-          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-        >
-          <SidebarGlyph name="menu" size={20} />
-        </ToggleButton>
-      </SidebarTop>
-
-      <SidebarNav>
-        {visibleSections.map((section) => {
-          const isActiveSection = section.section === activeSection;
-          const sectionIconName = section.section.toLowerCase();
-
+    <Rail $collapsed={collapsed}>
+      <RailTop $collapsed={collapsed}>
+        <Toggle type="button" onClick={onToggleCollapsed} aria-expanded={!collapsed}
+          aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}>
+          <Icon name="menu" />
+        </Toggle>
+      </RailTop>
+      <Nav aria-label="Primary navigation">
+        {sections.map(({ section, ...details }) => {
+          const active = section === activeSection;
           return (
-            <SectionBlock key={section.section}>
-              <MenuButton
-                className="sidebar-menu-btn"
-                $active={isActiveSection}
-                $collapsed={collapsed}
-                onClick={() => onNavigateSection(section)}
-                title={section.section}
-              >
-                <SidebarGlyph name={sectionIconName} />
-                <LabelText $collapsed={collapsed}>{section.section}</LabelText>
-              </MenuButton>
-            </SectionBlock>
+            <MenuButton key={section} type="button" title={section} aria-label={section}
+              aria-current={active ? "page" : undefined} $active={active} $collapsed={collapsed}
+              onClick={() => onNavigateSection({ section, ...details })}>
+              <Icon name={section.toLowerCase()} filled={active} />
+              <span>{section}</span>
+            </MenuButton>
           );
         })}
-      </SidebarNav>
-
-    </SidebarRail>
+      </Nav>
+    </Rail>
   );
 }

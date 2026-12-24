@@ -5,6 +5,8 @@
  * Previously inlined inside AppPages.jsx (~90 lines repeated across 3 pages).
  */
 
+import { cashTotals } from "../features/money/cashFlow";
+
 export function getCurrentMonthValue() {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -34,18 +36,33 @@ export function getDateRangeForFilter(filterKey) {
 }
 
 export function getDateRangeForMonth(monthValue) {
-  const [year, month] = String(monthValue || "").split("-").map(Number);
-  if (!year || !month) return null;
+  if (!/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(monthValue)) return null;
+  const [year, month] = monthValue.split("-").map(Number);
   return { start: new Date(year, month - 1, 1), end: new Date(year, month, 0) };
 }
 
 /** Parse the date out of an income/expense entry (supports `month` or `date` field). */
 export function parseEntryDate(entry) {
-  if (entry.month) {
+  // Use the exact day for statement entries while preserving explicit reporting
+  // months on older records whose timestamps can fall in a different month.
+  if (getDateRangeForMonth(entry.month) && (!/^\d{4}-\d{2}-\d{2}$/.test(entry.date) || !entry.date.startsWith(entry.month + "-"))) {
     const [y, m] = entry.month.split("-").map(Number);
     return new Date(y, m - 1, 1);
   }
-  if (entry.date) return new Date(entry.date);
+  if (entry.date) {
+    // A statement date is a local calendar day. Parsing YYYY-MM-DD as a UTC
+    // instant moves it across day boundaries relative to our local filters.
+    const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(entry.date);
+    if (day) {
+      const [, year, month, date] = day.map(Number);
+      const local = new Date(year, month - 1, date);
+      if (local.getFullYear() !== year || local.getMonth() !== month - 1 || local.getDate() !== date) return null;
+      return local;
+    }
+    const instant = new Date(entry.date);
+    if (!Number.isFinite(instant.getTime())) return null;
+    return new Date(instant.getFullYear(), instant.getMonth(), instant.getDate());
+  }
   return null;
 }
 
@@ -90,12 +107,13 @@ export function buildMonthlyTrendData(incomes, expenses, range) {
 
   const addToMap = (entries, key) => {
     entries.forEach((e) => {
+      if (e.cashTreatment === "transfer") return;
       const d = parseEntryDate(e);
       if (!d) return;
       if (range && (d < range.start || d > range.end)) return;
-      const label = d.toLocaleString("default", { month: "short", year: "2-digit" });
-      if (!monthMap[label]) monthMap[label] = { month: label, income: 0, expense: 0, _ts: d.getTime() };
-      monthMap[label][key] += e.amount || 0;
+      const label = d.toLocaleString("en-IN", { month: "short", year: "numeric" });
+      if (!monthMap[label]) monthMap[label] = { month: label, income: [], expense: [], _ts: d.getTime() };
+      monthMap[label][key].push(e);
     });
   };
 
@@ -104,5 +122,5 @@ export function buildMonthlyTrendData(incomes, expenses, range) {
 
   return Object.values(monthMap)
     .sort((a, b) => a._ts - b._ts)
-    .map(({ month, income, expense }) => ({ month, income, expense, net: income - expense }));
+    .map(({ month, income, expense }) => ({ month, ...cashTotals(income, expense) }));
 }

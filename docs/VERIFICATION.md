@@ -1,0 +1,326 @@
+# Baseline and verification
+
+## Dependency remediation
+
+24 December 2026. The former root audit count of 40 fell to zero after removing react-scripts and overriding vulnerable glob, minimatch and parse5 ranges in the test stack. QA and integrations also reported zero. Recheck these major-version overrides on Jest and jsdom upgrades. npm warned about unsupported ESLint 9 (the React plugin accepts through 9) and deprecated whatwg-encoding. Audit results cover known advisories only.
+
+On Windows with Node 24, a clean npm 10.9.9 install of the staged tree passed lint, all 502 tests in both Asia/Kolkata and America/Los_Angeles, and npm audit. The working tree passed two integration tests, synthetic reconciliation, a separate production build and Chrome offline/update checks. Vite warned about the main bundle exceeding 500 kB. Use Node 22.12+ on the Node 22 line and a fresh external BUILD_PATH for local builds.
+
+## Original baseline
+
+23 December 2026 · Windows · Node 24.14.0 · npm 11.9.0. WealthTracker started at `9613109`. Tests below use synthetic records only. No production Firebase connection, real bank statement or private third-party account was used for QA.
+
+| Check | Entry baseline | After `63a75b5` |
+|---|---|---|
+| Dependency tree | npm ls --depth=0 passed | Added @material-symbols/svg-400 0.51.0, with Apache 2.0 notice. Browser tooling stays in qa/. |
+| Build | npm run build passed, 477.07 kB main JS and 1.36 kB CSS gzip | CI=true build passed, 470.19 kB JS and 1.36 kB CSS gzip, excluding secondary assets. |
+| Lint | npm run lint missing. Direct CRA rules found five conditional Hook errors. | npm run lint passed with zero lint errors or warnings. |
+| Unit and integration | npm test reported no test specified and exited 1 | npm test passed two suites, 14 tests. |
+| Primary navigation | Five controls occupied two rows below 768 px. Rail controls grew to about 171 px at 960 px viewport height. | All eight widths passed. Mobile controls are 62 px tall. Desktop controls are 52 px tall. |
+| Accessibility | Dashboard axe detected label-content-name-mismatch and page-has-heading-one at 390 and 1440 px. | Zero axe violations on those two synthetic light dashboards. Other screens and states still require testing. |
+
+Builds used a temporary external BUILD_PATH, leaving tracked output untouched. The build reports Node's fs.F_OK deprecation and old Browserslist data. These remain maintenance tasks. The size comparison is a bundle metric only. There are no real-user or network performance results.
+
+## Foundation, shell and statement review
+
+23 December 2026. Resumed at `63a75b5` and repeated the baseline before editing. Lint and the original 14 tests passed. The optimized entry bundle measured 470.19 kB JS and 1.36 kB CSS gzip.
+
+| Verification at `48ca574` | Result |
+|---|---|
+| Lint and Jest | Clean lint. Five suites, 92 passing tests with TZ=Asia/Kolkata. The 26 statement tests also passed with TZ=America/Los_Angeles. |
+| Production build | CI build passed in a fresh external BUILD_PATH. Main JS 376.02 kB gzip, main CSS 5.38 kB gzip. Deferred chunks 110.1 kB, 2.33 kB and 718 B gzip. Local Roboto Flex WOFF2 34,672 bytes. No development showcase or fixture markers in shipped JS and CSS. |
+| Theme | 15 seeds across Light, Dark and AMOLED, including neutrals and saturated colors. Checked foregrounds, containers, inverse, status, outline and dashboard chart roles. Unit tests include legacy keys, corrupt storage, unavailable storage, hex and pixel handling. |
+| Chrome | All eight widths passed primary alignment, active state, rail or dock geometry, modal sizing, focus return, preview cancellation, keyboard tabs and dashboard overflow checks. At 320, 390 and 1440 px, checked invalid hex, presets, local image success and failure, reset, apply, reload, font preference and system changes. Captured one 844 × 390 landscape dialog. |
+| Entry screens | At 320, 390 and 1440 px checked auth loading, missing configuration, login, busy login, sign-in failure, record loading, denied reads and onboarding. Get started leads to an empty tracker. The screens used a synthetic cloud hook. |
+| Import | Synthetic XLS and XLSX fixtures and CSV tests cover dates, signed paise, conflicting direction, invalid rows, references, duplicate counts and account separation. The mocked sync test confirms a single changed-groups write and undo preserving existing rows. Chrome tested cancel, confirm, duplicate replay, changing nickname and undo at 390 and 1440 px. |
+| Accessibility | Zero reported violations across 36 automated axe scans. These covered nine appearance states, eight dashboards, four dashboard dialogs, two statement reviews, twelve entry states and the component gallery. The initial run caught hardcoded green text on dark backgrounds, including a 1.42 to 1 pair. The final run uses tested semantic colors. |
+| Visual evidence | 57 current local PNGs under `artifacts/v2/current` plus the two historical sets. All 54 comparison pairs in [the viewer](../qa/compare.html) loaded in this checkout. The retained Phase 1 images are local. This is not a pixel diff or full accessibility audit. |
+
+The main bundle fell by 94.17 kB gzip with spreadsheet code deferred. CSS and the local font add bytes. Browser checks use an isolated esbuild fixture, not a real Pages session. The old Browserslist database and Node fs.F_OK deprecation warnings remain. Real OAuth, production rules, simultaneous edits, real-device gestures, complete keyboard and screen reader behavior, every remaining route in all themes and the production deployment remain unverified.
+
+## Reproduce
+
+From the repository root on a clean checkout, use PowerShell with local Node and Chrome installed.
+
+```powershell
+npm ci
+npm ci --prefix qa
+npm run lint
+npm test
+npm --prefix qa run check
+$env:BUILD_PATH = Join-Path ([System.IO.Path]::GetTempPath()) ([System.IO.Path]::GetRandomFileName())
+$env:CI = "true"
+npm run build
+```
+
+### Phase 1 fixture and coverage at 63a75b5
+
+- `src/utils/finance.test.js` covers allocation grouping, the adjustment tolerance, legacy liability balances, the zero floor on an interest-free example, duplicate dates and final-day range inclusion. These are regression examples. No interest-bearing amortization, FX, XIRR or tax implementation has been validated.
+- `src/hooks/useTrackerCloudSync.test.js` mounts the real state and cloud hooks with mocked Firebase calls. It covers offline and denied reads, invalid collection shape, initialization and onboarding, read-only navigation, changed groups, out-of-order accounts, sign-out during initialization and failed-save retry. A mock cannot certify deployed access rules or real transaction behavior.
+- `qa/visual-check.cjs` uses a separate esbuild bundle and a synthetic account. Only local in-memory fixture URLs resolve. External network requests and service workers are blocked. Font rendering may differ from a connected browser. This bundle is never published.
+- Chrome checks 320, 360, 390, 412, 768, 1024, 1440 and 1920 px, with reduced motion. It checks primary target count, size and alignment, selected destination, icon mask presence and theme popover bounds. It selects Dark, AMOLED and Light and dismisses the popover with Escape. This exercises mode controls, without validating every generated contrast pair.
+- At 390 × 844 and 1440 × 960 the run navigates the ten existing routes, saves viewport PNGs and collects axe findings on the dashboard. Reports are under ignored `artifacts/v2/current/`. The legacy run used `--baseline` before UI changes and saved 20 PNGs in `artifacts/v2/before/`. One unused invalid Insights import was removed for that bundle. Keyboard Enter was needed to access the clipped mobile Tools button in the baseline. The current run uses ordinary clicks. The baseline flag changes checks and destination only. It does not check out old source.
+- During review, a solid-square SVG rendering defect passed geometry checks. Escaping embedded double quotes in SVG mask URLs corrected it. Inspect the actual glyphs and charts in addition to the automated report. The current checks do not perform pixel diffs.
+- Reviewing all ten screens at both sizes exposed low-contrast Allocation and Import content and an empty Insights report for today's date in India. Semantic colors and calendar-day handling corrected these cases. The current synthetic report includes ₹25,000 income and ₹2,400 expenses. Verified that both images load for each of the 20 screen and size pairs.
+
+Open the local [comparison page](../qa/compare.html) in a browser to inspect the two sets side by side. Select a screen and viewport. The PNGs remain in this checkout and are excluded from version control.
+
+### Unverified at the Phase 1 baseline
+
+Real Google sign-in, Firestore rules and restore, offline conflict resolution, production environment, full keyboard and screen reader checks, landscape, custom palette contrast, all dialog states, touch devices, long lists, broker file variants, external market contracts, deployment, service worker and integrations remain open. Test any future backend against an emulator or an isolated test project before a production rollout.
+
+## Wealth, Money and Goals
+
+24 December 2026. Tested application code through `fe784df` with the isolated harness in `a009150`. The full command above also runs `qa/finance.cjs`. Use `node qa/visual-check.cjs --finance` for a focused run with output under `artifacts/v2/finance`. Full runs write `report.json` and `finance.json` under `artifacts/v2/current`. Browser fixtures replace auth and cloud sync. Fund search and NAV requests are fulfilled in memory with synthetic responses. External network traffic stays blocked.
+
+| Check | Evidence |
+|---|---|
+| Lint and unit tests | Clean lint. Seven suites and 127 tests passed with TZ=Asia/Kolkata. The finance, goals, cash record and statement suites also passed all 67 tests with TZ=America/Los_Angeles. |
+| Build | CI production build in a fresh external directory. Main JS 367.72 kB and CSS 6.47 kB gzip. No fixture hostname, synthetic fund or gallery button text found in shipped JS and CSS. The existing Browserslist and fs.F_OK notices remain. |
+| Wealth | Chrome added and edited savings, saved a loan with a balance different from the EMI projection, changed the name, and compared the result with the dashboard and a saved snapshot. Empty and populated history, including negative values, rendered. Checked keyboard stock selection, simulated NAV lookup and Save & add. |
+| Money | Chrome rejected sub-paise amounts, edited notes, cancelled and confirmed deletion, preserved an imported day and account name, then moved an expense across a year boundary. The monthly table reconciled ₹123.45 less ₹105.99 to ₹17.46. |
+| Goals | Linked a ₹12,500.75 asset to a ₹25,001.50 target. Both the Goals view and the dashboard showed 50%. Tests cover exact and legacy links, zero balances, missing assets and local month-end deadlines. |
+| Layout and keyboard | Eight navigation widths, 390 and 1440 px workflow runs, 320 px AMOLED investment forms, dark charts, synthetic long names and amounts, 844 × 390 landscape entry and a 200% CSS zoom overflow check. Selected 11 of 12 assets across two pages. Cancel retained selection. Confirmation left one record. A first run flagged an unfocusable review list. The fix was verified with Tab and End. |
+| Accessibility and images | The full run reported zero violations in 54 main and 33 finance axe scans. Inspected mobile and desktop screen captures. The 69 current PNGs stay local. All 80 pairs decoded at the selected width in the [comparison viewer](../qa/compare.html), including the previous local set in `phase3`. |
+
+These tests use synthetic records, reduced motion and desktop Chrome. They do not verify live providers, deployed Firestore permissions, multi-device editing, actual browser zoom, assistive technology, real touch devices or financial model completeness. See [the audit](AUDIT.md#wealth-money-and-goals-follow-up) for calculation boundaries.
+
+## Allocation, Import and concurrent writes
+
+24 December 2026. Started from `bb411c8`. Only synthetic files and accounts were used. The previous local captures are available as Early phase 4 in [the comparison viewer](../qa/compare.html).
+
+| Check | Evidence |
+|---|---|
+| Lint and tests | `npm run lint` passed. `npm test` passed 164 tests in nine suites. This includes every whole percentage from 0 through 100 in each target category, input limits, rounding, empty balances, late auth results, retry, invalid saved targets, a statement reload before undo and transaction conflicts. |
+| Production build | `CI=true` with a fresh external `BUILD_PATH` compiled successfully. Main JS 364.33 kB and CSS 7.03 kB gzip. Largest deferred chunk 110.1 kB. Old Browserslist data and Node's fs.F_OK deprecation remain. |
+| Allocation | In Chrome, keyboard changes, invalid values, draft navigation, retry, reload, discard, reset and conflict recovery passed. Checked empty, long and mixed-currency records. Tested holdings pagination and Escape restoring focus in light, dark and AMOLED. Fixed a focusable chart hidden from accessibility tools, a legend label mismatch and an invisible category marker. |
+| Imports | `node qa/visual-check.cjs --imports` passed at 320, 390 and 1440 px. Tested statement cancellation, duplicate warnings, nickname changes, confirmation and undo after navigation. Generated XLSX holdings in memory, excluded a negative quantity, reviewed an ISIN update, checked duplicate append and imported a standard CSV. Assets showed one updated holding at ₹888.25. Unit tests also cover XLS, ambiguous matches and batch history. |
+| Full Chrome run | `npm --prefix qa run check` passed at all eight navigation widths. Zero reported violations in 62 main and 50 finance axe scans. 73 current local PNGs. Inspected Allocation and Import at 390 and 1440 px and review sheets at narrow widths. The local viewer decoded all 104 comparison pairs. |
+
+### Local Firestore verification
+
+Run `npm --prefix qa run firestore` with the root and QA dependencies, Firebase CLI and a supported Java runtime. Tested with CLI 15.8 and Java 25. The [isolated emulator](https://firebase.google.com/docs/emulator-suite/connect_firestore) uses demo project `demo-wealthtracker` on loopback port 8189 with [candidate rules](../qa/firestore.rules). No live authentication or credentials are used. On this Windows host, the Java process persisted after the CLI reported shutdown. Verified the demo project, port and exact local rules path before closing only that test process.
+
+- Verified owner access, refusal of anonymous and other-owner access, rejection of collection listing, target map validation, independent fields and a second authenticated client reloading targets.
+- Two parallel asset changes from one baseline produced one success and one conflict. A stale expense list blocked both directions of a statement. The existing income and expense records remained intact.
+- A 2,000-row synthetic expense batch with UUID-length IDs, import times and account labels was written with the repository and read back in full. The loaded profile serialized to 610,146 UTF-8 JSON bytes. Firestore accounts for storage differently. This sample does not establish a safe production row count. See [document limits and read costs](architecture/0001-backend.md#capacity-and-failure-behavior).
+
+Chrome replaced cloud I/O with fixtures. The emulator ran separately against the repository and local rules. Deployed permissions, live OAuth, offline recovery, real files, cross-device behavior and assistive technology remain unverified.
+
+## Portfolio valuation, loan schedules and linked goals
+
+24 December 2026. Resumed at `2a958a5` with valuation changes in progress. Verified through `9311ec2`. Used synthetic accounts and records, the demo Firestore emulator and intercepted fund requests. The [calculation assumptions](AUDIT.md#valuation-and-repayment-assumptions) describe the estimates and currency boundaries.
+
+| Check | Evidence |
+|---|---|
+| Lint and tests | Clean lint. All 225 tests in 12 suites passed with both `TZ=Asia/Kolkata` and `TZ=America/Los_Angeles`. The initial 195 tests missed a broker cost changing from ₹4 to ₹3.99 on edit, a stale quote source on import and digits lost on a fractional holding. Added failing regressions and confirmed the fixes. |
+| Production build | `CI=true` in a fresh external `BUILD_PATH`. Main JS 370.07 kB and CSS 7.06 kB gzip. Main JS increased 5.74 kB since the preceding phase. Largest deferred chunk 110.1 kB. No synthetic hostname, sample holding, test fund or gallery button markers in shipped JS or CSS. Browserslist and Node fs.F_OK notices remain. |
+| Portfolio | Chrome at 320 px AMOLED, 390 px light and 1440 px dark reconciled ₹10,824.32 at deposit maturity plus ₹1.01 in shares less ₹0.33 in debt to ₹10,825 in the dashboard and new snapshot. The original ₹503.17 snapshot survived. USD assets and debt stayed separate. Checked a manual deposit override, missing cost, stale prices, NAV dates, changed scheme, fractional purchases and invalid balances blocking snapshots. |
+| Goals | A linked deposit reached 50%. The delete review disclosed the zero fallback. Verified the dashboard and Goals after removal and reconnected a different asset. Tests cover numeric and string ID collisions, exact matches with invalid amounts or different currencies and unaffected manual savings. |
+| Loans | A synthetic ₹1,000 loan at 12% with ₹400 monthly payments starting one month after 31 January 2024 produced ₹18.26 interest and a ₹218.26 final payment. Verified the leap-day instalment, a non-amortizing EMI warning, pagination, Escape focus return and the saved ₹725.25 balance after an EMI change. Tests reconcile monthly principal, interest and balances. |
+| Firestore | `npm --prefix qa run firestore` passed the previous isolation, concurrency and 2,000-row checks. A second client read a decimal string quantity, null cost and tagged snapshot. A concurrent goal edit blocked both the asset deletion and fallback change. A retry from the fresh baseline committed both, preserving the edited fallback and snapshot. |
+| Browser and visual review | `npm --prefix qa run check` passed all eight navigation widths. Zero reported violations in 62 main and 68 finance axe scans. Reviewed mobile and desktop images, separated finance preview styles from the theme picker and widened the desktop payment table. 79 local current PNGs. `node qa/compare.cjs` decoded all 128 pairs from [the viewer](../qa/compare.html) and checked widths. The optional comparison script requires the historical capture folders in this checkout. |
+
+The browser and emulator tests run separately. Actual payment history, live market data, production OAuth and Firestore rules, FX conversion, real devices and assistive technology remain unverified. No production rollout, data repair or migration took place.
+
+## Import recovery and cash flow
+
+24 December 2026. Verified the changes from `eecffb9` through `693aaf2` using synthetic data. See [import recovery](IMPORTS.md#saving-and-retrying), [capacity assumptions](architecture/0001-backend.md#current-data-contract) and [cash flow calculations](AUDIT.md#cash-flow-by-currency).
+
+| Check | Evidence |
+|---|---|
+| Lint and tests | `npm run lint` passed. `npm test` passed all 248 tests in 13 suites under both `TZ=Asia/Kolkata` and `TZ=America/Los_Angeles`. Cases include the exact size boundary, Unicode, failed prior edits, account switches during import, ID collisions across currencies, missing amounts, unsafe totals and currency labels on bank files. |
+| Production build | `CI=true` and `npm run build` with a fresh external `BUILD_PATH`. Gzip sizes were 372.55 kB for main JS, 7.1 kB for main CSS and 110.1 kB for the largest deferred chunk. The marker scan found no fixture host, test fund, example holding, synthetic cash entry, fixture flag or gallery button in shipped JS or CSS. Browserslist and Node fs.F_OK notices remain. |
+| Firestore | `npm --prefix qa run firestore` passed on the isolated demo emulator. The mixed profile had 350 holdings, six loans, 12 goals, 120 snapshots, 200 income and 2,000 expense rows. The app estimated 862,267 bytes. Adding one income and 1,500 expenses raised the estimate to 1,313,106 bytes and triggered the capacity check. A second client read the entire unchanged profile. Adding one income and 25 expenses produced an estimate of 869,756 bytes. Repeating that save from the same baseline preserved the exact arrays without duplicates. These are application estimates for the sample. |
+| Import review | `node qa/visual-check.cjs --imports` passed at 320, 390 and 1440 px. After rejecting 75 rows, the review kept every visible checkbox selected. Clearing and selecting 25 new rows on another page allowed save and undo. An interrupted save reused the same batch. A competing transaction became an unchecked duplicate while a manual exclusion stayed unchecked. A revised holding required a new confirmation at its refreshed value. |
+| Money and Dashboard | Chrome verified a one-paise deficit from ₹0.10 plus ₹0.20 less ₹0.31. USD net was 80 all time and 79 for the dated month, with the undated bonus disclosed. The chart used USD labels and net worth stayed in INR. A missing EUR expense blocked net and savings. Correcting the expense to 1.01 and adding income of 1.02 produced +EUR 0.01 on both pages. |
+| Browser and visual review | `npm --prefix qa run check` passed navigation at 320, 360, 390, 412, 768, 1024, 1440 and 1920 px. Zero reported violations across 64 main and 77 finance axe scans. Reviewed narrow and desktop captures for capacity, dashboard, cash flow, chart labels and missing values. 87 current PNGs. `node qa/compare.cjs` decoded 152 pairs in the [local viewer](../qa/compare.html), including earlier images preserved in this checkout. |
+
+The browser tests use simulated cloud responses. The emulator checks use the repository and demo rules separately. Real statements, live OAuth, deployed rules, physical devices and screen readers remain unverified. No production deployment, data migration or rules change occurred.
+
+## Ordinary save conflicts
+
+24 December 2026. Verified `2584712` through `6ee6553` using synthetic records. See the [review rules](architecture/0001-backend.md#reviewing-concurrent-edits).
+
+| Check | Evidence |
+|---|---|
+| Lint and unit tests | `npm run lint` passed. All 260 tests in 14 suites passed with `npm test` under both `TZ=Asia/Kolkata` and `TZ=America/Los_Angeles`. Covered independent changes, concurrent edits and deletions, repeated IDs, missing IDs, stale choices, failed retries, additional edits while paused, account switches and linked goal fallback. |
+| Firestore | `npm --prefix qa run firestore` passed against the demo emulator. Two clients edited one expense while changing other records. A further cloud addition invalidated the first review. No income was written until the refreshed transaction committed. The other client then read the chosen amount, the independent edit, both new expenses and the new income. Owner isolation, mixed profile capacity and import checks also passed. |
+| Browser sync | `node qa/visual-check.cjs --sync` isolates this scenario. The full run uses the real React sync hook and repository with simulated Firebase APIs. At 390 px light, 320 px AMOLED and 1440 px dark, a local ₹175.50 edit remained visible after a competing ₹180 edit. Escape returned focus. A subsequent ₹195 edit cleared the first choice. A connection error preserved the next choice. Accepting the cloud state required no write. Also checked editing and deleting separate INR expenses with the same ID and confirming an asset removal after a new goal link. |
+| Browser and visual checks | `npm --prefix qa run check` passed eight navigation widths from 320 through 1920 px. No reported violations across 64 main, 77 finance and 12 sync axe scans. Inspected the paused save notice and comparison dialog at mobile and desktop widths. The run produced 93 local images. `node qa/compare.cjs` decoded all 174 pairs in the [viewer](../qa/compare.html). |
+| Production build | `CI=true` and `npm run build` using a fresh external `BUILD_PATH` passed. Gzip sizes were 375.46 kB for main JS, 7.38 kB for main CSS and 110.1 kB for the largest deferred chunk. No checked QA markers in shipped CSS or JS. The existing Browserslist and Node fs.F_OK notices remain. |
+
+These tests run the browser and emulator separately. Live account behavior, deployed rules, network loss on physical devices and screen reader interaction remain unverified. Unsaved changes are held only in the open session. No production data, rules or deployments changed.
+
+## Holdings recovery and record identity
+
+24 December 2026. Checked the changes from `dfc3dc2` through `69387e6` with synthetic data. See [the recovery boundary](architecture/0001-backend.md#holdings-recovery).
+
+| Check | Evidence |
+|---|---|
+| Lint and unit tests | `npm run lint` passed. All 268 tests in 14 suites passed with `npm test` under both `TZ=Asia/Kolkata` and `TZ=America/Los_Angeles`. Cases include partial undo after reload, exact field restoration, later edits, invalid metadata, repeated updates, ambiguous IDs, storage overhead, sign-in, denied writes and stale selections. |
+| Firestore | `npm --prefix qa run firestore` passed in the demo emulator. An update and an addition changed one synthetic profile’s estimated size from 742 to 1,927 bytes, including the new data and recovery copies. A second client linked a goal to the addition. The stale undo changed neither holding. A refreshed undo restored the original fractional position, detached only the new link and preserved unrelated expenses. Repeating the transaction left the document unchanged. A new goal also blocked deletion of one of two same-ID assets. |
+| Import review | `node qa/visual-check.cjs --imports` passed at 320 px AMOLED, 390 px light and 1440 px dark. Inspected the restoration and fallback dialogs. Chrome restored a competing ₹812.75 valuation after a ₹888.25 update, cleared choices after a new link, showed the ₹1 fallback, retried the same removal after a simulated disconnect and verified the assets list. |
+| Record identity | `node qa/visual-check.cjs --sync` passed in the same three layouts. The production hook and repository ran against simulated Firebase APIs. Edited one record and removed another with the same ID in each of Assets, Liabilities and Goals. Checked the saved arrays and confirmed that an ambiguous goal remained on its fallback balance. |
+| Full browser run | `npm --prefix qa run check` passed all eight widths from 320 to 1920 px. No violations were reported across 68 main, 77 finance and 15 sync axe scans. The run produced 97 current PNGs. `node qa/compare.cjs` decoded all 196 local screenshot pairs in the [comparison viewer](../qa/compare.html). |
+| Production build | `CI=true` and `npm run build` with a fresh external `BUILD_PATH` passed. Main JS was 377.1 kB gzip, main CSS was 7.38 kB and the largest deferred chunk was 110.1 kB. No checked QA markers appeared in the shipped scripts or styles. Existing Browserslist and Node fs.F_OK notices remain. |
+
+The browser and emulator checks run separately. No live accounts, private files, deployed rules or real device accessibility services were tested. No production changes or data migration occurred.
+
+## Browser navigation and drafts
+
+24 December 2026. Checked `bfd043b` through `3f32ae7` using synthetic records. See [navigation and drafts](DESIGN_SYSTEM.md#navigation-and-drafts).
+
+| Check | Evidence |
+|---|---|
+| Lint and unit tests | `npm run lint` passed. All 275 tests in 15 suites passed with `npm test` in both `TZ=Asia/Kolkata` and `TZ=America/Los_Angeles`. Checks include separate scroll positions for repeat visits, replacing a picker, navigating while a dialog closes, rejected history writes, blocked dismissal, stale keys and unmount cleanup. The allocation hook rejected a save with incomplete text and reset it on an account change. |
+| Chrome navigation | `node qa/visual-check.cjs --navigation` exercised actual Back and Forward at 320 px AMOLED, 390 px light, 768 px light and 1440 px dark. Checked keyboard tab activation, focus, a 180 px scroll offset, theme preview dismissal, a dashboard shortcut and the asset form. Inspected the returned list and retained draft captures. History writes contained only the opaque key and kept the original URL. |
+| Drafts and account changes | Declining the browser prompt kept a typed asset name. Confirming dismissal produced no save. Back during a delayed import kept the pending sheet open. Only one new holding appeared after acknowledgement and traversal. Returning to Allocation retained an invalid 101% entry with Save disabled. A corrected 60% draft survived navigation and cancelled sign-out. After sign-out, Back stayed at the entry gate. A second synthetic user started on the dashboard with no assets. |
+| Firestore | `npm --prefix qa run firestore` passed against the demo emulator, including owner isolation, target validation, competing edits, imports, undo and goal links. The browser checked navigation with simulated Firebase APIs separately. |
+| Full browser run | `npm --prefix qa run check` passed at 320, 360, 390, 412, 768, 1024, 1440 and 1920 px. No violations were reported across 68 main, 77 finance, 15 sync and 8 navigation axe scans. The run produced 101 current PNGs. `node qa/compare.cjs` decoded 218 local pairs in the [viewer](../qa/compare.html). |
+| Production build | `CI=true` and `npm run build` passed with a fresh external `BUILD_PATH`. Main JS was 378.37 kB gzip, main CSS was 7.38 kB and the largest deferred chunk was 110.1 kB. No checked QA markers appeared in shipped scripts or styles. Existing Browserslist and Node fs.F_OK notices remain. |
+
+Physical device gestures, screen readers, real OAuth and other browser engines remain unverified. The browser controls page-exit prompts. Reloading can still discard unsaved work. No live data, rules, migrations or deployments changed.
+
+## Menus and record filters
+
+24 December 2026. Checked changes from `f6c9899` through `a190669` with synthetic records. See [the controls](DESIGN_SYSTEM.md#menus-and-list-filters) and [filter scope](AUDIT.md#menus-and-record-filters).
+
+| Check | Evidence |
+|---|---|
+| Lint and unit tests | `npm run lint` passed. All 278 tests in 16 suites passed with `npm test` in both `TZ=Asia/Kolkata` and `TZ=America/Los_Angeles`. Search checks covered duplicate terms, case, mixed fields, holding identity, excluded recovery copies and intersecting filters. |
+| Controls | `node qa/visual-check.cjs --controls` used Chrome with simulated touch at 320 px AMOLED, 390 px light, 768 px light in a 480 px high viewport and 1440 px dark. Tested taps, arrows, Home, End, prefix search, Enter, Space, Escape, Back, Tab in both directions, outside clicks and a scrolled-away button. An initial Shift+Tab check exposed a focus stop on the scrollable menu itself. Removing that tab stop restored focus to the trigger. |
+| Gallery and layout | Checked a disabled choice, a long label, a removable chip and the 320 px right-to-left gallery. Checked 48 px menu and chip targets, menu bounds and wrapping of a 90-character term. Reviewed mobile and desktop screenshots of the open menu and filtered results. Disabling popover support exercised the native select fallback. |
+| Record safety | In Assets, filtering by imported holdings and price review plus two search terms left one of three rows with the portfolio summary unchanged. Changing filters or sort cleared row selection. Clear filters restored the list and retained the sort order. Checked dashboard holdings, undated income, missing expense amounts and a currency change. |
+| Full browser run | `npm --prefix qa run check` passed all eight widths from 320 to 1920 px. No violations were reported across 68 main, 77 finance, 15 sync, 8 navigation and 20 control axe scans. The run produced 105 current PNGs. `node qa/compare.cjs` decoded 240 local screenshot pairs in the [viewer](../qa/compare.html). |
+| Production build | `CI=true` and `npm run build` with a fresh external `BUILD_PATH` passed. Gzip sizes were 380.79 kB for main JS, 7.68 kB for CSS and 110.1 kB for the largest deferred chunk. No checked QA or gallery markers appeared in shipped scripts or styles. The existing Browserslist and Node fs.F_OK notices remain. |
+
+Physical touch, screen readers, actual browser zoom and other browser engines remain unverified. The right-to-left check covers the gallery controls only. Profile reads, writes, backend validation and production deployments were unchanged.
+
+## Selection, reporting and backups
+
+24 December 2026. Changes from `13fd98e` through `3f49150`. Used synthetic records and the demo emulator. Retained the preceding images in `artifacts/v2/preselection`.
+
+| Check | Evidence |
+|---|---|
+| Lint and unit tests | `npm run lint` passed. All 318 tests in 19 suites passed under both `TZ=Asia/Kolkata` and `TZ=America/Los_Angeles`. Tests include rounding at a half tenth, transfers crossing months, original statement identity, goal corrections and replay, lost sessions, unreadable backups and unsaved edits. |
+| Chrome selection | `node qa/visual-check.cjs --selection` exercised simulated touch and keyboard. Checked selected and mixed states in the accessibility tree, forced colors, focus rings, page changes, disabled statement rows, consent reset, Escape and focus return. Tested 390 px light, 1440 px dark, 320 px AMOLED with 200% text and RTL, and a 640 × 320 viewport with 150% text. |
+| Browser zoom | Two isolated Chrome profiles used 200% and 400% page zoom. Recorded inner dimensions were 647 × 430 and 323 × 215. Device pixel ratios were 2 and 4 with visual viewport scale 1. The 400% case used RTL. The checks verified that the focused indicator was visible and unobscured. |
+| Other engines | `node qa/visual-check.cjs --selection --firefox --interactions-only` passed the four viewport cases. Firefox failed to initialize axe because its random-value API returned an operation error. The WebKit build could not start on this Windows host. Playwright reported missing library dependencies for Brotli, spng and libcurl. Chrome supplied the zoom and axe coverage. |
+| Reporting and goals | Checked refunds and a transfer in Money, the resulting Insights rate, reclassification, a contribution, an excessive withdrawal and return to zero. Rechecked the visible excluded-record count after fixing it. The linked goal workflow remained available. |
+| Emulator | `npm --prefix qa run firestore` passed with `demo-wealthtracker`. The new cases include a two-leg transfer, refund, duplicate contribution replay, competing device, preservation of unrelated groups and an exact [backup](BACKUP.md) round trip through a second synthetic document with SDK timestamps. Verified the original was unchanged. |
+| Backup UI | Synthetic sync sessions checked a failed read, download consent, JSON download, wrong-account rejection, an exact match and a value change without a count change. Comparison produced no profile writes. |
+| Combined run | `npm --prefix qa run check` passed all eight widths from 320 through 1920 px. The reports contain 68 main, 83 finance, 18 sync, 8 navigation, 20 menu and 18 selection axe scans, 215 total with no reported violations. Current captures include 132 PNGs. `node qa/compare.cjs` decoded 266 pairs in the [viewer](../qa/compare.html). |
+| Production build | `CI=true npm run build` passed with a fresh external `BUILD_PATH`. Main JS was 384.97 kB gzipped, CSS 8 kB and the largest deferred chunk 110.1 kB. No fixture or gallery markers were found. The existing Browserslist age and Node fs.F_OK warnings remain. |
+
+Still pending are a real Google sign-in against an isolated test project, physical touch and Back gestures, screen-reader output, full-route scaling and RTL checks, WebKit and live release checks. ADB reported no attached device. Accessibility tree inspection cannot establish how an assistive technology announces a change.
+
+## Statement reconciliation
+
+24 December 2026. Changes from `edbbf68` through `5f0ccab`. The [statement check](IMPORTS.md#check-statement-balances) uses temporary INR balances. No profile fields, validation rules or database calls changed in this step.
+
+- Lint passed. All 345 tests in 20 suites passed in both Asia/Kolkata and America/Los_Angeles. Covered same-name accounts with different typed IDs, malformed dates, debit and credit direction, cross-month transfers, duplicate retries, an unmatched leg, currency and scale mismatches, refunds and negative opening balances.
+- `node qa/reconcile.cjs` checked 25,000 deterministic cases with BigInt. All 18,842 safe results matched. The other 6,158 raised an error for unsafe arithmetic. The 50 synthetic accounts reconciled after 10,000 transfer pairs and 20,000 repeated postings. Removing a single side identified its transfer ID. This exercises the in-memory model only.
+- `node qa/visual-check.cjs --imports` passed at 320 px AMOLED, 390 px light and 1440 px dark. Inspected all three captures. The review rejected an over-precise input, matched a negative closing balance, flagged skipped rows and showed a ₹2.55 difference after deselection. Changing the account cleared both local amounts.
+- The production build passed with CI enabled and a fresh external output directory. Main JS was 385.57 kB gzipped, CSS 8.06 kB and the largest deferred chunk 110.1 kB. No QA markers appeared in the generated scripts. The previous Node and Browserslist warnings remain.
+- `npm --prefix qa run check` passed all eight Chrome widths. The 217 axe scans reported no violations across 70 main, 83 finance, 18 sync, 8 navigation, 20 menu and 18 selection checks. The run produced 134 current PNGs. `node qa/compare.cjs` decoded 288 local screenshot pairs.
+
+## Account mapping and transfer storage
+
+24 December 2026. Changes in `c8c59b6` and `1e1507a`. Used synthetic data throughout the [account rehearsal](architecture/0001-backend.md#account-mapping-and-transfer-rehearsal).
+
+- Lint passed. All 378 tests in 22 suites passed in Asia/Kolkata and America/Los_Angeles. Coverage includes actual parser output from a synthetic CSV, typed IDs, duplicate decisions, changed records, unresolved pairs, currency and date checks, signed balances and overflow.
+- `node qa/reconcile.cjs` reproduced 18,842 exact results and 6,158 unsafe rejections in 25,000 comparisons. It reconciled 50 accounts across 10,000 pairs and 20,000 replayed postings and detected the omitted leg.
+- `npm --prefix qa run firestore` passed the existing profile and backup checks plus the [new ledger tests](../qa/ledger.cjs) on `demo-wealthtracker` at `127.0.0.1:8189`. Guests and other users could not access owner records. Direct writes with one missing side, wrong totals, invalid dates, altered opening data or stale revisions failed without altering either account.
+- Two clients submitted the same ₹500 transfer across January and February. One posted and one replayed. Two competing five-paise transfers with different IDs produced one posting and one conflict. The first run surfaced a permissions error for the losing writer. A read-only recheck now distinguishes the changed revision from a genuine denial.
+- Reversing both successful transfers restored the original ₹1,000 and −₹10 balances at revision four. Reading all four stored events and reconstructing the postings confirmed both balances independently. The original event and the original tracker document were unchanged.
+- The CI production build passed in a fresh external directory. No new ledger modules appeared among 933 source entries in four JavaScript source maps. Gzipped main JS stayed at 385.57 kB, CSS at 8.06 kB and the largest deferred chunk at 110.1 kB. Existing Node and Browserslist warnings remain. No UI changed, so browser checks were not repeated.
+
+No live project, user data or deployed rules were involved. Reversing a transfer verifies event correction. Migration rollback still requires the [separate checks](architecture/0001-backend.md#migration-and-rollback-boundary).
+
+## Durable source links and cash postings
+
+24 December 2026. Changes in `eefd237` and `e3d0fb9`. Used synthetic records for the [cash migration rehearsal](architecture/0001-backend.md#durable-cash-source-links).
+
+- Lint passed. All 387 tests in 23 suites passed under both Asia/Kolkata and America/Los_Angeles. The [new suite](../src/features/accounts/migration.test.js) checks reordered rows and map keys, typed IDs, incomplete reviews, changed timestamps, edits during recovery, interim overflow and account changes hidden by matching totals.
+- `node qa/reconcile.cjs` recovered 2,000 simulated links across 50 accounts after reversing the arrays and link order. All 1,600 steps and totals for income, expenses, refunds and both transfer directions matched. This was an offline test. The 25,000 integer comparisons and 10,000 transfer pairs with 20,000 retries also passed.
+- `npm --prefix qa run firestore` passed in `demo-wealthtracker` on loopback. The [mixed fixture](../qa/migration.cjs) started at ₹0 and −₹10. Income of ₹1,000.05, spending of ₹350.25, a ₹0.20 refund and a ₹500 transfer closed at ₹150 and ₹490. The five persisted source records reconciled independently to the same statement balances.
+- After two steps the audit identified three missing links. Edits and deletion blocked the stale plan. Reordering rows allowed a fresh client to replay the committed steps and finish. Two transfer IDs competed for the same records. Only one succeeded. A fresh session recovered all five decisions including the winning transfer ID. Further retries left balances and revisions unchanged.
+- The emulator rejected a second transfer with current revisions and reused source keys, reassignment to a fresh account, edits to the original profile in a posting batch, invalid row references, incorrect amounts and unauthorized reads or writes. The [transfer reversal test](../qa/ledger.cjs) also passed with linked sources.
+- A CI build in a fresh external directory passed. Four JavaScript source maps contained 933 entries and none of the new ledger modules. Main JS stayed at 385.57 kB gzipped and CSS at 8.06 kB. The Node deprecation and old Browserslist data warnings remain. No UI changed and browser checks were not repeated.
+
+The emulator tests cover individual transaction failures and resuming a partially completed run. Whole-profile migration rollback, deployed access rules and real account behavior remain unverified.
+
+## Cash rollback and account review
+
+24 December 2026. Changes from `844095f` through `8bf63de`. The [cash recovery tests](../qa/rollback.cjs) run on the demo emulator. The [account review](DESIGN_SYSTEM.md#account-review-preview) uses a separate, local sample.
+
+- Lint passed. All 410 tests in 24 suites passed under both Asia/Kolkata and America/Los_Angeles. The [rollback tests](../src/features/accounts/rollback.test.js) cover signed offsets, overflow, stale revisions, missing transfer legs, repeated keys, unrelated runs and reverse ordering. `node qa/reconcile.cjs` also passed the arithmetic, replay and 2,000-row recovery checks.
+- `npm --prefix qa run firestore` passed on `demo-wealthtracker`. In a partial run, two clients corrected the same income once. Closing the run blocked both a repository write and a direct attempt to post a missing step. Recovery restored the ₹15 and −₹3 opening balances without repeating the existing correction.
+- In the completed run, recovery reversed the transfer first. An independent ₹3.33 transfer arrived before a new client resumed. Three cash corrections left ₹18.33 and −₹6.33 at revisions nine and three. Repeating rollback added zero entries. Source links remained unchanged. Malformed corrections, individual transfer leg corrections, edits to receipts, stale revisions and unauthorized access failed.
+- Both fixtures matched the decoded pre-run backup field by field. The checks also compared six array counts and typed IDs, the linked goal, snapshot values, cash totals and net worth of ₹4,000 and USD 10 separately. The app's existing tracker remains authoritative. This verifies [cash compensation](architecture/0001-backend.md#cash-corrections-and-rollback) in a shadow profile. Full production cutover, restore and subsequent data reconciliation remain open.
+- Read sample on a 2,000-row profile of 293,586 JSON bytes. Three ordinary steps made 12 client `transaction.get` calls including three full tracker reads. One replay used three calls including one tracker read. Three corrections used nine calls with zero tracker reads inside those transactions. The rollback marker read, queries for matching links, rule evaluation, and other setup reads are outside these counts. These measurements are not billing estimates.
+- `npm --prefix qa run check` passed at eight Chrome widths from 320 to 1920 px. The 242 axe scans reported zero violations across 70 main, 83 finance, 18 sync, 8 navigation, 20 menu, 18 selection and 25 account checks. The run produced 139 current screenshots. `node qa/compare.cjs` decoded 288 local pairs.
+- `node qa/visual-check.cjs --accounts` passed. The [account scenarios](../qa/accounts.cjs) cover unassigned, matched and mismatched balances, keyboard selection, reset and reload. Inspected all five Chrome captures including 150% text in a right-to-left layout. Sign placement was corrected after the first review. Firefox passed the same interactions at eight widths with `--accounts --firefox --interactions-only`. Its axe initialization still failed in `whatwgRNG`. Physical screen reader output remains unverified.
+- `node qa/account-preview.cjs` built and opened the self-contained example offline in Chrome. Assignment, Reset and dark theme preview worked without external requests. The generated HTML is local and ignored by Git.
+- A CI production build passed with a fresh external `BUILD_PATH`. Gzipped main JS stayed at 385.57 kB, CSS at 8.06 kB and the largest deferred chunk at 110.1 kB. Four source maps contained 933 entries. The preview, ledger and rollback modules were absent. The existing Node and Browserslist warnings remain.
+
+## Account history and changed statements
+
+24 December 2026. Changes from `f4c4d59` through `b59f5ef` on the V2 branch. All records were synthetic.
+
+- Lint and 442 tests in 26 suites passed in Asia/Kolkata and America/Los_Angeles. The [history suite](../src/features/accounts/history.test.js) covers missing events, backdated changes, conflicting copies, impossible revision orders, overflow and cross-month transfers. [Reader tests](../src/services/database/ledger.test.js) cover a changed revision with unchanged balance, a failed page and a non-demo project.
+- `node qa/reconcile.cjs` rebuilt 50 balances from 2,000 source links and 400 associated transfers. Repeating every link produced the same report. The separate integer arithmetic, transfer replay and cash recovery checks passed.
+- `npm --prefix qa run firestore` passed on the loopback demo emulator. The [201-account test](../qa/ledger.cjs) matched all balances with pages of 100 and 67, including a transfer from the first to the final page. [Rollback tests](../qa/rollback.cjs) produced identical histories with page sizes of 1, 2 and 100. The later transfer survived recovery. Unauthenticated, other-owner, unbounded and over-limit queries failed.
+- The full Chrome run passed at eight widths. The 259 axe scans covered 70 main, 83 finance, 18 sync, 8 navigation, 20 menu, 18 selection and 42 account states. The focused Chrome run repeated the account scans after layout and fixture changes. The [comparison viewer](../qa/compare.html) decoded 290 pairs with the refreshed captures.
+- Inspected phone, tablet and desktop results, including enlarged RTL text. Updated alignment of the account selector and assignment fields and isolated the date range and posting days. The [browser checks](../qa/accounts.cjs) cover changed rows, matching and mismatched assignments, history visibility, keyboard selection and reset.
+- Firefox on this host failed a standalone Web Crypto digest. The sample uses fixed fictional IDs and the production migration identity code is unchanged. Firefox passed account interactions at all eight widths with `--accounts --firefox --interactions-only`. Firefox axe scans and physical screen reader output remain unverified.
+- `node qa/account-preview.cjs` generated `artifacts/v2/accounts/AccountReview.html` and verified both histories, refund correction, reset and theme change offline. The external CI build passed. Gzipped main JS was 385.57 kB and CSS was 8.06 kB. Four source maps had 933 entries and excluded the preview, history, migration and ledger modules. The existing Node deprecation and Browserslist data warnings remain.
+
+## Reviewed cash batches
+
+24 December 2026. Changes `fe1e925` and `8d11501` extend the [emulator-only review](architecture/0001-backend.md#reviewed-cash-batches).
+
+- Lint passed. All 445 tests in 26 suites passed in Asia/Kolkata and America/Los_Angeles. The external CI build passed. Four JavaScript source maps with 933 entries excluded the preview, history, migration and ledger modules. No UI changed in these two commits.
+- [Approval tests](../qa/migration.cjs) denied calls before approval, owner self-approval, a reviewer for another owner, attempts to replace or extend a sealed manifest, a changed version, an unapproved run or sequence and reassignment to an account with the same opening balance. A different transfer ID failed before the approved transfer posted. The mock reviewer could not read the owner's account.
+- [Batch tests](../qa/rollback.cjs) started with a missing second account. Both postings stayed uncommitted. Another client then completed step two before step one. Changing a later unposted source blocked both the old plan and a freshly calculated plan without new approval. Reordering the original inputs allowed a fresh client to continue.
+- Of 103 steps, the middle 100 moved money in 50 independent two-account transactions. Those made 350 client transaction reads, including 50 full tracker reads. Two clients competed for the final transfer. One transfer posted. Replaying the finished run posted nothing. History showed ₹46 and ₹68. Closing blocked further forward calls and reversing the transfer restored ₹66 and ₹48. The original tracker matched the reordered input.
+- A separate 2,000-row profile used 293,586 JSON bytes. Its approved manifest used 957,276 JSON bytes over 40 pages plus the header. The largest page used 23,991 bytes. We posted **six** steps in this fixture. Three individual calls read the tracker three times in 15 transaction reads. A repeated step used four reads including the tracker. The next three steps resumed in 12 reads with two tracker reads. Six compensating entries took 18 reads without reading the tracker inside those transactions. These counts exclude queries, rule evaluation, provisioning and setup. JSON sizes exclude Firestore encoding and indexing.
+- Three fresh Node 24.14.0 processes ran `node --expose-gc qa/reconcile.cjs`. The 2,000 mixed links across 50 accounts formed 1,600 steps and 32 manifest pages. After garbage collection the retained heap increased by 2,664,824 to 2,671,384 bytes with the plan and manifest live. This is an approximate process measurement. Browser memory, peak allocation, SDK overhead and billed reads remain unmeasured.
+
+## Forward checkpoints and full rollback
+
+24 December 2026. Changes `2fba241` and `0a33824` use the local demo project. No user data or live configuration was involved.
+
+- Lint, 467 tests in 26 suites in both Asia/Kolkata and America/Los_Angeles, and the external CI build passed. Four source maps contained 933 entries, excluding the account preview and demo ledger modules. Main JS was 385.57 kB and CSS 8.06 kB gzipped. The Node deprecation and old Browserslist data warnings remain. No UI changed.
+- `npm --prefix qa run firestore` passed. The owner could not skip a pending step, change the review ID, advance without a receipt, reuse an earlier receipt or post a source without advancing progress. Other users could not read progress. A missing account blocked the entire group. An intervening cash correction blocked stale forward work and still allowed rollback. Two devices raced to post the last transfer once.
+- [Reader tests](../src/services/database/ledger.test.js) covered absent and inconsistent receipts, a missing transfer, bad counts, stale work and repeated checkpoint movement. The completed transfer fixture queried one pending page, checked both legs and read the event. The emulator used seven transaction reads including one full tracker read for a finished run ending in a transfer. The initial checkpoint fetch and pending page query are separate. A [full comparison](../src/features/accounts/migration.test.js) also rejects missing matching debit and credit amounts.
+- `npm --prefix qa run firestore:volume` passed. The [large fixture](../qa/volume.cjs) decoded a 127,499-byte backup and posted all 2,000 rows in 1,999 steps. The two statement legs formed one transfer. The first 1,998 steps ran in five batches. Another call finished the pair. A fresh client repeated the completed request without writing. All source links matched. Account balances reached ₹370.25 and ₹392.25 at revision 1,000 each.
+- Closing blocked further posting. The test interrupted rollback after five steps. A fresh client recognized those five, offset the other 1,994 and reconstructed 4,000 postings. The final balances were ₹15 and −₹3 at revision 2,000 each. All source links survived, the original tracker matched the decoded backup field for field and net worth remained ₹4,000. The measured interval from the first batch through final verification was 164 seconds, including 85 seconds of forward work. This measures one local run.
+- For 100 independent postings in the smaller fixture, client transaction reads increased from 350 to 402. The added reads checked progress and loaded pending pages. Full tracker reads remained 50. The benefit is avoiding a growing scan of prior links at each forward restart. Each successful group also writes two progress documents. These counts exclude rule reads, queries, initial approval and billing. Reverse recovery still loads all links in the run.
+- `node --expose-gc qa/reconcile.cjs` also passed the separate 2,000-row offline replay across 50 accounts, the integer arithmetic checks and the 10,000 transfer pairs.
+
+## PWA and local integrations
+
+- The external production build compiled successfully after adding the scoped manifest and static shell worker.
+- `npm --prefix integrations test` passed two MCP and local-model suites. It verified an immutable monthly scope, strict report fields, argument rejection, rate limiting, local-only model selection and cloud/redirect refusal.
+- `node qa/pwa.cjs <external-build-path>` passed in Chrome. It verified manifest install metadata, the `/WealthTracker/` worker scope, static-shell caching, private request bypass, offline reload status and accepted worker replacement.
+- These checks do not test a real browser install prompt, a managed AI endpoint, live OAuth or a deployed service worker. No private report or production credentials were used.
+
+## Clean checkout and recovery verification
+
+24 December 2026. A clean Git archive of `051b6eb` reproduced a module resolution failure in the restore tests. The payment implementation existed only in the development workspace. `91a90ab` tracks the missing module and its tests. The merged development tree at `4e64b57` exactly matched the locally tested Git tree after resolving the ignore file conflict.
+
+- In a separate temporary directory, installed the locked root, QA and integration packages. No local environment files were copied. Lint and 495 tests passed in two time zones on the repaired tree. The full Chrome suite checked eight widths from 320 through 1920, with 42 account review, 18 selection, 20 control, eight navigation, 20 sync and 83 finance scans. Inspected narrow account and backup screenshots. Report downloads required consent and matched the displayed month and totals.
+- With `11a6d85`, lint and all 502 tests in 30 suites passed in Asia/Kolkata and America/Los_Angeles. The finance browser suite passed again, including a principal payment, manual reconciliation, prepayment comparison and settlement without a balance change. The production build passed with a 390.69 kB gzipped main bundle and 7.92 kB CSS. Chrome verified offline reload, private request bypass and replacement of a 58-file shell cache. Both integration tests and the independent arithmetic checks passed.
+- The demo Firestore suite passed owner isolation, stale book rejection, retry, backup recovery and exact reversal, including changed metadata protection. The reverse cursor passed sparse, split-transfer, two-client and intervening-activity checks. A completed retry used three direct reads, zero transaction reads and zero writes. A new ordinary compensation adds one cursor write. The 2,000-row volume rehearsal completed in 170 seconds, with 4,000 postings verified and an unchanged original profile. These are emulator observations. They exclude billing and server rule reads.
+- Root npm audit reported zero critical, 19 high, 12 moderate and nine low findings. The direct package still flagged is react-scripts. QA and integration audits reported zero. The critical threshold alone does not close the remaining security review. See [SheetJS installation](https://docs.sheetjs.com/docs/getting-started/installation/nodejs/) for the vendor tarball used by the locked import parser.
+
+## Release and rollback
+
+1. Use the [phase checklist](PROGRESS.md). Keep development commits on the rebuild branch. Review rules and data migration evidence before enabling writes to a new schema. Verify real project settings privately. Example fallback values only show that a string exists.
+2. Run the checks above, review all changed screens, and confirm the intended Pages origin is an authorized Firebase domain. Use the configured project subpath `/WealthTracker/` for assets and routes. Validate the hosting constraints in the [backend decision](architecture/0001-backend.md).
+3. When the feature and release gates are met, open a PR into main. Wait for required checks and repository permission. Use the existing Pages workflow after merge. Verify workflow revision and published assets at [the configured URL](https://katboykarthi.github.io/WealthTracker/). Check Google sign-in, sign-out, reload, routing, owned synthetic test records and rollback readiness. Record the deployed SHA and verification timestamp. Verify backend health, market providers, PWA updates and migrations when those features exist.
+4. For a faulty frontend release, stop publication and revert the release through a reviewed commit on main. Rebuild from the last verified source with the same environment and workflow. Check the published revision and repeat smoke tests. Do not restore old generated files over local changes. If a data migration has happened, isolate writes, reconcile new entries and follow the [migration rollback boundary](architecture/0001-backend.md#migration-and-rollback-boundary) separately.
+
+Firebase changes in this phase cover application code, tests and isolated emulator fixtures. No production data or rules were modified and no database rollback is needed.

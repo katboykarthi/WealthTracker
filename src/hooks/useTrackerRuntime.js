@@ -1,12 +1,11 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
+import { selectCash } from "../features/money/cashFlow";
 import { useIsMobile } from "./useWindowSize";
-import { useAppShellTheme, auroraStyles } from "./useAppShellTheme";
 import { useNavigationModel } from "./useNavigationModel";
 import { useTrackerCloudSync } from "./useTrackerCloudSync";
 import { useGlobalToast } from "./useGlobalToast";
 import { useTrackerActions } from "./useTrackerActions";
 import { useTrackerState } from "./useTrackerState";
-import { useWindowClickClose } from "./useWindowClickClose";
 
 const TOAST_EVENT_NAME = "wealthtracker:toast";
 
@@ -26,20 +25,17 @@ export function useTrackerRuntime() {
     setIncomes,
     expenses,
     setExpenses,
+    cashCurrency,
+    setCashCurrency,
     goals,
     setGoals,
     snapshots,
     setSnapshots,
     activeNav,
+    dashboardTab,
     setActiveNav,
-    sidebarCollapsed,
-    setSidebarCollapsed,
-    sidebarSearch,
-    setSidebarSearch,
     sectionSelection,
     setSectionSelection,
-    mobileProfileMenuOpen,
-    setMobileProfileMenuOpen,
     assetComposerRequest,
     setAssetComposerRequest,
     headerScrolled,
@@ -47,7 +43,12 @@ export function useTrackerRuntime() {
     resetTrackerState,
   } = useTrackerState();
 
+  const cash = useMemo(() => ({
+    ...selectCash(incomes, expenses, cashCurrency), setCurrency: setCashCurrency,
+  }), [incomes, expenses, cashCurrency, setCashCurrency]);
+
   const {
+    wealth,
     addAsset,
     updateAsset,
     deleteAsset,
@@ -60,12 +61,11 @@ export function useTrackerRuntime() {
     addExpense,
     updateExpense,
     deleteExpense,
-    importIncomeEntries,
-    importExpenseEntries,
-    importAssetHoldings,
+    undoStatement,
     takeSnapshot,
     openAssetComposer,
   } = useTrackerActions({
+    currency,
     assets,
     liabilities,
     setAssets,
@@ -80,6 +80,14 @@ export function useTrackerRuntime() {
   });
 
   const {
+    allocation,
+    accountBook,
+    saveEvent,
+    prepareBackup,
+    saveImport,
+    conflict,
+    resolveConflict,
+    retrySave,
     authUser,
     authLoading,
     cloudLoading,
@@ -96,7 +104,6 @@ export function useTrackerRuntime() {
     expenses,
     goals,
     snapshots,
-    activeNav,
     setPhase,
     setAssets,
     setLiabilities,
@@ -104,33 +111,19 @@ export function useTrackerRuntime() {
     setExpenses,
     setGoals,
     setSnapshots,
-    setActiveNav,
     resetTrackerState,
   });
-
-  const userName = authUser?.displayName?.trim() || authUser?.email?.split("@")[0] || "User";
-  const userAvatar = authUser?.photoURL || "";
 
   const {
     navSections,
     activeSection,
     activeSectionItems,
-    activeSectionTabIndex,
-    visibleSections,
-    mobileNavItems,
-    activeMobileSection,
-    mobileNavTrackRef,
-    mobileBubbleRef,
-    setMobileNavButtonRef,
-    moveMobileNavBubble,
     navigateToSection,
   } = useNavigationModel({
     activeNav,
     setActiveNav,
-    sidebarSearch,
     sectionSelection,
     setSectionSelection,
-    isMobile,
   });
 
   const handleMainScroll = useCallback((event) => {
@@ -138,23 +131,21 @@ export function useTrackerRuntime() {
     setHeaderScrolled((prev) => (prev === nextScrolled ? prev : nextScrolled));
   }, [setHeaderScrolled]);
 
-  useAppShellTheme(phase);
-  useWindowClickClose(mobileProfileMenuOpen, () => setMobileProfileMenuOpen(false));
-
-
 
   const syncMessage = authError
     ? {
         text: authError,
-        color: "#dc2626",
-        background: "rgba(220, 38, 38, 0.12)",
-        border: "rgba(220, 38, 38, 0.35)",
+        conflict,
+        resolveConflict,
+        retrySave,
       }
     : null;
 
   return {
     isMobile,
     currency,
+    cash,
+    allocation,
     toast,
     pushToast,
     phase,
@@ -167,16 +158,12 @@ export function useTrackerRuntime() {
     setGoals,
     snapshots,
     activeNav,
+    dashboardTab,
     setActiveNav,
-    sidebarCollapsed,
-    setSidebarCollapsed,
-    sidebarSearch,
-    setSidebarSearch,
-    mobileProfileMenuOpen,
-    setMobileProfileMenuOpen,
     assetComposerRequest,
     setAssetComposerRequest,
     headerScrolled,
+    wealth,
     addAsset,
     updateAsset,
     deleteAsset,
@@ -189,9 +176,11 @@ export function useTrackerRuntime() {
     addExpense,
     updateExpense,
     deleteExpense,
-    importIncomeEntries,
-    importExpenseEntries,
-    importAssetHoldings,
+    accountBook,
+    saveEvent,
+    prepareBackup,
+    saveImport,
+    undoStatement,
     takeSnapshot,
     openAssetComposer,
     authUser,
@@ -202,22 +191,11 @@ export function useTrackerRuntime() {
     authError,
     handleGoogleSignIn,
     handleSignOut,
-    userName,
-    userAvatar,
     navSections,
     activeSection,
     activeSectionItems,
-    activeSectionTabIndex,
-    visibleSections,
-    mobileNavItems,
-    activeMobileSection,
-    mobileNavTrackRef,
-    mobileBubbleRef,
-    setMobileNavButtonRef,
-    moveMobileNavBubble,
     navigateToSection,
     handleMainScroll,
     syncMessage,
-    auroraStyles,
   };
 }
