@@ -52,6 +52,7 @@ const ref = (db, uid) => doc(db, "wealthtrackerUsers", uid);
 const denied = promise => assert.rejects(promise, { code: "permission-denied" });
 async function run() {
   setLogLevel("silent");
+  if (process.argv.includes("--volume")) return require("./volume.cjs").checkVolume(client, outdir);
   const alice = client("alice");
   const otherDevice = client("alice");
   const bob = client("bob");
