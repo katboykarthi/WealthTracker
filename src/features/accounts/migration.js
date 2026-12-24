@@ -1,0 +1,173 @@
+import { equal } from "../../services/database/equal";
+import { calendarDay } from "./identity";
+import { reviewAccountMapping, sourceKey, transferFromPair } from "./mapping";
+
+// Keep metadata in memory. Sort map keys so a Firestore round trip does not
+// look like an edit. Preserve arrays, timestamps and scalar types exactly.
+function canonical(value) {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return value;
+  if (typeof value === "number" && Number.isFinite(value) && !Object.is(value, -0)) return value;
+  if (Array.isArray(value)) return ["array", value.map(canonical)];
+  if (value && typeof value.toMillis === "function" && typeof value.toDate === "function") {
+    return ["time", value.seconds, value.nanoseconds];
+  }
+  if (value && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
+    return ["map", Object.keys(value).sort().map(key => [key, canonical(value[key])])];
+  }
+  throw Error("Unsupported legacy source value");
+}
+
+async function digest(text) {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function documentKey(id) {
+  const [array, unit, rawId] = JSON.parse(id);
+  const typed = typeof rawId === "number" ? "n-" : "s-";
+  return digest(array + "-" + unit + "-" + typed + rawId);
+}
+
+function indexRows(profile) {
+  const records = new Map();
+  for (const group of ["incomes", "expenses"]) {
+    if (!Array.isArray(profile?.[group])) return null;
+    for (const [index, row] of profile[group].entries()) {
+      const id = sourceKey(group, row);
+      if (!id || records.has(id)) return null;
+      records.set(id, { index, content: JSON.stringify(canonical(row)) });
+    }
+  }
+  return records;
+}
+
+// A position is just a lookup hint for rules at commit time. It never
+// identifies a posting, including when rows have moved since review.
+function positions(records, profile) {
+  const latest = indexRows(profile);
+  if (!latest || latest.size !== records.size) return null;
+  for (const [id, record] of records) {
+    if (latest.get(id)?.content !== record.content) return null;
+  }
+  return new Map(Array.from(latest, ([id, row]) => [id, row.index]));
+}
+
+function checked(value) {
+  if (!Number.isSafeInteger(value)) throw Error("Unsafe cash migration amount");
+  return value;
+}
+
+function totals(rows) {
+  const sum = { count: rows.length, income: 0, expense: 0, refund: 0, transferIn: 0, transferOut: 0 };
+  for (const { amountMinor, kind, currency, scale } of rows) {
+    if (currency !== "INR" || scale !== 2 || !["income", "expense", "refund", "transfer"].includes(kind)) {
+      throw Error("Unexpected migration unit or kind");
+    }
+    const field = kind === "transfer" ? (amountMinor < 0 ? "transferOut" : "transferIn") : kind;
+    sum[field] = checked(sum[field] + Math.abs(checked(amountMinor)));
+  }
+  return sum;
+}
+
+// Recover only the decisions already committed. Revalidate these against the
+// statement and explicitly review any remaining rows before resuming.
+export async function recoverCashDecisions(profile, stored) {
+  const records = indexRows(profile);
+  const pending = new Map(stored.map(({ key, data }) => [key, data]));
+  if (!records || pending.size !== stored.length) throw Error("Ambiguous cash sources");
+  const recovered = [];
+  const issues = [];
+  for (const [id, { content }] of records) {
+    const key = await documentKey(id);
+    if (!pending.has(key)) continue;
+    const { version, accountId, transferId } = pending.get(key);
+    pending.delete(key);
+    if (await digest(content) !== version) {
+      issues.push({ key, reason: "source-changed" });
+      continue;
+    }
+    recovered.push({ id, accountId, transferId });
+  }
+  for (const key of pending.keys()) issues.push({ key, reason: "source-missing" });
+  const latest = positions(records, profile);
+  if (!latest) throw Error("Cash sources changed during recovery");
+  const decisions = recovered.map(({ id, accountId, transferId }) => {
+    const [group] = JSON.parse(id);
+    return { group, row: profile[group][latest.get(id)], accountId, ...(transferId && { transferId }) };
+  });
+  return { decisions, issues };
+}
+
+// The shadow accounts must start at the independently supplied opening
+// balances. Order by posting day and typed key, independent of input order.
+export async function dryRunCash(profile, accounts, decisions) {
+  const review = reviewAccountMapping(profile, accounts, decisions);
+  if (!review.ready) return { ready: false, review, steps: [] };
+  const records = indexRows(profile);
+  const balances = new Map();
+  const revisions = new Map();
+  const openings = new Map();
+  for (const account of accounts) {
+    const openedOn = account.openedOn ?? account.from;
+    if (!calendarDay(openedOn) || openedOn > account.from) throw Error("Invalid shadow opening date");
+    balances.set(account.id, account.openingMinor);
+    revisions.set(account.id, 0);
+    openings.set(account.id, { openedOn, openingMinor: account.openingMinor });
+  }
+  const pairs = new Map();
+  const groups = [];
+  for (const entry of review.entries) {
+    if (!entry.transferId) groups.push([entry]);
+    else {
+      if (!pairs.has(entry.transferId)) pairs.set(entry.transferId, []);
+      const pair = pairs.get(entry.transferId);
+      if (entry.amountMinor < 0) pair.unshift(entry);
+      else pair.push(entry);
+    }
+  }
+  groups.push(...pairs.values());
+  groups.sort(([a], [b]) => a.date === b.date ? (a.id < b.id ? -1 : 1) : (a.date < b.date ? -1 : 1));
+  const steps = [];
+  for (const group of groups) {
+    const transferId = group[0].transferId ?? null;
+    const transfer = transferId ? transferFromPair(group, transferId, revisions) : null;
+    const links = [];
+    for (const entry of group) {
+      const { id, accountId, ...posting } = entry;
+      const key = await documentKey(id);
+      const version = await digest(records.get(id).content);
+      const revision = revisions.get(accountId);
+      const balanceMinor = balances.get(accountId);
+      links.push(Object.freeze({ key, source: id, before: Object.freeze({ ...openings.get(accountId), balanceMinor }),
+        data: Object.freeze({ ...posting, accountId, transferId, revision, version }) }));
+      balances.set(accountId, checked(balanceMinor + posting.amountMinor));
+      revisions.set(accountId, revision + 1);
+    }
+    steps.push(Object.freeze({ transfer: transfer && Object.freeze(transfer), links: Object.freeze(links) }));
+  }
+  return Object.freeze({ ready: true, review, steps: Object.freeze(steps), locate: current => positions(records, current),
+    totals: Object.freeze(totals(review.entries)) });
+}
+
+export function sameLink(saved, expected) {
+  if (!saved) return false;
+  const { index, createdAt, ...posting } = saved;
+  return Number.isSafeInteger(index) && index >= 0 && Boolean(createdAt) && equal(posting, expected);
+}
+
+// Compare every source even if a missing credit and debit cancel each other.
+export function compareCashLinks(plan, stored) {
+  if (!plan.ready) throw Error("Unresolved cash migration");
+  const pending = new Map(plan.steps.flatMap(step => step.links.map(link => [link.key, link.data])));
+  const extra = [];
+  const changed = [];
+  for (const { key, data } of stored) {
+    if (!pending.has(key)) extra.push(key);
+    else if (!sameLink(data, pending.get(key))) changed.push(key);
+    pending.delete(key);
+  }
+  const actual = totals(stored.map(row => row.data));
+  const missing = [...pending.keys()];
+  const matches = !extra.length && !changed.length && !missing.length && equal(plan.totals, actual);
+  return { matches, missing, changed, extra, expected: plan.totals, actual };
+}
