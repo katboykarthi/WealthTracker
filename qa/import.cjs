@@ -181,6 +181,67 @@ async function checkStatement(page, width, out, errors, checks) {
   await page.getByRole("tab", { name: "Assets", exact: true }).click();
   await assets.getByText("₹812.75", { exact: true }).waitFor();
   assert.equal(await assets.getByRole("rowheader", { name: /^Mint/ }).count(), 0);
+
+  await button("Buy stock").click();
+  const buy = page.getByRole("dialog", { name: "Buy a new stock" });
+  await buy.getByLabel("Stock name").fill("Oak");
+  await buy.getByRole("combobox", { name: "Trade currency" }).selectOption("USD");
+  await buy.getByLabel("Trade date").fill("2024-01-02");
+  await buy.getByLabel("Shares").fill("2.5");
+  await buy.getByLabel("Price per share (USD)").fill("10");
+  await buy.getByLabel("Fees (USD)").fill("0.50");
+  await button("Review trade").click();
+  await button("Record trade").click();
+  await button("Tools").click();
+  await page.getByRole("combobox", { name: "Source" }).selectOption("trades");
+  const [template] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: "Download CSV template" }).click(),
+  ]);
+  assert.equal(template.suggestedFilename(), "wealthtracker-stock-trades.csv");
+  assert.equal((await require("node:fs/promises").readFile(await template.path(), "utf8")).trim(),
+    "Trade ID,Date,Stock,Currency,Side,Shares,Price,Fees");
+  const tradeFile = () => page.locator('input[type="file"]').setInputFiles({
+    name: "sample.csv", mimeType: "text/csv", buffer: Buffer.from([
+      "Trade ID,Date,Stock,Currency,Side,Shares,Price,Fees,Client code",
+      "B1,2024-01-02,Oak,USD,Buy,2.5,10,0.50,Private code",
+      "S1,2024-01-03,Oak,USD,Sell,1,15,0.25,Private code",
+      "N1,2024-01-10,Pine,INR,Buy,3,100,1,Private code",
+      "N2,2024-02-31,Pine,INR,Buy,1,20,1,Private code",
+    ].join("\n")),
+  });
+  const trades = page.getByRole("dialog", { name: "Review stock trades" });
+  await tradeFile();
+  await trades.getByText(/Match manual trade/).waitFor();
+  assert.equal(await trades.locator("input:checked").count(), 1);
+  assert(!(await trades.innerText()).includes("Private code"));
+  await trades.getByRole("checkbox").first().press("Space");
+  await trades.getByRole("checkbox").nth(1).check();
+  await trades.getByText("USD 4.55", { exact: true }).waitFor();
+  await trades.getByText("USD 15.30", { exact: true }).waitFor();
+  await trades.getByText("INR 301.00", { exact: true }).waitFor();
+  await trades.getByText("Check resulting holdings (2)").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(out, width + "-Trades.png") });
+  await audit(page, "stock trades", errors, checks);
+  assert(await trades.evaluate(el => el.scrollWidth <= el.clientWidth));
+  await page.evaluate(() => sessionStorage.setItem("fixture.import", "offline"));
+  await button("Import 3").click();
+  await trades.getByRole("alert").filter({ hasText: /retry this selection/ }).waitFor();
+  await button("Import 3").click();
+  await page.getByText("Saved 3 records.").waitFor();
+  await page.getByRole("table", { name: "Import history" }).getByText("Stock trades").waitFor();
+  await tradeFile();
+  await trades.getByText(/Already imported/).first().waitFor();
+  assert.equal(await trades.getByText(/Already imported/).count(), 3);
+  assert(await button("Import 0").isDisabled());
+  await button("Cancel").click();
+  await button("Wealth").click();
+  await page.getByRole("tab", { name: "Assets", exact: true }).click();
+  await page.getByRole("combobox", { name: "Portfolio currency" }).selectOption("USD");
+  await button("Trades for Oak").click();
+  await page.getByText("Broker · Trade ID B1", { exact: true }).waitFor();
+  await page.getByText("Broker · Trade ID S1", { exact: true }).waitFor();
+  await button("Close").click();
 }
 
 module.exports = { checkStatement };

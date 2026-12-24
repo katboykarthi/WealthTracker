@@ -5,7 +5,8 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 ## Stock trades · 25 December 2026
 
 - [x] Record manual INR and USD stock purchases and sales. Include fees, match fractional shares in first-in, first-out order and keep realized gains separate from changes in market value. [Verification](VERIFICATION.md#stock-trades) covers partial sales, closed positions, import protection, backup review and concurrent edits.
-- [ ] Reconcile trades with broker transaction exports. Holdings reports supply opening balances only. Account postings, corrections to individual trades and corporate actions remain open.
+- [x] Import [standard broker executions](IMPORTS.md#stock-trades) from CSV, XLS and XLSX. Link matching manual trades, reject conflicting references and preview FIFO results. [Verification](VERIFICATION.md#broker-trade-imports) covers two currencies, offline retry and replay from another client.
+- [ ] Broker-specific formats, trade import undo, account postings, corrections to individual trades and corporate actions remain open. Holdings reports supply opening balances only.
 
 ## Account currencies and exchange rates · 25 December 2026
 

@@ -32,6 +32,7 @@ buildSync({
     balances: path.join(root, "src/features/accounts/reconcile.js"),
     valuation: path.join(root, "src/features/wealth/valuation.js"),
     trades: path.join(root, "src/features/wealth/trades.js"),
+    broker: path.join(root, "src/features/imports/broker.js"),
   },
   bundle: true, packages: "external", platform: "node", outdir, outExtension: { ".js": ".cjs" },
 });
@@ -171,7 +172,27 @@ async function run() {
   const afterSale = await read(client("alice"));
   assert.deepEqual(afterSale.assets, [sold]);
   assert.equal(stockHistory(afterSale.assets[0]).realized, 455);
-  await write(alice, afterSale, { assets: [] });
+  const { parseBrokerFile, reviewBroker, brokerBatch } = require(path.join(outdir, "broker.cjs"));
+  const executions = await parseBrokerFile({ name: "test.csv", text: async () => [
+    "Trade ID,Date,Stock,Currency,Side,Shares,Price,Fees",
+    "B1,2024-01-10,Example,USD,Buy,2.5,10,0.50",
+    "S1,2024-01-10,Example,USD,Sell,1,15,0.25",
+    "B2,2024-01-12,Sample,INR,Buy,3,100,1",
+  ].join("\n") });
+  const reviewed = reviewBroker(executions, afterSale.assets, "Broker");
+  const brokerPatch = importPatch(afterSale, brokerBatch(reviewed, "Broker", "batch-1"));
+  const publishTrades = () => writeChanges(alice, own, afterSale, brokerPatch, () => true, { importing: true });
+  await publishTrades();
+  await publishTrades();
+  const reconciled = await read(client("alice"));
+  assert.equal(reconciled.assets.length, 2);
+  assert.equal(reconciled.assets[0].trades.length, 2);
+  assert.equal(stockHistory(reconciled.assets[0]).realized, 455);
+  assert.equal(stockHistory(reconciled.assets[1]).cost, 30100);
+  assert(reviewBroker(executions, reconciled.assets, "Broker").every(row => row.error === "Already imported."));
+  await assert.rejects(write(otherDevice, afterSale, { assets: [bought] }), { code: "tracker-conflict" });
+  await write(alice, reconciled, { assets: [] });
+  console.log("Passed broker fill matching, atomic retry and fresh client reimport checks.");
   console.log("Passed cross-device stock trade replay and stale edit checks.");
 
   const mixed = {

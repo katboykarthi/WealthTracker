@@ -1,6 +1,7 @@
 import { equal } from "../../services/database/equal";
 import { parsePaise } from "../../utils/amounts";
 import { calendarDay, ledgerId } from "../accounts/identity";
+import { brokerKey, normalized, validBroker } from "../imports/brokerIdentity";
 import { Amount, decimal, minor, moneyFields, storedDecimal } from "./amounts";
 import { localDay } from "./calendar";
 import { priceFields } from "./prices";
@@ -51,6 +52,8 @@ function sell(lots, quantity) {
 function replay(rows, currency, today) {
   check(["INR", "USD"].includes(currency) && Array.isArray(rows) && rows.length > 0);
   const ids = new Set();
+  const references = new Set();
+  let brokerAccount;
   const lots = [];
   let shares = new Amount(0);
   let cost = 0;
@@ -65,7 +68,15 @@ function replay(rows, currency, today) {
       check(index === 0 && Object.keys(row).length === 4 && validMinor(costMinor) && costMinor > 0);
       basis = costMinor;
     } else {
-      check(Object.keys(row).length === 8 && ledgerId(id) && !ids.has(id) && ["buy", "sell"].includes(kind));
+      const imported = Object.hasOwn(row, "broker");
+      check(Object.keys(row).length === (imported ? 9 : 8) && ledgerId(id) && !ids.has(id) && ["buy", "sell"].includes(kind));
+      if (imported) {
+        check(validBroker(row.broker));
+        const key = brokerKey(row.broker.account, row.broker.reference);
+        brokerAccount ??= normalized(row.broker.account);
+        check(!references.has(key) && brokerAccount === normalized(row.broker.account));
+        references.add(key);
+      }
       check(calendarDay(date) && date >= lastDate && date <= today,
         "Choose a trade date from the last recorded trade through today.");
       ids.add(id);
@@ -92,7 +103,7 @@ function replay(rows, currency, today) {
       "The resulting balance is outside the supported range.");
     return { ...row, basis, gain };
   });
-  return { shares, cost, realized, lastDate, activity };
+  return { shares, cost, realized, lastDate, activity, brokerAccount };
 }
 
 // The backup format rejects unsafe JSON integers even when exactly representable.
@@ -118,6 +129,9 @@ export function stockHistory(stock, today = localDay()) {
   if (stock.trades === undefined) return replay([opening(stock)], stock.currency || "INR", today);
   const state = replay(stock.trades, stock.currency, today);
   check(state.lastDate);
+  if (state.brokerAccount && stock.holdingImport?.account) {
+    check(state.brokerAccount === normalized(stock.holdingImport.account));
+  }
   for (const [key, value] of Object.entries(fields(state, stock.cmp))) check(stock[key] === value);
   return state;
 }
@@ -128,25 +142,47 @@ export function repriceStock(stock, price) {
   return { ...stock, cmp, ...fields(state, cmp), ...priceFields(stock, cmp) };
 }
 
-export function recordTrade(stock, input, today = localDay()) {
+export function tradeRow(input) {
   const { kind, date, id, currency } = input;
-  check(calendarDay(today) && ["buy", "sell"].includes(kind) && (stock || kind === "buy"));
+  check(["buy", "sell"].includes(kind));
   const quantity = positive(input.quantity);
   const price = positive(input.price);
-  const trade = { id, kind, date, currency, quantity: quantity.toFixed(), price: price.toFixed(),
+  return { id, kind, date, currency, quantity: quantity.toFixed(), price: price.toFixed(),
     grossMinor: minor(quantity.times(price)), feeMinor: parsePaise(input.fee === "" ? "0" : input.fee ?? "0") };
+}
+
+// A reviewed file may contain many fills for one stock. Replay them together
+// so the cost to check a batch does not grow quadratically with its length.
+export function appendTrades(stock, additions, name, today, links = new Map()) {
+  check(calendarDay(today) && (stock || additions[0]?.kind === "buy"), "A new holding must start with a buy.");
+  if (stock) stockHistory(stock, today);
+  const rows = stock ? stock.trades ?? [opening(stock)] : [];
+  const linked = rows.map(row => {
+    if (!links.has(row.id)) return row;
+    check(row.kind !== "opening" && !row.broker);
+    return { ...row, broker: links.get(row.id) };
+  });
+  check(linked.filter((row, i) => row !== rows[i]).length === links.size);
+  const trades = [...linked, ...additions];
+  const currency = stock ? stock.currency || "INR" : additions[0].currency;
+  const state = replay(trades, currency, today);
+  if (state.brokerAccount && stock?.holdingImport?.account) {
+    check(state.brokerAccount === normalized(stock.holdingImport.account));
+  }
+  const original = stock || { typeId: "stocks", id: "stock-" + additions[0].id, name,
+    cmp: stockDecimal(positive(additions[0].price)), priceSource: "trade", priceAsOf: additions[0].date };
+  return { ...original, currency, trades, ...fields(state, original.cmp) };
+}
+
+export function recordTrade(stock, input, today = localDay()) {
+  const trade = tradeRow(input);
   if (stock) {
-    stockHistory(stock, today);
-    const prior = stock.trades?.find(row => row.id === id);
+    const prior = stock.trades?.find(row => row.id === trade.id);
     if (prior) {
+      stockHistory(stock, today);
       check(equal(prior, trade), "This trade ID already exists with different details.");
       return stock;
     }
   }
-  const rows = stock ? stock.trades ?? [opening(stock)] : [];
-  const trades = [...rows, trade];
-  const state = replay(trades, currency, today);
-  const original = stock || { typeId: "stocks", id: "stock-" + id, name: input.name,
-    cmp: stockDecimal(price), priceSource: "trade", priceAsOf: date };
-  return { ...original, currency, trades, ...fields(state, original.cmp) };
+  return appendTrades(stock, [trade], input.name, today);
 }

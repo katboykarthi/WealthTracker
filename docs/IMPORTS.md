@@ -33,6 +33,23 @@ Check excluded rows even when the totals match. Possible duplicates may already 
 - Each confirmed record has a unique batch and row ID, plus optional metadata under `statement` containing account nickname, reference, occurrence, batchId and importedAt. The import transaction saves both directions together before they appear in the tracker. Undo uses the ordinary sync queue. Editing a record in the same reporting month retains its date and metadata.
 - The file reader loads the spreadsheet dependency on demand. CSV imports do not require that chunk. Excel formatting, leading zeros and precision can vary by export. A source file size guard does not bound decompressed data or guarantee a Firestore document will fit. Quota, conflict and concurrent-edit limitations in [ADR 0001](architecture/0001-backend.md) still apply.
 
+## Stock trades
+
+Choose **Tools → Import → Assets → Stock trades**. Download the CSV template or use the same columns on the first sheet of an XLS or XLSX workbook. Use one broker account per file, up to 2,000 executions and 10 MiB. The first nonempty row must have one heading for each field. Example with synthetic data
+
+```csv
+Trade ID,Date,Stock,Currency,Side,Shares,Price,Fees
+B1,2024-01-02,Oak,USD,Buy,2.5,10,0.50
+S1,2024-01-03,Oak,USD,Sell,1,15,0.25
+B2,2024-01-10,Pine,INR,Buy,3,100,1
+```
+
+- Use a unique, case-sensitive execution ID for each fill within the account. Preserve leading zeroes and long IDs as text. Keep one consistent name or symbol for each stock. Use ISO dates or Excel dates. Enter positive quantities and per-share prices without grouping commas. Fees are the total for the execution in the same currency, with up to two decimal places. Enter 0 for no fees.
+- Reuse the same broker nickname. A different nickname represents another account. Existing holdings start unchecked. Use the same name or symbol and currency as in Assets. Review new holdings carefully because a different spelling can create another position.
+- An exact, unique manual match by date, side, quantity, price and fees links the broker reference without posting again. Repeated IDs in a file, already imported IDs, conflicts, ambiguous matches and invalid rows cannot be selected. Review unresolved differences against your broker export before saving.
+- Purchases and sales are applied by date, then by file order on the same day. New executions follow previously recorded trades. An existing holding without trade history is one opening lot. Only select trades that occurred after that balance. Check the projected shares, remaining cost and total realized gain or loss before confirming. The first buy sets a new holding’s price. Existing market prices stay unchanged.
+- The selected trades update holdings together. Broker references and import history sync with them. Cash accounts stay separate. There is no trade batch undo. A [backup](BACKUP.md) preserves a copy of the original records.
+
 ## Holdings
 
 When a stock has trade history, **Update matches** blocks changes to that holding. Use **Assets → Trades** to record purchases and sales, or **Edit** for a market price. Appending the same stock creates a separate holding and can double count it. A holdings report alone cannot recover purchase dates, fees or past sales.
@@ -56,4 +73,4 @@ New imports keep [one recovery step per holding](architecture/0001-backend.md#ho
 
 ## Remaining limits
 
-These are fixed formats tested with synthetic files. Column mapping, broker-specific variants, trade lot matching, durable account identities, transfer pairing, worker isolation and user-facing restore remain open. Exclude transfers at review time or mark each imported side as a transfer in Money. Mark an incoming refund on its credit record. The [mixed profile checks](VERIFICATION.md#import-recovery-and-cash-flow) cover an estimate. File size and row count alone cannot predict whether a save will succeed. [Profile backups](BACKUP.md) are independent of import undo.
+These are fixed formats tested with synthetic files. Custom column mapping, broker-specific variants, durable account identities, transfer pairing, worker isolation and user-facing restore remain open. Exclude transfers at review time or mark each imported side as a transfer in Money. Mark an incoming refund on its credit record. The [mixed profile checks](VERIFICATION.md#import-recovery-and-cash-flow) cover an estimate. File size and row count alone cannot predict whether a save will succeed. [Profile backups](BACKUP.md) are independent of import undo.
