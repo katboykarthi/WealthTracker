@@ -177,10 +177,17 @@ Resumed after pushing `875444fadde269b348f19b1a11edf5cdbafa8a67` on 24 December.
 - [x] `fe1e925` binds the synthetic migration to a reviewed set of source versions, step numbers, account openings, statement periods and transfer IDs. A separate mock reviewer seals the manifest in the demo emulator.
 - [x] `8d11501` resumes from committed links, groups adjacent ordinary postings for distinct accounts and keeps each transfer atomic. Exercised an interruption, unposted edits, concurrent devices, a missing account, a partial rollback and repeated reads. Measured 50 full tracker reads for 100 independent postings.
 
-### Resume with recovery and migration costs
+### Forward checkpoints and full rollback
+
+Resumed from `565f32758d24fe7a09966e147141d8145b96935a` on 24 December after fetching origin. See [the recovery design](architecture/0001-backend.md#forward-checkpoints) and [measurements](VERIFICATION.md#forward-checkpoints-and-full-rollback).
+
+- [x] `2fba241` tracks unfinished steps in pages and updates a checkpoint alongside each posting. Forward recovery checks the last committed group and skips completed pages. The full receipt audit runs before closing.
+- [x] `0a33824` adds `npm --prefix qa run firestore:volume`. The demo emulator posted all 2,000 synthetic rows and resumed interrupted rollback. All 4,000 postings reconciled and the original tracker matched the backup.
+
+### Resume with reverse recovery and migration costs
 
 1. Fetch origin and check the development branch. Preserve the Essentials worktree. Read [the plan](MASTER_PLAN.md) §§15–16, 23 and 36–41 and [the backend decision](architecture/0001-backend.md). Keep builds outside the checkout.
-2. Bound total recovery work when resuming a long migration. Current queries are paged, but each restart loads all prior receipts. Test a checkpoint against missing or inconsistent receipts, later corrections, concurrent account activity and a closed run. Rehearse a complete larger migration and rollback with a backup before considering a real approval service.
+2. Bound reverse recovery. Rollback currently loads all run links on every restart and revisits earlier offsets. Test descending pages with sparse partial runs, transfer pairs across boundaries, corrections before closure, manual transfers between retries and two simultaneous rollback clients. Keep a separate full audit and measure read and write costs against the large fixture.
 3. Preserve the original tracker and verify the [migration checks](architecture/0001-backend.md#migration-and-rollback-boundary) before any production cutover. Saved account screens, migration approval and deployed rule verification remain open.
 4. Track [currency scales, conversion, lots, deposits, loan payments, prepayments and charges](AUDIT.md#separate-financial-work-still-open) independently. Follow the [restore checks](BACKUP.md#restore-boundary) before implementing a user-facing replacement.
 5. Complete the isolated OAuth, physical Back, screen reader and other browser checks. Extend RTL and zoom coverage beyond the selection flows. Check focus after interruptions and audit remaining compatibility styles.
