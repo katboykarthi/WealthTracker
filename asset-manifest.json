@@ -1,13 +1,1 @@
-{
-  "files": {
-    "main.css": "/WealthTracker/static/css/main.afb50526.css",
-    "main.js": "/WealthTracker/static/js/main.73b66d86.js",
-    "index.html": "/WealthTracker/index.html",
-    "main.afb50526.css.map": "/WealthTracker/static/css/main.afb50526.css.map",
-    "main.73b66d86.js.map": "/WealthTracker/static/js/main.73b66d86.js.map"
-  },
-  "entrypoints": [
-    "static/css/main.afb50526.css",
-    "static/js/main.73b66d86.js"
-  ]
-}
+{"files":{"static/media/roboto-flex-latin-wght-normal.CLrrlM-j.woff2":"/WealthTracker/static/media/roboto-flex-latin-wght-normal.CLrrlM-j.woff2","static/css/index.D22b4BNg.css":"/WealthTracker/static/css/index.D22b4BNg.css","static/js/main.C1YdNaZh.js":"/WealthTracker/static/js/main.C1YdNaZh.js","static/js/angelOneImportService.CuuWSxiZ.js":"/WealthTracker/static/js/angelOneImportService.CuuWSxiZ.js","static/js/image.D7KbPQ-p.js":"/WealthTracker/static/js/image.D7KbPQ-p.js","static/js/xlsx.YQ4lDkt_.js":"/WealthTracker/static/js/xlsx.YQ4lDkt_.js"}}
