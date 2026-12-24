@@ -34,9 +34,23 @@ export function checkTradeLinks(assets, state) {
 // Only new executions post. Opening lots, manual matches, earlier trades
 // and trades with no chosen cash account leave cash unchanged.
 export function withTradeCash(batch, book, choices) {
-  if (!Object.values(choices).some(Boolean)) return batch;
+  if (!Object.values(choices).some(Boolean) && !batch.reverseTrades) return batch;
   const events = [];
+  if (batch.reverseTrades) {
+    const { tradeLinks } = readBook(book);
+    for (const [before, after] of batch.changes) {
+      const keep = new Set(after?.trades?.map(row => row.id));
+      for (const trade of before.trades) {
+        const prior = tradeLinks.get(trade.id);
+        if (prior && prior.assetId === before.id && !keep.has(trade.id)) {
+          events.push({ kind: "undo", id: "undo-" + batch.reverseTrades + "-" + events.length,
+            original: prior.id, date: prior.date });
+        }
+      }
+    }
+  }
   function collect(stock, before) {
+    if (!stock) return;
     const account = choices[stock.currency];
     if (!account) return;
     const existing = new Set(before?.trades?.map(trade => trade.id));
@@ -60,8 +74,12 @@ export function checkTradeAppend(before, after, assets, nextAssets) {
   for (const stock of assets) {
     if (Array.isArray(stock.trades)) for (const trade of stock.trades) previous.add(trade.id);
   }
+  const linked = readBook(before).tradeLinks;
+  const remaining = new Set(nextAssets.flatMap(stock => Array.isArray(stock.trades) ? stock.trades.map(row => row.id) : []));
   for (const event of after.events.slice(before.events.length)) {
-    check(event.kind === "trade" && !previous.has(event.id));
+    if (event.kind === "undo") {
+      check(linked.has(event.original) && previous.has(event.original) && !remaining.has(event.original));
+    } else check(event.kind === "trade" && !previous.has(event.id));
   }
   checkTradeLinks(nextAssets, readBook(after));
 }

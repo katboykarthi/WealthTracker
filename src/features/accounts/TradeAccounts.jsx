@@ -25,7 +25,9 @@ export function TradeCashPreview({ batch }) {
   const before = readBook(batch.reviewedBook);
   const after = readBook(batch.accountBook);
   const posted = batch.accountBook.events.slice(batch.reviewedBook.events.length);
-  return [...new Set(posted.map(event => event.account))].map(id => {
+  const affected = posted.map(event => event.kind === "undo"
+    ? before.tradeLinks.get(event.original).account : event.account);
+  return [...new Set(affected)].map(id => {
     const { name, balance, currency } = after.accounts.get(id);
     const prior = before.accounts.get(id).balance;
     const delta = balance - prior;

@@ -29,6 +29,20 @@ function opening(stock) {
   return { kind: "opening", currency: stock.currency || "INR", quantity: quantity.toFixed(), costMinor };
 }
 
+const originalFields = ["currency", "shares", "avgPrice", "value", "invested", "pnl", "pnlPct", "cmp"];
+
+function checkOriginal(original, row) {
+  for (const [key, value] of Object.entries(original)) {
+    check(originalFields.includes(key));
+    if (key === "currency") check(value === row.currency);
+    else if (key === "pnl" || key === "pnlPct") check(value === null || Number.isFinite(value));
+    else check((value === null && ["avgPrice", "invested"].includes(key)) || decimal(value));
+  }
+  const start = opening(original);
+  check(start.currency === row.currency && row.quantity === start.quantity && row.costMinor === start.costMinor &&
+    minor(decimal(original.value)) !== null);
+}
+
 // Match oldest purchases first. Round cumulative cost sold from each lot, then
 // take the difference. The last sale always consumes the remaining cent or paisa.
 function sell(lots, quantity) {
@@ -65,7 +79,8 @@ function replay(rows, currency, today) {
     check(row.currency === currency && row.quantity === quantity.toFixed());
     let basis, gain = null;
     if (kind === "opening") {
-      check(index === 0 && Object.keys(row).length === 4 && validMinor(costMinor) && costMinor > 0);
+      check(index === 0 && Object.keys(row).length === (row.original ? 5 : 4) && validMinor(costMinor) && costMinor > 0);
+      if (row.original) checkOriginal(row.original, row);
       basis = costMinor;
     } else {
       const imported = Object.hasOwn(row, "broker");
@@ -142,6 +157,58 @@ export function repriceStock(stock, price) {
   return { ...stock, cmp, ...fields(state, cmp), ...priceFields(stock, cmp) };
 }
 
+export function correctTrade(stock, originalId, input, today = localDay()) {
+  stockHistory(stock, today);
+  const index = stock.trades.findIndex(row => row.id === originalId);
+  const prior = stock.trades[index];
+  check(prior && !prior.broker && prior.kind !== "opening" && prior.id !== input.id,
+    "Undo the broker import before correcting this trade.");
+  const updated = tradeRow(input);
+  const trades = stock.trades.slice();
+  trades[index] = updated;
+  const state = replay(trades, stock.currency, today);
+  const quote = index === 0 && stock.priceSource === "trade"
+    ? { cmp: stockDecimal(positive(updated.price)), priceAsOf: updated.date } : {};
+  return { ...stock, ...quote, trades, ...fields(state, quote.cmp ?? stock.cmp) };
+}
+
+export function removeBrokerBatch(stock, batchId, today = localDay()) {
+  stockHistory(stock, today);
+  check(batchId && stock.trades?.some(row => row.broker?.batchId === batchId));
+  const removed = [];
+  const trades = [];
+  for (const trade of stock.trades) {
+    if (trade.broker?.batchId !== batchId) {
+      check(!removed.length, "Later trades depend on this import. Undo is unavailable.");
+      trades.push(trade);
+    } else if (trade.id.startsWith("fill-" + batchId + "-")) {
+      removed.push(trade);
+    } else {
+      // IDs assigned before import belong to manually recorded trades.
+      const { broker, ...manual } = trade;
+      trades.push(manual);
+    }
+  }
+  if (!trades.length) {
+    check(stock.id === "stock-" + removed[0].id && stock.priceSource === "trade" && !stock.notes,
+      "This holding has been edited since import. Undo would discard those changes.");
+    return null;
+  }
+  const state = replay(trades, stock.currency, today);
+  const result = { ...stock, trades, ...fields(state, stock.cmp) };
+  if (!state.lastDate) {
+    // Preserve the broker's rounded value unless the price has since changed.
+    delete result.trades;
+    delete result.realizedMinor;
+    const prior = trades[0].original;
+    if (prior && prior.cmp === stock.cmp) {
+      for (const key of originalFields) delete result[key];
+      Object.assign(result, prior);
+    }
+  }
+  return result;
+}
+
 export function tradeRow(input) {
   const { kind, date, id, currency } = input;
   check(["buy", "sell"].includes(kind));
@@ -157,6 +224,10 @@ export function appendTrades(stock, additions, name, today, links = new Map()) {
   check(calendarDay(today) && (stock || additions[0]?.kind === "buy"), "A new holding must start with a buy.");
   if (stock) stockHistory(stock, today);
   const rows = stock ? stock.trades ?? [opening(stock)] : [];
+  if (stock && !stock.trades && additions[0]?.broker) {
+    rows[0].original = Object.fromEntries(originalFields.filter(key => Object.hasOwn(stock, key))
+      .map(key => [key, stock[key]]));
+  }
   const linked = rows.map(row => {
     if (!links.has(row.id)) return row;
     check(row.kind !== "opening" && !row.broker);
