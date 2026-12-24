@@ -82,6 +82,7 @@ export function useTrackerRuntime() {
     allocation,
     saveImport,
     conflict,
+    resolveConflict,
     retrySave,
     authUser,
     authLoading,
@@ -131,10 +132,8 @@ export function useTrackerRuntime() {
     ? {
         text: authError,
         conflict,
+        resolveConflict,
         retrySave,
-        color: "var(--md-sys-color-on-error-container)",
-        background: "var(--md-sys-color-error-container)",
-        border: "var(--md-sys-color-error)",
       }
     : null;
 

@@ -185,6 +185,107 @@ test("a failed save remains retryable without losing the local edit", async () =
 
 const draft = redistribute(getDefaultTargets(), "stocks", 50);
 
+test("an ordinary conflict pauses the queue and reconciles later edits in one save", async () => {
+  await mount();
+  stored.expenses = [{ id: 1, amount: 10 }];
+  await act(() => changeUser(alice));
+  stored.expenses = [{ id: 1, amount: 20 }, { id: 2, amount: 99 }];
+  const local = [{ id: 1, amount: 14 }];
+  await act(async () => state.setExpenses(local));
+  const stale = state.resolveConflict;
+  const reads = get.mock.calls.length;
+  await act(async () => state.setIncomes([{ id: 3, amount: 42 }]));
+  expect(get).toHaveBeenCalledTimes(reads);
+  expect(state.expenses).toBe(local);
+  expect(state.conflict.choices).toHaveLength(1);
+  expect(state.conflict.automatic).toHaveLength(2);
+  await expect(stale(new Map())).rejects.toThrow("Review changed");
+  await expect(state.resolveConflict(new Map())).rejects.toThrow("Choose");
+  expect(applyUpdate).not.toHaveBeenCalled();
+  const choices = new Map([[state.conflict.choices[0].key, "local"]]);
+  await act(() => state.resolveConflict(choices));
+  expect(state.conflict).toBe(false);
+  expect(state.authError).toBe("");
+  expect(stored.expenses).toEqual([...local, { id: 2, amount: 99 }]);
+  expect(state.expenses).toEqual(stored.expenses);
+  expect(stored.incomes).toEqual(state.incomes);
+  expect(applyUpdate).toHaveBeenCalledTimes(1);
+  expect(Object.keys(applyUpdate.mock.calls[0][1]).sort()).toEqual(["expenses", "incomes", "updatedAt"]);
+});
+
+test("a newer cloud edit invalidates the review and accepting cloud needs no write", async () => {
+  await mount();
+  stored.expenses = [{ id: 1, amount: 10 }];
+  await act(() => changeUser(alice));
+  stored.expenses = [{ id: 1, amount: 20 }];
+  const local = [{ id: 1, amount: 14 }];
+  await act(async () => state.setExpenses(local));
+  const first = state.conflict;
+  stored.expenses = [{ id: 1, amount: 42 }];
+  await act(() => state.resolveConflict(new Map([[first.choices[0].key, "local"]])));
+  expect(state.conflict.revision).toBeGreaterThan(first.revision);
+  expect(state.conflict.choices[0].cloud).toEqual(stored.expenses);
+  expect(state.expenses).toBe(local);
+  await act(() => state.resolveConflict(new Map([[state.conflict.choices[0].key, "cloud"]])));
+  expect(state.expenses).toEqual(stored.expenses);
+  expect(state.conflict).toBe(false);
+  expect(applyUpdate).not.toHaveBeenCalled();
+});
+
+test("a failed review preserves unsaved edits and the same choices can be retried", async () => {
+  await mount();
+  await act(() => changeUser(alice));
+  stored.liabilities = [{ id: 2 }];
+  await act(async () => state.setLiabilities([{ id: 1 }]));
+  const review = state.conflict;
+  applyUpdate.mockRejectedValueOnce({ code: "unavailable" });
+  await act(async () => { await expect(state.resolveConflict(new Map())).rejects.toMatchObject({ code: "unavailable" }); });
+  expect(state.conflict).toBe(review);
+  expect(state.liabilities).toEqual([{ id: 1 }]);
+  expect(stored.liabilities).toEqual([{ id: 2 }]);
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(true);
+  await act(() => state.resolveConflict(new Map()));
+  expect(stored.liabilities).toEqual([{ id: 2 }, { id: 1 }]);
+  expect(state.conflict).toBe(false);
+});
+
+test("signing into a different account invalidates an in-flight review", async () => {
+  await mount();
+  await act(() => changeUser(alice));
+  stored.assets = [{ id: 1 }];
+  await act(async () => state.setAssets([{ id: 2 }]));
+  let finish, pending;
+  get.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const resolve = state.resolveConflict;
+  await act(async () => { pending = resolve(new Map()); });
+  await expect(resolve(new Map())).rejects.toThrow();
+  stored = { phase: "app" };
+  await act(() => changeUser(bob));
+  await act(async () => { finish(record({ assets: [{ id: 1 }] })); await pending; });
+  expect(state.assets).toEqual([]);
+  expect(state.conflict).toBe(false);
+  expect(applyUpdate).not.toHaveBeenCalled();
+  await expect(resolve(new Map())).rejects.toThrow();
+});
+
+test("a newly linked goal requires fallback confirmation before a holding can be removed", async () => {
+  await mount();
+  stored.assets = [{ id: 2, value: 10 }];
+  await act(() => changeUser(alice));
+  const goal = { id: 3, trackBy: "asset", linkedAssetId: 2, manualCurrent: 1 };
+  stored.goals = [goal];
+  await act(async () => state.deleteAsset(2));
+  const remove = new Map([[state.conflict.choices[0].key, "local"]]);
+  await expect(state.resolveConflict(remove)).rejects.toThrow("Confirm the affected goals");
+  expect(applyUpdate).not.toHaveBeenCalled();
+  await act(() => state.resolveConflict(remove, true));
+  expect(stored.assets).toEqual([]);
+  expect(stored.goals).toEqual([{ ...goal, linkedAssetDeleted: true }]);
+  expect(applyUpdate).toHaveBeenCalledTimes(1);
+});
+
 test("targets are only submitted on explicit save, then survive navigation and a fresh read", async () => {
   await mount();
   await act(() => changeUser(alice));
