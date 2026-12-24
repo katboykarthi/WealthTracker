@@ -16,6 +16,14 @@ test("exact IDs take precedence over the compatibility match", () => {
   expect(linkedAsset({ ...goal, linkedAssetId: 0 }, [{ id: 0 }])).toEqual({ id: 0 });
 });
 
+test("an ambiguous exact match stays on fallback even with a unique numeric alternative", () => {
+  const one = { id: "22", value: 50 };
+  const two = { id: "22", value: 60 };
+  expect(goalProgress(goal, [one, asset, two])).toMatchObject({ asset: null, current: 0 });
+  expect(linkedAsset({ ...goal, linkedAssetId: "undefined" }, [{}])).toBeNull();
+  expect(linkedAsset({ ...goal, linkedAssetId: " " }, [{ id: " " }])).toBeNull();
+});
+
 test("a missing link keeps an explicit zero fallback and manual savings use their recorded value", () => {
   expect(goalProgress(goal, []).current).toBe(0);
   expect(goalProgress({ ...goal, trackBy: "savings", manualCurrent: null }, [asset]).current).toBe(150);

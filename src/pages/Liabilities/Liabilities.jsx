@@ -19,7 +19,7 @@ export default function LiabilitiesPage({ liabilities: loans, currency: primary,
   const { total, payments, principal } = debtSummary(liabilities);
 
   function save(loan) {
-    if (editor.record) onUpdate(loan);
+    if (editor.record) onUpdate(loan, editor.record);
     else onAdd(loan);
     close();
   }
@@ -67,6 +67,7 @@ export default function LiabilitiesPage({ liabilities: loans, currency: primary,
             <span className="wt-caption">Net worth uses saved balances. Estimates assume on-time monthly payments at the stated rate, or 0% if blank.</span>
             {total === null && <span role="alert">Check missing, invalid or out-of-range liability values.</span>}
             <RecordBrowser key={currency} records={liabilities} label="liabilities" sorts={sorts} columns={columns}
+              rowKey={row => liabilities.indexOf(row)} selectionKey={row => row}
               describe={loan => loan.name + " · " + formatBalance(recordedBalance(loan), currency) + " outstanding"}
               onEdit={record => setEditor({ record })} onDelete={onDelete} />
           </>}

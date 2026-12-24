@@ -4,6 +4,7 @@ import { EmptyState, FinancePage, Meter } from "../../design-system/components/F
 import { Modal } from "../../design-system/components/Modal";
 import { RecordBrowser, recordSorts } from "../../design-system/components/Records";
 import { daysUntil, eligibleAsset, goalDeadline, goalProgress } from "../../features/goals/progress";
+import { uniqueAssetIds } from "../../features/wealth/identity";
 import { parsePaise } from "../../utils/amounts";
 import { formatBalance } from "../../utils/formatting";
 import { sanitizeInput } from "../../utils/security";
@@ -35,7 +36,8 @@ function GoalEditor({ goal, assets, currency, onSave, close }) {
   const [link, setLink] = useState(() => goal ? goalProgress(goal, assets, currency).asset?.id ?? "" : "");
   const [current, setCurrent] = useState(String(goal?.manualCurrent ?? goal?.current ?? 0));
   const [error, setError] = useState("");
-  const available = assets.filter(asset => eligibleAsset(asset, currency));
+  const unique = uniqueAssetIds(assets);
+  const available = assets.filter(asset => unique.has(asset.id) && eligibleAsset(asset, currency));
   const selected = available.find(asset => asset.id === link);
   const tracking = method === "asset";
   const missing = tracking && !selected && goal?.trackBy === "asset" && goal.linkedAssetId != null;
@@ -62,7 +64,7 @@ function GoalEditor({ goal, assets, currency, onSave, close }) {
     }
     const preset = GOAL_TEMPLATES.find(item => item.id === template);
     onSave({
-      ...goal, id: goal?.id ?? Date.now(), name: cleanName, templateId: template, target: amount / 100,
+      ...(goal ?? { id: Date.now() }), name: cleanName, templateId: template, target: amount / 100,
       icon: template === goal?.templateId && goal.icon ? goal.icon : preset?.icon || "🎯",
       createdAt: goal?.createdAt ?? new Date().toISOString(), targetDate: date,
       trackBy: method, linkedAssetId: missing ? goal.linkedAssetId : link, startingAmount: starting / 100,
@@ -133,7 +135,7 @@ export default function GoalsPage({ assets, goals, setGoals, currency }) {
   const money = amount => formatBalance(amount, currency);
 
   function save(goal) {
-    setGoals(previous => editor.goal ? previous.map(item => item.id === goal.id ? goal : item) : [...previous, goal]);
+    setGoals(previous => editor.goal ? previous.map(item => item === editor.goal ? goal : item) : [...previous, goal]);
     close();
   }
 
@@ -161,9 +163,10 @@ export default function GoalsPage({ assets, goals, setGoals, currency }) {
         ? <EmptyState icon="target" title="No goals yet">Set a target and track your savings or link an asset.</EmptyState>
         : <>
             <RecordBrowser records={rows} label="goals" columns={columns} sorts={sorts}
+              rowKey={row => rows.indexOf(row)} selectionKey={row => row.record}
               describe={goal => goal.name + " · " + money(goal.target)}
               onEdit={row => setEditor({ goal: row.record })}
-              onDelete={id => setGoals(previous => previous.filter(goal => goal.id !== id))} />
+              onDelete={original => setGoals(previous => previous.filter(goal => goal !== original))} />
             <span className="wt-caption">Status reflects the share saved. The monthly estimate divides the remaining amount
               into 30-day periods, counting a partial period as one.</span>
           </>}

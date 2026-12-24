@@ -1,7 +1,7 @@
 import { runTransaction, serverTimestamp } from "firebase/firestore";
 import { equal } from "./equal";
 import { validTargets } from "../../features/allocation/targets";
-import { linkedAsset } from "../../features/goals/progress";
+import { linkChanged } from "../../features/goals/progress";
 import { checkImportCapacity } from "./capacity";
 
 const groups = ["assets", "liabilities", "incomes", "expenses", "goals", "snapshots"];
@@ -44,14 +44,10 @@ export async function writeChanges(db, ref, baseline, changes, active, { importi
     }
     // A goal created on another device may now depend on a holding being removed.
     // Compare the actual link so edits to independent goals can still proceed.
-    if (!importing && patch.assets && !changes.goals && current.goals.some(goal => {
-      const before = linkedAsset(goal, current.assets);
-      return before && before.id !== linkedAsset(goal, patch.assets)?.id;
-    })) conflict("goals");
-    if (patch.goals && !changes.assets && patch.goals.some(goal => {
-      const before = linkedAsset(goal, baseline.assets);
-      return before && before.id !== linkedAsset(goal, current.assets)?.id;
-    })) conflict("assets");
+    if (!importing && patch.assets && !changes.goals &&
+        current.goals.some(goal => linkChanged(goal, current.assets, patch.assets))) conflict("goals");
+    if (patch.goals && !changes.assets &&
+        patch.goals.some(goal => linkChanged(goal, baseline.assets, current.assets))) conflict("assets");
     if (!Object.keys(patch).length) return;
     if (importing || reviewing) checkImportCapacity(ref.path ?? ref, raw, patch);
     transaction.update(ref, { ...patch, updatedAt: serverTimestamp() });

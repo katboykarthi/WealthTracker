@@ -8,7 +8,7 @@ import { RecordBrowser, recordSorts } from "../../design-system/components/Recor
 import { formatBalance } from "../../utils/formatting";
 import { assetSummary } from "../../features/wealth/valuation";
 import { useCurrencyView } from "../../features/wealth/CurrencyView";
-import { linkedAsset } from "../../features/goals/progress";
+import { linkCandidates } from "../../features/goals/progress";
 import "./assets.css";
 
 const symbols = {
@@ -55,8 +55,11 @@ export default function AssetsPage({
   }, [openAssetComposerRequest, onConsumeAssetComposerRequest]);
 
   function save(asset, addAnother = false) {
-    if (editor.record) onUpdate({ ...editor.record, ...asset, id: editor.record.id });
-    else onAdd(asset);
+    if (editor.record) {
+      const fields = { ...asset };
+      delete fields.id;
+      onUpdate({ ...editor.record, ...fields }, editor.record);
+    } else onAdd(asset);
     if (!addAnother) close();
   }
 
@@ -95,10 +98,11 @@ export default function AssetsPage({
             {total === null && <span role="alert">Check missing, invalid or out-of-range asset values.</span>}
             {covered < assets.length && <span className="wt-caption">Gain and return include only assets with a known cost.</span>}
             <RecordBrowser key={currency} label="assets" records={assets} sorts={sorts} columns={columns}
+              rowKey={row => assets.indexOf(row)} selectionKey={row => row.record}
               describe={a => <>
                 {a.name} · {typeOf(a).label} · {formatBalance(a.value, currency)}
-                {goals.filter(goal => linkedAsset(goal, holdings) === a).map(goal =>
-                  <span key={goal.id} className="wt-caption">
+                {goals.filter(goal => linkCandidates(goal, holdings).includes(a)).map((goal, index) =>
+                  <span key={index} className="wt-caption">
                     {goal.name} will use its fallback balance of {formatBalance(goal.manualCurrent ?? goal.current ?? 0, primary)}.
                   </span>)}
               </>}

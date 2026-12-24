@@ -1,6 +1,6 @@
 import { equal } from "../../services/database/equal";
 import { cashUnit } from "../money/cashFlow";
-import { linkedAsset } from "../goals/progress";
+import { linkCandidates, linkChanged } from "../goals/progress";
 
 export const groupNames = {
   assets: "Assets", liabilities: "Liabilities", incomes: "Income", expenses: "Expenses",
@@ -39,10 +39,11 @@ export function buildReview(base, local, cloud) {
     if (goal.field !== "goals" || equal(goal.local, goal.cloud)) continue;
     for (const [side, state, opposite] of [["local", local, "cloud"], ["cloud", cloud, "local"]]) {
       for (const row of goal[side]) {
-        const asset = linkedAsset(row, state.assets);
+        const [asset] = linkCandidates(row, state.assets);
         if (!asset) continue;
         const key = identity("assets", asset);
-        if (changes.get(key)[opposite].length) continue;
+        const group = changes.get(key);
+        if (group[side].length === group[opposite].length) continue;
         dependent.add(key);
         if (goal[opposite].some(item => item.linkedAssetDeleted)) dependent.add(goal.key);
       }
@@ -100,8 +101,7 @@ export function resolveReview(review, selections) {
   if (patch.goals) {
     patch.goals = patch.goals.map(goal => {
       const source = replacements.has(identity("goals", goal)) ? local : cloud;
-      const before = linkedAsset(goal, source.assets);
-      if (!before || before.id === linkedAsset(goal, patch.assets)?.id) return goal;
+      if (!linkChanged(goal, source.assets, patch.assets)) return goal;
       detached.push(goal);
       return { ...goal, linkedAssetDeleted: true };
     });

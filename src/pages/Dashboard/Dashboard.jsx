@@ -208,10 +208,10 @@ export default function Dashboard({
               <PanelHint>Track your financial targets.</PanelHint>
               {goals && goals.length > 0 ? (
                 <div style={{ display: "grid", gap: 12, marginTop: 8 }}>
-                  {goals.slice(0, 3).map((goal) => {
+                  {goals.slice(0, 3).map((goal, index) => {
                     const { asset, current, percent: pct } = goalProgress(goal, wealth.holdings, currency);
                     return (
-                      <div key={goal.id} style={{ background: "var(--md-sys-color-surface-container)", borderRadius: 16, padding: "12px 14px", border: "1px solid var(--md-sys-color-outline-variant)" }}>
+                      <div key={index} style={{ background: "var(--md-sys-color-surface-container)", borderRadius: 16, padding: "12px 14px", border: "1px solid var(--md-sys-color-outline-variant)" }}>
                         <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
                           <div style={{ fontSize: 14, fontWeight: 600, color: "var(--md-sys-color-on-surface)" }}><Icon name="target" size={18} /> {goal.name}</div>
                           <div style={{ fontSize: 12, color: "var(--md-sys-color-on-surface-variant)", fontWeight: 700 }}>{pct.toFixed(0)}%</div>
@@ -245,6 +245,7 @@ export default function Dashboard({
             <PanelTitle>Holdings</PanelTitle>
             <PanelHint>Search, filter and sort your holdings.</PanelHint>
             <RecordBrowser label="holdings" records={wealth.holdings} sorts={sorts}
+              rowKey={row => wealth.holdings.indexOf(row)}
               filter={{ label: "Asset type", options: ASSET_TYPES, value: row => row.typeId }}
               columns={[
                 { label: "Asset", render: row => <>{row.name}<span className="wt-caption">{row.note}</span></> },

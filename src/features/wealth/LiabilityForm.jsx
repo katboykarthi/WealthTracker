@@ -41,7 +41,7 @@ export default function LiabilityForm({ record, currency, day, onSave, onCancel 
     if (remaining === null && estimate == null) return setError("Enter the outstanding balance or correct the loan terms.");
     const keepType = record && data.get("type") === type;
     onSave({
-      ...record, id: record?.id ?? Date.now(), name, currency: code,
+      ...(record ?? { id: Date.now() }), name, currency: code,
       type: keepType ? record.type ?? type : selected.id,
       label: keepType && record.label ? record.label : selected.label,
       icon: keepType && record.icon ? record.icon : selected.icon,

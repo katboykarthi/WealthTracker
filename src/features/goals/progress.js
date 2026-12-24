@@ -1,12 +1,27 @@
+import { validAssetId } from "../wealth/identity";
+
 // Selects used to save string IDs, even when the asset has a numeric ID.
 // Prefer the original type and only fall back to an unambiguous string match.
-export function linkedAsset(goal, assets) {
+export function linkCandidates(goal, assets) {
   const id = goal?.linkedAssetId;
-  if (goal?.trackBy !== "asset" || goal.linkedAssetDeleted || id == null || id === "") return null;
-  const exact = assets.find(asset => asset.id === id);
-  if (exact) return exact;
-  const matches = assets.filter(asset => String(asset.id) === String(id));
+  if (goal?.trackBy !== "asset" || goal.linkedAssetDeleted || !validAssetId(id)) return [];
+  const exact = assets.filter(asset => asset.id === id);
+  if (exact.length) return exact;
+  return assets.filter(asset => validAssetId(asset.id) && String(asset.id) === String(id));
+}
+
+export function linkedAsset(goal, assets) {
+  const matches = linkCandidates(goal, assets);
   return matches.length === 1 ? matches[0] : null;
+}
+
+// Removing one of several possible matches must not activate a different
+// holding on the next read. Keep the fallback until the user chooses a link.
+export function linkChanged(goal, before, after) {
+  const prior = linkCandidates(goal, before);
+  if (!prior.length) return false;
+  const next = linkCandidates(goal, after);
+  return prior.length !== next.length || prior[0].id !== next[0].id;
 }
 
 export function eligibleAsset(asset, currency) {
