@@ -291,8 +291,8 @@ export async function postCashBatch(db, owner, plan, budget) {
 
 // Each source has exactly one correction ID. Standalone corrections require
 // the reviewed revision. During rollback an earlier correction counts once.
-async function offsetCash(tx, db, owner, key, day, revision, runId) {
-  const original = (await tx.get(reference(db, owner, "sources", key))).data();
+async function offsetCash(tx, db, owner, key, day, revision, runId, sealed) {
+  const original = sealed ?? (await tx.get(reference(db, owner, "sources", key))).data();
   if (!original || (runId && original.runId !== runId)) conflict();
   const ref = reference(db, owner, "corrections", key);
   const prior = (await tx.get(ref)).data();
@@ -362,25 +362,62 @@ async function offsetPair(tx, db, owner, step, day) {
   };
 }
 
-// The immutable marker closes the forward path. Every completed step leaves
-// its own receipt, so a different device can resume without a local cursor.
-export async function rollbackCash(db, owner, runId, limit = Infinity) {
-  if (!cashKey(runId) || !(limit === Infinity || (Number.isSafeInteger(limit) && limit > 0))) {
+// Closure freezes the set of immutable receipts. Descend by step, never
+// document ID. When the last leg straddles a page, re-read it with its mate.
+async function reversePage(profile, runId, day, cursor, budget, pageSize) {
+  const size = Math.min(pageSize, Math.max(2, budget * 2));
+  const constraints = [where("runId", "==", runId), orderBy("sequence", "desc")];
+  if (cursor) constraints.push(startAfter(cursor.sequence));
+  const page = await getDocsFromServer(query(collection(profile, "sources"), ...constraints, limit(size)));
+  const rows = page.docs.map(item => ({ key: item.id, data: item.data() }));
+  const last = rows.at(-1)?.data;
+  if (rows.length === size && last.kind === "transfer" && last.sequence !== rows.at(-2).data.sequence) rows.pop();
+  if (!rows.length) conflict();
+  const originals = new Map(rows.map(row => [row.key, row.data]));
+  return rollbackSteps(runId, day, rows).map(step => ({ ...step, original: originals.get(step.key) }));
+}
+
+export async function rollbackCash(db, owner, runId, budget = Infinity, pageSize = 100) {
+  if (!cashKey(runId) || !(budget === Infinity || (Number.isSafeInteger(budget) && budget > 0)) ||
+      !Number.isInteger(pageSize) || pageSize < 2 || pageSize > 100) {
     throw Error("Invalid rollback request");
   }
   const marker = await getDocFromServer(reference(db, owner, "rollbacks", runId));
   if (!marker.exists()) throw Error("Close the cash migration before rollback");
   const day = marker.data().date;
-  const steps = rollbackSteps(runId, day, await readSourceLinks(db, owner, runId));
+  const progress = reference(db, owner, "reverse", runId);
+  const [forward, saved] = await Promise.all([getDocFromServer(reference(db, owner, "checkpoints", runId)),
+    getDocFromServer(progress)]);
+  const total = forward.data()?.completed;
+  let cursor = saved.data();
+  if (!Number.isSafeInteger(total) || total < 1 || (cursor && (!Number.isSafeInteger(cursor.count) ||
+      cursor.count < 1 || cursor.count > total || !Number.isSafeInteger(cursor.sequence) || cursor.sequence < 0))) conflict();
   let corrected = 0;
-  let replayed = 0;
-  for (const step of steps) {
-    if (corrected >= limit) break;
-    const status = await commit(db, tx => step.transferId
-      ? offsetPair(tx, db, owner, step, day)
-      : offsetCash(tx, db, owner, step.key, day, undefined, runId));
-    if (status === "replayed") replayed++;
-    else corrected++;
+  while ((cursor?.count ?? 0) < total && corrected < budget) {
+    const steps = await reversePage(profileRef(db, owner), runId, day, cursor, budget - corrected, pageSize);
+    if (steps.length + (cursor?.count ?? 0) > total) conflict();
+    for (const step of steps) {
+      const next = { count: (cursor?.count ?? 0) + 1, sequence: step.sequence, key: step.key ?? step.debitSource };
+      const status = await commit(db, async tx => {
+        if (!equal((await tx.get(progress)).data(), cursor)) return null;
+        const write = step.transferId ? await offsetPair(tx, db, owner, step, day)
+          : await offsetCash(tx, db, owner, step.key, day, undefined, runId, step.original);
+        return () => {
+          write?.();
+          tx.set(progress, next);
+          return write ? "corrected" : "existing";
+        };
+      });
+      if (status === "replayed") {
+        // A second client advanced the cursor. Requery at its boundary.
+        const latest = (await getDocFromServer(progress)).data();
+        if (!latest || latest.count < next.count || latest.count > total || latest.sequence > next.sequence) conflict();
+        cursor = latest;
+        break;
+      }
+      cursor = next;
+      if (status === "corrected" && ++corrected === budget) break;
+    }
   }
-  return { corrected, replayed, remaining: steps.length - corrected - replayed };
+  return { corrected, replayed: cursor.count - corrected, remaining: total - cursor.count };
 }
