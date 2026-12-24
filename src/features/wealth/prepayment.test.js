@@ -1,0 +1,34 @@
+import { comparePrepayment } from "./prepayment";
+
+const loan = Object.freeze({ principal: 2000, value: 1000, emi: 400, interest: 12 });
+test("compares the saved balance under fixed EMI and fixed term with explicit costs", () => {
+  const result = comparePrepayment(loan, { principal: "250", fee: "2", tax: "0.25" });
+  expect(result.baseline).toEqual({ months: 3, interest: 1826, emi: 40000 });
+  expect(result.upfront).toBe(25225);
+  expect(result.keepPayment).toEqual({ months: 2, interest: 1108, emi: 40000, avoided: 718, net: 493 });
+  expect(result.reducePayment.months).toBe(3);
+  const { emi, interest, net } = result.reducePayment;
+  expect(net).toBe(1826 - interest - 225);
+  // Independent exact integer check for a monthly rate of 1%.
+  function end(payment) {
+    let balance = 75000;
+    for (let i = 0; i < 3; i++) balance += Math.floor((balance + 50) / 100) - payment;
+    return balance;
+  }
+  expect(end(emi)).toBeLessThanOrEqual(0);
+  expect(end(emi - 1)).toBeGreaterThan(0);
+});
+test("settlement, zero interest and charges greater than the interest saving", () => {
+  const result = comparePrepayment({ ...loan, interest: 0 }, { principal: "1000", fee: "5" });
+  expect(result.reducePayment).toBeNull();
+  expect(result.keepPayment).toEqual({ emi: 0, interest: 0, months: 0, avoided: 0, net: -500 });
+});
+test.each([{ principal: "1000.01" }, { principal: "0" }, { principal: "100", fee: "1.001" },
+  { principal: "50", tax: "-1" }])("reject invalid prepayment %#", input => {
+  expect(() => comparePrepayment(loan, input)).toThrow();
+});
+test("refuses a missing rate and loans with no payoff", () => {
+  for (const patch of [{ emi: 1 }, { interest: "" }, { currency: "JPY" }]) {
+    expect(() => comparePrepayment({ ...loan, ...patch }, { principal: "1" })).toThrow();
+  }
+});

@@ -10,6 +10,7 @@ import { formatBalance } from "../../utils/formatting";
 import { recordedBalance, formatClosingIn } from "../../utils/liabilityCalc";
 import LoanSchedule from "../../features/wealth/LoanSchedule";
 import PaymentDialog from "../../features/wealth/PaymentDialog";
+import PrepaymentDialog from "../../features/wealth/PrepaymentDialog";
 import { scales } from "../../features/accounts/book";
 
 const sorts = recordSorts(recordedBalance);
@@ -17,6 +18,7 @@ const sorts = recordSorts(recordedBalance);
 export default function LiabilitiesPage({ liabilities: loans, currency: primary, day, onAdd, onUpdate, onDelete }) {
   const [editor, setEditor] = useState(null);
   const [activity, setActivity] = useState(null);
+  const [comparison, setComparison] = useState(null);
   const close = () => setEditor(null);
   const { rows: liabilities, currency, picker } = useCurrencyView(loans, primary);
   const { total, payments, principal } = debtSummary(liabilities);
@@ -39,6 +41,9 @@ export default function LiabilitiesPage({ liabilities: loans, currency: primary,
         <span className={balance > 0 ? "wt-loss" : "wt-gain"}>{formatBalance(balance, currency)}</span>
         {balance !== null && scales[currency] === 2 && <div><Button variant="text" aria-label={"Activity for " + loan.name}
           onClick={() => setActivity(loan)}>Activity</Button></div>}
+        {balance > 0 && scales[currency] === 2 && Number(loan.emi) > 0 && loan.interest != null && loan.interest !== "" &&
+          <div><Button variant="text" aria-label={"Compare prepayment for " + loan.name}
+            onClick={() => setComparison(loan)}>Compare prepayment</Button></div>}
         {balance !== null && loan.principal > 0 && balance <= loan.principal && (
           <Meter label={loan.name + " paid"} percent={Math.round(100 * (1 - balance / loan.principal))} suffix="% paid" />
         )}
@@ -77,6 +82,7 @@ export default function LiabilitiesPage({ liabilities: loans, currency: primary,
               onEdit={record => setEditor({ record })} onDelete={onDelete} />
           </>}
       {activity && <PaymentDialog loan={activity} today={day} close={() => setActivity(null)} save={onUpdate} />}
+      {comparison && <PrepaymentDialog loan={comparison} close={() => setComparison(null)} />}
       {editor && (
         <Modal wide title={editor.record ? "Edit liability" : "Add liability"} onDismiss={close}>
           <LiabilityForm record={editor.record} currency={primary} day={day} onSave={save} onCancel={close} />
