@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { DialogHistory } from "../../design-system/components/Modal";
+import { OverlayHistory } from "../../design-system/components/OverlayHistory";
 import { createWorkspaceHistory } from "../../features/navigation/workspaceHistory";
 import Sidebar from "./Sidebar";
 import TopNavbar from "./TopNavbar";
@@ -73,5 +73,5 @@ export default function AppWorkspace({
       )}
     </AppShell>
   );
-  return <DialogHistory.Provider value={visits.registerDialog}>{shell}</DialogHistory.Provider>;
+  return <OverlayHistory.Provider value={visits.registerDialog}>{shell}</OverlayHistory.Provider>;
 }
