@@ -257,6 +257,18 @@ The emulator tests cover individual transaction failures and resuming a partiall
 - `node qa/account-preview.cjs` built and opened the self-contained example offline in Chrome. Assignment, Reset and dark theme preview worked without external requests. The generated HTML is local and ignored by Git.
 - A CI production build passed with a fresh external `BUILD_PATH`. Gzipped main JS stayed at 385.57 kB, CSS at 8.06 kB and the largest deferred chunk at 110.1 kB. Four source maps contained 933 entries. The preview, ledger and rollback modules were absent. The existing Node and Browserslist warnings remain.
 
+## Account history and changed statements
+
+24 December 2026. Changes from `f4c4d59` through `b59f5ef` on the V2 branch. All records were synthetic.
+
+- Lint and 442 tests in 26 suites passed in Asia/Kolkata and America/Los_Angeles. The [history suite](../src/features/accounts/history.test.js) covers missing events, backdated changes, conflicting copies, impossible revision orders, overflow and cross-month transfers. [Reader tests](../src/services/database/ledger.test.js) cover a changed revision with unchanged balance, a failed page and a non-demo project.
+- `node qa/reconcile.cjs` rebuilt 50 balances from 2,000 source links and 400 associated transfers. Repeating every link produced the same report. The separate integer arithmetic, transfer replay and cash recovery checks passed.
+- `npm --prefix qa run firestore` passed on the loopback demo emulator. The [201-account test](../qa/ledger.cjs) matched all balances with pages of 100 and 67, including a transfer from the first to the final page. [Rollback tests](../qa/rollback.cjs) produced identical histories with page sizes of 1, 2 and 100. The later transfer survived recovery. Unauthenticated, other-owner, unbounded and over-limit queries failed.
+- The full Chrome run passed at eight widths. The 259 axe scans covered 70 main, 83 finance, 18 sync, 8 navigation, 20 menu, 18 selection and 42 account states. The focused Chrome run repeated the account scans after layout and fixture changes. The [comparison viewer](../qa/compare.html) decoded 290 pairs with the refreshed captures.
+- Inspected phone, tablet and desktop results, including enlarged RTL text. Updated alignment of the account selector and assignment fields and isolated the date range and posting days. The [browser checks](../qa/accounts.cjs) cover changed rows, matching and mismatched assignments, history visibility, keyboard selection and reset.
+- Firefox on this host failed a standalone Web Crypto digest. The sample uses fixed fictional IDs and the production migration identity code is unchanged. Firefox passed account interactions at all eight widths with `--accounts --firefox --interactions-only`. Firefox axe scans and physical screen reader output remain unverified.
+- `node qa/account-preview.cjs` generated `artifacts/v2/accounts/AccountReview.html` and verified both histories, refund correction, reset and theme change offline. The external CI build passed. Gzipped main JS was 385.57 kB and CSS was 8.06 kB. Four source maps had 933 entries and excluded the preview, history, migration and ledger modules. The existing Node deprecation and Browserslist data warnings remain.
+
 ## Release and rollback
 
 1. Use the [phase checklist](PROGRESS.md). Keep development commits on the rebuild branch. Review rules and data migration evidence before enabling writes to a new schema. Verify real project settings privately. Example fallback values only show that a string exists.

@@ -64,7 +64,11 @@ Open the development server at `#account-review` and reload, or generate the [st
 
 Choose **Everyday** for the unassigned ₹1,850 grocery expense. Both balances agree. Choose **Rainy day** and the calculated balances differ from the statements by ₹1,850 in opposite directions. The assignment count alone cannot establish that a review reconciles. **Reset** restores the unassigned state. Keyboard users can change the selection with the arrow keys and tab to Reset. A status region reports the outcome. Amounts keep their sign before the currency symbol when the surrounding layout is right-to-left.
 
-This is a single example for [testing the review](VERIFICATION.md#cash-rollback-and-account-review). It does not edit saved accounts or offer a migration action.
+Choose **Try updated refund** before assigning groceries to see two pending records. The refund increases from ₹250 to ₹300 and the Everyday statement balance rises by ₹50. The old assignment is invalidated. If you had already assigned groceries, that choice remains. Choose **Everyday** for both records to match the updated statements.
+
+When both statements match, **Account history** shows the opening balance and every subsequent change. Switch accounts to inspect the other side of each transfer. The January totals remain visible above the history. By 3 February the store refund and a separate ₹750 transfer have been reversed. The sample ends at ₹54,650 for Everyday and ₹85,000 for Rainy day. Changing an assignment hides history until the review matches again.
+
+The [standalone review](VERIFICATION.md#account-history-and-changed-statements) uses fixed fictional IDs, keeps its choices in memory and has no migration or account editing action.
 
 ## Motion and remaining work
 

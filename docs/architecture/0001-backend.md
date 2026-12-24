@@ -85,7 +85,7 @@ The [mapping review](../../src/features/accounts/mapping.js) reads the supplied 
 
 Only explicit INR amounts with up to two decimal places qualify. The review requires a calendar day in the statement period and checks any reporting month against that day. It reconciles income, expenses, refunds and both sides of each explicitly linked transfer against independently supplied balances. A request for one transfer requires a resolved review and both account revisions.
 
-The [demo repository](../../src/services/database/ledger.js) accepts only the `demo-wealthtracker` project. The [isolated rules](../../qa/firestore.rules) scope access to the signed-in owner under `profiles/{uid}`. They permit individual account and transfer reads and deny listing those collections, deleting records and editing the parent profile.
+The [demo repository](../../src/services/database/ledger.js) accepts only the `demo-wealthtracker` project. The [isolated rules](../../qa/firestore.rules) scope access to the signed-in owner under `profiles/{uid}`. They allow individual reads and [limited history queries](#reading-account-history) for the owner. They deny unbounded queries, deleting records and editing the parent profile.
 
 - Opening an account at `accounts/{id}` sets the balance to the signed opening amount in paise and starts revision zero. Reopening with identical details leaves later activity intact.
 - A [transaction](https://firebase.google.com/docs/firestore/manage-data/transactions) creates an immutable `transfers/{id}` event and advances both account revisions. The two [postings](../../src/features/accounts/transfers.js) have opposite signs and can have different dates. The rules [restrict changed fields](https://firebase.google.com/docs/firestore/security/rules-fields) and check both resulting balances with [getAfter](https://firebase.google.com/docs/firestore/security/rules-conditions). Each account update must reference the same new event.
@@ -117,6 +117,16 @@ The [dry run](../../src/features/accounts/migration.js) computes a run ID from t
 Each step is atomic. A failure can leave a closed run partly compensated. Retrying checks existing entries before writing. Corrections retain all source claims and activity posted later. The [emulator tests](../../qa/rollback.cjs) check balances independently of the original profile. Matching source links describe the import history, even for corrected rows. Current balance reports must include corrections and reversals.
 
 This covers the shadow cash records only. The repository derives the run ID and checks full plan membership. The emulator rules check individual records and closed run IDs. They do not independently reconstruct the reviewed set. Before any production migration, establish a trusted run manifest, review reads and rule budgets, reconcile subsequent writes and verify the cutover procedure below.
+
+### Reading account history
+
+The [history reader](../../src/services/database/ledger.js) requests accounts, sources, transfers and corrections in document ID order, with at most 100 documents per query. It reads the accounts again after collecting the events. If the account list or any revision changed, the caller gets a conflict and must start again. A failed page stops the read. The owner can read a rollback marker by ID only.
+
+The [history calculation](../../src/features/accounts/history.js) starts with each signed opening balance in paise. It retains posting dates but applies changes in account revision order. Both accounts must reach the expected revisions before a transfer can advance. A transfer can therefore cross dates, pages and months. Its source links validate the two sides. Only the transfer itself moves money. A manual transfer has no source links.
+
+Corrections and reversals must offset the original event, after its revision and on or after its posting dates. The calculation checks intermediate amounts, final revisions, balances and last event IDs. It counts identical records once and rejects conflicting copies. Missing revisions and contradictory ordering prevent a report.
+
+This read is for the [demo rehearsal](../VERIFICATION.md#account-history-and-changed-statements). It still retains the full history in memory and incurs two reads of the accounts. The comparison cannot provide a single database snapshot across multiple queries or establish that the reviewed migration set was complete. Require a trusted manifest and recovery checks before cutover.
 
 ## Target schema and invariants
 
