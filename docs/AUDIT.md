@@ -84,7 +84,9 @@ The HDFC data-loss issue is addressed for new imports in [statement review](IMPO
 
 ## Cash flow by currency
 
-24 December 2026. Dashboard, Income, Expenses and Insights share the selected currency for the session. The selection starts in INR and resets on account change. Legacy rows with no currency use INR. Matching ignores case and surrounding spaces. The picker offers INR and codes already present in cash records. Manual additions use the currency shown in the editor. Editing and deletion match both ID and currency. Duplicate IDs within one currency still need reconciliation.
+24 December 2026. Dashboard, Income, Expenses and Insights share the selected currency for the session. The selection starts in INR and resets on account change. Legacy rows with no currency use INR. Matching ignores case and surrounding spaces. The picker offers INR and codes already present in cash records. Manual additions use the currency shown in the editor.
+
+Cash edits and deletions now target the exact selected record in memory. Earlier code matched by ID and currency, which could change several rows with the same legacy ID. An edit preserves the stored ID. When comparing different sessions, [conflict review](architecture/0001-backend.md#reviewing-concurrent-edits) groups ambiguous identities together and offers a whole-set choice. The change does not renumber historical entries or repair earlier overwrites.
 
 - **Totals.** Parse nonnegative numbers and decimal strings into integer hundredths before summing and subtracting. The legacy profile continues to store major units. This assumes two decimal places for all cash records. A future ledger needs per-currency scales and dated rates for conversion. No exchange rates are inferred.
 - **Missing amounts.** A saved zero counts. Missing, negative, malformed, over-precision or out-of-range values invalidate that side of the total and its net. Unsafe sums are unavailable. The affected entries remain editable. An incomplete month stays in the table and pauses the chart. The savings percentage uses net cash flow divided by positive income. With no income or incomplete totals it shows a dash.

@@ -130,6 +130,20 @@ The browser and emulator tests run separately. Actual payment history, live mark
 
 The browser tests use simulated cloud responses. The emulator checks use the repository and demo rules separately. Real statements, live OAuth, deployed rules, physical devices and screen readers remain unverified. No production deployment, data migration or rules change occurred.
 
+## Ordinary save conflicts
+
+24 December 2026. Verified `2584712` through `6ee6553` using synthetic records. See the [review rules](architecture/0001-backend.md#reviewing-concurrent-edits).
+
+| Check | Evidence |
+|---|---|
+| Lint and unit tests | `npm run lint` passed. All 260 tests in 14 suites passed with `npm test` under both `TZ=Asia/Kolkata` and `TZ=America/Los_Angeles`. Covered independent changes, concurrent edits and deletions, repeated IDs, missing IDs, stale choices, failed retries, additional edits while paused, account switches and linked goal fallback. |
+| Firestore | `npm --prefix qa run firestore` passed against the demo emulator. Two clients edited one expense while changing other records. A further cloud addition invalidated the first review. No income was written until the refreshed transaction committed. The other client then read the chosen amount, the independent edit, both new expenses and the new income. Owner isolation, mixed profile capacity and import checks also passed. |
+| Browser sync | `node qa/visual-check.cjs --sync` isolates this scenario. The full run uses the real React sync hook and repository with simulated Firebase APIs. At 390 px light, 320 px AMOLED and 1440 px dark, a local ₹175.50 edit remained visible after a competing ₹180 edit. Escape returned focus. A subsequent ₹195 edit cleared the first choice. A connection error preserved the next choice. Accepting the cloud state required no write. Also checked editing and deleting separate INR expenses with the same ID and confirming an asset removal after a new goal link. |
+| Browser and visual checks | `npm --prefix qa run check` passed eight navigation widths from 320 through 1920 px. No reported violations across 64 main, 77 finance and 12 sync axe scans. Inspected the paused save notice and comparison dialog at mobile and desktop widths. The run produced 93 local images. `node qa/compare.cjs` decoded all 174 pairs in the [viewer](../qa/compare.html). |
+| Production build | `CI=true` and `npm run build` using a fresh external `BUILD_PATH` passed. Gzip sizes were 375.46 kB for main JS, 7.38 kB for main CSS and 110.1 kB for the largest deferred chunk. No checked QA markers in shipped CSS or JS. The existing Browserslist and Node fs.F_OK notices remain. |
+
+These tests run the browser and emulator separately. Live account behavior, deployed rules, network loss on physical devices and screen reader interaction remain unverified. Unsaved changes are held only in the open session. No production data, rules or deployments changed.
+
 ## Release and rollback
 
 1. Use the [phase checklist](PROGRESS.md). Keep development commits on the rebuild branch. Review rules and data migration evidence before enabling writes to a new schema. Verify real project settings privately. Example fallback values only show that a string exists.
