@@ -6,6 +6,7 @@ import { useTrackerCloudSync } from "./useTrackerCloudSync";
 import { useTrackerState } from "./useTrackerState";
 import { getDefaultTargets, redistribute } from "../features/allocation/targets";
 import { importHistory } from "../features/imports/history";
+import { holdingsBatch } from "../features/imports/holdings";
 import { useTrackerActions } from "./useTrackerActions";
 import { goalProgress } from "../features/goals/progress";
 
@@ -427,6 +428,35 @@ test("cash selection edits or removes only the chosen row even with repeated IDs
   expect(stored.expenses).toEqual([local, sameUnit]);
   await act(() => changeUser(bob));
   expect(state.cashCurrency).toBe("INR");
+});
+
+test("undo after sign-in refreshes new links and only publishes confirmed changes", async () => {
+  await mount();
+  await act(() => changeUser(alice));
+  const batch = holdingsBatch([{ line: 1, name: "New", typeId: "cash", minor: 475 }], "Test", "standard", "sample");
+  await act(() => state.saveImport(batch));
+  await act(() => changeUser(null));
+  stored = JSON.parse(JSON.stringify(stored));
+  await act(() => changeUser(alice));
+  const undo = () => ({ undoHoldings: "sample", selected: state.assets, reviewedGoals: state.goals });
+  const stale = undo();
+  const goal = { id: 3, trackBy: "asset", linkedAssetId: "sample/1", manualCurrent: 1 };
+  stored.goals = [goal];
+  await act(async () => { await expect(state.saveImport(stale)).rejects.toMatchObject({ code: "tracker-conflict" }); });
+  expect(state.assets).toEqual(batch.additions);
+  expect(state.goals).toEqual([goal]);
+  await expect(state.saveImport(stale)).rejects.toThrow();
+  expect(applyUpdate).toHaveBeenCalledTimes(1);
+  const current = undo();
+  applyUpdate.mockRejectedValueOnce({ code: "permission-denied" });
+  await act(async () => { await expect(state.saveImport(current)).rejects.toMatchObject({ code: "permission-denied" }); });
+  expect(state.assets).toEqual(batch.additions);
+  expect(state.goals).toEqual([goal]);
+  await act(() => state.saveImport(current));
+  expect(state.assets).toEqual([]);
+  expect(state.goals).toEqual([{ ...goal, linkedAssetDeleted: true }]);
+  expect(stored).toMatchObject({ assets: [], goals: state.goals });
+  expect(applyUpdate).toHaveBeenCalledTimes(3);
 });
 
 test("an earlier failed edit must be saved before importing", async () => {

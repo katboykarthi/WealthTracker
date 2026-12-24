@@ -1,4 +1,6 @@
 import { invalidNickname } from "./history";
+import { withHoldingUndo } from "./holdingUndo";
+import { uniqueAssetIds } from "../wealth/identity";
 import { Amount, decimal, minor, moneyFields, sameNumber, storedDecimal } from "../wealth/amounts";
 
 const normalize = value => String(value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
@@ -7,6 +9,7 @@ const sameName = (a, b) => normalize(a.name) === normalize(b.name);
 // Only offer an update when exactly one record and one file row match.
 // A different account, type, currency or explicit ISIN cannot be a name match.
 export function reviewHoldings(rows, assets, account, mode) {
+  const unique = uniqueAssetIds(assets);
   const available = assets.filter(asset => (!asset.currency || asset.currency === "INR") &&
     (!asset.holdingImport?.account || normalize(asset.holdingImport.account) === normalize(account)));
   const matches = new Map();
@@ -29,6 +32,9 @@ export function reviewHoldings(rows, assets, account, mode) {
     const duplicate = Boolean(repeated || row.match || row.ambiguous);
     if (mode === "update" && (row.ambiguous || repeated)) {
       return { ...row, error: "Multiple possible lots. Use Append to select separate holdings." };
+    }
+    if (mode === "update" && row.match && !unique.has(row.match.id)) {
+      return { ...row, error: "Missing or repeated holding ID. Use Append for a separate holding." };
     }
     return { ...row, duplicate, existing: mode === "update" ? row.match : null };
   });
@@ -68,7 +74,7 @@ function holding(row, account, source, batchId, importedAt) {
   if (item.invested != null || item.pnl != null || item.pnlPct != null) {
     Object.assign(item, moneyFields(row.minor, minor(decimal(item.invested)) || null));
   }
-  return item;
+  return withHoldingUndo(item, existing);
 }
 
 export function holdingsBatch(selected, account, source, batchId, importedAt = new Date().toISOString()) {

@@ -1,6 +1,9 @@
 import * as XLSX from "xlsx";
 import { parseAngelOneHoldingsFile, parseHoldingRows } from "../../services/angelOneImportService";
 import { holdingsBatch, reviewHoldings } from "./holdings";
+import { reviewHoldingUndo } from "./holdingUndo";
+import { importPatch } from "./patch";
+import { profileSize, checkImportCapacity, documentLimit } from "../../services/database/capacity";
 import { importHistory } from "./history";
 import { statementBatch } from "./statement";
 import { valueWealth } from "../wealth/valuation";
@@ -96,6 +99,76 @@ test("duplicate lots and repeated file lines do not update the first match", () 
   const appended = review([], "append", repeated);
   expect(appended.every(row => row.duplicate)).toBe(true);
   expect(batch(appended).additions.map(row => row.id)).toEqual(["batch/2", "batch/3"]);
+});
+
+test("missing or ambiguous IDs cannot be updated, including a collision outside the portfolio", () => {
+  for (const assets of [[{ ...existing, id: "" }], [existing, { id: 42, currency: "USD" }]]) {
+    expect(review(assets)[0].error).toMatch(/holding ID/);
+    expect(review(assets, "append")[0].duplicate).toBe(true);
+  }
+  expect(review([existing, { id: "42" }])[0].existing).toBe(existing);
+});
+
+function recoverable() {
+  const unchanged = { id: 4, name: "Manual", value: 20 };
+  const imported = batch([...review([existing]), { ...rows[0], name: "Second", line: 4 }]);
+  const patch = importPatch({ assets: [unchanged, existing] }, imported);
+  const goals = [{ id: 1, trackBy: "asset", linkedAssetId: "42" },
+    { id: 1, trackBy: "asset", linkedAssetId: "batch/4", manualCurrent: 0 },
+    { id: 2, trackBy: "savings", linkedAssetId: "batch/4" }];
+  return JSON.parse(JSON.stringify({ ...patch, goals }));
+}
+const undo = (state, selected) => importPatch(state, { undoHoldings: "batch", selected, reviewedGoals: state.goals });
+
+test("partial undo after reload restores every old field and detaches only goals linked to removals", () => {
+  const state = recoverable();
+  const [manual, updated, added] = state.assets;
+  const { goals } = state;
+  const entries = reviewHoldingUndo(state.assets, goals, "batch");
+  expect(entries.map(row => row.linked)).toEqual([[goals[0]], [goals[1]]]);
+  const first = undo(state, [updated]);
+  expect(first.assets).toEqual([manual, existing, added]);
+  expect(first.goals).toBe(goals);
+  const result = undo(first, [added]);
+  expect(result.assets).toEqual([manual, existing]);
+  expect(result.goals).toEqual([goals[0], { ...goals[1], linkedAssetDeleted: true }, goals[2]]);
+  expect(undo(state, [added, updated])).toEqual(result);
+  expect(state).toEqual(recoverable());
+  expect(() => undo(result, [added])).toThrow();
+});
+
+test("undo rejects legacy, stale, edited, malformed and ambiguous rows together without partial changes", () => {
+  const state = recoverable();
+  const [, updated, added] = state.assets;
+  const meta = updated.holdingImport;
+  for (const blocked of [
+    { ...updated, notes: "Edited" }, { ...updated, holdingImport: { batchId: "batch" } },
+    { ...updated, holdingImport: { ...meta, undo: { ...meta.undo, previous: null } } },
+    { ...updated, holdingImport: { ...meta, undo: { ...meta.undo, previous: { id: 3 } } } },
+  ]) {
+    const assets = [blocked, added];
+    expect(reviewHoldingUndo(assets, [], "batch")[0].error).toBeTruthy();
+    expect(() => undo({ ...state, assets }, assets)).toThrow();
+    expect(undo({ ...state, assets }, [added]).assets).toEqual([blocked]);
+  }
+  expect(() => undo({ ...state, assets: [...state.assets, { id: 42 }] }, [updated])).toThrow();
+  expect(() => undo(state, [added, added])).toThrow();
+  expect(() => undo(state, [{ ...added }])).toThrow();
+  expect(() => importPatch(state, { undoHoldings: "batch", selected: [added], reviewedGoals: [] })).toThrow();
+});
+
+test("a later import keeps a single recovery step and its storage cost counts against capacity", () => {
+  let asset = existing;
+  for (let i = 0; i < 20; i++) {
+    asset = holdingsBatch(review([asset]), account, "angelone", "batch-" + i, time).changes.get(asset);
+  }
+  expect(asset.holdingImport.undo.previous.holdingImport).toEqual({ batchId: "batch-18", account, importedAt: time });
+  expect(JSON.stringify(asset).match(/"undo"/g)).toHaveLength(1);
+  const path = "wealthtrackerUsers/test";
+  const lean = { assets: [asset.holdingImport.undo.expected], updatedAt: new Date() };
+  const saved = { extra: "x".repeat(documentLimit - profileSize(path, lean) - 25) };
+  expect(checkImportCapacity(path, saved, lean)).toBeLessThan(documentLimit);
+  expect(() => checkImportCapacity(path, saved, { assets: [asset] })).toThrow(/capacity/);
 });
 
 test("standard CSV reads quoted values and checks limits", async () => {
