@@ -23,6 +23,11 @@ function Row({ row }) {
       {amount != null && <span className="money">{formatBalance(amount, row.currency || "INR")}</span>}
       {row.name && (row.date || row.month) && <span className="wt-caption">{row.date || row.month}</span>}
       {row.notes && <span className="wt-caption">{row.notes}</span>}
+      {row.cashTreatment === "transfer" && <span className="wt-caption">Transfer excluded from totals</span>}
+      {row.cashTreatment === "refund" && <span className="wt-caption">Expense refund</span>}
+      {Array.isArray(row.savingsEvents) && <span className="wt-caption">
+        Saved {formatBalance(row.manualCurrent ?? row.current)} · {row.savingsEvents.length} recorded changes
+      </span>}
       {row.linkedAssetDeleted && <span className="wt-caption">Using fallback balance</span>}
     </div>
   );

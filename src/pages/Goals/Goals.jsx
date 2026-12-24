@@ -5,6 +5,8 @@ import { Modal } from "../../design-system/components/Modal";
 import { RecordBrowser, recordSorts } from "../../design-system/components/Records";
 import { daysUntil, eligibleAsset, goalDeadline, goalProgress } from "../../features/goals/progress";
 import { uniqueAssetIds } from "../../features/wealth/identity";
+import { canAdjust } from "../../features/goals/contributions";
+import { SavingsDialog, SavingsHistory } from "../../features/goals/SavingsDialog";
 import { parsePaise } from "../../utils/amounts";
 import { formatBalance } from "../../utils/formatting";
 import { sanitizeInput } from "../../utils/security";
@@ -102,7 +104,8 @@ function GoalEditor({ goal, assets, currency, onSave, close }) {
         <TextField label={(tracking ? "Fallback balance" : "Current balance") + " (" + currency + ")"} inputMode="decimal"
           value={current} onChange={event => setCurrent(event.target.value)}
           hint={tracking ? "Used when the linked asset is missing or has no valid " + currency + " value." :
-            method === "savings" ? "Update this savings balance manually." : undefined} />
+            method === "savings" ? "Use Update savings to record contributions and withdrawals." : undefined} />
+        <SavingsHistory goal={goal} />
         {error && <span className="wt-loss" role="alert">{error}</span>}
         <div className="wt-form-actions">
           <Button variant="text" onClick={close}>Cancel</Button>
@@ -142,7 +145,9 @@ export default function GoalsPage({ assets, goals, setGoals, currency }) {
   const columns = [
     { label: "Goal", render: goal => <>{goal.name}
       <span className="wt-caption">{goal.trackBy === "asset" ? goal.asset?.name || "Using fallback balance"
-        : goal.trackBy === "savings" ? "Savings" : "Manual"}</span></> },
+        : goal.trackBy === "savings" ? "Savings" : "Manual"}</span>
+      {canAdjust(goal, currency) && <Button variant="text" aria-label={"Update savings for " + goal.name}
+        onClick={() => setEditor({ goal: goal.record, savings: true })}>Update savings</Button>}</> },
     { label: "Target date", render: deadline },
     { label: "Saved / target", numeric: true, render: goal => <>{money(goal.current)}
       <span className="wt-caption">of {money(goal.target)}</span></> },
@@ -170,7 +175,9 @@ export default function GoalsPage({ assets, goals, setGoals, currency }) {
             <span className="wt-caption">Status reflects the share saved. The monthly estimate divides the remaining amount
               into 30-day periods, counting a partial period as one.</span>
           </>}
-      {editor && <GoalEditor goal={editor.goal} currency={currency} assets={assets} close={close} onSave={save} />}
+      {editor && (editor.savings
+        ? <SavingsDialog goal={editor.goal} currency={currency} close={close} onSave={save} />
+        : <GoalEditor goal={editor.goal} currency={currency} assets={assets} close={close} onSave={save} />)}
     </FinancePage>
   );
 }

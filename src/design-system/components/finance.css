@@ -17,6 +17,7 @@
   gap: var(--space-2);
 }
 .wt-finance > header { justify-content: space-between; }
+.wt-history-toggle { cursor: pointer; min-block-size: var(--target); padding-block: var(--space-3); }
 .wt-finance > .wt-field { max-inline-size: 22rem; }
 .wt-finance h1 { margin: 0; font: var(--type-headline); letter-spacing: -.025em; }
 .wt-finance h2 { margin: 0; font: var(--type-title); }

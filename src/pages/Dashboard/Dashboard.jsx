@@ -21,7 +21,7 @@ import { buildSnapshotChartData, formatBalance } from "../../utils/formatting";
 import { EmptyBlock } from "../../components/shared/ui";
 import { RecordBrowser, Records, recordSorts } from "../../design-system/components/Records";
 import { goalProgress } from "../../features/goals/progress";
-import { cashAmount, cashTotals } from "../../features/money/cashFlow";
+import { cashAmount, cashLabel, cashTotals } from "../../features/money/cashFlow";
 import { CashCurrency, CashWarning } from "../../features/money/Period";
 import { savingsRate } from "../../features/money/records";
 
@@ -80,8 +80,8 @@ export default function Dashboard({
 
   const combinedCashflow = useMemo(() => {
     const rows = [
-      ...incomes.map((e, i) => ({ ...e, id: "inc-" + i, type: "Income", amount: cashAmount(e), color: "var(--md-sys-color-income)" })),
-      ...expenses.map((e, i) => ({ ...e, id: "exp-" + i, type: "Expense", amount: cashAmount(e), color: "var(--md-sys-color-expense)" })),
+      ...incomes.map((e, i) => ({ ...e, id: "inc-" + i, type: cashLabel(e, true), amount: cashAmount(e), color: "var(--md-sys-color-income)" })),
+      ...expenses.map((e, i) => ({ ...e, id: "exp-" + i, type: cashLabel(e, false), amount: cashAmount(e), color: "var(--md-sys-color-expense)" })),
     ];
     return rows.sort((a, b) => (b.amount ?? -1) - (a.amount ?? -1));
   }, [incomes, expenses]);
@@ -110,6 +110,8 @@ export default function Dashboard({
     <CashCurrency cash={cash} />
     <PanelHint>All time · {cash.currency} only</PanelHint>
     <CashWarning totals={totals} />
+    {combinedCashflow.some(row => row.cashTreatment) &&
+      <PanelHint>Transfers are excluded from totals. Refunds reduce expenses.</PanelHint>}
   </>;
   return (
     <div className="wt-dashboard" ref={dashboardRef}>
@@ -266,7 +268,7 @@ export default function Dashboard({
               : <Records key={cash.currency} label="Cash flow entries" rows={combinedCashflow}
                   columns={[
                     { label: "Name", render: row => row.name || row.type },
-                    { label: "Type", render: row => <strong style={{ color: row.color }}>{row.type}</strong> },
+                    { label: "Type", render: row => <strong style={{ color: row.cashTreatment ? "inherit" : row.color }}>{row.type}</strong> },
                     { label: "Date", render: row => row.date || row.month || "Undated" },
                     { label: "Amount", numeric: true, render: row => formatBalance(row.amount, cash.currency) },
                   ]} />}

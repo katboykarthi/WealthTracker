@@ -26,7 +26,7 @@ export default function StatementReview({ rows, incomes, expenses, standard, onD
         error={invalid ? "Use a nickname without an account number or special markup." : ""}
         onChange={e => { setAccount(e.target.value); review.reset(); }} />
       <div role="status" className="wt-caption">
-        {duplicates} possible {duplicates === 1 ? "duplicate" : "duplicates"} · {rejected} invalid {rejected === 1 ? "row" : "rows"}. Duplicates start unchecked. Review transfers before importing.
+        {duplicates} possible {duplicates === 1 ? "duplicate" : "duplicates"} · {rejected} invalid {rejected === 1 ? "row" : "rows"}. Duplicates start unchecked. Credits start as income and debits as expenses. Edit them in Money after importing to mark transfers or refunds.
       </div>
       <div className="wt-review-totals">
         {unsafe ? <span role="alert">Select fewer entries. The total is too large.</span> : <>

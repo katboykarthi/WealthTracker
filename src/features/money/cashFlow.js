@@ -27,6 +27,22 @@ export function cashAmount(row) {
   return major(cashMinor(row));
 }
 
+// These are reporting choices on individual source records. Never match an
+// account or infer a second posting from the narration or a rounded amount.
+export function cashLabel(row, credit) {
+  if (row.cashTreatment === "transfer") return credit ? "Transfer in" : "Transfer out";
+  if (credit && row.cashTreatment === "refund") return "Expense refund";
+  return credit ? "Income" : "Expense";
+}
+
+export function reportGroups(incomes, expenses) {
+  const earnings = incomes.filter(row => !["transfer", "refund"].includes(row.cashTreatment));
+  const refunds = incomes.filter(row => row.cashTreatment === "refund");
+  const purchases = expenses.filter(row => row.cashTreatment !== "transfer");
+  const transfers = incomes.length + expenses.length - earnings.length - purchases.length - refunds.length;
+  return { earnings, purchases, refunds, transfers };
+}
+
 function sumMinor(rows, currency) {
   let total = 0;
   for (const row of rows) {
@@ -40,8 +56,11 @@ function sumMinor(rows, currency) {
 
 export function cashTotals(incomes, expenses) {
   const currency = cashUnit(incomes[0] ?? expenses[0] ?? {});
-  const credits = sumMinor(incomes, currency);
-  const debits = sumMinor(expenses, currency);
+  const { earnings, purchases, refunds } = reportGroups(incomes, expenses);
+  const credits = sumMinor(earnings, currency);
+  const spent = sumMinor(purchases, currency);
+  const returned = sumMinor(refunds, currency);
+  const debits = spent === null || returned === null ? null : spent - returned;
   const income = major(credits);
   const expense = major(debits);
   const net = income === null || expense === null ? null : major(credits - debits);

@@ -19,11 +19,11 @@ function monthlyAverage(entries, total) {
 export default function InsightsPage({ cash }) {
   const { incomes, expenses, currency } = cash;
   const data = usePeriod(incomes, expenses, "3m");
-  const { income, expense, incoming, outgoing } = data;
+  const { income, expense, incoming, outgoing, earnings, purchases, refunds } = data;
   const trend = useMemo(() => buildMonthlyTrendData(incoming, outgoing), [incoming, outgoing]);
-  const highest = expense === null ? null : outgoing.reduce((max, item) =>
+  const highest = expense === null ? null : purchases.reduce((max, item) =>
     !max || cashAmount(item) > cashAmount(max) ? item : max, null);
-  const latest = outgoing.reduce((last, item) => {
+  const latest = purchases.reduce((last, item) => {
     const date = parseEntryDate(item);
     return date && (!last || date > parseEntryDate(last)) ? item : last;
   }, null);
@@ -60,9 +60,9 @@ export default function InsightsPage({ cash }) {
           <FinancialRow icon="savings" label="Savings rate" value={savingsRate(income, expense)}
             detail={data.net === null ? "Incomplete totals" : income > 0 ? "Net cash flow divided by income" : "No income in this period"} />
           <FinancialRow icon="income" label="Average monthly income" tone="success"
-            value={money(monthlyAverage(incoming, income))} />
+            value={money(monthlyAverage(earnings, income))} />
           <FinancialRow icon="expense" label="Average monthly expenses" tone="error"
-            value={money(monthlyAverage(outgoing, expense))} />
+            value={money(monthlyAverage([...purchases, ...refunds], expense))} />
           {highest && <FinancialRow icon="up" label="Highest expense" detail={describe(highest)} value={money(cashAmount(highest))} />}
           {latest && <FinancialRow icon="history" label="Latest expense" detail={describe(latest)} value={money(cashAmount(latest))} />}
         </ConnectedGroup>
