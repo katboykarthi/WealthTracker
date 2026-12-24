@@ -4,6 +4,7 @@ import { Button, SelectField, TextField } from "../../design-system/components/C
 import { formatBalance } from "../../utils/formatting";
 import { recordedBalance } from "../../utils/liabilityCalc";
 import { paymentSchedule } from "./amortization";
+import { reconcileLoan } from "./payments";
 import { decimal, storedDecimal } from "./amounts";
 import { LoanPreview } from "./LoanSchedule";
 import { sanitizeInput } from "../../utils/security";
@@ -40,7 +41,7 @@ export default function LiabilityForm({ record, currency, day, onSave, onCancel 
     if (endDate && startDate && endDate < startDate) return setError("End date must follow the start date.");
     if (remaining === null && estimate == null) return setError("Enter the outstanding balance or correct the loan terms.");
     const keepType = record && data.get("type") === type;
-    onSave({
+    const updated = {
       ...(record ?? { id: Date.now() }), name, currency: code,
       type: keepType ? record.type ?? type : selected.id,
       label: keepType && record.label ? record.label : selected.label,
@@ -49,7 +50,13 @@ export default function LiabilityForm({ record, currency, day, onSave, onCancel 
       startDate, endDate: endDate || schedule?.endDate || "",
       endDateEstimated: Boolean(!endDate && schedule?.endDate),
       value: remaining === null ? estimate : remaining / 100,
-    });
+    };
+    if (!record?.payments) return onSave(updated);
+    try {
+      onSave(reconcileLoan(record, updated, day, crypto.randomUUID()));
+    } catch {
+      setError("Check the saved payment history. The start date must precede or match every payment.");
+    }
   }
 
   return (
@@ -79,6 +86,7 @@ export default function LiabilityForm({ record, currency, day, onSave, onCancel 
         placeholder={formatBalance(estimate, code)} onChange={event => setBalance(event.target.value)}
         hint={estimate == null ? "Enter your lender’s balance." : "Leave blank to save " + formatBalance(estimate, code) +
           (schedule ? " from the estimate." : " from the principal.") + " Net worth uses the saved amount until you update it."} />
+      {record?.payments?.length > 0 && <span className="wt-caption">Changing this balance records a reconciliation in loan activity.</span>}
       {error && <span className="wt-loss" role="alert">{error}</span>}
       <div className="wt-form-actions">
         <Button variant="text" onClick={onCancel}>Cancel</Button>
