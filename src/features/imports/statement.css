@@ -15,6 +15,19 @@
   color: var(--md-sys-color-on-primary-container);
 }
 .wt-review-totals strong { display: block; font: var(--type-title); }
+.wt-balance-check {
+  padding-inline: var(--space-3);
+  background: var(--md-sys-color-surface-container-high);
+  border-radius: var(--radius-md);
+}
+.wt-balance-check summary {
+  cursor: pointer;
+  min-block-size: var(--target);
+  padding-block: var(--space-4);
+  font: var(--type-label);
+}
+.wt-balance-check .wt-form { padding-block-end: var(--space-3); }
+.wt-balance-check [role="status"] { font: var(--type-label); font-variant-numeric: tabular-nums; }
 .wt-review-list { min-inline-size: 0; container-type: inline-size; }
 .wt-review-list label {
   padding-block: var(--space-2);

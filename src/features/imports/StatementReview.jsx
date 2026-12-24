@@ -3,6 +3,7 @@ import { TextField } from "../../design-system/components/Controls";
 import { ImportReview, ReviewRows, useImportReview } from "./ImportReview";
 import { reviewStatement, statementBatch } from "./statement";
 import { invalidNickname } from "./history";
+import { BalanceCheck } from "./BalanceCheck";
 
 const format = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
 
@@ -34,6 +35,7 @@ export default function StatementReview({ rows, incomes, expenses, standard, onD
           <span>Expenses <strong>{format.format(debit / 100)}</strong></span>
         </>}
       </div>
+      <BalanceCheck key={nickname} credit={credit} debit={debit} omitted={entries.length - selected.length} />
       <ReviewRows review={review}>{row => <>
         <span>
           <strong>{row.name || "Row " + row.line}</strong>

@@ -20,6 +20,27 @@ async function checkStatement(page, width, out, errors, checks) {
   assert(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth));
   await page.screenshot({ path: path.join(out, width + "-Statement.png") });
   await audit(page, "statement", errors, checks);
+  const balances = dialog.getByText("Check statement balances");
+  await balances.press("Enter");
+  const opening = dialog.getByLabel("Opening balance (INR)");
+  const closing = dialog.getByLabel("Closing balance (INR)");
+  await opening.fill("-10.01");
+  await closing.fill("-15.051");
+  await dialog.getByText(/Enter amounts with up to two decimal/).waitFor();
+  await closing.fill("-15.05");
+  await dialog.getByText(/Selected entries match the closing balance/).waitFor();
+  await dialog.getByText(/1 row is excluded/).waitFor();
+  await dialog.getByRole("checkbox").first().press("Space");
+  await dialog.getByText(/Statement is ₹2.55 lower/).waitFor();
+  await closing.focus();
+  await closing.scrollIntoViewIfNeeded();
+  assert(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth));
+  await page.screenshot({ path: path.join(out, width + "-Reconciliation.png") });
+  await audit(page, "statement-balance", errors, checks);
+  await dialog.getByRole("textbox", { name: /Account nickname/ }).fill("Another account");
+  assert.equal(await opening.inputValue(), "");
+  assert.equal(await closing.inputValue(), "");
+  assert.equal(await dialog.locator("input:checked").count(), 3);
   await button("Cancel").click();
 
   await page.evaluate(() => sessionStorage.setItem("fixture.full", "yes"));
