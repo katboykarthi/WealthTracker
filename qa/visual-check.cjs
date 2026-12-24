@@ -2,7 +2,7 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { build } = require("esbuild");
-const { chromium } = require("playwright");
+const { chromium, firefox, webkit } = require("playwright");
 const { AxeBuilder } = require("@axe-core/playwright");
 
 const { checkAppearance, audit } = require("./appearance.cjs");
@@ -20,7 +20,9 @@ const syncOnly = process.argv.includes("--sync");
 const navigationOnly = process.argv.includes("--navigation");
 const controlsOnly = process.argv.includes("--controls");
 const selectionOnly = process.argv.includes("--selection");
-const out = path.join(root, "artifacts", "v2", selectionOnly ? "selection" : controlsOnly ? "controls" : navigationOnly ? "navigation" : syncOnly ? "sync" : importOnly ? "imports" : financeOnly ? "finance" : baseline ? "before" : "current");
+const engine = process.argv.includes("--firefox") ? firefox : process.argv.includes("--webkit") ? webkit : chromium;
+const out = path.join(root, "artifacts", "v2", engine === chromium ? "" : engine.name(),
+  selectionOnly ? "selection" : controlsOnly ? "controls" : navigationOnly ? "navigation" : syncOnly ? "sync" : importOnly ? "imports" : financeOnly ? "finance" : baseline ? "before" : "current");
 const widths = [320, 360, 390, 412, 768, 1024, 1440, 1920];
 const sections = {
   Overview: ["Dashboard"], Wealth: ["Assets", "Liabilities", "Net Worth"],
@@ -179,7 +181,7 @@ async function bundle(development = false, sync = false) {
 async function run() {
   await fs.mkdir(out, { recursive: true });
   let files = await bundle();
-  const browser = await chromium.launch({ channel: process.env.QA_BROWSER || "chrome" });
+  const browser = await engine.launch(engine === chromium ? { channel: process.env.QA_BROWSER || "chrome" } : {});
   const results = [];
   const errors = [];
   try {

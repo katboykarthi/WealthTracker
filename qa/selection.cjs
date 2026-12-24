@@ -46,6 +46,9 @@ async function focused(control) {
 }
 
 async function checkSelection(context, isolate, out, errors, checks, touch) {
+  const chrome = context.browser().browserType() === chromium;
+  const interactionsOnly = !chrome && process.argv.includes("--interactions-only");
+  if (interactionsOnly) console.log("Selection interactions only. No axe scans in this run.");
   async function run(browser, key, mode, { width, height, size = 100, rtl = false, zoom = 1 } = {}) {
     const page = await browser.newPage();
     page.setDefaultTimeout(6000);
@@ -74,7 +77,7 @@ async function checkSelection(context, isolate, out, errors, checks, touch) {
         await fs.writeFile(file, Buffer.from(data, "base64"));
         await session.detach();
       }
-      await audit(page, key + "-" + name, errors, checks);
+      if (!interactionsOnly) await audit(page, key + "-" + name, errors, checks);
     };
     try {
       await scenario("navigation-selection");
@@ -92,7 +95,7 @@ async function checkSelection(context, isolate, out, errors, checks, touch) {
       await page.keyboard.press("Shift+Tab");
       await focused(all);
       await capture("Partial");
-      if (key === "390") {
+      if (chrome && key === "390") {
         await page.emulateMedia({ forcedColors: "active" });
         await focused(all);
         assert.match(await all.ariaSnapshot(), /\[checked=mixed\]/);
@@ -163,6 +166,7 @@ async function checkSelection(context, isolate, out, errors, checks, touch) {
   await run(context, "1440", "dark", { width: 1440, height: 960 });
   await run(context, "320-text", "amoled", { width: 320, height: 640, size: 200, rtl: true });
   await run(context, "640-short", "light", { width: 640, height: 320, size: 150 });
+  if (!chrome) return;
   for (const zoom of [2, 4]) {
     await zoomed(zoom, isolate, ctx => run(ctx, zoom + "x-zoom", "light", { zoom, rtl: zoom === 4 }));
   }
