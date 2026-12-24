@@ -4,15 +4,16 @@ import { BottomSheet } from "../../design-system/components/Modal";
 import { documentLimit } from "../../services/database/capacity";
 import "./statement.css";
 
-function failureMessage(error) {
+function failureMessage(error, undo) {
   switch (error.code) {
     case "tracker-capacity":
       return "Estimated profile size " + Math.ceil(error.bytes / 1024).toLocaleString("en-IN") +
         " KiB exceeds the " + (documentLimit / 1024).toLocaleString("en-IN") + " KiB limit. Select fewer rows.";
     case "tracker-conflict":
+      if (undo) return "Cloud records changed. We refreshed holdings and goals. Review and select again.";
       return "Cloud records changed. We refreshed the matches. Check duplicates and updates again before importing.";
     case "tracker-unsaved":
-      return "An earlier change is unsaved. Resolve the sync alert before importing.";
+      return "An earlier change is unsaved. Resolve the sync alert before continuing.";
     case "permission-denied":
       return "Cloud access was denied. Check your account before retrying.";
     case "invalid-argument":
@@ -24,7 +25,7 @@ function failureMessage(error) {
 
 // A retry reuses the batch ID, timestamp and exact rows. If the server committed
 // but the acknowledgement was lost, the repository can recognize the replay.
-export function useImportReview(entries, buildBatch, onConfirm) {
+export function useImportReview(entries, buildBatch, onConfirm, { undo = false } = {}) {
   const [choices, setChoices] = useState(new Map());
   const [automatic, setAutomatic] = useState(true);
   const [page, setPage] = useState(0);
@@ -51,7 +52,12 @@ export function useImportReview(entries, buildBatch, onConfirm) {
       if (!attempt.current) attempt.current = buildBatch(selected, crypto.randomUUID());
       await onConfirm(attempt.current, selected.length);
     } catch (failure) {
-      if (failure.code === "tracker-conflict") {
+      if (failure.code === "tracker-conflict" && undo) {
+        setChoices(new Map());
+        setAutomatic(false);
+        setPage(0);
+        attempt.current = null;
+      } else if (failure.code === "tracker-conflict") {
         // Keep exclusions. Never apply a previous approval to a changed match.
         const previous = new Set(selected.map(row => row.line));
         setChoices(new Map(entries.filter(row => row.duplicate || !previous.has(row.line)).map(row => [row.line, false])));
@@ -73,7 +79,7 @@ export function useImportReview(entries, buildBatch, onConfirm) {
         const next = new Map(choices);
         for (const row of visible) if (!row.error && !row.duplicate) next.set(row.line, true);
         change(next);
-      }}>Select new on page</Button>
+      }}>{undo ? "Select unlinked on page" : "Select new on page"}</Button>
     </div>
   );
   const pages = Math.ceil(entries.length / 25);
@@ -85,22 +91,23 @@ export function useImportReview(entries, buildBatch, onConfirm) {
     </div>
   );
   return {
-    selected, visible, checked, bulk, pager, pending, error, apply,
+    selected, visible, checked, bulk, pager, pending, error, apply, undo,
     toggle: (row, value) => change(new Map(choices).set(row.line, value)),
     reset: () => { change(new Map(), true); setPage(0); },
   };
 }
 
 export function ImportReview({ title, review, invalid, onDismiss, children }) {
-  const { selected, pending, error, apply } = review;
+  const { selected, pending, error, apply, undo } = review;
   const dismiss = pending ? undefined : onDismiss;
   return (
     <BottomSheet wide title={title} onDismiss={dismiss} actions={<>
-      {error && <span role="alert" className="wt-review-error">{failureMessage(error)}</span>}
+      {error && <span role="alert" className="wt-review-error">{failureMessage(error, undo)}</span>}
       {pending && <span role="status" className="wt-caption">Checking and saving…</span>}
       <Button variant="text" disabled={pending} onClick={dismiss}>Cancel</Button>
-      <Button disabled={pending || !selected.length || invalid || error?.code === "tracker-capacity"} onClick={apply}>
-        Import {selected.length}
+      <Button variant={undo ? "danger" : "filled"}
+        disabled={pending || !selected.length || invalid || error?.code === "tracker-capacity"} onClick={apply}>
+        {undo ? "Undo" : "Import"} {selected.length}
       </Button>
     </>}>
       <div className="wt-review" inert={pending}>{children}</div>

@@ -110,7 +110,9 @@ const fixture = `
       const fail = sessionStorage.getItem("fixture.import");
       sessionStorage.removeItem("fixture.import");
       if (fail === "conflict") {
-        if (patch.assets) state.setAssets(state.assets.map(row => batch.changes.has(row) ? { ...row, value: 812.75 } : row));
+        if (batch.undoHoldings) state.setGoals([...state.goals, { id: 73, name: "Emergency fund",
+          trackBy: "asset", linkedAssetId: batch.selected[0].id, manualCurrent: 1, target: 10 }]);
+        else if (patch.assets) state.setAssets(state.assets.map(row => batch.changes.has(row) ? { ...row, value: 812.75 } : row));
         else state.setExpenses([...state.expenses, batch.expenseEntries[0]]);
         throw Object.assign(Error("Changed"), { code: "tracker-conflict" });
       }
@@ -126,6 +128,7 @@ const fixture = `
       if (sessionStorage.getItem("fixture.full")) profile.padding = "x".repeat(documentLimit - 13000);
       checkImportCapacity("wealthtrackerUsers/fixture", profile, patch);
       if (patch.assets) state.setAssets(patch.assets);
+      if (patch.goals) state.setGoals(patch.goals);
       if (patch.incomes) state.setIncomes(patch.incomes);
       if (patch.expenses) state.setExpenses(patch.expenses);
     }

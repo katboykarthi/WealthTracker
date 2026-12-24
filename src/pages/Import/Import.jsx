@@ -5,6 +5,7 @@ import { Modal } from "../../design-system/components/Modal";
 import { Records } from "../../design-system/components/Records";
 import { importHistory } from "../../features/imports/history";
 import HoldingsReview from "../../features/imports/HoldingsReview";
+import HoldingsUndo from "../../features/imports/HoldingsUndo";
 import StatementReview from "../../features/imports/StatementReview";
 import { parseHdfcStatementFile } from "../../services/hdfcImportService";
 import "./import.css";
@@ -25,24 +26,32 @@ function FilePicker({ busy, choose }) {
   );
 }
 
-function History({ batches, onUndo }) {
+function History({ batches, onUndo, assets, goals, onImport, setStatus, busy }) {
   const [undo, setUndo] = useState(null);
   const current = undo && batches.find(batch => batch.kind === "statement" && batch.id === undo.id);
   return (
     <section className="wt-finance-section">
       <h2>Import history</h2>
       {batches.length ? <>
-        <span className="wt-caption">Counts include remaining entries only. Holdings show their latest import. Only statement imports can be undone.</span>
+        <span className="wt-caption">Counts include remaining entries only. Each holding shows its latest import. Older imports may lack recovery data.</span>
         <Records rows={batches} label="Import history" rowKey={row => row.kind + "/" + row.id} columns={[
           { label: "Account", render: row => row.account },
           { label: "Import", render: row => row.kind === "statement" ? "Statement" : "Holdings" },
           { label: "Imported", render: row => row.importedAt ? new Date(row.importedAt).toLocaleString() : "Date unavailable" },
           { label: "Records", numeric: true, render: row => row.count },
-          { label: "Action", render: row => row.kind === "statement" ?
-            <Button variant="tonal" onClick={() => setUndo(row)}>Undo</Button> : "—" },
+          { label: "Action", render: row => row.kind === "statement" || row.hasRecovery ?
+            <Button variant="tonal" disabled={busy} onClick={() => { setStatus(""); setUndo(row); }}>
+              {row.kind === "statement" ? "Undo" : "Review undo"}
+            </Button> : "No undo" },
         ]} />
       </> : <EmptyState icon="history" title="No imports yet">Reviewed entries will appear here.</EmptyState>}
-      {undo && <Modal title="Undo statement import?" onDismiss={() => setUndo(null)} actions={
+      {undo?.kind === "holdings" && <HoldingsUndo batch={undo} assets={assets} goals={goals}
+        onDismiss={() => setUndo(null)} onConfirm={async (batch, count) => {
+          await onImport(batch);
+          setUndo(null);
+          setStatus("Undid " + count + (count === 1 ? " holding change." : " holding changes."));
+        }} />}
+      {undo?.kind === "statement" && <Modal title="Undo statement import?" onDismiss={() => setUndo(null)} actions={
         <>
           <Button variant="text" onClick={() => setUndo(null)}>Cancel</Button>
           <Button variant="danger" disabled={current !== undo} onClick={() => {
@@ -59,7 +68,7 @@ function History({ batches, onUndo }) {
   );
 }
 
-export default function ImportPage({ assets, incomes, expenses, onImport, onUndoStatement }) {
+export default function ImportPage({ assets, goals, incomes, expenses, onImport, onUndoStatement }) {
   const [kind, setKind] = useState("wealth");
   const [sources, setSources] = useState({ wealth: "broker", money: "bank" });
   const [mode, setMode] = useState("update");
@@ -139,7 +148,8 @@ export default function ImportPage({ assets, incomes, expenses, onImport, onUndo
         {(busy || status) && <div role="status">{busy ? "Reading file…" : status}</div>}
         {error && <div role="alert">{error}</div>}
       </section>
-      <History batches={batches} onUndo={onUndoStatement} />
+      <History batches={batches} onUndo={onUndoStatement} assets={assets} goals={goals}
+        busy={busy} onImport={onImport} setStatus={setStatus} />
       {review?.wealth && <HoldingsReview rows={review.rows} mode={review.mode} standard={review.standard}
         assets={assets} onDismiss={() => setReview(null)}
         onConfirm={finish} />}

@@ -130,6 +130,36 @@ async function checkStatement(page, width, out, errors, checks) {
   await assets.getByText("₹888.25", { exact: true }).waitFor();
   await assets.getByRole("rowheader", { name: /^Mint/ }).waitFor();
   assert.equal(await assets.getByRole("rowheader", { name: /^Sample equity/ }).count(), 1);
+  await button("Tools").click();
+  const undo = page.getByRole("dialog", { name: "Undo holdings import" });
+  const reviewUndo = account => page.getByRole("row").filter({ hasText: account }).getByRole("button", { name: "Review undo" });
+  await reviewUndo("Angel One").press("Enter");
+  await undo.getByText(/Restore Sample equity · ₹812.75/).waitFor();
+  assert(await undo.evaluate(el => el.scrollWidth <= el.clientWidth));
+  await page.screenshot({ path: path.join(out, width + "-HoldingUndo.png") });
+  await audit(page, "holding undo", errors, checks);
+  await button("Cancel").click();
+  await reviewUndo("Angel One").click();
+  await button("Undo 1").click();
+  await page.getByText("No undo", { exact: true }).waitFor();
+  await reviewUndo("Portfolio").click();
+  await page.evaluate(() => sessionStorage.setItem("fixture.import", "conflict"));
+  await button("Undo 1").click();
+  await undo.getByRole("alert").filter({ hasText: /refreshed holdings and goals/ }).waitFor();
+  assert(await button("Undo 0").isDisabled());
+  await undo.getByText(/Emergency fund will use its fallback balance of ₹1/).waitFor();
+  await page.screenshot({ path: path.join(out, width + "-HoldingFallback.png") });
+  await audit(page, "holding fallback", errors, checks);
+  await undo.getByRole("checkbox").press("Space");
+  await page.evaluate(() => sessionStorage.setItem("fixture.import", "offline"));
+  await button("Undo 1").click();
+  await undo.getByRole("alert").filter({ hasText: /retry this selection/ }).waitFor();
+  await button("Undo 1").click();
+  await page.getByText("Undid 1 holding change.").waitFor();
+  await button("Wealth").click();
+  await page.getByRole("tab", { name: "Assets", exact: true }).click();
+  await assets.getByText("₹812.75", { exact: true }).waitFor();
+  assert.equal(await assets.getByRole("rowheader", { name: /^Mint/ }).count(), 0);
 }
 
 module.exports = { checkStatement };
