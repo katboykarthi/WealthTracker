@@ -7,6 +7,9 @@ service cloud.firestore {
       function owner() {
         return request.auth != null && request.auth.uid == uid;
       }
+      function historyPage() {
+        return owner() && request.query.limit > 0 && request.query.limit <= 100;
+      }
       function key(id) {
         return id is string && id.matches('[A-Za-z0-9][A-Za-z0-9_-]{0,79}');
       }
@@ -59,6 +62,7 @@ service cloud.firestore {
             data.revision is int && data.revision == 0 && data.lastTransfer == null;
         }
         allow get: if owner();
+        allow list: if historyPage();
         allow create: if owner() && key(id) && validOpening(request.resource.data);
         function validChange(data) {
           let fields = data.diff(resource.data).affectedKeys();
@@ -100,6 +104,7 @@ service cloud.firestore {
             get(legacy).data == getAfter(legacy).data;
         }
         allow get: if owner();
+        allow list: if historyPage();
         allow create: if owner() && offsets(request.resource.data);
       }
       match /sources/{id} {
@@ -165,7 +170,8 @@ service cloud.firestore {
             data.index is int && data.index >= 0 && matchesRow(data) &&
             (data.kind == 'transfer' ? key(data.transferId) && paired(data) : cashPosted(data));
         }
-        allow get, list: if owner();
+        allow get: if owner();
+        allow list: if historyPage();
         allow create: if owner() && validSource(request.resource.data);
       }
       match /transfers/{id} {
@@ -208,6 +214,7 @@ service cloud.firestore {
             posted(data.to, data.toRevision, data.creditDate, data.amountMinor) && linked(data);
         }
         allow get: if owner();
+        allow list: if historyPage();
         allow create: if owner() && key(id) && balanced(request.resource.data);
       }
     }

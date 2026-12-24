@@ -1,4 +1,6 @@
-import { collection, doc, getDocFromServer, getDocsFromServer, query, runTransaction, serverTimestamp, where } from "firebase/firestore";
+import { collection, doc, documentId, getDocFromServer, getDocsFromServer, limit, orderBy, query,
+  runTransaction, serverTimestamp, startAfter, where } from "firebase/firestore";
+import { rebuildAccountHistory } from "../../features/accounts/history";
 import { calendarDay, ledgerId } from "../../features/accounts/identity";
 import { compareCashLinks, sameLink } from "../../features/accounts/migration";
 import { cashCorrection, cashKey, rollbackSteps } from "../../features/accounts/rollback";
@@ -94,10 +96,34 @@ export async function postTransfer(db, owner, id, input) {
   });
 }
 
+async function readPages(ref, pageSize) {
+  const records = [];
+  let cursor;
+  do {
+    const constraints = [orderBy(documentId()), limit(pageSize)];
+    if (cursor) constraints.push(startAfter(cursor));
+    const page = await getDocsFromServer(query(ref, ...constraints));
+    for (const snapshot of page.docs) records.push({ key: snapshot.id, data: snapshot.data() });
+    cursor = page.size === pageSize ? page.docs[page.size - 1] : null;
+  } while (cursor);
+  return records;
+}
+
 export async function readSourceLinks(db, owner, runId) {
   const sources = collection(profileRef(db, owner), "sources");
-  const saved = await getDocsFromServer(runId === undefined ? sources : query(sources, where("runId", "==", runId)));
-  return saved.docs.map(snapshot => ({ key: snapshot.id, data: snapshot.data() }));
+  return readPages(runId === undefined ? sources : query(sources, where("runId", "==", runId)), 100);
+}
+
+// Every posting increments the affected account revisions. Compare the
+// complete sets on both sides of the paged reads before returning a report.
+export async function readAccountHistory(db, owner, pageSize = 100) {
+  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) throw Error("Invalid history page size");
+  const profile = profileRef(db, owner);
+  const read = group => readPages(collection(profile, group), pageSize);
+  const accounts = await read("accounts");
+  const [sources, transfers, corrections] = await Promise.all(["sources", "transfers", "corrections"].map(read));
+  if (!equal(accounts, await read("accounts"))) conflict();
+  return rebuildAccountHistory({ accounts, sources, transfers, corrections });
 }
 
 // A step is one ordinary posting or a complete pair. Unacknowledged writes

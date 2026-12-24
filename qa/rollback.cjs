@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { doc, getDocFromServer, setDoc, deleteDoc, updateDoc, writeBatch, serverTimestamp, Timestamp,
-  Transaction } = require("firebase/firestore");
+  Transaction, collection, getDocsFromServer, limit, query } = require("firebase/firestore");
 
 const denied = promise => assert.rejects(promise, { code: "permission-denied" });
 const read = async ref => (await getDocFromServer(ref)).data();
@@ -50,6 +50,10 @@ async function checkRollback(client, outdir) {
     const legacy = doc(db, "wealthtrackerUsers", owner);
     const ref = (group, id, user = db) => doc(user, "profiles", owner, group, id);
     const account = id => ref("accounts", id);
+    assert.deepEqual(await ledger.readAccountHistory(db, owner), []);
+    for (const size of [0, 1.5, 101]) {
+      await assert.rejects(ledger.readAccountHistory(db, owner, size), /Invalid history page/);
+    }
     await setDoc(legacy, original);
     const backup = makeBackup(owner, await read(legacy));
     const restored = readBackup(await backup.file.text(), owner, (s, n) => new Timestamp(s, n));
@@ -65,12 +69,23 @@ async function checkRollback(client, outdir) {
     const count = partial ? 2 : 4;
     for (let i = 0; i < count; i++) await ledger.postCashStep(db, owner, plan, i);
     const sources = await ledger.readSourceLinks(db, owner, runId);
+    const imported = await ledger.readAccountHistory(other, owner, 1);
+    assert.deepEqual(imported.map(row => row.entries.length), partial ? [2, 0] : [4, 1]);
+    assert.deepEqual(imported.map(row => row.balanceMinor), partial ? [11350, -300] : [9500, 1700]);
+    if (!partial) {
+      assert.equal(imported[0].entries[3].date, debit.date);
+      assert.equal(imported[1].entries[0].date, "2024-02-01");
+    }
     const key = plan.steps[0].links[0].key;
     const receipt = ref("corrections", key);
     await assert.rejects(ledger.rollbackCash(db, owner, runId), /Close the cash migration/);
     await assert.rejects(ledger.closeCashRun(db, owner, plan, "2024-01-01"), /Invalid rollback/);
     await denied(setDoc(marker, { date: "2024-01-01", anchor: key, createdAt: serverTimestamp() }));
     for (const user of [client(null), client("outsider")]) {
+      await denied(ledger.readAccountHistory(user, owner, 1));
+      for (const group of ["accounts", "corrections", "transfers", "sources"]) {
+        await denied(getDocsFromServer(query(collection(user, "profiles", owner, group), limit(1))));
+      }
       await denied(read(ref("corrections", key, user)));
       await denied(ledger.closeCashRun(user, owner, plan, day));
       await denied(ledger.correctCash(user, owner, key, day, count));
@@ -141,12 +156,28 @@ async function checkRollback(client, outdir) {
     assert.equal((await read(account("b"))).balanceMinor, b.openingMinor - (partial ? 0 : 333));
     assert.equal((await read(account("a"))).revision, partial ? 4 : 9);
     assert.equal((await read(account("b"))).revision, partial ? 0 : 3);
+    const report = await ledger.readAccountHistory(fresh, owner, 2);
+    assert.deepEqual(await ledger.readAccountHistory(other, owner, 1), report);
+    assert.deepEqual(await ledger.readAccountHistory(db, owner), report);
+    assert.deepEqual(report.map(item => item.balanceMinor), partial ? [1500, -300] : [1833, -633]);
+    assert.deepEqual(report[0].entries.map(row => row.kind), partial
+      ? ["income", "expense", "correction", "correction"]
+      : ["income", "expense", "refund", "transfer", "reversal", "transfer", "correction", "correction", "correction"]);
+    if (!partial) {
+      assert.deepEqual(report[1].entries.map(row => row.balanceMinor), [1700, -300, -633]);
+      for (const group of ["accounts", "corrections", "transfers", "sources"]) {
+        const path = collection(db, "profiles", owner, group);
+        await denied(getDocsFromServer(path));
+        await denied(getDocsFromServer(query(path, limit(101))));
+      }
+    }
     assert.deepEqual(await ledger.readSourceLinks(fresh, owner, runId), sources);
     const after = await read(legacy);
     assert.deepEqual(evidence(after), before);
     assert.deepEqual(after, restored);
   }
   console.log("Passed partial and full cash rollback, corrections, preserved later activity and legacy backup checks.");
+  console.log("Rebuilt identical owner history with 1, 2 and 100 document pages after rollback.");
   await sampleReads(client, ledger, dryRunCash);
 }
 
