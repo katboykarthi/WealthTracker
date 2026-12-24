@@ -1,6 +1,8 @@
 import { collection, doc, documentId, getDocFromServer, getDocsFromServer, increment, limit, orderBy, query,
   runTransaction, serverTimestamp, startAfter, where } from "firebase/firestore";
-import { rebuildAccountHistory } from "../../features/accounts/history";
+import { rebuildLedger } from "../../features/accounts/history";
+import { returnBook } from "../../features/accounts/returnBook";
+import { checkImportCapacity } from "./capacity";
 import { calendarDay, ledgerId } from "../../features/accounts/identity";
 import { auditCashProgress, compareCashLinks, pendingCashGroups, sameLink, stepsPerPage } from "../../features/accounts/migration";
 import { cashCorrection, cashKey, rollbackSteps } from "../../features/accounts/rollback";
@@ -128,7 +130,7 @@ async function readHistorySnapshot(db, owner, pageSize = 100) {
   const accounts = await read("accounts");
   const [sources, transfers, corrections] = await Promise.all(["sources", "transfers", "corrections"].map(read));
   if (!equal(accounts, await read("accounts"))) conflict();
-  return { sources, history: rebuildAccountHistory({ accounts, sources, transfers, corrections }) };
+  return { sources, ...rebuildLedger({ accounts, sources, transfers, corrections }) };
 }
 
 function verifyManifest(plan, header) {
@@ -138,11 +140,25 @@ function verifyManifest(plan, header) {
 
 // Only for reviewed demo runs. Keep the original profile intact through the
 // entire rehearsal, including interruption, compensation and a fresh login.
-async function changeLegacyLock(db, owner, plan, backupText, release) {
+async function changeLegacyLock(db, owner, plan, backupText, action, reviewedText) {
   if (!plan.ready || !cashKey(plan.runId)) throw Error("Invalid cash plan");
   const lock = reference(db, owner, "locks", "legacy");
+  const returned = reference(db, owner, "locks", "returned");
   const backup = readBackup(backupText, owner);
+  const release = action !== "freeze";
+  // Account creation is blocked by the legacy lock. Verify the revision of
+  // every account in the commit so even a later zero-net transfer is noticed.
+  const snapshot = release && (await getDocFromServer(lock)).exists()
+    ? await readHistorySnapshot(db, owner) : null;
   return runTransaction(db, async tx => {
+    const held = (await tx.get(lock)).data();
+    if (held && held.runId !== plan.runId) conflict();
+    if (release && !held) {
+      if (action === "prepare") conflict();
+      const receipt = (await tx.get(returned)).data();
+      if (receipt && receipt.runId !== plan.runId) conflict();
+      return receipt ? "replayed" : "cancelled";
+    }
     const legacy = await tx.get(doc(db, "wealthtrackerUsers", owner));
     if (!legacy.exists() || !equal(backup, makeBackup(owner, legacy.data()).data) ||
         !plan.locate(readTracker(legacy.data()))) {
@@ -151,16 +167,30 @@ async function changeLegacyLock(db, owner, plan, backupText, release) {
     const header = (await tx.get(reference(db, owner, "manifests", plan.runId))).data();
     verifyManifest(plan, header);
     if (header.freezeLegacy !== true) conflict();
-    const held = (await tx.get(lock)).data();
-    if (held && held.runId !== plan.runId) conflict();
     if (release) {
-      if (!held) return;
       const progress = (await tx.get(reference(db, owner, "checkpoints", plan.runId))).data();
+      if (!snapshot || !auditCashProgress(plan, snapshot.sources, progress)) conflict();
       if (progress.completed > 0) {
         const reverse = (await tx.get(reference(db, owner, "reverse", plan.runId))).data();
         if (reverse?.count !== progress.completed) conflict();
+      } else if (snapshot.independent.length) conflict();
+      for (const row of snapshot.history) {
+        const saved = (await tx.get(reference(db, owner, "accounts", row.id))).data();
+        if (saved.revision !== row.revision) conflict();
       }
+      const original = legacy.data();
+      const accountBook = returnBook(original.accountBook, snapshot);
+      const patch = snapshot.independent.length ? { accountBook } : {};
+      if (snapshot.independent.length) checkImportCapacity(legacy.ref.path, original, patch);
+      const candidate = makeBackup(owner, { ...original, ...patch });
+      if (action === "prepare") return { file: candidate.file, events: snapshot.independent.length };
+      if (snapshot.independent.length) {
+        if (!reviewedText || !equal(readBackup(reviewedText, owner), candidate.data)) conflict();
+        tx.update(legacy.ref, { ...patch, updatedAt: serverTimestamp() });
+      }
+      if (progress.completed) tx.set(returned, { runId: plan.runId, createdAt: serverTimestamp() });
       tx.delete(lock);
+      return progress.completed ? "returned" : "cancelled";
     } else if (!held) {
       tx.set(lock, { runId: plan.runId });
     }
@@ -168,11 +198,15 @@ async function changeLegacyLock(db, owner, plan, backupText, release) {
 }
 
 export function freezeLegacy(db, owner, plan, backupText) {
-  return changeLegacyLock(db, owner, plan, backupText, false);
+  return changeLegacyLock(db, owner, plan, backupText, "freeze");
 }
 
-export function releaseLegacy(db, owner, plan, backupText) {
-  return changeLegacyLock(db, owner, plan, backupText, true);
+export function prepareLegacyReturn(db, owner, plan, backupText) {
+  return changeLegacyLock(db, owner, plan, backupText, "prepare");
+}
+
+export function releaseLegacy(db, owner, plan, backupText, reviewedText) {
+  return changeLegacyLock(db, owner, plan, backupText, "release", reviewedText);
 }
 
 function checkPreview(snapshot, runId) {

@@ -192,7 +192,15 @@ The demo repository uses `profiles/{uid}/locks/preview` to select a single sourc
 3. Fresh clients read either legacy cash rows or ledger history. A changed marker invalidates an in-flight read. A failed page surfaces an error. Do not add the two views together.
 4. Use `stopCashPreview` with the run ID to cancel a failed check or return to legacy. Confirm the original rows before closing the run, compensating postings and releasing the legacy lock.
 
-There is no production switch, privileged reviewer service or deployed lock. A writable cutover still needs durable export and reconciliation of later activity before returning to the old store.
+There is no production switch, privileged reviewer service or deployed lock. The read-only preview stays separate from the writable rollback rehearsal.
+
+### Returning with later transfers
+
+The demo opens the shadow accounts before locking the legacy profile. The lock prevents adding accounts. After leaving preview, independent transfers can arrive during compensation. Once compensation finishes, use `prepareLegacyReturn` with the original backup. The repository rebuilds history in revision order, excludes imported transfers and their compensations, and appends independent transfers and reversals to a proposed copy of the original account book. The copy is a private, unencrypted profile backup.
+
+Check the proposed events and reopen the exported JSON with `releaseLegacy` alongside the original backup. When activity exists, the client compares the complete candidate data with the reopened copy, checks import capacity, and verifies every account revision inside the transaction. An intervening change requires a new review even if balances return to the same values. The account book update, new timestamp, return receipt and lock removal commit together. The receipt retires this demo ledger and lets a retry recognize the completed run. The original ledger remains available for inspection.
+
+The demo supports same-day INR transfers between existing accounts with matching IDs, opening dates and balances. It stops for incompatible books, identifier collisions or different debit and credit dates. Reconciliation and review are client checks. Candidate rules enforce ownership, completion, field scope and retirement. A trusted review service and a strategy for another migration after retirement remain open.
 
 ## Capacity and failure behavior
 

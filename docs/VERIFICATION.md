@@ -1,5 +1,11 @@
 # Baseline and verification
 
+## Recovered transfer activity · 24 December 2026
+
+The demo emulator posted a transfer during interrupted compensation. After a first export, another transfer and its reversal left balances unchanged. The repository rejected the missing and stale copies. A fresh client reopened the reviewed export, restored the three events in revision order, and verified every profile field except the server timestamp. Retrying returned the original receipt without duplicate entries. The retired ledger rejected another transfer.
+
+The separate 162-second volume run verified 2,000 source links, 4,000 postings, the unchanged backup and opening balances. Lint, 511 tests in each of Asia/Kolkata and America/Los_Angeles, the external production build and Chrome offline/update checks passed. The main bundle size warning remains. This rehearsal used only the demo project and supports same-day INR transfers between matched accounts.
+
 ## Read-only ledger switch · 24 December 2026
 
 The demo Firestore suite rejected an incomplete checkpoint, kept legacy rows visible after an interrupted check, resumed activation on a second client, and blocked changes to both stores and rollback during preview. A fresh client read the ledger, then another client returned to legacy. The 170-second volume rehearsal checked the two closing balances, matched all 2,000 original rows on return, resumed compensation after five steps and verified 4,000 postings, the backup and opening balances.

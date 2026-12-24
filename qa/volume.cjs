@@ -55,8 +55,8 @@ async function checkVolume(client, outdir) {
   assert(plan.ready && plan.steps.length === 1999);
   assert.deepEqual(plan.totals, { count: 2000, income: 99900, refund: 100, expense: 24950, transferIn: 2000, transferOut: 2000 });
   await approve(client, outdir, owner, original, accounts, choices(original), { freezeLegacy: true });
-  await ledger.freezeLegacy(db, owner, plan, await backup.file.text());
   for (const item of accounts) await ledger.openAccount(db, owner, item.id, item);
+  await ledger.freezeLegacy(db, owner, plan, await backup.file.text());
   const start = Date.now();
   const elapsed = () => Math.round((Date.now() - start) / 1000);
   const other = client(owner);
