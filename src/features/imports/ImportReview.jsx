@@ -101,7 +101,7 @@ export function ImportReview({ title, review, invalid, onDismiss, children }) {
   const { selected, pending, error, apply, undo } = review;
   const dismiss = pending ? undefined : onDismiss;
   return (
-    <BottomSheet wide title={title} onDismiss={dismiss} actions={<>
+    <BottomSheet wide title={title} onDismiss={dismiss} backWarning="Close this review and discard your selection?" actions={<>
       {error && <span role="alert" className="wt-review-error">{failureMessage(error, undo)}</span>}
       {pending && <span role="status" className="wt-caption">Checking and saving…</span>}
       <Button variant="text" disabled={pending} onClick={dismiss}>Cancel</Button>

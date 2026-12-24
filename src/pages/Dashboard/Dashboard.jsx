@@ -47,12 +47,11 @@ const TAB_ITEMS = [
 export default function Dashboard({
   wealth, cash, goals,
   currency, snapshots, onSnapshot, onAddAsset,
-  onToast, onNavigate,
+  onToast, onNavigate, activeTab,
 }) {
   const dashboardRef = useRef(null);
   const reducedMotion = useReducedMotion();
 
-  const [activeTab,         setActiveTab]         = useState("overview");
   const [showSnapshotModal, setShowSnapshotModal] = useState(false);
   const [showAddModal,      setShowAddModal]      = useState(false);
   const [selectedType,      setSelectedType]      = useState("stocks");
@@ -136,7 +135,8 @@ export default function Dashboard({
             value={rate} detail={"All time · " + cash.currency + (net === null ? " · Check amounts" : !income ? " · No income" : "")} />
         </ConnectedGroup>
       </div>
-      <TabList id="dashboard-view" label="Dashboard views" tabs={TAB_ITEMS} active={activeTab} onSelect={setActiveTab} />
+      <TabList id="dashboard-view" label="Dashboard views" tabs={TAB_ITEMS} active={activeTab}
+        onSelect={tab => onNavigate("dashboard", tab)} />
       <div role="tabpanel" id="dashboard-view" aria-labelledby={"dashboard-view-" + activeTab} tabIndex={0}>
         {/* ── Overview tab ─────────────────────────────────────────────────── */}
         {activeTab === "overview" && (

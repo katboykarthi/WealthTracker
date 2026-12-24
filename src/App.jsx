@@ -23,6 +23,7 @@ export default function App() {
     setGoals,
     snapshots,
     activeNav,
+    dashboardTab,
     setActiveNav,
     assetComposerRequest,
     setAssetComposerRequest,
@@ -78,6 +79,7 @@ export default function App() {
 
   const renderedPage = renderAppRoute({
     activeNav,
+    dashboardTab,
     assets,
     liabilities,
     incomes,
@@ -115,6 +117,7 @@ export default function App() {
 
   return (
     <AppWorkspace
+      key={authUser.uid}
       isMobile={isMobile}
       activeSection={activeSection}
       navigateToSection={navigateToSection}
@@ -124,6 +127,7 @@ export default function App() {
       syncMessage={syncMessage}
       activeSectionItems={activeSectionItems}
       activeNav={activeNav}
+      dashboardTab={dashboardTab}
       handleMainScroll={handleMainScroll}
       navSections={navSections}
       renderedPage={renderedPage}

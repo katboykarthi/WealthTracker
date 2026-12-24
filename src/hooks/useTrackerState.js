@@ -9,7 +9,11 @@ export function useTrackerState() {
   const [cashCurrency, setCashCurrency] = useState("INR");
   const [goals, setGoals] = useState([]);
   const [snapshots, setSnapshots] = useState([]);
-  const [activeNav, setActiveNav] = useState("dashboard");
+  const [{ activeNav, dashboardTab }, setRoute] = useState({ activeNav: "dashboard", dashboardTab: "overview" });
+  const setActiveNav = useCallback((activeNav, dashboardTab = "overview") => {
+    setRoute(previous => previous.activeNav === activeNav && previous.dashboardTab === dashboardTab
+      ? previous : { activeNav, dashboardTab });
+  }, []);
   const [sectionSelection, setSectionSelection] = useState({});
   const [assetComposerRequest, setAssetComposerRequest] = useState(null);
   const [headerScrolled, setHeaderScrolled] = useState(false);
@@ -24,9 +28,10 @@ export function useTrackerState() {
     setGoals([]);
     setSnapshots([]);
     setActiveNav("dashboard");
+    setHeaderScrolled(false);
     setSectionSelection({});
     setAssetComposerRequest(null);
-  }, []);
+  }, [setActiveNav]);
 
   return {
     phase,
@@ -46,6 +51,7 @@ export function useTrackerState() {
     snapshots,
     setSnapshots,
     activeNav,
+    dashboardTab,
     setActiveNav,
     sectionSelection,
     setSectionSelection,
