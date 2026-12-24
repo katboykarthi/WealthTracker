@@ -1,8 +1,8 @@
-import { collection, doc, documentId, getDocFromServer, getDocsFromServer, limit, orderBy, query,
+import { collection, doc, documentId, getDocFromServer, getDocsFromServer, increment, limit, orderBy, query,
   runTransaction, serverTimestamp, startAfter, where } from "firebase/firestore";
 import { rebuildAccountHistory } from "../../features/accounts/history";
 import { calendarDay, ledgerId } from "../../features/accounts/identity";
-import { compareCashLinks, pendingCashGroups, sameLink } from "../../features/accounts/migration";
+import { auditCashProgress, pendingCashGroups, sameLink, stepsPerPage } from "../../features/accounts/migration";
 import { cashCorrection, cashKey, rollbackSteps } from "../../features/accounts/rollback";
 import { projectedBalances, reversal, validateTransfer } from "../../features/accounts/transfers";
 import { equal } from "./equal";
@@ -181,10 +181,20 @@ async function postGroup(db, owner, plan, group) {
   const result = await commit(db, async tx => {
     const positions = await checkCashRun(tx, db, owner, plan);
     const actions = await Promise.all(group.map(step => prepareStep(tx, db, owner, step, positions)));
-    const pending = actions.filter(Boolean);
+    const pending = group.filter((_, i) => actions[i]);
     if (!pending.length) return null;
+    const keys = pending.map(step => step.links[0].key);
+    const sequences = pending.map(step => step.links[0].data.sequence);
+    const number = Math.floor(sequences[0] / stepsPerPage);
+    const checkpoint = reference(db, owner, "checkpoints", plan.runId);
+    const ref = doc(checkpoint, "pending", String(number));
+    const page = (await tx.get(ref)).data();
+    if (page?.number !== number || !sequences.every(seq => page.sequences.includes(seq))) conflict();
+    const remaining = page.sequences.filter(seq => !sequences.includes(seq));
     return () => {
-      for (const write of pending) write();
+      for (const write of actions) if (write) write();
+      tx.update(ref, { number: remaining.length ? number : -1, sequences: remaining });
+      tx.update(checkpoint, { completed: increment(pending.length), keys, sequences });
       return pending.length;
     };
   });
@@ -196,15 +206,79 @@ export async function postCashStep(db, owner, plan, stepIndex) {
   return await postGroup(db, owner, plan, [plan.steps[stepIndex]]) ? "posted" : "replayed";
 }
 
-// Each committed group is a restart point. Read immutable receipts instead
-// of trusting a client cursor or treating an interrupted prefix as complete.
+async function readPending(checkpoint, requested) {
+  const pages = [];
+  let needed = requested;
+  let first = 0;
+  while (needed > 0) {
+    const size = Math.min(100, Math.ceil(needed / stepsPerPage));
+    const batch = await getDocsFromServer(query(collection(checkpoint, "pending"),
+      where("number", ">=", first), orderBy("number"), limit(size)));
+    for (const snapshot of batch.docs) {
+      const page = snapshot.data();
+      if (snapshot.id !== String(page.number) || page.number < first || !Array.isArray(page.sequences) ||
+          !page.sequences.length || page.sequences.length > stepsPerPage) conflict();
+      pages.push(page);
+      first = page.number + 1;
+      needed -= page.sequences.length;
+    }
+    if (batch.size < size) break;
+  }
+  return pages;
+}
+
+// Validate the last committed group, including both legs of a transfer.
+// Earlier immutable receipts are audited in full before closing the run.
+async function checkBoundary(tx, db, owner, plan, checkpoint) {
+  const { reviewId, completed, keys, sequences } = checkpoint;
+  if (reviewId !== plan.reviewId || !Number.isSafeInteger(completed) || completed < 0 || completed > plan.steps.length ||
+      !Array.isArray(keys) || !Array.isArray(sequences) || sequences.length !== keys.length ||
+      keys.length > Math.min(completed, 2) || (completed > 0 && !keys.length)) conflict();
+  for (const [i, index] of sequences.entries()) {
+    const step = plan.steps[index];
+    if (!Number.isInteger(index) || !step || keys[i] !== step.links[0].key || (i && index <= sequences[i - 1])) conflict();
+    for (const link of step.links) {
+      const saved = await tx.get(reference(db, owner, "sources", link.key));
+      if (!sameLink(saved.data(), link.data)) conflict();
+    }
+    if (step.transfer) {
+      const event = (await tx.get(reference(db, owner, "transfers", step.links[0].data.transferId))).data();
+      if (!event || !equal(event, { ...step.transfer, debitSource: step.links[0].key,
+        creditSource: step.links[1].key, createdAt: event.createdAt })) conflict();
+    }
+  }
+}
+
+async function resumeGroups(db, owner, plan, budget) {
+  const ref = reference(db, owner, "checkpoints", plan.runId);
+  // A writer may complete work between a query and the validation read.
+  // Replan on a changed counter, never infer completion from an empty page.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const checkpoint = (await getDocFromServer(ref)).data();
+    if (!checkpoint) conflict();
+    const outstanding = plan.steps.length - checkpoint.completed;
+    const requested = Math.min(budget, outstanding);
+    const pages = await readPending(ref, Math.max(1, requested));
+    const stable = await runTransaction(db, async tx => {
+      if (!equal((await tx.get(ref)).data(), checkpoint)) return false;
+      if (!outstanding) await checkCashRun(tx, db, owner, plan);
+      await checkBoundary(tx, db, owner, plan, checkpoint);
+      return true;
+    });
+    if (!stable) continue;
+    const count = pages.reduce((total, page) => total + page.sequences.length, 0);
+    if (count < requested || count > outstanding) conflict();
+    const groups = pendingCashGroups(plan, pages, budget);
+    return { groups, completed: checkpoint.completed, remaining: outstanding - requested };
+  }
+  conflict();
+}
+
 export async function postCashBatch(db, owner, plan, budget) {
   if (!plan.ready || !plan.steps.length || !Number.isSafeInteger(budget) || budget <= 0) {
     throw Error("Invalid cash batch");
   }
-  const saved = await readSourceLinks(db, owner, plan.runId);
-  const { groups, completed, remaining } = pendingCashGroups(plan, saved, budget);
-  if (!groups.length) await runTransaction(db, tx => checkCashRun(tx, db, owner, plan));
+  const { groups, completed, remaining } = await resumeGroups(db, owner, plan, budget);
   let posted = 0;
   let replayed = 0;
   for (const group of groups) {
@@ -246,14 +320,17 @@ export function correctCash(db, owner, key, day, revision) {
 export async function closeCashRun(db, owner, plan, day) {
   if (!plan.ready || !cashKey(plan.runId) || !calendarDay(day) ||
       plan.steps.some(step => step.links.some(link => link.data.date > day))) throw Error("Invalid rollback date or plan");
+  const checkpointRef = reference(db, owner, "checkpoints", plan.runId);
+  const checkpoint = (await getDocFromServer(checkpointRef)).data();
   const stored = await readSourceLinks(db, owner, plan.runId);
   verifyManifest(plan, (await getDocFromServer(reference(db, owner, "manifests", plan.runId))).data());
-  const comparison = compareCashLinks(plan, stored);
-  if (comparison.extra.length || comparison.changed.length) conflict();
+  if (!auditCashProgress(plan, stored, checkpoint)) conflict();
   rollbackSteps(plan.runId, day, stored);
   const ref = reference(db, owner, "rollbacks", plan.runId);
   return commit(db, async tx => {
     const prior = (await tx.get(ref)).data();
+    if (!equal((await tx.get(checkpointRef)).data(), checkpoint)) conflict();
+    await checkBoundary(tx, db, owner, plan, checkpoint);
     if (prior) {
       if (prior.date !== day) conflict();
       return null;

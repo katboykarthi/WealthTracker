@@ -42,18 +42,27 @@ async function checkMigration(client, outdir) {
   for (const item of accounts) await openAccount(db, owner, item.id, item);
   const first = plan.steps[0].links[0];
   const link = ref("sources", first.key);
+  const checkpoint = ref("checkpoints", plan.runId);
+  const unfinished = doc(checkpoint, "pending", "0");
   const details = { ...first.data, index: 0, createdAt: serverTimestamp() };
   for (const user of [client(null), client("other-cash-owner")]) {
     await denied(readSourceLinks(user, owner));
     await denied(read(ref("sources", first.key, user)));
+    await denied(read(ref("checkpoints", plan.runId, user)));
+    await denied(read(doc(ref("checkpoints", plan.runId, user), "pending", "0")));
     await denied(postCashStep(user, owner, plan, 0));
   }
   // Exercise the candidate rules without the repository.
-  function rawCash(key, overrides = {}, editOriginal = false) {
+  function advance(batch, key, mark = {}) {
+    batch.update(checkpoint, { completed: 1, keys: [key], sequences: [0], ...mark });
+    batch.update(unfinished, { sequences: [1, 2, 3] });
+  }
+  function rawCash(key, overrides = {}, editOriginal = false, mark = {}) {
     const entry = { ...details, ...overrides };
     const batch = writeBatch(db);
     batch.set(ref("sources", key), entry);
     batch.update(ref("accounts", "a"), { revision: 1, balanceMinor: entry.amountMinor, lastCash: key });
+    if (mark) advance(batch, key, mark);
     if (editOriginal) batch.update(legacy, { assets: [] });
     return batch.commit();
   }
@@ -70,6 +79,18 @@ async function checkMigration(client, outdir) {
   }
   await require("./reviewer.cjs").approve(client, outdir, owner, original, accounts, decide(original, "transfer1"));
   assert.deepEqual(await read(header), manifest.header);
+  assert.deepEqual(await read(checkpoint), { completed: 0, reviewId: plan.reviewId, keys: [], sequences: [] });
+  assert.deepEqual(await read(unfinished), { number: 0, sequences: [0, 1, 2, 3] });
+  await denied(deleteDoc(checkpoint));
+  await denied(deleteDoc(unfinished));
+  await denied(updateDoc(unfinished, { number: -1, sequences: [] }));
+  const noReceipt = writeBatch(db);
+  advance(noReceipt, first.key);
+  await denied(noReceipt.commit());
+  await denied(rawCash(first.key, {}, false, null));
+  await denied(rawCash(first.key, {}, false, { completed: 2 }));
+  await denied(rawCash(first.key, {}, false, { sequences: [1] }));
+  await denied(rawCash(first.key, {}, false, { reviewId: "0".repeat(64) }));
   const reviewer = client("demo-reviewer", { cashReviewerFor: owner });
   const sealed = ref("manifests", plan.runId, reviewer);
   await denied(updateDoc(sealed, { sourceCount: 1 }));
@@ -86,6 +107,7 @@ async function checkMigration(client, outdir) {
   await denied(rawCash(first.key, { runId: "f".repeat(64) }));
   await openAccount(db, owner, "other", a);
   const wrongAccount = writeBatch(db);
+  advance(wrongAccount, first.key);
   wrongAccount.set(link, { ...details, accountId: "other" });
   wrongAccount.update(ref("accounts", "other"), { revision: 1, balanceMinor: details.amountMinor, lastCash: first.key });
   await denied(wrongAccount.commit());
@@ -103,6 +125,12 @@ async function checkMigration(client, outdir) {
   assert.equal((await read(ref("accounts", "a"))).revision, 0);
   await assert.rejects(postCashStep(db, owner, plan, 1), { code: "ledger-conflict" });
   assert.equal(await postCashStep(db, owner, plan, 0), "posted");
+  assert.deepEqual(await read(checkpoint), { completed: 1, reviewId: plan.reviewId, keys: [first.key], sequences: [0] });
+  assert.deepEqual(await read(unfinished), { number: 0, sequences: [1, 2, 3] });
+  const reused = writeBatch(db);
+  reused.update(checkpoint, { completed: 2, sequences: [1], keys: [first.key] });
+  reused.update(unfinished, { sequences: [2, 3] });
+  await denied(reused.commit());
   await denied(deleteDoc(link));
   await denied(updateDoc(link, { accountId: "b" }));
   assert.equal(await postCashStep(other, owner, plan, 0), "replayed");

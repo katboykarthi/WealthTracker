@@ -115,6 +115,9 @@ async function checkRollback(client, outdir) {
     if (partial) {
       const results = await Promise.all([db, other].map(user => ledger.correctCash(user, owner, key, day, count)));
       assert.deepEqual(results.sort(), ["corrected", "replayed"]);
+      await assert.rejects(ledger.postCashBatch(other, owner, plan, 1), { code: "ledger-conflict" });
+      assert.equal((await read(ref("checkpoints", runId))).completed, count);
+      assert.deepEqual(await ledger.readSourceLinks(db, owner), sources);
       await assert.rejects(ledger.correctCash(other, owner, key, "2024-03-11", count), { code: "ledger-conflict" });
     } else {
       const leg = plan.steps[3].links[0].key;
@@ -218,6 +221,9 @@ async function checkBatches(client, outdir, ledger, dryRunCash) {
   assert.equal((await read(doc(db, "profiles", owner, "accounts", a.id))).revision, 0);
   await ledger.openAccount(db, owner, b.id, b);
   assert.equal(await ledger.postCashStep(other, owner, plan, 1), "posted");
+  const progress = doc(db, "profiles", owner, "checkpoints", plan.runId);
+  assert.equal((await read(progress)).completed, 1);
+  assert.deepEqual((await read(doc(progress, "pending", "0"))).sequences.slice(0, 2), [0, 2]);
   assert.deepEqual(await batch(db, plan, 1), { completed: 1, posted: 1, replayed: 0, remaining: 101 });
   const edited = { ...profile, incomes: profile.incomes.map(row => row.id === "099" ? { ...row, notes: "changed" } : row) };
   await setDoc(legacy, edited);
@@ -232,12 +238,18 @@ async function checkBatches(client, outdir, ledger, dryRunCash) {
     assert.deepEqual(await batch(fresh, resumed, 100), { completed: 2, posted: 100, replayed: 0, remaining: 1 });
   });
   assert.equal(calls.legacy, 50);
+  assert.deepEqual(await read(doc(progress, "pending", "0")), { number: -1, sequences: [] });
+  assert.deepEqual(await read(doc(progress, "pending", "2")), { number: 2, sequences: [102] });
   assert.equal((await ledger.readSourceLinks(db, owner)).length, 102);
   assert.equal(await read(doc(db, "profiles", owner, "transfers", "pair")), undefined);
   const race = await Promise.all([batch(db, plan, 1), batch(other, resumed, 1)]);
   assert.equal(race[0].posted + race[1].posted, 1);
   for (const result of race) assert.equal(result.completed + result.posted + result.replayed, 103);
-  assert.deepEqual(await batch(fresh, resumed, 5), { completed: 103, posted: 0, replayed: 0, remaining: 0 });
+  const finished = await measure(async () => {
+    assert.deepEqual(await batch(fresh, resumed, 5), { completed: 103, posted: 0, replayed: 0, remaining: 0 });
+  });
+  assert.deepEqual(finished, { total: 7, legacy: 1 });
+  assert.deepEqual(await read(doc(progress, "pending", "2")), { number: -1, sequences: [] });
   const report = await ledger.readAccountHistory(fresh, owner);
   assert.deepEqual(report.map(item => item.balanceMinor), [4600, 6800]);
   assert.deepEqual(report.map(item => item.revision), [52, 52]);
