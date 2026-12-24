@@ -32,6 +32,7 @@ const firebase = `
       { id: 9, name: "Second goal", target: 100, trackBy: "manual", current: 10 }];
   }
   if (location.search.includes("linked")) profile.assets = [{ id: 4, name: "Rainy day", typeId: "cash", value: 100 }];
+  if (location.search.includes("selection")) profile.assets[0].name = "Example savings " + "Long".repeat(14);
   export async function runTransaction(db, work) {
     const event = sessionStorage.getItem("fixture.device");
     sessionStorage.removeItem("fixture.device");

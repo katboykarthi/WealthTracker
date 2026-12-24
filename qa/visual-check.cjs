@@ -11,6 +11,7 @@ const { checkFinance } = require("./finance.cjs");
 const { checkSync, firebase } = require("./sync.cjs");
 const { checkNavigation } = require("./navigation.cjs");
 const { checkControls } = require("./controls.cjs");
+const { checkSelection } = require("./selection.cjs");
 const root = path.resolve(__dirname, "..");
 const baseline = process.argv.includes("--baseline");
 const financeOnly = process.argv.includes("--finance");
@@ -18,7 +19,8 @@ const importOnly = process.argv.includes("--imports");
 const syncOnly = process.argv.includes("--sync");
 const navigationOnly = process.argv.includes("--navigation");
 const controlsOnly = process.argv.includes("--controls");
-const out = path.join(root, "artifacts", "v2", controlsOnly ? "controls" : navigationOnly ? "navigation" : syncOnly ? "sync" : importOnly ? "imports" : financeOnly ? "finance" : baseline ? "before" : "current");
+const selectionOnly = process.argv.includes("--selection");
+const out = path.join(root, "artifacts", "v2", selectionOnly ? "selection" : controlsOnly ? "controls" : navigationOnly ? "navigation" : syncOnly ? "sync" : importOnly ? "imports" : financeOnly ? "finance" : baseline ? "before" : "current");
 const widths = [320, 360, 390, 412, 768, 1024, 1440, 1920];
 const sections = {
   Overview: ["Dashboard"], Wealth: ["Assets", "Liabilities", "Net Worth"],
@@ -182,8 +184,8 @@ async function run() {
   const errors = [];
   try {
     const context = await browser.newContext({ serviceWorkers: "block", colorScheme: "light", reducedMotion: "reduce",
-      hasTouch: controlsOnly });
-    await context.route("**/*", route => {
+      hasTouch: controlsOnly || selectionOnly });
+    const isolate = target => target.route("**/*", route => {
       const url = new URL(route.request().url());
       const file = files.get(url.pathname);
       if (url.origin !== "https://fixture.test" || !file) {
@@ -193,6 +195,20 @@ async function run() {
       const types = { ".css": "text/css", ".js": "text/javascript" };
       return route.fulfill({ body: file, contentType: types[path.extname(url.pathname)] || "text/html" });
     });
+    await isolate(context);
+    if (!baseline && !importOnly && !financeOnly && !syncOnly && !navigationOnly && !controlsOnly) {
+      const selection = {};
+      const original = files;
+      files = await bundle(false, true);
+      await checkSelection(context, isolate, out, errors, selection, selectionOnly);
+      files = original;
+      await fs.writeFile(path.join(out, "selection.json"), JSON.stringify(selection, null, 2));
+      console.log("Selection scans:", Object.keys(selection).length);
+      if (selectionOnly) {
+        if (errors.length) throw Error(errors.join("\n"));
+        return;
+      }
+    }
     if (!baseline && !importOnly && !financeOnly && !syncOnly && !navigationOnly) {
       const controls = {};
       const original = files;
