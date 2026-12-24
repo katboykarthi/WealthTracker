@@ -177,6 +177,14 @@ Proposed collections, pending emulator checks and migration approval where requi
 4. Stage a shadow profile with stable mappings, batch checkpoints and invariant reports. Repeat the migration to prove idempotency. Compare counts, per-currency totals, net worth and historical values. Require approval before irreversible production steps.
 5. Use a per-profile read switch and a write barrier during cutover. Preserve the old document read-only. Roll back the switch only after exporting and reconciling any new events. Never drop post-cutover writes. Keep destructive cleanup separate.
 
+### Legacy profile write lock in the demo
+
+The isolated reviewer can set `freezeLegacy` on a cash manifest. The owner's `freezeLegacy` transaction checks the reopened backup against the complete current profile, the planned cash rows and the approved manifest. The lock lives at `profiles/{uid}/locks/legacy`. Candidate rules require that run's lock when advancing a guarded checkpoint and reject changes to the legacy document if the lock exists before or after a write. Owner reads remain available.
+
+Cancel before the first posting or close the run and resume compensation until the reverse count matches the forward count. Call `releaseLegacy` with the same plan and backup. The transaction compares the profile again. The rules enforce ownership and checkpoint counts. They cannot attest that a private backup was retained. Reviewers can still create unguarded shadow fixtures for concurrency tests.
+
+This rehearsal leaves the legacy document authoritative. There is no production read switch, privileged reviewer service or deployed lock. A production rollout still needs reconciliation of later activity and a tested switch back without losing writes.
+
 ## Capacity and failure behavior
 
 These are planning envelopes from public documentation, not measurements from the owner's project. Check current plans again before deployment. No new service has been activated.

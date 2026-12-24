@@ -1,5 +1,11 @@
 # Baseline and verification
 
+## Guarded migration rehearsal · 24 December 2026
+
+The demo Firestore suite verified fresh owner reads after saves, blocked writes from another session, refused combined lock changes and legacy edits, rejected stale backups and refused early release during partial rollback. A fresh client completed compensation, released the lock and saved a change visible on another client. The guarded volume run took 176 seconds for 1,999 steps with a restart after five rollback steps. It verified 2,000 links, 4,000 postings, opening balances and the unchanged profile against the backup before release.
+
+Lint, 502 tests per time zone (Asia/Kolkata and America/Los_Angeles), an external production build and Chrome offline/update checks passed. The large bundle warning remains. No live writes, authentication tests or rule deployment were performed in this rehearsal.
+
 ## Live release and recovery rehearsal · 24 December 2026
 
 After `git fetch origin`, run `node qa/pages.cjs`. Pages commit `1d89f73` identified main `21749e4`. Ten public files matched byte for byte. The owner confirmed existing-account login. Live writes, persistence after reload and production rollback were not tested.

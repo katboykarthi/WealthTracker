@@ -54,7 +54,8 @@ async function checkVolume(client, outdir) {
   const plan = await dryRunCash(restored, accounts, choices(restored));
   assert(plan.ready && plan.steps.length === 1999);
   assert.deepEqual(plan.totals, { count: 2000, income: 99900, refund: 100, expense: 24950, transferIn: 2000, transferOut: 2000 });
-  await approve(client, outdir, owner, original, accounts, choices(original));
+  await approve(client, outdir, owner, original, accounts, choices(original), { freezeLegacy: true });
+  await ledger.freezeLegacy(db, owner, plan, await backup.file.text());
   for (const item of accounts) await ledger.openAccount(db, owner, item.id, item);
   const start = Date.now();
   const elapsed = () => Math.round((Date.now() - start) / 1000);
@@ -94,6 +95,7 @@ async function checkVolume(client, outdir) {
   assert.deepEqual(saved, restored);
   assert.equal(valueWealth(saved.assets, saved.liabilities, "INR", day).netWorth, 4000);
   assert.deepEqual(await ledger.readSourceLinks(fresh, owner, plan.runId), links);
+  await ledger.releaseLegacy(fresh, owner, plan, await backup.file.text());
   console.log("Verified 2,000 source links, 4,000 postings, original backup and opening balances.",
     { backupBytes: backup.file.size, seconds: elapsed() });
 }

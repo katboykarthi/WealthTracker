@@ -57,6 +57,7 @@ async function run() {
   if (process.argv.includes("--volume")) return require("./volume.cjs").checkVolume(client, outdir);
   const alice = client("alice");
   await require("./restore.cjs")(client, outdir);
+  await require("./legacy-lock.cjs")(client, outdir);
   const { saveBookEvent } = require(path.join(outdir, "book.cjs"));
   const bookRef = ref(client("accounts"), "accounts");
   const emptyProfile = { accountBook: { version: 1, events: [] } };

@@ -7,6 +7,7 @@ import { cashCorrection, cashKey, rollbackSteps } from "../../features/accounts/
 import { projectedBalances, reversal, validateTransfer } from "../../features/accounts/transfers";
 import { equal } from "./equal";
 import { readTracker } from "./profile";
+import { makeBackup, readBackup } from "../../features/backup/archive";
 
 // Exercised by the isolated emulator only. No workspace calls this repository.
 function profileRef(db, owner) {
@@ -129,6 +130,45 @@ export async function readAccountHistory(db, owner, pageSize = 100) {
 function verifyManifest(plan, header) {
   if (!header || header.reviewId !== plan.reviewId || header.stepCount !== plan.steps.length ||
       header.sourceCount !== plan.totals.count) conflict();
+}
+
+// Only for reviewed demo runs. Keep the original profile intact through the
+// entire rehearsal, including interruption, compensation and a fresh login.
+async function changeLegacyLock(db, owner, plan, backupText, release) {
+  if (!plan.ready || !cashKey(plan.runId)) throw Error("Invalid cash plan");
+  const lock = reference(db, owner, "locks", "legacy");
+  const backup = readBackup(backupText, owner);
+  return runTransaction(db, async tx => {
+    const legacy = await tx.get(doc(db, "wealthtrackerUsers", owner));
+    if (!legacy.exists() || !equal(backup, makeBackup(owner, legacy.data()).data) ||
+        !plan.locate(readTracker(legacy.data()))) {
+      throw Object.assign(Error("Profile differs from reviewed backup"), { code: "source-conflict" });
+    }
+    const header = (await tx.get(reference(db, owner, "manifests", plan.runId))).data();
+    verifyManifest(plan, header);
+    if (header.freezeLegacy !== true) conflict();
+    const held = (await tx.get(lock)).data();
+    if (held && held.runId !== plan.runId) conflict();
+    if (release) {
+      if (!held) return;
+      const progress = (await tx.get(reference(db, owner, "checkpoints", plan.runId))).data();
+      if (progress.completed > 0) {
+        const reverse = (await tx.get(reference(db, owner, "reverse", plan.runId))).data();
+        if (reverse?.count !== progress.completed) conflict();
+      }
+      tx.delete(lock);
+    } else if (!held) {
+      tx.set(lock, { runId: plan.runId });
+    }
+  });
+}
+
+export function freezeLegacy(db, owner, plan, backupText) {
+  return changeLegacyLock(db, owner, plan, backupText, false);
+}
+
+export function releaseLegacy(db, owner, plan, backupText) {
+  return changeLegacyLock(db, owner, plan, backupText, true);
 }
 
 async function checkCashRun(tx, db, owner, plan) {
