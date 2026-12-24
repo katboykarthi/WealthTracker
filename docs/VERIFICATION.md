@@ -174,6 +174,21 @@ The browser and emulator checks run separately. No live accounts, private files,
 
 Physical device gestures, screen readers, real OAuth and other browser engines remain unverified. The browser controls page-exit prompts. Reloading can still discard unsaved work. No live data, rules, migrations or deployments changed.
 
+## Menus and record filters
+
+24 December 2026. Checked changes from `f6c9899` through `a190669` with synthetic records. See [the controls](DESIGN_SYSTEM.md#menus-and-list-filters) and [filter scope](AUDIT.md#menus-and-record-filters).
+
+| Check | Evidence |
+|---|---|
+| Lint and unit tests | `npm run lint` passed. All 278 tests in 16 suites passed with `npm test` in both `TZ=Asia/Kolkata` and `TZ=America/Los_Angeles`. Search checks covered duplicate terms, case, mixed fields, holding identity, excluded recovery copies and intersecting filters. |
+| Controls | `node qa/visual-check.cjs --controls` used Chrome with simulated touch at 320 px AMOLED, 390 px light, 768 px light in a 480 px high viewport and 1440 px dark. Tested taps, arrows, Home, End, prefix search, Enter, Space, Escape, Back, Tab in both directions, outside clicks and a scrolled-away button. An initial Shift+Tab check exposed a focus stop on the scrollable menu itself. Removing that tab stop restored focus to the trigger. |
+| Gallery and layout | Checked a disabled choice, a long label, a removable chip and the 320 px right-to-left gallery. Checked 48 px menu and chip targets, menu bounds and wrapping of a 90-character term. Reviewed mobile and desktop screenshots of the open menu and filtered results. Disabling popover support exercised the native select fallback. |
+| Record safety | In Assets, filtering by imported holdings and price review plus two search terms left one of three rows with the portfolio summary unchanged. Changing filters or sort cleared row selection. Clear filters restored the list and retained the sort order. Checked dashboard holdings, undated income, missing expense amounts and a currency change. |
+| Full browser run | `npm --prefix qa run check` passed all eight widths from 320 to 1920 px. No violations were reported across 68 main, 77 finance, 15 sync, 8 navigation and 20 control axe scans. The run produced 105 current PNGs. `node qa/compare.cjs` decoded 240 local screenshot pairs in the [viewer](../qa/compare.html). |
+| Production build | `CI=true` and `npm run build` with a fresh external `BUILD_PATH` passed. Gzip sizes were 380.79 kB for main JS, 7.68 kB for CSS and 110.1 kB for the largest deferred chunk. No checked QA or gallery markers appeared in shipped scripts or styles. The existing Browserslist and Node fs.F_OK notices remain. |
+
+Physical touch, screen readers, actual browser zoom and other browser engines remain unverified. The right-to-left check covers the gallery controls only. Profile reads, writes, backend validation and production deployments were unchanged.
+
 ## Release and rollback
 
 1. Use the [phase checklist](PROGRESS.md). Keep development commits on the rebuild branch. Review rules and data migration evidence before enabling writes to a new schema. Verify real project settings privately. Example fallback values only show that a string exists.

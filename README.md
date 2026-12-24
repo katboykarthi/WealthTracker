@@ -20,6 +20,12 @@ In **Tools → Import history**, use **Undo** for a statement batch or [**Review
 
 Use **Back** and **Forward** to revisit pages and tabs in the signed-in workspace. Back first closes an open dialog. If you edited a form or opened an import review, Back asks before discarding it. Forward keeps closed dialogs closed. Navigation history resets on reload or sign-out. See [navigation and drafts](docs/DESIGN_SYSTEM.md#navigation-and-drafts).
 
+### Find records
+
+Type in **Search** to narrow a list. Press **Enter** to keep a term while you add another. Each record must match all terms and selected filters. For example, on Assets, select **Price review** and **Imported** to find imported holdings with stale or undated prices. Filters appear when relevant records exist. Summary balances still cover the original portfolio or reporting period.
+
+Choose **Sort by** to change the order. Remove a search term with its × button, or choose **Clear filters** to reset the search, chips and asset type while keeping the sort order. Changing a search, filter or sort clears any row selection.
+
 ## Run locally
 
 Use a supported Node runtime and the root lockfile. The current verification used Node 24 and npm 11.
