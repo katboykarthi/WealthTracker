@@ -2,7 +2,7 @@ import { collection, doc, documentId, getDocFromServer, getDocsFromServer, incre
   runTransaction, serverTimestamp, startAfter, where } from "firebase/firestore";
 import { rebuildAccountHistory } from "../../features/accounts/history";
 import { calendarDay, ledgerId } from "../../features/accounts/identity";
-import { auditCashProgress, pendingCashGroups, sameLink, stepsPerPage } from "../../features/accounts/migration";
+import { auditCashProgress, compareCashLinks, pendingCashGroups, sameLink, stepsPerPage } from "../../features/accounts/migration";
 import { cashCorrection, cashKey, rollbackSteps } from "../../features/accounts/rollback";
 import { projectedBalances, reversal, validateTransfer } from "../../features/accounts/transfers";
 import { equal } from "./equal";
@@ -118,13 +118,17 @@ export async function readSourceLinks(db, owner, runId) {
 // Every posting increments the affected account revisions. Compare the
 // complete sets on both sides of the paged reads before returning a report.
 export async function readAccountHistory(db, owner, pageSize = 100) {
+  return (await readHistorySnapshot(db, owner, pageSize)).history;
+}
+
+async function readHistorySnapshot(db, owner, pageSize = 100) {
   if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) throw Error("Invalid history page size");
   const profile = profileRef(db, owner);
   const read = group => readPages(collection(profile, group), pageSize);
   const accounts = await read("accounts");
   const [sources, transfers, corrections] = await Promise.all(["sources", "transfers", "corrections"].map(read));
   if (!equal(accounts, await read("accounts"))) conflict();
-  return rebuildAccountHistory({ accounts, sources, transfers, corrections });
+  return { sources, history: rebuildAccountHistory({ accounts, sources, transfers, corrections }) };
 }
 
 function verifyManifest(plan, header) {
@@ -169,6 +173,73 @@ export function freezeLegacy(db, owner, plan, backupText) {
 
 export function releaseLegacy(db, owner, plan, backupText) {
   return changeLegacyLock(db, owner, plan, backupText, true);
+}
+
+function checkPreview(snapshot, runId) {
+  const { history, sources } = snapshot;
+  if (!sources.length || sources.some(row => row.data.runId !== runId) ||
+      history.reduce((sum, row) => sum + row.revision, 0) !== sources.length) conflict();
+}
+
+// Pause ledger writes before paging. An interrupted check still routes to
+// legacy. The server timestamp distinguishes a restarted preview of the same run.
+export async function startCashPreview(db, owner, plan, backupText) {
+  const ref = reference(db, owner, "locks", "preview");
+  const backup = readBackup(backupText, owner);
+  await runTransaction(db, async tx => {
+    const marker = (await tx.get(ref)).data();
+    if (marker && marker.runId !== plan.runId) conflict();
+    const lock = (await tx.get(reference(db, owner, "locks", "legacy"))).data();
+    if (!plan.ready || lock?.runId !== plan.runId) conflict();
+    const profile = (await tx.get(doc(db, "wealthtrackerUsers", owner))).data();
+    if (!equal(backup, makeBackup(owner, profile).data) || !plan.locate(readTracker(profile))) conflict();
+    const header = (await tx.get(reference(db, owner, "manifests", plan.runId))).data();
+    verifyManifest(plan, header);
+    const progress = (await tx.get(reference(db, owner, "checkpoints", plan.runId))).data();
+    if (progress.completed !== header.stepCount) conflict();
+    if (!marker) tx.set(ref, { runId: plan.runId, startedAt: serverTimestamp(), active: false });
+  });
+  const marker = (await getDocFromServer(ref)).data();
+  if (marker?.runId !== plan.runId) conflict();
+  const snapshot = await readHistorySnapshot(db, owner);
+  checkPreview(snapshot, plan.runId);
+  if (!compareCashLinks(plan, snapshot.sources).matches ||
+      snapshot.history.length !== plan.statements.length ||
+      snapshot.history.some((row, i) => {
+        const expected = plan.statements[i];
+        return row.id !== expected.id || row.openedOn !== expected.openedOn ||
+          row.openingMinor !== expected.openingMinor || row.balanceMinor !== expected.closingMinor;
+      })) conflict();
+  await runTransaction(db, async tx => {
+    if (!equal(marker, (await tx.get(ref)).data())) conflict();
+    if (!marker.active) tx.update(ref, { active: true });
+  });
+}
+
+export async function readCashView(db, owner) {
+  const ref = reference(db, owner, "locks", "preview");
+  const marker = (await getDocFromServer(ref)).data();
+  if (!marker?.active) {
+    const profile = await getDocFromServer(doc(db, "wealthtrackerUsers", owner));
+    if (!profile.exists()) throw Error("Missing profile");
+    const { incomes, expenses } = readTracker(profile.data());
+    if (!equal(marker, (await getDocFromServer(ref)).data())) conflict();
+    return { source: "legacy", incomes, expenses, checking: Boolean(marker) };
+  }
+  const snapshot = await readHistorySnapshot(db, owner);
+  checkPreview(snapshot, marker.runId);
+  if (!equal(marker, (await getDocFromServer(ref)).data())) conflict();
+  return { source: "ledger", history: snapshot.history, runId: marker.runId };
+}
+
+export async function stopCashPreview(db, owner, runId) {
+  const ref = reference(db, owner, "locks", "preview");
+  await runTransaction(db, async tx => {
+    const marker = (await tx.get(ref)).data();
+    if (!marker) return;
+    if (marker.runId !== runId) conflict();
+    tx.delete(ref);
+  });
 }
 
 async function checkCashRun(tx, db, owner, plan) {

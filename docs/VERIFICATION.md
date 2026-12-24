@@ -1,5 +1,11 @@
 # Baseline and verification
 
+## Read-only ledger switch · 24 December 2026
+
+The demo Firestore suite rejected an incomplete checkpoint, kept legacy rows visible after an interrupted check, resumed activation on a second client, and blocked changes to both stores and rollback during preview. A fresh client read the ledger, then another client returned to legacy. The 170-second volume rehearsal checked the two closing balances, matched all 2,000 original rows on return, resumed compensation after five steps and verified 4,000 postings, the backup and opening balances.
+
+Lint and 507 tests in each of Asia/Kolkata and America/Los_Angeles passed, including missing profiles, failed pages, changed routing and a restart during reads. An external production build and Chrome offline/update checks passed with the existing large bundle warning. This covers read-only switching in the emulator. Production persistence and recovery after new ledger writes remain open.
+
 ## Guarded migration rehearsal · 24 December 2026
 
 The demo Firestore suite verified fresh owner reads after saves, blocked writes from another session, refused combined lock changes and legacy edits, rejected stale backups and refused early release during partial rollback. A fresh client completed compensation, released the lock and saved a change visible on another client. The guarded volume run took 176 seconds for 1,999 steps with a restart after five rollback steps. It verified 2,000 links, 4,000 postings, opening balances and the unchanged profile against the backup before release.
