@@ -126,8 +126,8 @@ Cash edits and deletions now target the exact selected record in memory. Earlier
 | Work | Evidence needed before completion |
 |---|---|
 | Account identity and paired transfers | The saved book supports paired transfers, reversals, manual cash links and statement checks. Verify deployed ownership rules, production migration and concurrent imports. |
-| Currency scales | Handle zero, two and three decimal currencies across storage, forms, aggregation and display. Existing cash calculations use hundredths. |
-| FX rates | Preserve the original amounts, rate, source, date and rounding residual for each conversion. Keep unpriced balances separate. |
+| Currency scales | Account balances handle zero, two and three decimal places. Legacy income and expense reports, budgets and templates still use hundredths. |
+| FX rates | Account transfers support optional dated manual quotes. Portfolio conversion and automatic rate sourcing remain open. |
 | Broker lots | Reconcile trades, fees, cost basis and partial disposals against statements. Holdings snapshots alone cannot reconstruct trades. |
 | Recurring deposits | Verify each dated payment and missed instalment separately from a single fixed-deposit estimate. |
 | Loan payments | Posted principal, interest and fees are separate from the original estimate. Statement matching and payment reminders remain open. |

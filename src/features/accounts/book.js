@@ -2,10 +2,11 @@ import { calendarDay, ledgerId } from "./identity";
 import { cashUnit } from "../money/cashFlow";
 import { equal } from "../../services/database/equal";
 import { parsePaise } from "../../utils/amounts";
+import { quote, scales } from "./fx";
 
 export const types = ["Savings", "Current", "Cash", "Wallet", "Credit card", "Investment", "Brokerage",
   "Foreign currency", "Custom"];
-export const scales = Object.freeze({ INR: 2, USD: 2, EUR: 2, GBP: 2, AED: 2, SGD: 2, AUD: 2, CAD: 2, JPY: 0, KWD: 3 });
+export { scales };
 export const emptyBook = Object.freeze({ version: 1, events: Object.freeze([]) });
 
 function requireValue(condition, message = "Invalid account history.") {
@@ -126,7 +127,8 @@ export function readBook(book = emptyBook) {
       }
       case "transfer": {
         const dated = Object.hasOwn(event, "creditDate");
-        exact("account", "to", "value", "received", "note", ...(dated ? ["creditDate"] : []));
+        const quoted = Object.hasOwn(event, "fx");
+        exact("account", "to", "value", "received", "note", ...(dated ? ["creditDate"] : []), ...(quoted ? ["fx"] : []));
         const creditDate = dated ? event.creditDate : date;
         requireValue(calendarDay(creditDate), "Check the date the transfer was credited.");
         const source = active(account);
@@ -134,6 +136,11 @@ export function readBook(book = emptyBook) {
         requireValue(account !== event.to && amount(value) > 0 && amount(event.received) > 0 &&
           (source.currency !== target.currency || value === event.received) && label(event.note, true),
         "Choose two different accounts and positive amounts.");
+        if (quoted) {
+          const fx = event.fx;
+          requireValue(fx && equal(fx, quote(value, source.currency, target.currency,
+            fx.rate, fx.source, fx.date, earliestReversalDay(event))), "Check the saved exchange rate and rounding.");
+        }
         post(account, -value);
         post(event.to, event.received, creditDate);
         break;

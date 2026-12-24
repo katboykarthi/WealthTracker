@@ -1,5 +1,13 @@
 # Baseline and verification
 
+## Account currencies and exchange rates
+
+25 December 2026. Accounts displays separate totals for active currencies. For a cross-currency transfer enter the amounts sent and received. Optionally enter the receiving currency per one sending unit, its source and date. The transfer stores the decimal rate string and rounds the exact product half up to the receiving currency's precision. The rounding difference is the rounded quote minus the exact product. Received minus quote is shown separately. Only actual amounts affect balances. Reversals use the original amounts.
+
+The synthetic USD 10.05 transfer at 0.31 KWD per USD produced an exact quote of KWD 3.1155 and a rounded quote of KWD 3.116. The actual KWD 3.111 credit differed by −0.005. Chrome verified a destination change cleared the old input, history search found the rate source and reversal restored both totals. Inspected 320 and 1440 pixel captures. The demo Firestore suite verified save, retry, fresh read and backup round trip.
+
+Lint, 529 tests per time zone (Asia/Kolkata and America/Los_Angeles), 22 sync scans, an external production build and Chrome offline/update checks passed. The main bundle warning remains. Pre-existing transfers retain their original format. Older clients with strict event validation cannot read the new optional `fx` field. No production deployment or live rates were used.
+
 ## Unmatched account recovery · 25 December 2026
 
 In the demo Firestore suite the reviewer approved the same choices in reverse order. Changing the destination or editing the sealed manifest failed. Recovery linked one ledger account to an existing book ID, created one approved opening and preserved the unrelated account. Two cross-day transfers and one reversal survived restart and retry. Exact-ID recovery still passed.

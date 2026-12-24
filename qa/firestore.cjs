@@ -69,6 +69,20 @@ async function run() {
   const savedBook = await saveBookEvent(bookRef.firestore, bookRef, emptyProfile, opening, () => true);
   assert.deepEqual(await saveBookEvent(bookRef.firestore, bookRef, emptyProfile, opening, () => true), savedBook);
   assert.deepEqual((await getDocFromServer(ref(client("accounts"), "accounts"))).data().accountBook.events, [opening]);
+  const fxRef = ref(client("fx-owner"), "fx-owner");
+  const fxBase = { accountBook: { version: 1, events: [
+    { ...opening, name: "Daily", currency: "USD", value: 20000 },
+    { ...opening, name: "Travel", id: "travel", currency: "KWD", value: 0 },
+  ] } };
+  await setDoc(fxRef, fxBase);
+  const transfer = { kind: "transfer", id: "convert", date: "2024-03-01", account: "daily", to: "travel",
+    value: 1005, received: 3111, note: "", fx: { from: "USD", to: "KWD", rate: "0.31",
+      source: "Example bank", date: "2024-02-29", quotedMinor: 3116, residual: "0.0005" } };
+  const fxSaved = await saveBookEvent(fxRef.firestore, fxRef, fxBase, transfer, () => true);
+  assert.deepEqual(await saveBookEvent(fxRef.firestore, fxRef, fxBase, transfer, () => true), fxSaved);
+  const fxProfile = (await getDocFromServer(ref(client("fx-owner"), "fx-owner"))).data();
+  const fxText = await makeBackup("fx-owner", fxProfile).file.text();
+  assert.deepEqual(readBackup(fxText, "fx-owner").accountBook.events, [...fxBase.accountBook.events, transfer]);
   await assert.rejects(saveBookEvent(bookRef.firestore, bookRef, emptyProfile,
     { ...opening, name: "Other", id: "second" }, () => true), { code: "book-stale" });
   const otherDevice = client("alice");

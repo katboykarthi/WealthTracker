@@ -7,6 +7,7 @@ import ReportExport from "../money/ReportExport";
 import { getMonthValueFromEntry } from "../../utils/dateFilters";
 import { localDay } from "../wealth/calendar";
 import { availableCash, display, earliestReversalDay, matchesSource, minor, readBook, scales, types } from "./book";
+import { conversion, currencyBalances, quote } from "./fx";
 
 const titles = {
   open: "Add account", edit: "Edit account", archive: "Archive", reopen: "Reopen",
@@ -14,10 +15,41 @@ const titles = {
   budget: "Set budget", template: "New monthly template", stop: "Stop template", repeat: "Post this month",
 };
 
+function ExchangeFields({ sent, from, to, today }) {
+  const [rate, setRate] = useState("");
+  const [received, setReceived] = useState("");
+  let estimate, difference, warning;
+  if (rate.trim() && sent) {
+    try {
+      estimate = conversion(minor(sent, from), from, to, rate.trim());
+      const actual = received ? minor(received, to) : 0;
+      if (actual > 0) difference = actual - estimate.quotedMinor;
+    } catch (error) { warning = error.message; }
+  }
+  return <>
+    <TextField label={"Amount received (" + to + ")"} name="received" required inputMode="decimal"
+      value={received} onChange={e => setReceived(e.target.value)} hint="Enter the amount credited to the account." />
+    <TextField label={"Exchange rate (" + to + " per " + from + ")"} name="rate" inputMode="decimal"
+      maxLength={31} value={rate} onChange={e => setRate(e.target.value)} hint="Optional. Use a rate from your bank or broker." />
+    {rate.trim() && <>
+      <TextField label="Rate source" name="rateSource" required maxLength={80} />
+      <TextField label="Rate date" name="rateDate" type="date" max={today} required />
+      <div className="wt-finance-preview" aria-live="polite">
+        {warning ? <span>{warning}</span> : estimate ? <>
+          <div>Quoted amount <strong>{display(estimate.quotedMinor, to)}</strong></div>
+          {difference !== undefined && <div>Received minus quote <strong>{display(difference, to)}</strong></div>}
+          <span className="wt-caption">Only the amount received changes the destination balance.</span>
+        </> : <span>Enter the amount sent to see the quote.</span>}
+      </div>
+    </>}
+  </>;
+}
+
 function Editor({ action, account, targets, choices, save, close, month, unit }) {
   const { kind, prior } = action;
   const [currency, setCurrency] = useState(["budget", "template"].includes(kind) ? unit : account?.currency || "INR");
   const [to, setTo] = useState(targets[0]?.id);
+  const [sent, setSent] = useState("");
   const destination = targets.find(row => row.id === to);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -47,6 +79,10 @@ function Editor({ action, account, targets, choices, save, close, month, unit })
         if (input.note != null) data.note = input.note.trim();
         if (kind === "transfer") Object.assign(data, { to, received: destination.currency === currency
           ? data.value : minor(input.received, destination.currency) });
+        if (kind === "transfer" && input.rate?.trim()) {
+          data.fx = quote(data.value, currency, destination.currency, input.rate.trim(),
+            input.rateSource, input.rateDate, data.date);
+        }
       }
       if (JSON.stringify(attempt.current?.data) !== JSON.stringify(data)) {
         attempt.current = { data, id: crypto.randomUUID() };
@@ -91,10 +127,10 @@ function Editor({ action, account, targets, choices, save, close, month, unit })
         {targets.map(row => <option key={row.id} value={row.id}>{row.name} · {row.currency}</option>)}
       </SelectField>}
       {amountLabel && <TextField label={amountLabel + " (" + currency + ")"} name="value" required inputMode="decimal"
+        onChange={kind === "transfer" ? e => setSent(e.target.value) : undefined}
         hint={kind === "budget" ? "Enter zero to remove this month's limit." : undefined} />}
       {kind === "transfer" && destination.currency !== currency &&
-        <TextField label={"Amount received (" + destination.currency + ")"} name="received" required inputMode="decimal"
-          hint="Use the amount actually credited after conversion." />}
+        <ExchangeFields key={to} sent={sent} from={currency} to={destination.currency} today={today} />}
       {["transfer", "adjust"].includes(kind) && <TextField name="note" label={kind === "adjust" ? "Reason" : "Note (optional)"}
         required={kind === "adjust"} maxLength={80} />}
       {kind === "undo" && <span>Reverse the {prior.kind} from {prior.date}.
@@ -163,6 +199,7 @@ export default function AccountPage({ book, save, incomes, expenses }) {
   const sources = useMemo(() => availableCash({ incomes, expenses }), [incomes, expenses]);
   if (!state || !save) return <FinancePage title="Accounts"><span role="alert">Account history unavailable. Saving is paused.</span></FinancePage>;
   const rows = [...state.accounts.values()].sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
+  const totals = currencyBalances(rows);
   const current = state.accounts.get(selected) ?? rows.find(row => !row.archived) ?? rows[0];
   const targets = rows.filter(row => !row.archived && row !== current);
   const choices = [...sources.values()].filter(row => row && row.currency === current?.currency && row.date >= current.date &&
@@ -176,6 +213,12 @@ export default function AccountPage({ book, save, incomes, expenses }) {
   return <FinancePage title="Accounts" action={<Button icon="add" onClick={() => open("open")}>Add account</Button>}>
     <span className="wt-caption">These balances are tracked separately from net worth. Link existing income and expenses to
       reflect them here. Transfers only change these accounts.</span>
+    {totals.length > 1 && <section className="wt-finance-panel">
+      <h2>Active balances by currency</h2>
+      <div className="wt-finance-preview">{totals.map(({ currency, amount }) =>
+        <div key={currency}>{currency}<strong>{amount}</strong></div>)}</div>
+      <span className="wt-caption">Archived accounts are excluded. Transfer rates apply only to the recorded transfer.</span>
+    </section>}
     {!current ? <EmptyState icon="wallet" title="Start with an opening balance">Add an account using a statement or cash count.</EmptyState>
       : <section className="wt-finance-panel">
         <SelectField label="Account" value={current.id} onChange={e => { setSelected(e.target.value); setSearch(""); }}>
@@ -201,10 +244,18 @@ export default function AccountPage({ book, save, incomes, expenses }) {
           const summary = [postingDate, titles[event.kind], other?.name, event.note,
             event.kind === "link" && event.group + " " + event.sourceId,
             event.kind === "check" && display(event.value, current.currency)].filter(Boolean).join(" · ");
-          if (!summary.toLowerCase().includes(search.trim().toLowerCase())) return null;
+          const fx = event.fx;
+          const details = fx && [display(event.value, fx.from) + " sent", display(event.received, fx.to) + " received",
+            "1 " + fx.from + " = " + fx.rate + " " + fx.to, fx.source, fx.date].join(" · ");
+          if (![summary, details].join(" ").toLowerCase().includes(search.trim().toLowerCase())) return null;
           const reversed = state.undone.has(event.id);
           return <div className="wt-finance-preview" key={event.id}>
             <div>{summary}{reversed && " · Reversed"}<strong>{display(delta, current.currency)}</strong></div>
+            {fx && <>
+              <span>{details}</span>
+              <div>Received minus quote <strong>{display(event.received - fx.quotedMinor, fx.to)}</strong></div>
+              {fx.residual !== "0" && <span className="wt-caption">Quote rounding · {fx.to} {fx.residual}</span>}
+            </>}
             <div>Balance after posting · {display(balance, current.currency)}
               {!current.archived && !reversed && ["link", "transfer", "adjust"].includes(event.kind) &&
                 <Button variant="text" onClick={() => open("undo", event)}>Reverse entry</Button>}</div>
