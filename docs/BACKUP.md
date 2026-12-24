@@ -9,6 +9,10 @@
 
 This is a snapshot of one signed-in owner's saved tracker document. It excludes unsaved edits, device preferences, sign-in credentials, the original import files and data outside the document. A downloaded file remains on the device after sign-out. Import undo still acts on the surviving entries of one batch.
 
+## Check persistence after sign-in
+
+Use an existing saved profile and a private device. Save a copy as above and close the dialog. Avoid edits on other devices during the check. Reload, prepare a fresh backup and use **Compare JSON** with the original file. Repeat after signing out and signing back into the same account. Look for **All profile fields match** on both comparisons. A difference can include a timestamp or a concurrent edit. Investigate the difference before making changes. Leave restore untouched and keep the file private.
+
 ## Format and failure behavior
 
 The [cloud hook](../src/hooks/useTrackerCloudSync.js) waits for pending saves and verifies the session before and after a read-only transaction. A failed or missing read, unresolved edits or an account switch cannot produce a replacement document. Preparing a snapshot incurs a cloud read. Comparing a local file does not.

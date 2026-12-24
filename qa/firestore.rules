@@ -2,6 +2,9 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function legacyLock(uid) {
+      return /databases/$(database)/documents/profiles/$(uid)/locks/legacy;
+    }
     // Owner-only rehearsal. The parent profile and all other paths stay closed.
     match /profiles/{uid} {
       function owner() {
@@ -57,7 +60,8 @@ service cloud.firestore {
       // reviewer can seal a new run for its assigned owner, never edit it.
       match /manifests/{run} {
         function header(data) {
-          return data.keys().hasOnly(['reviewId', 'stepCount', 'sourceCount']) &&
+          return data.keys().hasOnly(['reviewId', 'stepCount', 'sourceCount', 'freezeLegacy']) &&
+            data.get('freezeLegacy', false) is bool &&
             data.reviewId.matches('[0-9a-f]{64}') && safe(data.stepCount) && data.stepCount > 0 &&
             safe(data.sourceCount) && data.sourceCount >= data.stepCount && data.sourceCount <= 2 * data.stepCount;
         }
@@ -72,6 +76,23 @@ service cloud.firestore {
             request.resource.data.entries is map && request.resource.data.entries.size() > 0 &&
             request.resource.data.entries.size() <= 100;
         }
+      }
+      // Guarded rehearsals keep the legacy profile readable but immutable.
+      match /locks/legacy {
+        function canStart(run) {
+          return run.matches('[0-9a-f]{64}') && get(manifest(run)).data.freezeLegacy == true &&
+            get(checkpoint(run)).data.completed == 0 &&
+            exists(/databases/$(database)/documents/wealthtrackerUsers/$(uid));
+        }
+        function canRelease(run) {
+          let n = get(checkpoint(run)).data.completed;
+          return n == 0 || (exists(rollback(run)) &&
+            get(/databases/$(database)/documents/profiles/$(uid)/reverse/$(run)).data.count == n);
+        }
+        allow get: if owner();
+        allow create: if owner() && request.resource.data.keys().hasOnly(['runId']) &&
+          canStart(request.resource.data.runId);
+        allow delete: if owner() && canRelease(resource.data.runId);
       }
       // One mark per new ordinary source or transfer debit. A transfer's
       // two immutable links and event are already required by paired().
@@ -102,7 +123,9 @@ service cloud.firestore {
         allow create: if startsReview() && request.resource.data.completed == 0 &&
           request.resource.data.keys == [] && request.resource.data.sequences == [] &&
           request.resource.data.reviewId == getAfter(manifest(run)).data.reviewId;
-        allow update: if owner() && advances(request.resource.data);
+        allow update: if owner() && advances(request.resource.data) &&
+          (!get(manifest(run)).data.get('freezeLegacy', false) ||
+            getAfter(legacyLock(uid)).data.runId == run);
         match /pending/{page} {
           function followsMark(data) {
             let marks = getAfter(checkpoint(run)).data.sequences;
@@ -351,7 +374,8 @@ service cloud.firestore {
       allow get: if owner();
       allow create: if owner() && validGroups(request.resource.data) &&
         (!("allocationTargets" in request.resource.data) || validTargets(request.resource.data.allocationTargets));
-      allow update: if owner() && validGroups(request.resource.data) &&
+      allow update: if owner() && !exists(legacyLock(uid)) && !existsAfter(legacyLock(uid)) &&
+        validGroups(request.resource.data) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           "phase", "assets", "liabilities", "incomes", "expenses", "goals", "snapshots",
           "allocationTargets", "updatedAt", "accountBook"

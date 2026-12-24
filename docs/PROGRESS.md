@@ -7,6 +7,12 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 - [x] Replace react-scripts with Vite and separate Jest and ESLint tooling. Root, QA and integrations audits now report zero findings. Verification and Pages builds fail on low or higher findings.
 - [ ] Track ESLint 10 compatibility in the React lint plugins and remove Jest dependency overrides when upstream ranges include fixes. See [verification](VERIFICATION.md#dependency-remediation).
 
+## Migration rehearsal · 24 December 2026
+
+- [x] Verify saved tracker data from a fresh owner client in the demo emulator. Guard reviewed migrations with a [legacy write lock](architecture/0001-backend.md#legacy-profile-write-lock-in-the-demo) through interrupted rollback.
+- [ ] Confirm [live persistence after reload and sign-in](BACKUP.md#check-persistence-after-sign-in). Existing-account login was confirmed separately. The demo lock has no effect on production.
+- [ ] Reconcile later activity, implement the per-profile read switch and prove a lossless return to the legacy profile before production cutover.
+
 ## Phase checklist
 
 - [x] 1. Discovery and risk reduction. Audit source, public documentation, architecture, build, calculations and visual baseline.
