@@ -166,7 +166,8 @@ async function bundle(development = false, sync = false) {
   const result = await build({
     absWorkingDir: root, entryPoints: ["src/index.js"], outdir: "out",
     bundle: true, write: false, jsx: "automatic",
-    define: { "process.env.NODE_ENV": JSON.stringify(development ? "development" : "production") },
+    define: { "process.env.NODE_ENV": JSON.stringify(development ? "development" : "production"),
+      "process.env.PUBLIC_URL": JSON.stringify("") },
     loader: { ".svg": "dataurl", ".woff2": "dataurl", ".png": "dataurl" },
     plugins: [{
       name: "synthetic-account",
