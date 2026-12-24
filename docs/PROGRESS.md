@@ -2,6 +2,13 @@
 
 Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §41. The summary roadmap groups phases 3 and 4 together. Keep this file updated in each implementation session.
 
+## Account currencies and exchange rates · 25 December 2026
+
+- [x] Show separate active balances by currency. Cross-currency transfers can record a manual rate, date and source. Keep the actual credited amount, the rounded quote and the exact rounding difference. See [verification](VERIFICATION.md#account-currencies-and-exchange-rates).
+- [ ] Extend currency precision to legacy cash reporting, budgets and templates. Portfolio conversion and automatic rate retrieval remain open. Confirm older client compatibility before releasing the new optional transfer field.
+
+Repeatable migration runs and a trusted migration review service are deferred at the owner's request. Production cutover remains pending.
+
 ## Dependency remediation · 24 December 2026
 
 - [x] Replace react-scripts with Vite and separate Jest and ESLint tooling. Root, QA and integrations audits now report zero findings. Verification and Pages builds fail on low or higher findings.
@@ -16,7 +23,7 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 - [x] Recover INR transfers with different debit and credit dates in the demo, including month boundaries. Keep one transfer ID and reconcile each account on its own posting day.
 - [x] Rehearse a [writable transfer session](architecture/0001-backend.md#writable-transfer-session) in the demo with paired INR postings, reversal, restart, journal verification and a reviewed return.
 - [x] Rehearse [unmatched account recovery](architecture/0001-backend.md#unmatched-account-recovery) with explicit destinations, new opening entries and preservation of other accounts.
-- [ ] Provide a trusted review service and repeatable migration runs before deployment. Verify client compatibility before enabling cross-day recovery. New ledger accounts and other ledger entry types remain outside the writable session.
+- [ ] Verify client compatibility before enabling cross-day recovery. New ledger accounts and other ledger entry types remain outside the writable session.
 
 ## Phase checklist
 

@@ -21,6 +21,14 @@ const firebase = `
   const date = new Date().toLocaleDateString("sv-SE");
   const charge = { id: 1, name: "Train pass", date, amount: 150, currency: "INR" };
   const profile = { phase: "app", expenses: [charge, { ...charge, id: 2, name: "Lunch", amount: 35 }] };
+  if (location.search === "?book-fx") {
+    const opening = { kind: "open", type: "Foreign currency", group: "", date: "2024-01-01" };
+    profile.accountBook = { version: 1, events: [
+      { ...opening, id: "daily", name: "Daily", currency: "USD", value: 20000 },
+      { ...opening, id: "travel", name: "Travel", currency: "KWD", value: 0 },
+      { ...opening, id: "yen", name: "Yen", currency: "JPY", value: 500 },
+    ] };
+  }
   if (location.search === "?book-dates") {
     const opening = { kind: "open", type: "Cash", currency: "INR", group: "", date: "2024-01-01", value: 20000 };
     profile.accountBook = { version: 1, events: [
