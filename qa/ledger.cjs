@@ -6,7 +6,7 @@ const { collection, doc, getDocFromServer, getDocs, setDoc, updateDoc, deleteDoc
 async function checkLedger(client, outdir) {
   assert.equal(process.env.FIRESTORE_EMULATOR_HOST, "127.0.0.1:8189");
   assert.equal(process.env.GCLOUD_PROJECT, "demo-wealthtracker");
-  const { openAccount, postTransfer, postCashStep } = require(path.join(outdir, "ledger.cjs"));
+  const { openAccount, postTransfer, postCashStep, readAccountHistory } = require(path.join(outdir, "ledger.cjs"));
   const { dryRunCash } = require(path.join(outdir, "migration.cjs"));
   const { reversal, transferPostings } = require(path.join(outdir, "transfers.cjs"));
   const { reviewAccountMapping, transferFromReview } = require(path.join(outdir, "mapping.cjs"));
@@ -145,7 +145,34 @@ async function checkLedger(client, outdir) {
   }
   assert.deepEqual(await read(transfer("move")), saved);
   assert.deepEqual(await read(legacy), original);
+  const replayed = await readAccountHistory(other, owner, 2);
+  assert.deepEqual(replayed.map(row => row.balanceMinor), [source.openingMinor, target.openingMinor]);
+  for (const account of replayed) {
+    assert.deepEqual(account.entries.map(entry => entry.id), ["move", winner, "r-move", "r-" + winner]);
+  }
   console.log("Passed owner-only demo ledger, explicit mapping, atomic transfers, stale revisions, retries and reversals.");
+
+  // Place a manual transfer across the first and last default page. Use a
+  // second reader with different page boundaries to check every account.
+  const many = "ledger-pages";
+  const writer = client(many);
+  const batch = writeBatch(writer);
+  const expected = Array.from({ length: 201 }, (_, index) => {
+    const id = "account-" + String(index).padStart(3, "0");
+    const openingMinor = index - 100;
+    batch.set(doc(writer, "profiles", many, "accounts", id), {
+      ...source, openingMinor, balanceMinor: openingMinor, revision: 0, lastTransfer: null,
+    });
+    return [id, openingMinor];
+  });
+  await batch.commit();
+  await postTransfer(writer, many, "across", { ...move, from: expected[0][0], to: expected[200][0], amountMinor: 15 });
+  expected[0][1] -= 15;
+  expected[200][1] += 15;
+  const pages = await readAccountHistory(client(many), many);
+  assert.deepEqual(pages.map(row => [row.id, row.balanceMinor]), expected);
+  assert.deepEqual(await readAccountHistory(writer, many, 67), pages);
+  console.log("Rebuilt 201 account balances across 100- and 67-record pages, including a transfer across pages.");
 }
 
 module.exports = { checkLedger };
