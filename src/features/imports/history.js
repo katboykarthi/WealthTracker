@@ -9,6 +9,7 @@ export function importHistory(incomes, expenses, assets) {
       id: meta.batchId, kind, account: meta.account, importedAt: meta.importedAt || "", count: 0,
     });
     batches.get(key).count++;
+    if (kind === "holdings" && meta.undo?.version === 1) batches.get(key).hasRecovery = true;
   }
   for (const row of incomes) include(row.statement, "statement");
   for (const row of expenses) include(row.statement, "statement");

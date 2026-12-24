@@ -150,6 +150,7 @@ export function renderAppRoute({
       return (
         <ImportPage
           assets={assets}
+          goals={goals}
           incomes={incomes}
           expenses={expenses}
           onImport={saveImport}

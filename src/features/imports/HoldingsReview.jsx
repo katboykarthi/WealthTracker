@@ -24,7 +24,7 @@ export default function HoldingsReview({ rows, mode, assets, standard, onConfirm
         hint="Use a different nickname for each account. Changing it resets the selection."
         error={invalid ? "Use a nickname without an account number or special markup." : ""}
         onChange={event => { setAccount(event.target.value); review.reset(); }} />
-      <span className="wt-caption">Matches and possible duplicates start unchecked. Check the account, value and quantity before selecting them. Holding changes cannot be undone here.</span>
+      <span className="wt-caption">Matches and possible duplicates start unchecked. Check the account, value and quantity. History can undo the latest import on each unchanged holding. Recovery copies count toward your storage limit.</span>
       <div className="wt-review-totals" role="status">
         <span>{selected.length - updates} new · {updates} updates · {entries.filter(row => row.error).length} unavailable</span>
         {safe ? <strong>{formatBalance(total / 100)}</strong> : <span role="alert">Choose fewer holdings.</span>}
