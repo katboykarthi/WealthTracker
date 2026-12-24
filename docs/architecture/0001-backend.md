@@ -40,6 +40,16 @@ The optional `allocationTargets` map stores ten whole percentages totaling 100 f
 
 [Candidate rules](../../qa/firestore.rules) are for the [local emulator](https://firebase.google.com/docs/firestore/security/test-rules-emulator) only. They restrict access to the owner, validate the group containers and changed targets and limit updated keys. They do not validate every row or establish which rules are live. Large imports remain constrained by the [Firestore document limit](https://firebase.google.com/docs/firestore/quotas). See the [verification log](../VERIFICATION.md).
 
+### Holdings recovery
+
+New holdings imports include a versioned `holdingImport.undo` map on each accepted holding. Version 1 contains `expected`, the imported record before adding recovery metadata, and `previous`, the original record for updates or null for additions. The writer drops the older undo map when copying the previous holding. Existing IDs, unknown fields, previous import labels and quote details survive restoration. The profile holds at most one recovery step per imported record. No existing profile needs a backfill.
+
+The copies sync with the owner’s assets. They can retain the original values and notes after an edit even when undo is unavailable. The full copies trade storage for exact comparison across reloads. The size estimate includes them. The profile, document and field limits still apply. [Demo measurements](../VERIFICATION.md#holdings-recovery-and-record-identity) give one example of the overhead.
+
+The app compares the current record to `expected` without the undo map. A match requires the same fields, types and array order. A removal must carry an ID from the same batch. A restoration requires the same typed ID and asset type and a compatible currency. Missing or repeated IDs block both operations. This checks consistency within the owner’s profile. It cannot prove the provenance of records written by another client.
+
+Holding undo uses the import transaction. The client submits the selected records against the reviewed assets and goals. Even when there are no affected goals, the transaction checks the current goals before changing assets. Conflicts refresh both groups and clear choices. An identical retry can finish without a second write. See [the review steps](../IMPORTS.md#undo-a-holdings-import).
+
 ### Reviewing concurrent edits
 
 An ordinary conflict pauses the queue for the signed-in owner. The app retains the last acknowledged state, current local edits and the server arrays read during the failed transaction. While paused, new edits update the review. Reloading or signing out discards unsaved work. There is no durable offline queue.
