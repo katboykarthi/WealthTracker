@@ -18,6 +18,8 @@ Dashboard and Money share a [cash flow currency](docs/AUDIT.md#cash-flow-by-curr
 
 In **Tools → Import history**, use **Undo** for a statement batch or [**Review undo**](docs/IMPORTS.md#undo-a-holdings-import) for holdings. You can undo the latest import on each unchanged holding with recovery data. Check the effect on linked goals before selecting them. Recovery copies use profile storage.
 
+Use **Back** and **Forward** to revisit pages and tabs in the signed-in workspace. Back first closes an open dialog. If you edited a form or opened an import review, Back asks before discarding it. Forward keeps closed dialogs closed. Navigation history resets on reload or sign-out. See [navigation and drafts](docs/DESIGN_SYSTEM.md#navigation-and-drafts).
+
 ## Run locally
 
 Use a supported Node runtime and the root lockfile. The current verification used Node 24 and npm 11.

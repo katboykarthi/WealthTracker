@@ -82,6 +82,12 @@ The HDFC data-loss issue is addressed for new imports in [statement review](IMPO
 - **Loan estimates.** The fixed-rate schedule follows the [principal and interest breakdown described by the CFPB](https://www.consumerfinance.gov/ask-cfpb/how-does-paying-down-a-mortgage-work-en-1943/). The app assumes a nominal annual percentage divided by 1,200 per month, applied to opening principal and rounded half up to paise. A blank rate means zero. Each EMI covers interest first and reduces principal by the remainder. The final instalment is capped at the amount due. The first payment falls one month after opening, with the same calendar rule as deposits. The estimate counts payments through the local day and does not accrue partial-month interest.
 - **Loan limits.** A payment at or below the first interest charge, invalid terms, unsupported totals or a schedule beyond 1,200 months produce no payoff estimate. A lender balance can still be entered independently. The editor uses the displayed estimate when the balance is left blank, or principal if the EMI or start is missing. Explicit end dates are kept separately from the calculated term. Payment history, prepayments, taxes, fees, daily interest, variable rates, holidays and contractual balloon payments are outside this model.
 
+## Browser navigation and drafts
+
+24 December 2026. Previously a page change reset the scroll area and dashboard tabs held their selection locally. Browser Back could leave the workspace. [Session navigation](DESIGN_SYSTEM.md#navigation-and-drafts) now restores destinations, dashboard tabs and scroll offsets. A separate dialog step protects the underlying page. Neither the URL nor the history state contains a record, amount, account identifier or form value added by this feature.
+
+An invalid allocation percentage previously lived in the mounted editor. Leaving the page could remove that warning and expose the last valid draft for saving. The session now holds incomplete text separately from the validated target mix. The editor reopens with the invalid value, saving remains blocked, and sign-out detects the unsaved draft. No profile fields or rules changed.
+
 ## Holdings recovery and record identity
 
 24 December 2026. [Holding recovery](IMPORTS.md#undo-a-holdings-import) covers the latest import on surviving records with a matching recovery copy. The [storage decision](architecture/0001-backend.md#holdings-recovery) limits that copy to one step. A fresh update discards the prior recovery step. Neither history nor this change repairs earlier overwrites.
