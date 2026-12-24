@@ -1,0 +1,85 @@
+.wt-account-review {
+  color: var(--md-sys-color-on-surface);
+  font: var(--type-body);
+  background: var(--md-sys-color-surface);
+  min-block-size: 100dvh;
+}
+.wt-account-review .wt-finance { max-inline-size: 66rem; padding-block-end: var(--space-8); }
+.wt-account-review p, .wt-account-review dl, .wt-account-review dd, .wt-account-review ul { margin: 0; }
+.wt-account-period { margin-block-start: calc(-1 * var(--space-3)); color: var(--md-sys-color-on-surface-variant); }
+.wt-account-trial, .wt-statement {
+  border-radius: var(--radius-group);
+  padding: var(--space-5);
+  display: grid;
+  gap: var(--space-4);
+}
+.wt-account-trial {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  grid-template-columns: minmax(0, 1fr) minmax(11rem, 22%) auto;
+  align-items: end;
+}
+.wt-account-trial p { margin-block-start: var(--space-1); max-inline-size: 50ch; }
+.wt-account-trial .wt-button { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
+.wt-statements { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.wt-statement { background: var(--md-sys-color-surface-container); }
+.wt-statement header, .wt-account-heading, .wt-statement-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.wt-statement-state, .wt-statement-difference, .wt-account-heading span { font: var(--type-label); }
+.wt-statement-state {
+  border-radius: var(--radius-full);
+  padding: var(--space-1) var(--space-3);
+  background: var(--md-sys-color-warning-container);
+  color: var(--md-sys-color-on-warning-container);
+  margin-inline-start: auto;
+  gap: var(--space-1);
+}
+.wt-statement-state[data-match="true"] {
+  background: var(--md-sys-color-success-container);
+  color: var(--md-sys-color-on-success-container);
+}
+.wt-statement dl { display: grid; gap: var(--space-2); }
+.wt-statement dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1); }
+.wt-statement dt, .wt-account-name, .wt-account-heading span { color: var(--md-sys-color-on-surface-variant); }
+.wt-statement dd { font-weight: 660; }
+.wt-statement-difference { border-block-start: 1px solid var(--md-sys-color-outline-variant); padding-block-start: var(--space-3); }
+.wt-statement-difference[data-match="true"] { color: var(--md-sys-color-success); }
+.wt-account-heading { margin-block-start: var(--space-2); justify-content: space-between; }
+.wt-account-list { padding: 0; list-style: none; background: var(--md-sys-color-surface-container-low); border-radius: var(--radius-group); }
+.wt-account-row {
+  display: grid;
+  gap: var(--space-3);
+  align-items: center;
+  grid-template-columns: auto minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  margin-inline: var(--space-4);
+  padding-block: var(--space-3);
+  font-weight: 620;
+}
+.wt-account-row + .wt-account-row { border-block-start: 1px solid var(--md-sys-color-outline-variant); }
+.wt-account-row strong { text-align: end; }
+.wt-account-name { font: var(--type-label); }
+.wt-account-name[data-pending="true"] { color: var(--md-sys-color-warning); }
+@container (max-width: 44rem) {
+  .wt-account-trial { grid-template-columns: minmax(0, 1fr) auto; }
+  .wt-account-trial > div { grid-column: 1 / -1; }
+  .wt-statements { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 32rem) {
+  .wt-account-trial, .wt-statement { padding: var(--space-4); gap: var(--space-3); }
+  .wt-account-row { grid-template-columns: auto minmax(0, 1fr) minmax(0, auto); gap: var(--space-1) var(--space-2); }
+  .wt-account-row .wt-leading { grid-row: span 2; }
+  .wt-account-name { grid-row: 2; grid-column: 2 / -1; }
+  .wt-account-row strong { align-self: start; }
+}
+@container (max-width: 22rem) {
+  .wt-account-trial { grid-template-columns: minmax(0, 1fr); }
+  .wt-statement header { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .wt-statement-state { margin-inline-start: 0; grid-column: 1 / -1; justify-self: start; }
+  .wt-account-row .wt-leading { display: none; }
+  .wt-account-row { grid-template-columns: minmax(0, 1fr) minmax(0, auto); }
+  .wt-account-name { grid-column: 1 / -1; }
+}
