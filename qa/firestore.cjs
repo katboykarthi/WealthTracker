@@ -16,6 +16,7 @@ const outdir = path.join(root, "artifacts/v2/emulator");
 buildSync({
   entryPoints: {
     profile: path.join(root, "src/services/database/profile.js"),
+    book: path.join(root, "src/services/database/book.js"),
     capacity: path.join(root, "src/services/database/capacity.js"),
     reconcile: path.join(root, "src/features/sync/reconcile.js"),
     holdings: path.join(root, "src/features/imports/holdings.js"),
@@ -54,6 +55,19 @@ async function run() {
   setLogLevel("silent");
   if (process.argv.includes("--volume")) return require("./volume.cjs").checkVolume(client, outdir);
   const alice = client("alice");
+  const { saveBookEvent } = require(path.join(outdir, "book.cjs"));
+  const bookRef = ref(client("accounts"), "accounts");
+  const emptyProfile = { accountBook: { version: 1, events: [] } };
+  const opening = { kind: "open", id: "daily", name: "Daily", type: "Cash", currency: "INR", group: "",
+    date: "2024-01-01", value: 100 };
+  await setDoc(bookRef, { phase: "app" });
+  await denied(updateDoc(bookRef, { accountBook: { version: 2, events: [] } }));
+  await denied(updateDoc(ref(alice, "accounts"), emptyProfile));
+  const savedBook = await saveBookEvent(bookRef.firestore, bookRef, emptyProfile, opening, () => true);
+  assert.deepEqual(await saveBookEvent(bookRef.firestore, bookRef, emptyProfile, opening, () => true), savedBook);
+  assert.deepEqual((await getDocFromServer(ref(client("accounts"), "accounts"))).data().accountBook.events, [opening]);
+  await assert.rejects(saveBookEvent(bookRef.firestore, bookRef, emptyProfile,
+    { ...opening, name: "Other", id: "second" }, () => true), { code: "book-stale" });
   const otherDevice = client("alice");
   const bob = client("bob");
   const guest = client();

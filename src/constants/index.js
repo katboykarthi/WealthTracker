@@ -42,6 +42,7 @@ export const NAV_ITEMS = [
       { id: "income", label: "Income", icon: "💼" },
       { id: "expenses", label: "Expenses", icon: "🛒" },
       { id: "insights", label: "Insights", icon: "📊" },
+      { id: "accounts", label: "Accounts", icon: "wallet" },
     ],
   },
 

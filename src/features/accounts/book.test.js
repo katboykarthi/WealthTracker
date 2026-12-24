@@ -1,0 +1,62 @@
+import { availableCash, bookPatch, display, matchesSource, minor, readBook } from "./book";
+
+const date = "2024-02-29";
+const a = { kind: "open", id: "a", name: "Daily", type: "Savings", currency: "INR", group: "", date, value: 12 };
+const b = { ...a, id: "b", name: "Travel", currency: "JPY", value: -5 };
+const move = { kind: "transfer", id: "m", account: "a", to: "b", value: 10, received: 1, note: "Trip", date };
+const undo = { kind: "undo", id: "u", original: "m", date };
+const state = (...events) => readBook({ version: 1, events });
+test("two transfer legs, precise conversions and a single compensation", () => {
+  expect(minor("0.10", "INR")).toBe(10);
+  expect(display(minor("-5.001", "KWD"), "KWD")).toBe("KWD −5.001");
+  expect(display(9007199254740991, "INR")).toBe("INR 90071992547409.91");
+  expect(() => minor("0.1", "JPY")).toThrow();
+  const balances = (...events) => [...state(a, b, move, ...events).accounts.values()].map(row => row.balance);
+  expect(balances()).toEqual([2, -4]);
+  expect(balances(undo)).toEqual([12, -5]);
+  expect(() => balances(undo, { ...undo, id: "twice" })).toThrow();
+  expect(() => state(a, { ...b, currency: "INR" }, move)).toThrow();
+  expect(() => state(a, b, { ...move, to: "a" })).toThrow();
+  expect(() => state(a, { ...a, id: "c" })).toThrow();
+});
+
+test("retains history, checks dates, exact closing balances and archive transitions", () => {
+  const check = { kind: "check", id: "check", account: "a", date, value: 12 };
+  const adjustment = { kind: "adjust", id: "j", account: "a", date: "2024-03-01", value: 100, note: "Gift" };
+  const archive = { kind: "archive", id: "end", account: "a", date };
+  expect(state(a, adjustment, check).accounts.get("a").balance).toBe(112);
+  expect(() => state(a, { ...check, value: 11 })).toThrow();
+  expect(() => state(a, { ...check, date: "2024-02-30" })).toThrow();
+  expect(() => state(a, archive, adjustment)).toThrow();
+  expect(state(a, archive, { ...archive, kind: "reopen", id: "again" }, adjustment).accounts.get("a").history).toHaveLength(4);
+  expect(() => state(a, { ...adjustment, value: Number.MAX_SAFE_INTEGER })).toThrow();
+  expect(() => state(a, { ...adjustment, extra: "hidden" })).toThrow();
+});
+
+test("links typed IDs once and detects changed, ambiguous or ineligible cash", () => {
+  const row = { id: 1, amount: "1.25", date };
+  const profile = { expenses: [row, { ...row, id: "1" }], ...bookPatch({}, a) };
+  const sources = [...availableCash(profile).values()];
+  expect(sources[0].key).not.toEqual(sources[1].key);
+  const event = { kind: "link", account: "a", id: "l", ...sources[0] };
+  const patch = bookPatch(profile, event);
+  expect(readBook(patch.accountBook).accounts.get("a").balance).toBe(-113);
+  expect(bookPatch({ ...profile, ...patch }, event)).toEqual({});
+  expect(() => bookPatch({ ...profile, ...patch }, { ...event, id: "second" })).toThrow();
+  expect(() => bookPatch({ ...profile, expenses: [row, row] }, event)).toThrow();
+  expect(matchesSource(event, availableCash({ expenses: [{ ...row, amount: 2 }] }))).toBe(false);
+  expect(matchesSource(event, availableCash({ expenses: [{ ...row, cashTreatment: "transfer" }] }))).toBe(false);
+});
+
+test("posting a monthly template is atomic and cannot be repeated for the same month", () => {
+  const template = { kind: "template", date, name: "Rent", currency: "INR", value: 101, id: "t", group: "expenses" };
+  const plan = bookPatch({}, template);
+  const event = { kind: "repeat", id: "feb", date, template: template.id };
+  const posted = bookPatch(plan, event);
+  expect(posted.expenses[0]).toMatchObject({ amount: 1.01, month: "2024-02", currency: "INR" });
+  expect(() => bookPatch(posted, { ...event, id: "retry" })).toThrow();
+  const next = bookPatch(posted, { ...event, date: "2024-03-29", id: "mar" });
+  expect(next.expenses).toHaveLength(2);
+  const budget = bookPatch(next, { kind: "budget", id: "budget", value: 300, currency: "INR", date });
+  expect(readBook(budget.accountBook).budgets.get("INR2024-02")).toBe(300);
+});

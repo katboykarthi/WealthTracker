@@ -15,6 +15,7 @@ import NetWorthPage    from "./pages/NetWorth/NetWorth";
 import GoalsPage       from "./pages/Goals/Goals";
 import InsightsPage    from "./pages/Insights/Insights";
 import ImportPage      from "./pages/Import/Import";
+import AccountPage from "./features/accounts/AccountPage";
 
 export function renderAppRoute({
   activeNav,
@@ -49,6 +50,8 @@ export function renderAppRoute({
   addExpense,
   updateExpense,
   deleteExpense,
+  accountBook,
+  saveEvent,
   prepareBackup,
   saveImport,
   undoStatement,
@@ -145,6 +148,9 @@ export function renderAppRoute({
           onDelete={deleteExpense}
         />
       );
+
+    case "accounts":
+      return <AccountPage book={accountBook} save={saveEvent} incomes={incomes} expenses={expenses} />;
 
     case "insights":
       return <InsightsPage cash={cash} />;

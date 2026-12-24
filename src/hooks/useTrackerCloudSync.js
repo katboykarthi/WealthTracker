@@ -9,6 +9,8 @@ import { importPatch } from "../features/imports/patch";
 import { buildReview, resolveReview } from "../features/sync/reconcile";
 import { useAllocation } from "../features/allocation/useAllocation";
 import { makeBackup } from "../features/backup/archive";
+import { emptyBook } from "../features/accounts/book";
+import { saveBookEvent } from "../services/database/book";
 
 export function useTrackerCloudSync({
   phase,
@@ -37,6 +39,7 @@ export function useTrackerCloudSync({
   const allocation = useAllocation();
   const { initialize: initializeAllocation } = allocation;
   const [conflict, setConflict] = useState(false);
+  const [accountBook, setAccountBook] = useState(emptyBook);
 
   function pauseForReview(session, cloud, refreshed = false) {
     const revision = (session.review?.revision ?? 0) + 1;
@@ -92,6 +95,7 @@ export function useTrackerCloudSync({
       setCloudLoading(Boolean(user));
       initializeAllocation();
       setConflict(false);
+      setAccountBook(emptyBook);
       resetTrackerState();
       setAuthUser(user);
       setAuthLoading(false);
@@ -105,7 +109,7 @@ export function useTrackerCloudSync({
           if (sessionRef.current !== session) return null;
           if (snapshot.exists()) {
             const data = snapshot.data();
-            return { state: readTracker(data), targets: data.allocationTargets };
+            return { state: readTracker(data), targets: data.allocationTargets, book: data.accountBook };
           }
 
           // Firestore retries if another device creates the profile during this read.
@@ -125,6 +129,8 @@ export function useTrackerCloudSync({
         initializeAllocation(targets, (saved, draft) => writeChanges(db, session.ref,
           { allocationTargets: saved }, { allocationTargets: draft }, () => sessionRef.current === session));
         session.saved = state;
+        session.book = loaded.book === undefined ? emptyBook : loaded.book;
+        setAccountBook(session.book);
         setPhase(state.phase);
         setAssets(state.assets);
         setLiabilities(state.liabilities);
@@ -241,6 +247,32 @@ export function useTrackerCloudSync({
     return makeBackup(session.uid, snapshot.data());
   }
 
+  async function saveEvent(event) {
+    const session = sessionRef.current;
+    if (!cloudHydrated || !session?.saved || session.uid !== authUser?.uid || session.importing ||
+        session.book !== accountBook) throw Error("Account session unavailable");
+    session.importing = true;
+    try {
+      await session.pending;
+      const active = () => sessionRef.current === session && !session.unsaved &&
+        session.saved.incomes === incomes && session.saved.expenses === expenses;
+      if (!active()) throw Error("Session changed");
+      const result = await saveBookEvent(db, session.ref, { accountBook, incomes, expenses }, event, active);
+      if (sessionRef.current !== session) return;
+      session.book = result.accountBook;
+      setAccountBook(result.accountBook);
+      if (active()) {
+        for (const [key, set] of [["expenses", setExpenses], ["incomes", setIncomes]]) {
+          if (!result[key]) continue;
+          session.saved = { ...session.saved, [key]: result[key] };
+          set(result[key]);
+        }
+      }
+    } finally {
+      session.importing = false;
+    }
+  }
+
   async function saveImport(batch) {
     const session = sessionRef.current;
     const active = () => sessionRef.current === session;
@@ -279,6 +311,8 @@ export function useTrackerCloudSync({
 
   return {
     allocation,
+    accountBook,
+    saveEvent,
     prepareBackup,
     saveImport,
     conflict,
