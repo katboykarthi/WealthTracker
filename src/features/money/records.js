@@ -2,17 +2,25 @@ import { parsePaise } from "../../utils/amounts";
 import { getMonthValueFromEntry, getDateRangeForMonth } from "../../utils/dateFilters";
 import { sanitizeInput } from "../../utils/security";
 import { Amount } from "../wealth/amounts";
+import { calendarDay } from "../accounts/identity";
+import { localDay } from "../wealth/calendar";
 
 export const incomeTypes = [
   ["salary", "Salary"], ["freelance", "Freelance"], ["rental", "Rental"],
-  ["dividend", "Dividend"], ["business", "Business"], ["other", "Other"],
+  ["dividend", "Dividend"], ["interest", "Interest"], ["business", "Business"], ["other", "Other"],
 ];
 
-export function buildCashRecord({ record, currency, name, amount, month, notes, incomeType, treatment, credit }) {
+export function buildCashRecord({ record, currency, name, amount, month, paidOn, notes, incomeType, treatment, credit }) {
   const cleanName = name === record?.name ? name : sanitizeInput(name);
   if (!cleanName?.trim()) return { error: "Enter a name." };
   const paise = parsePaise(amount);
   if (!paise) return { error: "Enter a positive amount with up to two decimal places." };
+  if (paidOn !== undefined) {
+    if (!calendarDay(paidOn) || (paidOn !== record?.date && paidOn > localDay())) {
+      return { error: "Enter a valid payment date on or before today." };
+    }
+    month = paidOn.slice(0, 7);
+  }
   const previousMonth = record && getMonthValueFromEntry(record);
   const sameMonth = record && month === (previousMonth || "");
   if (!sameMonth && !getDateRangeForMonth(month)) return { error: "Enter a valid month." };
@@ -23,9 +31,9 @@ export function buildCashRecord({ record, currency, name, amount, month, notes, 
     ...record, id: record?.id ?? Date.now(), name: cleanName, currency: record?.currency || currency,
     amount: paise / 100, notes: notes === record?.notes && notes != null ? notes : sanitizeInput(notes),
   };
-  if (!sameMonth) {
+  if (!sameMonth || (paidOn !== undefined && paidOn !== record?.date)) {
     entry.month = month;
-    entry.date = month + "-01";
+    entry.date = paidOn ?? month + "-01";
   }
   if (incomeType) entry.incomeType = incomeType;
   if (treatment === "standard") delete entry.cashTreatment;

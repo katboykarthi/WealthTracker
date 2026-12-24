@@ -1,5 +1,15 @@
 # Baseline and verification
 
+## Dividends and interest
+
+25 December 2026. In **Money → Income**, enter the amount received and choose Dividend or Interest. If a statement already contains the payment, edit that entry to set the type. Use **Accounts → Link record** if the payment should also update an account balance.
+
+The investment subtotal is part of income. It sums the selected period’s receipts in paise or cents, excludes transfers and refunds, and groups identical trimmed source names. INR and USD stay separate. An invalid amount makes the affected total unavailable. The payment filter changes the list only. Stock cost basis and realized gains stay unchanged.
+
+Chrome at 320, 390 and 1440 pixels covered reclassifying an INR credit, saving a USD 12.35 dividend dated 29 February 2024 and filtering by month, currency and payment type. In the demo Firestore test, retrying a link to INR 2.35 of interest left the INR 1.00 opening balance at INR 3.35. The backup retained both the income type and the link.
+
+Lint, all 587 tests in Asia/Kolkata and America/Los_Angeles, 104 browser finance scans, the demo Firestore suite, the production build and offline update checks passed. Vite retained its warning about chunks over 500 kB.
+
 ## Trade corrections and import undo
 
 25 December 2026. Chrome at 320 and 1440 pixels undid a stock import after the sale cash entry had already been reversed. The matched manual purchase remained at 2.5 shares. Correcting it to 2 shares at USD 10 with USD 0.50 in fees restored USD 5.00 to the cash balance. The demo Firestore suite confirmed that retrying a linked sale correction produced one reversal and one replacement.

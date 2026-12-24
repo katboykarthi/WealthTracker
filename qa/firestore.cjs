@@ -24,6 +24,8 @@ buildSync({
     imports: path.join(root, "src/features/imports/patch.js"),
     contributions: path.join(root, "src/features/goals/contributions.js"),
     cash: path.join(root, "src/features/money/cashFlow.js"),
+    records: path.join(root, "src/features/money/records.js"),
+    accounts: path.join(root, "src/features/accounts/book.js"),
     archive: path.join(root, "src/features/backup/archive.js"),
     ledger: path.join(root, "src/services/database/ledger.js"),
     transfers: path.join(root, "src/features/accounts/transfers.js"),
@@ -43,7 +45,7 @@ const { buildReview, resolveReview } = require(path.join(outdir, "reconcile.cjs"
 const { holdingsBatch } = require(path.join(outdir, "holdings.cjs"));
 const { importPatch } = require(path.join(outdir, "imports.cjs"));
 const { adjustGoal } = require(path.join(outdir, "contributions.cjs"));
-const { cashTotals } = require(path.join(outdir, "cash.cjs"));
+const { cashTotals, investmentIncome } = require(path.join(outdir, "cash.cjs"));
 const { readBackup, makeBackup, compareBackup } = require(path.join(outdir, "archive.cjs"));
 const apps = [];
 function client(uid, claims = {}) {
@@ -72,6 +74,20 @@ async function run() {
   const savedBook = await saveBookEvent(bookRef.firestore, bookRef, emptyProfile, opening, () => true);
   assert.deepEqual(await saveBookEvent(bookRef.firestore, bookRef, emptyProfile, opening, () => true), savedBook);
   assert.deepEqual((await getDocFromServer(ref(client("accounts"), "accounts"))).data().accountBook.events, [opening]);
+  const { buildCashRecord } = require(path.join(outdir, "records.cjs"));
+  const { availableCash, readBook } = require(path.join(outdir, "accounts.cjs"));
+  const payment = buildCashRecord({ name: "Example deposit", amount: "2.35", paidOn: "2024-02-29",
+    currency: "INR", incomeType: "interest", notes: "" }).entry;
+  const receipts = { ...savedBook, incomes: [payment] };
+  await updateDoc(bookRef, { incomes: receipts.incomes });
+  const link = { kind: "link", id: "receipt", account: opening.id, ...[...availableCash(receipts).values()][0] };
+  const post = () => saveBookEvent(bookRef.firestore, bookRef, receipts, link, () => true);
+  assert.deepEqual(await post(), await post());
+  const paymentFile = makeBackup("accounts", (await getDocFromServer(bookRef)).data());
+  const fromBackup = readBackup(await paymentFile.file.text(), "accounts");
+  assert.equal(readBook(fromBackup.accountBook).accounts.get(opening.id).balance, 335);
+  assert.equal(investmentIncome(fromBackup.incomes, "INR").interest, 2.35);
+  console.log("Passed interest posting, retry and backup checks.");
   const fxRef = ref(client("fx-owner"), "fx-owner");
   const fxBase = { accountBook: { version: 1, events: [
     { ...opening, name: "Daily", currency: "USD", value: 20000 },
