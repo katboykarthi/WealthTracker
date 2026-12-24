@@ -14,9 +14,12 @@ export function returnBook(book, { history, independent }) {
   const before = readBook(book).accounts;
   const events = independent.map(({ id, event }) => {
     const { from, to, amountMinor, debitDate, creditDate, reversalOf } = event;
-    requireMatch(debitDate === creditDate);
-    if (reversalOf !== null) return { id, kind: "undo", original: reversalOf, date: debitDate };
+    if (reversalOf !== null) {
+      requireMatch(debitDate === creditDate);
+      return { id, kind: "undo", original: reversalOf, date: debitDate };
+    }
     return { id, kind: "transfer", account: from, to, date: debitDate,
+      ...(creditDate === debitDate ? {} : { creditDate }),
       value: amountMinor, received: amountMinor, note: "Recovered ledger transfer" };
   });
   requireMatch(book && before.size === history.length);

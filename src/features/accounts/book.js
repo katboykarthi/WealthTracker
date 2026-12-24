@@ -69,6 +69,10 @@ export function availableCash(profile) {
   return result;
 }
 
+export function earliestReversalDay(event) {
+  return event.kind === "transfer" && event.creditDate > event.date ? event.creditDate : event.date;
+}
+
 export function readBook(book = emptyBook) {
   requireValue(book && fields(book, ["version", "events"]) && book.version === 1 && Array.isArray(book.events));
   const accounts = new Map();
@@ -82,15 +86,15 @@ export function readBook(book = emptyBook) {
     requireValue(event && ledgerId(event.id) && !events.has(event.id) && calendarDay(event.date));
     const { id, kind, date, account, value, currency, group, name, type } = event;
     const exact = (...keys) => requireValue(fields(event, ["kind", "id", "date", ...keys]));
-    const active = key => {
+    const active = (key, postingDate = date) => {
       const row = accounts.get(key);
-      requireValue(row && !row.archived && date >= row.date, "Choose an active account open on this date.");
+      requireValue(row && !row.archived && postingDate >= row.date, "Choose an active account open on this date.");
       return row;
     };
-    function post(key, delta) {
-      const row = active(key);
+    function post(key, delta, postingDate = date) {
+      const row = active(key, postingDate);
       row.balance = amount(row.balance + amount(delta));
-      row.history.push({ event, delta, balance: row.balance });
+      row.history.push({ event, postingDate, delta, balance: row.balance });
     }
     switch (kind) {
       case "open":
@@ -121,14 +125,17 @@ export function readBook(book = emptyBook) {
         break;
       }
       case "transfer": {
-        exact("account", "to", "value", "received", "note");
+        const dated = Object.hasOwn(event, "creditDate");
+        exact("account", "to", "value", "received", "note", ...(dated ? ["creditDate"] : []));
+        const creditDate = dated ? event.creditDate : date;
+        requireValue(calendarDay(creditDate), "Check the date the transfer was credited.");
         const source = active(account);
-        const target = active(event.to);
+        const target = active(event.to, creditDate);
         requireValue(account !== event.to && amount(value) > 0 && amount(event.received) > 0 &&
           (source.currency !== target.currency || value === event.received) && label(event.note, true),
         "Choose two different accounts and positive amounts.");
         post(account, -value);
-        post(event.to, event.received);
+        post(event.to, event.received, creditDate);
         break;
       }
       case "adjust":
@@ -139,7 +146,7 @@ export function readBook(book = emptyBook) {
       case "check": {
         exact("account", "value");
         const row = active(account);
-        const asOf = row.history.reduce((sum, item) => item.event.date <= date ? amount(sum + item.delta) : sum, 0);
+        const asOf = row.history.reduce((sum, item) => item.postingDate <= date ? amount(sum + item.delta) : sum, 0);
         requireValue(amount(value) === asOf, "Statement differs. Balance on that day was " + display(asOf, row.currency) + ".");
         post(account, 0);
         break;
@@ -159,7 +166,7 @@ export function readBook(book = emptyBook) {
         exact("original");
         const prior = events.get(event.original);
         requireValue(prior && ["adjust", "transfer", "link"].includes(prior.kind) && !undone.has(prior.id) &&
-          date >= prior.date, "This entry cannot be reversed on that date.");
+          date >= earliestReversalDay(prior), "This entry cannot be reversed on that date.");
         if (prior.kind === "transfer") {
           post(prior.account, prior.value);
           post(prior.to, -prior.received);

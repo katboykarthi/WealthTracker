@@ -200,7 +200,9 @@ The demo opens the shadow accounts before locking the legacy profile. The lock p
 
 Check the proposed events and reopen the exported JSON with `releaseLegacy` alongside the original backup. When activity exists, the client compares the complete candidate data with the reopened copy, checks import capacity, and verifies every account revision inside the transaction. An intervening change requires a new review even if balances return to the same values. The account book update, new timestamp, return receipt and lock removal commit together. The receipt retires this demo ledger and lets a retry recognize the completed run. The original ledger remains available for inspection.
 
-The demo supports same-day INR transfers between existing accounts with matching IDs, opening dates and balances. It stops for incompatible books, identifier collisions or different debit and credit dates. Reconciliation and review are client checks. Candidate rules enforce ownership, completion, field scope and retirement. A trusted review service and a strategy for another migration after retirement remain open.
+The demo supports INR transfers between existing accounts with matching IDs, opening dates and balances. It stops for incompatible books and identifier collisions. Reconciliation and review are client checks. Candidate rules enforce ownership, completion, field scope and retirement. A trusted review service and a strategy for another migration after retirement remain open.
+
+Recovered transfers retain one ID. The existing `date` is the debit day. An optional `creditDate` records a different receiving day. Either leg may post first. Each account uses its own posting date for opening checks, history, search and statement reconciliation. A reversal posts to both accounts on the same day, on or after the later posting. Older clients with strict event validation reject the extra field. Keep recovery isolated until all readers support it. Same-day transfers retain the original field set.
 
 ## Capacity and failure behavior
 
