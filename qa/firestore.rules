@@ -65,6 +65,9 @@ service cloud.firestore {
       function outsidePreview() {
         return !exists(preview()) && !existsAfter(preview()) && !existsAfter(returned(uid));
       }
+      function returning() {
+        return exists(preview()) && get(preview()).data.get('stage', '') == 'returning';
+      }
       // This mock claim exists only in the isolated reviewer fixture. A
       // reviewer can seal a new run for its assigned owner, never edit it.
       match /manifests/{run} {
@@ -95,7 +98,7 @@ service cloud.firestore {
         }
         function canRelease(run) {
           let n = get(checkpoint(run)).data.completed;
-          return !exists(preview()) && !existsAfter(preview()) &&
+          return (!exists(preview()) || returning()) && !existsAfter(preview()) &&
             (n == 0 || (getAfter(returned(uid)).data.runId == run && exists(rollback(run)) &&
             get(/databases/$(database)/documents/profiles/$(uid)/reverse/$(run)).data.count == n));
         }
@@ -113,7 +116,7 @@ service cloud.firestore {
           get(legacyLock(uid)).data.runId == request.resource.data.runId &&
           get(checkpoint(request.resource.data.runId)).data.completed > 0 && !existsAfter(legacyLock(uid));
       }
-      // Freeze both stores while comparing pages and during ledger reads.
+      // Read-only verification precedes a single optional interval for paired transfers.
       match /locks/preview {
         function complete(run) {
           return run.matches('[0-9a-f]{64}') && get(legacyLock(uid)).data.runId == run &&
@@ -124,9 +127,36 @@ service cloud.firestore {
         allow create: if owner() && request.resource.data.keys().hasOnly(['runId', 'startedAt', 'active']) &&
           request.resource.data.active == false && request.resource.data.startedAt == request.time &&
           complete(request.resource.data.runId);
-        allow update: if owner() && resource.data.active == false && request.resource.data.active == true &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active']);
-        allow delete: if owner();
+        function advance(data) {
+          let stage = resource.data.get('stage', '');
+          let changed = data.diff(resource.data).affectedKeys();
+          return !resource.data.active ? changed.hasOnly(['active']) && data.active == true :
+            stage == '' ? changed.hasOnly(['stage', 'events']) && data.stage == 'writing' && data.events == [] :
+            stage == 'writing' && (
+              (changed.hasOnly(['stage']) && data.stage == 'returning') ||
+              (changed.hasOnly(['events']) && appendsTransfer(data.events)));
+        }
+        function matchesEvent(event, entry) {
+          return event.date == entry.debitDate && (entry.reversalOf == null ?
+            event.keys().hasOnly(['id', 'kind', 'account', 'to', 'date', 'creditDate', 'value', 'received', 'note']) &&
+            event.kind == 'transfer' && event.account == entry.from && event.to == entry.to &&
+            event.value == entry.amountMinor && event.received == entry.amountMinor &&
+            event.get('creditDate', event.date) == entry.creditDate && event.note == 'Recovered ledger transfer' :
+            event.keys().hasOnly(['id', 'kind', 'original', 'date']) &&
+            event.kind == 'undo' && event.original == entry.reversalOf &&
+            !get(transfer(entry.reversalOf)).data.keys().hasAny(['debitSource']));
+        }
+        function appendsTransfer(events) {
+          let event = events[events.size() - 1];
+          let path = transfer(event.id);
+          let entry = getAfter(path).data;
+          return events == resource.data.events.concat([event]) && !exists(path) &&
+            !entry.keys().hasAny(['debitSource', 'creditSource']) &&
+            matchesEvent(event, entry);
+        }
+        allow update: if owner() && advance(request.resource.data);
+        allow delete: if owner() && (resource.data.get('stage', '') == '' ||
+          (returning() && existsAfter(returned(uid))));
       }
       // One mark per new ordinary source or transfer debit. A transfer's
       // two immutable links and event are already required by paired().
@@ -213,7 +243,22 @@ service cloud.firestore {
             : fields.hasOnly(['balanceMinor', 'revision', 'lastTransfer']) &&
               key(data.lastTransfer) && newTransferFor(id, data.lastTransfer);
         }
-        allow update: if owner() && outsidePreview() && validChange(request.resource.data);
+        function sessionChange(data) {
+          let before = get(preview()).data;
+          let after = getAfter(preview()).data;
+          let fields = data.diff(resource.data).affectedKeys();
+          return before.get('stage', '') == 'writing'
+            ? fields.hasAny(['lastTransfer']) && after.events.size() == before.events.size() + 1 &&
+              after.events[before.events.size()].id == data.lastTransfer
+            : before.get('stage', '') == 'returning' && (fields.hasAny(['lastCorrection']) ||
+              (fields.hasAny(['lastTransfer']) && importedReversal(data.lastTransfer)));
+        }
+        function importedReversal(id) {
+          let entry = getAfter(transfer(id)).data;
+          return entry.reversalOf != null && get(transfer(entry.reversalOf)).data.keys().hasAny(['debitSource']);
+        }
+        allow update: if owner() && (outsidePreview() || sessionChange(request.resource.data)) &&
+          validChange(request.resource.data);
       }
       match /rollbacks/{id} {
         function closesRun(data) {
@@ -223,7 +268,8 @@ service cloud.firestore {
             data.createdAt == request.time;
         }
         allow get: if owner();
-        allow create: if owner() && outsidePreview() && closesRun(request.resource.data);
+        allow create: if owner() && (outsidePreview() || (returning() && get(preview()).data.runId == id)) &&
+          closesRun(request.resource.data);
       }
       match /reverse/{run} {
         function compensated(data) {

@@ -1,4 +1,4 @@
-import { returnBook } from "./returnBook";
+import { recoveryEvent, returnBook, verifiedActivity, verifyReturnAccounts } from "./returnBook";
 import { bookPatch, readBook } from "./book";
 
 const date = "2026-01-01";
@@ -8,6 +8,23 @@ const row = (id, openingMinor, balanceMinor) => ({ id, currency: "INR", openedOn
 const history = [row("a", 300, 200), row("b", 0, 100)];
 const event = { from: "a", to: "b", debitDate: date, creditDate: date, amountMinor: 100, reversalOf: null };
 const independent = [{ id: "move", event }];
+
+test("the session journal restores commit order and rejects incomplete or changed activity", () => {
+  const other = { id: "second", event: { ...event, from: "c", to: "d" } };
+  const rows = [...independent, other];
+  const journal = rows.map(recoveryEvent);
+  expect(verifiedActivity([other, ...independent], journal)).toEqual(rows);
+  for (const invalid of [journal.slice(1), [journal[0], journal[0]],
+    [journal[0], { ...journal[1], received: 99 }], [journal[1], { ...journal[0], creditDate: "2026-01-02" }]]) {
+    expect(() => verifiedActivity(rows, invalid)).toThrow();
+  }
+});
+
+test("writable recovery requires every original account to remain active", () => {
+  const archived = { version: 1, events: [...book.events, { kind: "archive", account: "b", id: "close", date }] };
+  expect(() => verifyReturnAccounts(archived, history)).toThrow();
+  expect(() => verifyReturnAccounts(book, history.slice(1))).toThrow();
+});
 
 test("the recovered book retains both transfer legs and leaves the backup intact", () => {
   const result = returnBook(book, { history, independent });
