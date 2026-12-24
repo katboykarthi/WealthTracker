@@ -17,7 +17,7 @@ const firebase = `
     return () => clearTimeout(id);
   }
   export const doc = (_, collection, uid) => ({ path: collection + "/" + uid });
-  export const serverTimestamp = () => new Date();
+  export const serverTimestamp = () => new Date().toISOString();
   const date = new Date().toLocaleDateString("sv-SE");
   const charge = { id: 1, name: "Train pass", date, amount: 150, currency: "INR" };
   const profile = { phase: "app", expenses: [charge, { ...charge, id: 2, name: "Lunch", amount: 35 }] };
@@ -97,7 +97,7 @@ async function checkSync(context, out, errors, checks) {
       assert.equal(download.suggestedFilename(), "wealthtracker-backup.json");
       const archive = JSON.parse(await fs.readFile(await download.path(), "utf8"));
       assert.equal(archive.data.expenses.length, 2);
-      const compare = object => backup.locator("input[type=file]").setInputFiles({
+      const compare = object => backup.getByLabel("Backup file", { exact: true }).setInputFiles({
         name: "example.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(object)),
       });
       await compare({ ...archive, owner: "other" });
@@ -109,9 +109,19 @@ async function checkSync(context, out, errors, checks) {
       await backup.getByText("expenses · 2 in file · 2 in cloud · changed").waitFor();
       await audit(page, width + "-backup", errors, checks);
       await page.screenshot({ path: path.join(out, width + "-Backup.png") });
-      await page.keyboard.press("Escape");
-      assert(await button("Prepare backup").evaluate(node => node === document.activeElement));
-      assert.equal(await saved(), null);
+      const restore = button("Restore reviewed records");
+      assert(await restore.isDisabled());
+      if (width === 1440) {
+        await backup.getByLabel("Verify recovery copy").setInputFiles(await download.path());
+        await backup.getByLabel(/Type RESTORE/).fill("RESTORE");
+        await restore.click();
+        await button("Reload tracker").waitFor();
+        assert.equal((await saved())[0].amount, 151);
+      } else {
+        await page.keyboard.press("Escape");
+        assert(await button("Prepare backup").evaluate(node => node === document.activeElement));
+        assert.equal(await saved(), null);
+      }
       await load("competing&mode=" + theme);
       await event("compete");
       await button("Save changes").click();

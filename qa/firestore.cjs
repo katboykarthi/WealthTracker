@@ -17,6 +17,7 @@ buildSync({
   entryPoints: {
     profile: path.join(root, "src/services/database/profile.js"),
     book: path.join(root, "src/services/database/book.js"),
+    restore: path.join(root, "src/services/database/restore.js"),
     capacity: path.join(root, "src/services/database/capacity.js"),
     reconcile: path.join(root, "src/features/sync/reconcile.js"),
     holdings: path.join(root, "src/features/imports/holdings.js"),
@@ -55,6 +56,7 @@ async function run() {
   setLogLevel("silent");
   if (process.argv.includes("--volume")) return require("./volume.cjs").checkVolume(client, outdir);
   const alice = client("alice");
+  await require("./restore.cjs")(client, outdir);
   const { saveBookEvent } = require(path.join(outdir, "book.cjs"));
   const bookRef = ref(client("accounts"), "accounts");
   const emptyProfile = { accountBook: { version: 1, events: [] } };
