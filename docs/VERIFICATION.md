@@ -1,5 +1,15 @@
 # Baseline and verification
 
+## Stock trade cash postings
+
+25 December 2026. Choose an active cash account when recording a purchase or sale, or one account per currency during broker review. The default leaves cash unchanged. New executions post on the trade date. Balances may go negative, with a warning in the preview. Each posting uses its trade ID and stores the stock ID, gross amount, fees and net movement. Income, expenses and the cash budget stay separate. A matched manual trade and an opening lot never trigger a second posting.
+
+Chrome recorded a 2.5-share purchase at USD 10 plus USD 0.50 fees after an offline retry. Cash moved from USD 200.00 to USD 174.50. Importing the same buy and a sale for USD 15 less USD 0.25 fees moved cash to USD 189.25 with exactly two postings. Deletion was blocked while cash entries remained active. Reversing the sale’s cash entry retained 1.5 shares. Inspected both 320 and 1440 pixel layouts.
+
+The demo Firestore suite replayed a linked purchase, rejected a sale after another device changed the balance and saved the refreshed sale atomically. A different owner could not change either record. The account book still uses version 1. Earlier clients with strict event validation can reject the new trade event, so release compatibility remains open.
+
+Lint, 577 tests in each of Asia/Kolkata and America/Los_Angeles, 28 sync scans, import checks, the demo Firestore suite, the production build and offline/update checks passed. Backup review rejected missing trades and altered settlement fees. Vite still reports a bundle above 500 kB.
+
 ## Broker trade imports
 
 25 December 2026. Chrome downloaded the [CSV template](IMPORTS.md#stock-trades) and reviewed a synthetic mixed INR and USD file at 320, 390 and 1440 pixels in black, light and dark themes. The review linked an existing USD purchase by ID without adding shares, recorded a sale of one share, added a new INR holding and excluded an invalid date. An offline retry reused the selected batch. Reimport recognized all three saved IDs. The review showed 1.5 shares, USD 15.30 remaining cost and USD 4.55 realized gain for Oak and INR 301.00 cost for Pine.
@@ -10,7 +20,7 @@ The demo Firestore suite linked manual trades, wrote both currencies together, r
 
 25 December 2026. In Wealth → Assets, use **Buy stock** for a new INR or USD position. Use **Trades** on an existing stock for later purchases and sales. A pre-existing position needs shares, a known cost and a market price. Its recorded cost takes precedence over the average price. The opening lot has no assumed purchase date. Enter trades in date order, with same-day trades in execution order. The first purchase sets the initial price. Later trades keep the saved market price until it is edited.
 
-FIFO allocates acquisition fees to the purchased shares. Each partial sale takes the difference between cumulative rounded costs before and after the sale. This preserves the original cost down to the last cent or paisa. Sale fees reduce proceeds. The Assets summary tracks gains on shares still held. Closed stocks retain their trades at zero shares. Cash accounts and income reports remain separate.
+FIFO allocates acquisition fees to the purchased shares. Each partial sale takes the difference between cumulative rounded costs before and after the sale. This preserves the original cost down to the last cent or paisa. Sale fees reduce proceeds. The Assets summary tracks gains on shares still held. Closed stocks retain their trades at zero shares. Cash posting is optional and income reports remain separate.
 
 Chrome bought 2.5 shares at USD 10 with USD 0.50 in fees, blocked a sale of three shares, then sold one at USD 15 with a USD 0.25 fee. Net proceeds of USD 14.75 less USD 10.20 in cost produced a USD 4.55 realized gain. Repricing the 1.5 remaining shares to USD 12 changed the holding value to USD 18 and preserved the USD 15.30 cost and realized gain.
 

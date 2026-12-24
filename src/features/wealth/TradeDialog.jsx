@@ -3,6 +3,8 @@ import { Button, SelectField, TextField } from "../../design-system/components/C
 import { Modal } from "../../design-system/components/Modal";
 import { sanitizeInput } from "../../utils/security";
 import { display } from "../accounts/book";
+import { TradeAccount, TradeCashPreview } from "../accounts/TradeAccounts";
+import { withTradeCash } from "../accounts/tradeCash";
 import { localDay } from "./calendar";
 import { recordTrade, repriceStock, stockHistory } from "./trades";
 
@@ -32,16 +34,19 @@ export function TrackedStockEditor({ stock, save, close }) {
   </form>;
 }
 
-function TradeDetails({ row }) {
+function TradeDetails({ row, accounts }) {
   const money = amount => display(amount, row.currency);
   if (row.kind === "opening") return <div className="wt-finance-preview">
     <div>Opening lot <strong>{shareLabel(row.quantity)}</strong></div>
     <div>Original cost <span>{money(row.basis)}</span></div>
   </div>;
   const sale = row.kind === "sell";
+  const event = accounts?.tradeLinks.get(row.id);
   return <div className="wt-finance-preview">
     <div>{row.date} · {sale ? "Sell" : "Buy"} <strong>{shareLabel(row.quantity)}</strong></div>
     {row.broker && <span className="wt-caption">{row.broker.account} · Trade ID {row.broker.reference}</span>}
+    {event && <div>{accounts.accounts.get(event.account).name} <span>{money(event.value)}</span></div>}
+    {accounts?.undone.has(row.id) && <span className="wt-caption">Cash posting reversed</span>}
     <div>Price per share <span>{row.currency} {row.price}</span></div>
     <div>Fees <span>{money(row.feeMinor)}</span></div>
     {sale ? <>
@@ -52,7 +57,9 @@ function TradeDetails({ row }) {
   </div>;
 }
 
-export function TradeDialog({ stock, currency, save, close }) {
+export function TradeDialog({ stock, currency, save, close, book, accounts, saveLinked }) {
+  const [account, setAccount] = useState("");
+  const [busy, setBusy] = useState(false);
   const [id] = useState(() => crypto.randomUUID());
   const [draft, setDraft] = useState({ currency: currency === "USD" ? "USD" : "INR", date: localDay(),
     name: "", kind: "buy", quantity: "", price: "", fee: "" });
@@ -67,6 +74,7 @@ export function TradeDialog({ stock, currency, save, close }) {
   if (problem) return <Modal title="Stock trades" onDismiss={close}><span role="alert">{problem}</span></Modal>;
   function field(key) {
     return { value: draft[key], onChange: event => {
+      if (key === "currency") setAccount("");
       setDraft({ ...draft, [key]: event.target.value });
       setError("");
     } };
@@ -77,12 +85,29 @@ export function TradeDialog({ stock, currency, save, close }) {
     if (!name) return setError("Enter the stock name.");
     try {
       const next = recordTrade(stock, { ...draft, name, id }, today);
-      setReview({ next, state: stockHistory(next, today) });
+      const batch = withTradeCash({ changes: new Map(stock ? [[stock, next]] : []), additions: stock ? [] : [next] },
+        book, { [draft.currency]: account });
+      setError("");
+      setReview({ next, state: stockHistory(next, today), batch });
     } catch (reason) { setError(reason.message); }
   }
-  if (review) return <Modal key="review" title="Review trade" onDismiss={close} actions={<>
-    <Button variant="text" onClick={() => setReview(null)}>Back</Button>
-    <Button onClick={() => save(review.next)}>Record trade</Button>
+  async function confirm() {
+    if (!review.batch.accountBook) return save(review.next);
+    setBusy(true);
+    try { await saveLinked(review.batch, draft.currency); }
+    catch (reason) {
+      setError(["tracker-conflict", "book-stale"].includes(reason.code)
+        ? "Accounts or holdings changed. Close and review the updated balances."
+        : reason.code === "tracker-capacity" ? "This trade exceeds profile storage."
+          : reason.code === "book-invalid" ? reason.message
+            : "Save unconfirmed. Check sync and retry the same trade.");
+      setBusy(false);
+    }
+  }
+  if (review) return <Modal key="review" title="Review trade" onDismiss={busy ? undefined : close} actions={<>
+    <Button variant="text" disabled={busy || Boolean(error)} onClick={() => setReview(null)}>Back</Button>
+    <Button disabled={busy || (review.batch.accountBook && book !== review.batch.reviewedBook)}
+      onClick={confirm}>{busy ? "Saving…" : "Record trade"}</Button>
   </>}>
     <div className="wt-form">
       <strong>{review.next.name}</strong>
@@ -92,7 +117,9 @@ export function TradeDialog({ stock, currency, save, close }) {
         <div>Remaining cost <span>{money(review.state.cost)}</span></div>
         <div>Total realized gain / loss <span>{money(review.state.realized)}</span></div>
       </div>
-      <span className="wt-caption">This updates the holding only. Account balances, income and expenses stay unchanged.</span>
+      {review.batch.accountBook ? <TradeCashPreview batch={review.batch} /> :
+        <span className="wt-caption">This updates the holding only. Account balances stay unchanged.</span>}
+      {error && <span role="alert">{error}</span>}
     </div>
   </Modal>;
   return <Modal title={stock ? "Stock trades" : "Buy a new stock"} onDismiss={close} contentLabel="Trade details">
@@ -121,13 +148,15 @@ export function TradeDialog({ stock, currency, save, close }) {
         <TextField label={"Price per share (" + draft.currency + ")"} inputMode="decimal" required {...field("price")} />
       </div>
       <TextField label={"Fees (" + draft.currency + ")"} inputMode="decimal" placeholder="0.00" {...field("fee")} />
+      <TradeAccount state={accounts} currency={draft.currency} value={account}
+        select={value => { setAccount(value); setError(""); }} />
       <span className="wt-caption">Sales use the oldest shares first (FIFO). Buy fees add to cost and sell fees reduce proceeds.
         {stock && " Trades keep the saved market price. Use Edit to update it."}</span>
       {error && <span role="alert" className="wt-loss">{error}</span>}
       <Button type="submit">Review trade</Button>
       {history && <>
         <h3>Trade history</h3>
-        {history.activity.slice().reverse().map(row => <TradeDetails key={row.id || "opening-lot/"} row={row} />)}
+        {history.activity.slice().reverse().map(row => <TradeDetails key={row.id || "opening-lot/"} row={row} accounts={accounts} />)}
       </>}
     </form>
   </Modal>;

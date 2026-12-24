@@ -15,6 +15,10 @@ function failureMessage(error, undo) {
       return "Cloud records changed. We refreshed the matches. Check duplicates and updates again before importing.";
     case "tracker-unsaved":
       return "An earlier change is unsaved. Resolve the sync alert before continuing.";
+    case "book-stale":
+      return "Account balances changed. Close and review the file again.";
+    case "book-invalid":
+      return error.message;
     case "permission-denied":
       return "Cloud access was denied. Check your account before retrying.";
     case "invalid-argument":
@@ -94,6 +98,7 @@ export function useImportReview(entries, buildBatch, onConfirm, { undo = false }
   return {
     selected, visible, checked, bulk, page, pager, pending, error, apply, undo,
     toggle: (row, value) => change(new Map(choices).set(row.line, value)),
+    invalidate: () => change(new Map(choices)),
     reset: () => { change(new Map(), true); setPage(0); },
   };
 }

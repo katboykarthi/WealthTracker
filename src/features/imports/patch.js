@@ -11,7 +11,12 @@ export function importPatch(state, batch) {
     for (const existing of changes.keys()) {
       if (!known.has(existing)) throw Error("Holding is no longer available");
     }
-    return { assets: [...assets.map(row => changes.get(row) ?? row), ...additions] };
+    const patch = { assets: [...assets.map(row => changes.get(row) ?? row), ...additions] };
+    if (batch.accountBook) {
+      if (batch.reviewedBook !== state.accountBook) throw Object.assign(Error("Account changed"), { code: "book-stale" });
+      patch.accountBook = batch.accountBook;
+    }
+    return patch;
   }
   const { incomeEntries, expenseEntries } = batch;
   if (!incomeEntries.length && !expenseEntries.length) throw Error("Empty import");

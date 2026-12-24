@@ -301,15 +301,21 @@ export function useTrackerCloudSync({
           session.saved.incomes !== incomes || session.saved.expenses !== expenses) {
         throw Object.assign(Error("Unsaved changes"), { code: "tracker-unsaved" });
       }
-      const patch = importPatch(session.saved, batch);
+      const baseline = { ...session.saved, accountBook: session.book };
+      const patch = importPatch(baseline, batch);
       const setters = { assets: setAssets, incomes: setIncomes, expenses: setExpenses, goals: setGoals };
       function accept(data) {
         if (!active() || session.unsaved) return;
-        session.saved = { ...session.saved, ...data };
-        for (const [key, rows] of Object.entries(data)) setters[key](rows);
+        const { accountBook: book, ...tracker } = data;
+        if (Object.hasOwn(data, "accountBook")) {
+          session.book = book === undefined ? emptyBook : book;
+          setAccountBook(session.book);
+        }
+        session.saved = { ...session.saved, ...tracker };
+        for (const [key, rows] of Object.entries(tracker)) setters[key](rows);
       }
       try {
-        await writeChanges(db, session.ref, session.saved, patch, active, { importing: true });
+        await writeChanges(db, session.ref, baseline, patch, active, { importing: true });
       } catch (error) {
         if (error.code === "tracker-conflict" && error.refresh) accept(error.refresh);
         throw error;

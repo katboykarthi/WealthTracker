@@ -7,6 +7,8 @@ import { useTrackerState } from "./useTrackerState";
 import { getDefaultTargets, redistribute } from "../features/allocation/targets";
 import { importHistory } from "../features/imports/history";
 import { holdingsBatch } from "../features/imports/holdings";
+import { withTradeCash } from "../features/accounts/tradeCash";
+import { recordTrade } from "../features/wealth/trades";
 import { useTrackerActions } from "./useTrackerActions";
 import { goalProgress } from "../features/goals/progress";
 
@@ -86,6 +88,34 @@ test("a portfolio quote stays out of sync and snapshots and clears on user chang
   expect(JSON.stringify(stored)).not.toContain("Example bank");
   await act(() => changeUser(bob));
   expect(state.portfolioRate).toBeNull();
+});
+
+test("a competing cash edit refreshes the trade review without publishing either side of a stale trade", async () => {
+  await mount();
+  const date = "2024-01-01";
+  const account = { id: "daily", kind: "open", date, currency: "INR", group: "", name: "Daily", type: "Cash", value: 10000 };
+  stored.accountBook = { version: 1, events: [account] };
+  await act(() => changeUser(alice));
+  const stock = recordTrade(null, { id: "b1", name: "Stock", currency: "INR", date,
+    kind: "buy", quantity: "3", price: "12", fee: "1.20" });
+  const build = () => withTradeCash({ changes: new Map(), additions: [stock] }, state.accountBook, { INR: "daily" });
+  const old = build();
+  stored.accountBook = { version: 1, events: [account, {
+    kind: "adjust", id: "a", date, account: "daily", value: 20, note: "Adjustment",
+  }] };
+  await act(async () => { await expect(state.saveImport(old)).rejects.toMatchObject({ code: "tracker-conflict" }); });
+  expect(state.accountBook).toEqual(stored.accountBook);
+  expect(state.assets).toEqual([]);
+  expect(applyUpdate).not.toHaveBeenCalled();
+  await expect(state.saveImport(old)).rejects.toMatchObject({ code: "book-stale" });
+  await act(async () => state.saveImport(build()));
+  expect(applyUpdate).toHaveBeenCalledTimes(1);
+  expect(Object.keys(applyUpdate.mock.calls[0][1]).sort()).toEqual(["accountBook", "assets", "updatedAt"]);
+  expect(stored.accountBook.events.at(-1)).toMatchObject({ value: -3720, id: "b1" });
+  await act(() => changeUser(null));
+  await act(() => changeUser(alice));
+  expect(state.assets).toEqual([stock]);
+  expect(state.accountBook.events).toHaveLength(3);
 });
 
 test("account history persists, stops on a competing change and clears at sign-out", async () => {

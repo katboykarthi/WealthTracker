@@ -78,6 +78,8 @@ export function renderAppRoute({
     case "assets":
       return (
         <AssetsPage
+          book={accountBook}
+          saveTrades={saveImport}
           holdings={wealth.holdings}
           goals={goals}
           currency={currency}
@@ -161,6 +163,7 @@ export function renderAppRoute({
     case "import":
       return (
         <ImportPage
+          book={accountBook}
           assets={assets}
           goals={goals}
           incomes={incomes}

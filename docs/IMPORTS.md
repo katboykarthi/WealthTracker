@@ -48,7 +48,8 @@ B2,2024-01-10,Pine,INR,Buy,3,100,1
 - Reuse the same broker nickname. A different nickname represents another account. Existing holdings start unchecked. Use the same name or symbol and currency as in Assets. Review new holdings carefully because a different spelling can create another position.
 - An exact, unique manual match by date, side, quantity, price and fees links the broker reference without posting again. Repeated IDs in a file, already imported IDs, conflicts, ambiguous matches and invalid rows cannot be selected. Review unresolved differences against your broker export before saving.
 - Purchases and sales are applied by date, then by file order on the same day. New executions follow previously recorded trades. An existing holding without trade history is one opening lot. Only select trades that occurred after that balance. Check the projected shares, remaining cost and total realized gain or loss before confirming. The first buy sets a new holding’s price. Existing market prices stay unchanged.
-- The selected trades update holdings together. Broker references and import history sync with them. Cash accounts stay separate. There is no trade batch undo. A [backup](BACKUP.md) preserves a copy of the original records.
+- **Cash account** defaults to keeping cash unchanged. Choose an active account for each currency you want to post. The preview shows the balance change for new trades only. A purchase debits its price times quantity plus fees. A sale credits proceeds less fees. The account must be open on every applicable trade date. Leave cash unchanged if the balance already includes those trades.
+- The selected trades and cash entries save together. Broker references and import history sync with them. In **Money → Accounts**, **Reverse entry** reverses the cash movement only. There is no trade batch undo. A [backup](BACKUP.md) preserves a copy of the original records.
 
 ## Holdings
 

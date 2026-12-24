@@ -74,11 +74,17 @@ export function earliestReversalDay(event) {
   return event.kind === "transfer" && event.creditDate > event.date ? event.creditDate : event.date;
 }
 
+export function tradeAmount(side, gross, fee) {
+  requireValue(["buy", "sell"].includes(side) && amount(gross) > 0 && amount(fee) >= 0);
+  return amount((side === "buy" ? -gross : gross) - fee);
+}
+
 export function readBook(book = emptyBook) {
   requireValue(book && fields(book, ["version", "events"]) && book.version === 1 && Array.isArray(book.events));
   const accounts = new Map();
   const events = new Map();
   const linked = new Map();
+  const tradeLinks = new Map();
   const undone = new Set();
   const budgets = new Map();
   const templates = new Map();
@@ -145,6 +151,18 @@ export function readBook(book = emptyBook) {
         post(event.to, event.received, creditDate);
         break;
       }
+      case "trade": {
+        exact("account", "assetId", "name", "side", "grossMinor", "feeMinor", "value", "currency");
+        requireValue((Number.isSafeInteger(event.assetId) ||
+          (typeof event.assetId === "string" && event.assetId.trim())) &&
+          typeof name === "string" && name.trim() && name.length <= 255 &&
+          ["INR", "USD"].includes(currency) && active(account).currency === currency &&
+          value === tradeAmount(event.side, event.grossMinor, event.feeMinor),
+        "Check the stock trade and account currency.");
+        post(account, value);
+        tradeLinks.set(id, event);
+        break;
+      }
       case "adjust":
         exact("account", "value", "note");
         requireValue(label(event.note) && value !== 0, "Enter a nonzero adjustment and a reason.");
@@ -172,13 +190,14 @@ export function readBook(book = emptyBook) {
       case "undo": {
         exact("original");
         const prior = events.get(event.original);
-        requireValue(prior && ["adjust", "transfer", "link"].includes(prior.kind) && !undone.has(prior.id) &&
+        requireValue(prior && ["adjust", "transfer", "link", "trade"].includes(prior.kind) && !undone.has(prior.id) &&
           date >= earliestReversalDay(prior), "This entry cannot be reversed on that date.");
         if (prior.kind === "transfer") {
           post(prior.account, prior.value);
           post(prior.to, -prior.received);
-        } else post(prior.account, -prior.value);
+        } else post(prior.account, prior.value === 0 ? 0 : -prior.value);
         if (prior.kind === "link") linked.delete(prior.key);
+        if (prior.kind === "trade") tradeLinks.delete(prior.id);
         undone.add(prior.id);
         break;
       }
@@ -209,7 +228,7 @@ export function readBook(book = emptyBook) {
     }
     events.set(id, event);
   }
-  return { accounts, linked, undone, budgets, templates, posted };
+  return { accounts, linked, tradeLinks, undone, budgets, templates, posted };
 }
 
 export function matchesSource(event, sources) {
@@ -218,6 +237,7 @@ export function matchesSource(event, sources) {
 }
 
 export function bookPatch(profile, event) {
+  requireValue(event.kind !== "trade", "Save stock cash entries together with the trade.");
   const book = profile.accountBook === undefined ? emptyBook : profile.accountBook;
   const before = readBook(book);
   const existing = book.events.find(item => item.id === event.id);

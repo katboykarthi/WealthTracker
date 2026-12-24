@@ -32,6 +32,7 @@ buildSync({
     balances: path.join(root, "src/features/accounts/reconcile.js"),
     valuation: path.join(root, "src/features/wealth/valuation.js"),
     trades: path.join(root, "src/features/wealth/trades.js"),
+    tradeCash: path.join(root, "src/features/accounts/tradeCash.js"),
     broker: path.join(root, "src/features/imports/broker.js"),
   },
   bundle: true, packages: "external", platform: "node", outdir, outExtension: { ".js": ".cjs" },
@@ -193,6 +194,39 @@ async function run() {
   await assert.rejects(write(otherDevice, afterSale, { assets: [bought] }), { code: "tracker-conflict" });
   await write(alice, reconciled, { assets: [] });
   console.log("Passed broker fill matching, atomic retry and fresh client reimport checks.");
+
+  const { withTradeCash } = require(path.join(outdir, "tradeCash.cjs"));
+  const settlementDb = client("trade-owner");
+  const cashDoc = ref(settlementDb, "trade-owner");
+  const cashBook = { version: 1, events: [{ ...opening, currency: "USD", value: 20000 }] };
+  const startTrades = { assets: [], accountBook: cashBook };
+  await setDoc(cashDoc, { phase: "app", ...startTrades });
+  const purchasePatch = importPatch(startTrades, withTradeCash({ changes: new Map(), additions: [bought] },
+    cashBook, { USD: opening.id }));
+  const settle = (base, patch) => writeChanges(settlementDb, cashDoc, base, patch, () => true, { importing: true });
+  await settle(startTrades, purchasePatch);
+  await settle(startTrades, purchasePatch);
+  const readCash = async () => (await getDocFromServer(ref(client("trade-owner"), "trade-owner"))).data();
+  const paid = await readCash();
+  assert.equal(paid.accountBook.events.length, 2);
+  assert.equal(paid.accountBook.events[1].value, -2550);
+  assert.deepEqual(paid.assets, [bought]);
+  const salePatch = importPatch(paid, withTradeCash({ changes: new Map([[paid.assets[0], sold]]), additions: [] },
+    paid.accountBook, { USD: opening.id }));
+  await assert.rejects(settle(paid, { assets: [] }), { code: "book-invalid" });
+  const correction = { kind: "adjust", id: "correction", account: opening.id, date: purchase.date, value: 1, note: "Check" };
+  await saveBookEvent(settlementDb, cashDoc, paid, correction, () => true);
+  await assert.rejects(settle(paid, salePatch), { code: "tracker-conflict" });
+  const latestCash = await readCash();
+  assert.deepEqual(latestCash.assets, [bought]);
+  const retrySale = importPatch(latestCash, withTradeCash({ changes: new Map([[latestCash.assets[0], sold]]), additions: [] },
+    latestCash.accountBook, { USD: opening.id }));
+  await settle(latestCash, retrySale);
+  const credited = await readCash();
+  assert.equal(credited.accountBook.events.at(-1).value, 1475);
+  assert.deepEqual(credited.assets, [sold]);
+  await denied(updateDoc(ref(bob, "trade-owner"), { accountBook: cashBook, assets: [] }));
+  console.log("Passed atomic trade cash posting, replay, competing balance and owner isolation checks.");
   console.log("Passed cross-device stock trade replay and stale edit checks.");
 
   const mixed = {

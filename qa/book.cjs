@@ -64,6 +64,66 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await audit(page, width + "-book", errors, checks);
       await page.getByRole("heading", { name: "Accounts" }).scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(out, width + "-Book.png") });
+      await page.goto("https://fixture.test/?book-fx");
+      await button("Wealth").click();
+      await button("Buy stock").click();
+      const dialog = page.getByRole("dialog");
+      const account = page.getByRole("combobox", { name: "Cash account (USD)" });
+      await field("Stock name").fill("Oak");
+      await dialog.getByRole("combobox", { name: "Trade currency" }).selectOption("USD");
+      await field("Trade date").fill("2024-01-02");
+      await field("Shares").fill("2.5");
+      await field("Price per share (USD)").fill("10");
+      await field("Fees (USD)").fill("0.50");
+      assert.equal(await account.inputValue(), "");
+      assert.equal(await account.locator("option").count(), 2);
+      await account.selectOption("daily");
+      await button("Review trade").click();
+      await dialog.getByText("USD 200.00 → USD 174.50").waitFor();
+      await audit(page, width + "-trade-cash", errors, checks);
+      await page.screenshot({ path: path.join(out, width + "-TradeCash.png") });
+      await page.evaluate(() => sessionStorage.setItem("fixture.device", "offline"));
+      await button("Record trade").click();
+      await dialog.getByText(/Save unconfirmed/).waitFor();
+      await button("Record trade").click();
+      await button("Trades for Oak").click();
+      await dialog.getByText("USD −25.50", { exact: true }).waitFor();
+      await button("Close").click();
+      await button("Tools").click();
+      await page.getByRole("combobox", { name: "Source" }).selectOption("trades");
+      await page.locator('input[type="file"]').setInputFiles({
+        name: "trades.csv", mimeType: "text/csv", buffer: Buffer.from([
+          "Trade ID,Date,Stock,Currency,Side,Shares,Price,Fees",
+          "B1,2024-01-02,Oak,USD,Buy,2.5,10,0.50",
+          "S1,2024-01-03,Oak,USD,Sell,1,15,0.25",
+        ].join("\n")),
+      });
+      await account.selectOption("daily");
+      await dialog.getByRole("checkbox").first().check();
+      await dialog.getByRole("checkbox").last().check();
+      await dialog.getByText("USD 174.50 → USD 189.25").waitFor();
+      await audit(page, width + "-broker-cash", errors, checks);
+      await page.screenshot({ path: path.join(out, width + "-BrokerCash.png") });
+      await button("Import 2").click();
+      await page.getByText("Saved 2 records.").waitFor();
+      const result = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
+      assert.deepEqual(result.accountBook.events.filter(row => row.kind === "trade").map(row => row.value), [-2550, 1475]);
+      assert.equal(result.assets[0].shares, 1.5);
+      assert.equal(result.expenses.length, 2);
+      await button("Wealth").click();
+      await page.getByRole("checkbox", { name: "Select Oak" }).check();
+      await button("Delete (1)").click();
+      await dialog.getByText(/Reverse the linked cash entries/).waitFor();
+      assert(await button("Delete permanently").isDisabled());
+      await button("Cancel").click();
+      await button("Money").click();
+      await page.getByRole("tab", { name: "Accounts", exact: true }).click();
+      await page.getByText(/Stock sale · Oak/).waitFor();
+      await page.getByText("USD 189.25", { exact: true }).first().waitFor();
+      await button("Reverse entry").first().click();
+      await dialog.getByText(/Shares and trade history stay unchanged/).waitFor();
+      await save();
+      assert.equal((await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")))).assets[0].shares, 1.5);
       await page.goto("https://fixture.test/?book-dates");
       await button("Money").click();
       await page.getByRole("tab", { name: "Accounts", exact: true }).click();
