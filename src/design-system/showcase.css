@@ -1,4 +1,5 @@
 .wt-showcase {
+  grid-template-columns: minmax(0, 1fr);
   padding: var(--gutter);
   margin-inline: auto;
   max-inline-size: 48rem;
@@ -9,6 +10,8 @@
 .wt-showcase h1 { margin: 0; font: var(--type-headline); }
 .wt-showcase h2 { margin: 0; font: var(--type-title); }
 .wt-showcase section {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   display: grid;
   gap: var(--space-4);
   padding: var(--space-4);

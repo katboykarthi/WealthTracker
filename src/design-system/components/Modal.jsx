@@ -1,25 +1,19 @@
-import { createContext, useContext, useId, useLayoutEffect, useRef } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { IconButton } from "./Controls";
+import { useOverlayBack } from "./OverlayHistory";
 import "./modal.css";
-
-export const DialogHistory = createContext(null);
 
 // Mount only while open. Native showModal makes the background inert, including for keyboard users.
 export function Modal({ title, onDismiss, children, actions, sheet = false, wide = false, contentLabel, backWarning }) {
   const heading = useId();
   const ref = useRef(null);
   const backdrop = useRef(false);
-  const register = useContext(DialogHistory);
   const changed = useRef(false);
-  const back = useRef(null);
-  useLayoutEffect(() => {
-    back.current = () => ({
-      dismiss: onDismiss,
-      warning: backWarning || (changed.current && "Discard your unsaved edits and close this form?"),
-    });
-  }, [backWarning, onDismiss]);
-  useLayoutEffect(() => register?.(() => back.current()), [register]);
+  useOverlayBack(true, () => ({
+    dismiss: onDismiss,
+    warning: backWarning || (changed.current && "Discard your unsaved edits and close this form?"),
+  }));
   useLayoutEffect(() => {
     const dialog = ref.current;
     const trigger = document.activeElement;

@@ -10,6 +10,8 @@ import tools from "@material-symbols/svg-400/rounded/build.svg";
 import toolsFilled from "@material-symbols/svg-400/rounded/build-fill.svg";
 import palette from "@material-symbols/svg-400/rounded/palette.svg";
 import menu from "@material-symbols/svg-400/rounded/menu.svg";
+import expand from "@material-symbols/svg-400/rounded/arrow_drop_down.svg";
+import filter from "@material-symbols/svg-400/rounded/filter_list.svg";
 import logout from "@material-symbols/svg-400/rounded/logout.svg";
 
 import close from "@material-symbols/svg-400/rounded/close.svg";
@@ -49,7 +51,7 @@ import box from "@material-symbols/svg-400/rounded/inventory_2.svg";
 
 const symbols = {
   edit, remove, search, calendar, home, metal, bonds, coin, shield, box,
-  overview, wealth, money, plan, tools, palette, menu, logout, close, check,
+  overview, wealth, money, plan, tools, palette, menu, expand, filter, logout, close, check,
   system, light, dark, amoled, image, type, reset, income, expense, up, down, add, snapshot,
   wallet, card, savings, timeline, target, upload, history,
 };

@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import ThemePicker from "../features/settings/appearance/ThemePicker";
 import { Button, ChoiceGroup, ConnectedGroup, Progress, Switch, TextField } from "./components/Controls";
 import { Modal, BottomSheet } from "./components/Modal";
+import { ChoiceMenu } from "./components/ChoiceMenu";
+import { FilterChip, InputChip } from "./components/Chips";
 import "./showcase.css";
 
 export default function Showcase() {
@@ -9,6 +11,10 @@ export default function Showcase() {
   const [enabled, setEnabled] = useState(true);
   const [progress, setProgress] = useState("60");
   const [name, setName] = useState("");
+  const [sort, setSort] = useState("high");
+  const [imported, setImported] = useState(false);
+  const [sample, setSample] = useState(true);
+  const controls = useRef(null);
   const dismiss = () => setOverlay("");
   const Dialog = overlay === "Sheet" ? BottomSheet : Modal;
   return (
@@ -39,6 +45,23 @@ export default function Showcase() {
         </>}
         <TextField label="Example name" value={name} onChange={e => setName(e.target.value)}
           hint="Up to 12 characters" error={name.length > 12 ? "Shorten the name to 12 characters." : ""} />
+      </section>
+      <section>
+        <h2 ref={controls} tabIndex={-1}>Menus and chips</h2>
+        <ChoiceMenu label="Example order" value={sort} onChange={setSort} options={[
+          { id: "high", label: "Highest amount" },
+          { id: "unavailable", label: "Most recent", disabled: true },
+          { id: "low", label: "Lowest amount" },
+          { id: "long", label: "Earliest scheduled payment date first" },
+        ]} />
+        <div className="wt-chips" role="group" aria-label="Example filters">
+          <FilterChip label="Imported" icon="history" selected={imported} onChange={setImported} />
+          <FilterChip label="Unavailable" selected={false} disabled />
+          {sample
+            ? <InputChip label="Monthly household expenses" removeLabel="Remove Monthly household expenses"
+                onRemove={() => { setSample(false); controls.current.focus(); }} />
+            : <Button variant="text" onClick={() => { setSample(true); controls.current.focus(); }}>Restore example</Button>}
+        </div>
       </section>
       <section>
         <h2>Overlays</h2>
