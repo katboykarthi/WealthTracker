@@ -112,3 +112,24 @@ Cash edits and deletions now target the exact selected record in memory. Earlier
 - **Missing amounts.** A saved zero counts. Missing, negative, malformed, over-precision or out-of-range values invalidate that side of the total and its net. Unsafe sums are unavailable. The affected entries remain editable. An incomplete month stays in the table and pauses the chart. The savings percentage uses net cash flow divided by positive income. With no income or incomplete totals it shows a dash.
 - **Periods.** Dashboard uses all time. Ranges include undated rows and disclose their count in Money. Specific months and monthly charts exclude them. Each average divides the selected total by the number of months with that type of entry, with a minimum divisor of one. The largest expense uses numeric comparison. The latest expense requires a usable date.
 - **Boundaries.** The [import review](IMPORTS.md) sees every record regardless of the reporting choice. Bank files use INR and check recognized currency headings. Credits and debits remain separate income and expense records. The user still identifies transfers, refunds and savings contributions. Savings rate does not update goal progress.
+
+## Reporting choices and goal balances
+
+24 December 2026. In **Money**, classify each leg of a transfer explicitly. Excluded records remain searchable and editable. Exclusion does not change an opening balance, post an entry to another account or find a matching transfer. A missing or misclassified leg still needs review. Imported nicknames help detect duplicates within one account. They cannot establish ownership or a permanent account ID.
+
+- A credit marked as an expense refund reduces spending in its reporting month. A refund received after the purchase can produce negative spending and a savings rate above 100%. There is no purchase matching or cap. The savings percentage uses decimal rounding to one place, halfway away from zero.
+- The Dashboard, Money and monthly chart share this treatment. Months with only transfers disappear from the trend. Income averages count earning months. Expense averages count purchase and refund months. Highest and latest expenses consider purchases only. Undated records retain the date-range behavior above.
+- **Update savings** adds or withdraws an amount on a manual or savings goal. The date describes the change. The current balance updates when recorded, even for an earlier date. A withdrawal cannot make it negative. Saving more than the target keeps the full value with the progress indicator capped at 100%. Asset-linked goals continue to use the link or its fallback. See [storage and conflicts](architecture/0001-backend.md#reporting-choices-goal-events-and-backups).
+
+### Separate financial work still open
+
+| Work | Evidence needed before completion |
+|---|---|
+| Account identity and paired transfers | Preserve typed IDs across edits, link opening balances, post both sides atomically and reconcile imports and retries. |
+| Currency scales | Handle zero, two and three decimal currencies across storage, forms, aggregation and display. Existing cash calculations use hundredths. |
+| FX rates | Preserve the original amounts, rate, source, date and rounding residual for each conversion. Keep unpriced balances separate. |
+| Broker lots | Reconcile trades, fees, cost basis and partial disposals against statements. Holdings snapshots alone cannot reconstruct trades. |
+| Recurring deposits | Verify each dated payment and missed instalment separately from a single fixed-deposit estimate. |
+| Loan payments | Reconcile actual dated interest and principal against the recorded balance. Keep planned and paid rows distinct. |
+| Prepayments | Compare revised tenure and instalment scenarios while preserving the original schedule. |
+| Charges | Record fees and penalties separately, reconcile them to statements and prevent duplicate expenses. |

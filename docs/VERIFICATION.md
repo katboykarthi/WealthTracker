@@ -189,6 +189,24 @@ Physical device gestures, screen readers, real OAuth and other browser engines r
 
 Physical touch, screen readers, actual browser zoom and other browser engines remain unverified. The right-to-left check covers the gallery controls only. Profile reads, writes, backend validation and production deployments were unchanged.
 
+## Selection, reporting and backups
+
+24 December 2026. Changes from `13fd98e` through `3f49150`. Used synthetic records and the demo emulator. Retained the preceding images in `artifacts/v2/preselection`.
+
+| Check | Evidence |
+|---|---|
+| Lint and unit tests | `npm run lint` passed. All 318 tests in 19 suites passed under both `TZ=Asia/Kolkata` and `TZ=America/Los_Angeles`. Tests include rounding at a half tenth, transfers crossing months, original statement identity, goal corrections and replay, lost sessions, unreadable backups and unsaved edits. |
+| Chrome selection | `node qa/visual-check.cjs --selection` exercised simulated touch and keyboard. Checked selected and mixed states in the accessibility tree, forced colors, focus rings, page changes, disabled statement rows, consent reset, Escape and focus return. Tested 390 px light, 1440 px dark, 320 px AMOLED with 200% text and RTL, and a 640 × 320 viewport with 150% text. |
+| Browser zoom | Two isolated Chrome profiles used 200% and 400% page zoom. Recorded inner dimensions were 647 × 430 and 323 × 215. Device pixel ratios were 2 and 4 with visual viewport scale 1. The 400% case used RTL. The checks verified that the focused indicator was visible and unobscured. |
+| Other engines | `node qa/visual-check.cjs --selection --firefox --interactions-only` passed the four viewport cases. Firefox failed to initialize axe because its random-value API returned an operation error. The WebKit build could not start on this Windows host. Playwright reported missing library dependencies for Brotli, spng and libcurl. Chrome supplied the zoom and axe coverage. |
+| Reporting and goals | Checked refunds and a transfer in Money, the resulting Insights rate, reclassification, a contribution, an excessive withdrawal and return to zero. Rechecked the visible excluded-record count after fixing it. The linked goal workflow remained available. |
+| Emulator | `npm --prefix qa run firestore` passed with `demo-wealthtracker`. The new cases include a two-leg transfer, refund, duplicate contribution replay, competing device, preservation of unrelated groups and an exact [backup](BACKUP.md) round trip through a second synthetic document with SDK timestamps. Verified the original was unchanged. |
+| Backup UI | Synthetic sync sessions checked a failed read, download consent, JSON download, wrong-account rejection, an exact match and a value change without a count change. Comparison produced no profile writes. |
+| Combined run | `npm --prefix qa run check` passed all eight widths from 320 through 1920 px. The reports contain 68 main, 83 finance, 18 sync, 8 navigation, 20 menu and 18 selection axe scans, 215 total with no reported violations. Current captures include 132 PNGs. `node qa/compare.cjs` decoded 266 pairs in the [viewer](../qa/compare.html). |
+| Production build | `CI=true npm run build` passed with a fresh external `BUILD_PATH`. Main JS was 384.97 kB gzipped, CSS 8 kB and the largest deferred chunk 110.1 kB. No fixture or gallery markers were found. The existing Browserslist age and Node fs.F_OK warnings remain. |
+
+Still pending are a real Google sign-in against an isolated test project, physical touch and Back gestures, screen-reader output, full-route scaling and RTL checks, WebKit and live release checks. ADB reported no attached device. Accessibility tree inspection cannot establish how an assistive technology announces a change.
+
 ## Release and rollback
 
 1. Use the [phase checklist](PROGRESS.md). Keep development commits on the rebuild branch. Review rules and data migration evidence before enabling writes to a new schema. Verify real project settings privately. Example fallback values only show that a string exists.

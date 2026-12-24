@@ -61,6 +61,14 @@ An ordinary conflict pauses the queue for the signed-in owner. The app retains t
 
 The [test evidence](../VERIFICATION.md#ordinary-save-conflicts) covers synthetic concurrent clients. Choosing a version replaces the other one. There is no version archive or automatic rollback.
 
+### Reporting choices, goal events and backups
+
+The existing six groups remain intact. Income and expense rows can carry `cashTreatment: "transfer"`. Income rows can also carry `cashTreatment: "refund"`. Returning to normal reporting removes the annotation. The amount remains positive in the source currency. Neither annotation generates postings. See [report calculations](../AUDIT.md#reporting-choices-and-goal-balances).
+
+A manual INR goal can include `savingsEvents` in recording order. Each entry has a UUID, local calendar date, currency, signed integer `amountMinor` and resulting integer `balanceMinor`. An update also replaces `current` and `manualCurrent` in legacy major units. The saved balance is authoritative. Applying the event history again would double-count contributions. Historical starting amounts remain informational. Corrections and link changes preserve earlier events. Two devices editing the same goal must review the whole goal. Choosing one version drops the other version's new entries. These arrays count toward the document limit.
+
+[Backup v1](../BACKUP.md) uses the existing authenticated profile path, preserving fields omitted from React state. No new collections, permission changes, migrations or restore endpoints were introduced. Legacy clients that ignore reporting choices can show different cash totals.
+
 ## Target schema and invariants
 
 Proposed collections, pending emulator checks and migration approval where required.

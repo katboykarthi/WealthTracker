@@ -6,13 +6,19 @@ WealthTracker is a React personal finance tracker with Google sign-in and Firest
 |---|---|
 | Overview | Dashboard, holdings, cash flow and manual snapshots |
 | Wealth | Fractional positions, deposit estimates, liability balances, EMI schedules and net worth history |
-| Money | Income, expenses, date filters and monthly insights by currency |
-| Plan | Goals with manual or linked progress and saved allocation targets |
-| Tools | HDFC statement and Angel One holdings import |
+| Money | Income, expenses, transfer exclusions, refunds and monthly insights by currency |
+| Plan | Goal contributions, withdrawals, asset links and saved allocation targets |
+| Tools | Statement and holdings imports, profile backup and local file comparison |
 
 Net worth and new snapshots use INR. Assets, Liabilities and Allocation show other currencies separately without exchange-rate conversion. Review the price date and cost coverage before interpreting gains. Fixed deposits can use a recorded balance or a quarterly estimate. Loan schedules estimate principal and interest. Net worth uses the saved outstanding balance. See the [calculation assumptions](docs/AUDIT.md#valuation-and-repayment-assumptions).
 
 Dashboard and Money share a [cash flow currency](docs/AUDIT.md#cash-flow-by-currency). Choose All time in Money to compare the same period. A missing amount leaves affected totals unavailable until corrected. When adding income or expenses, check the currency shown in the amount field.
+
+In **Money**, use **Include in reports as** when adding or editing a record. Mark both sides of an own-account transfer individually to exclude them from totals. A credit marked **Expense refund** reduces spending in the month received. The source records stay in their original lists. These choices do not change bank balances.
+
+In **Plan → Goals**, choose **Update savings** on a manual or savings goal to record a contribution or withdrawal. Check the resulting balance before saving. A direct edit to the balance is a correction outside the contribution history. Asset-linked goals follow their holding.
+
+In **Tools → Prepare backup**, review the privacy warning before downloading the [profile JSON](docs/BACKUP.md). It contains personal and financial information in plain text. **Compare JSON** checks a file locally against the prepared cloud snapshot. Restore is available only in the isolated emulator test.
 
 [Import review](docs/IMPORTS.md) supports HDFC statements, Angel One holdings and standard formats. If a batch is too large, reduce the selection in the open review. A cloud conflict refreshes matches for another review. Check ISIN, account nickname, quantity and value before confirming.
 
@@ -25,6 +31,8 @@ Use **Back** and **Forward** to revisit pages and tabs in the signed-in workspac
 Type in **Search** to narrow a list. Press **Enter** to keep a term while you add another. Each record must match all terms and selected filters. For example, on Assets, select **Price review** and **Imported** to find imported holdings with stale or undated prices. Filters appear when relevant records exist. Summary balances still cover the original portfolio or reporting period.
 
 Choose **Sort by** to change the order. Remove a search term with its × button, or choose **Clear filters** to reset the search, chips and asset type while keeping the sort order. Changing a search, filter or sort clears any row selection.
+
+Press **Space** on **Select page** to select the visible rows. A dash indicates partial selection. The delete count includes rows selected on other pages. Check the entire confirmation list before deleting.
 
 ## Run locally
 

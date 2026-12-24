@@ -19,6 +19,7 @@ Open the palette button on an entry screen or in the workspace. Changes preview 
 |---|---|
 | design-system/Icon.jsx | Local Material Symbols Rounded masks. Supply an accessible name on the parent control. Filled icons mark active destinations. |
 | design-system/components/Controls.jsx | Button, IconButton, ConnectedGroup, Switch, TextField, SelectField, ChoiceGroup, Slider and determinate Progress. Native radio and checkbox inputs retain keyboard behavior and focus rings. Groups have 24 px outside corners and 2 px gaps. |
+| design-system/components/Checkbox.jsx | A controlled native checkbox with a 48 px target, a visible label or standalone accessible name, a disabled state and an optional mixed state. Use Switch for settings. |
 | design-system/components/Modal.jsx | Mount while open. Native modal dialog with accessible title, close control, focus restoration, outside dismissal and scrollable body. BottomSheet docks at the bottom below 601 px. A visible close button and Escape dismiss it. Set `contentLabel` on text-only scrollable bodies such as long deletion lists so a keyboard user can focus and scroll the region. Drag dismissal remains open. |
 | design-system/components/Tabs.jsx | One keyboard stop per group. Arrow keys wrap, Home and End select the endpoints. Provide the matching panel ID and label it with the active tab ID. |
 | design-system/components/FinancialRow.jsx | Pairs a symbol, label, optional supporting copy and a tabular amount. Used for summaries and cash flow. Long amounts can use a separate line on narrow screens. |
@@ -49,8 +50,16 @@ The shared modal tracks changes in HTML forms. Set `backWarning` for reviews tha
 
 The app writes only an opaque key to each history entry and leaves the URL unchanged. Routes and offsets live in memory. Search terms, filters, pagination and drafts are outside the history map. Reloading or switching accounts starts a new map. Older keys cannot select a page in another session. [Chrome checks](VERIFICATION.md#browser-navigation-and-drafts) cover synthetic sessions. Physical back gestures and other browser engines still need testing.
 
+## Selection and zoom
+
+Space toggles a focused checkbox. A partial page sets the native indeterminate property and shows a dash. The visible ring surrounds the indicator. Forced colors reveal the browser control. Record names and values reflow below the action row on narrow cards. Numeric page ranges retain their reading order in right-to-left layouts.
+
+Review rows share a clickable label, including the amount and reason a row is unavailable. A disabled input leaves that information legible. Changing an import page moves focus to its row group. Tab moves on to the first eligible choice. A change to a sync conflict clears consent for any affected goal.
+
+The top bar, sync notice and tabs stay pinned when they fit within half of the available scrolling region. A taller heading scrolls with the records. The dock remains available. Short dialogs scroll as one panel so footer buttons remain reachable. See [selection checks](VERIFICATION.md#selection-reporting-and-backups).
+
 ## Motion and remaining work
 
 The sampled CSS `linear()` curves in `variables.css` use a unit-mass step response sampled every 5% of the interval. Fast spatial uses damping 0.70 and stiffness 650 over 380 ms. Default spatial uses 0.82 and 300 over 500 ms. Effects use critical damping at 1300 over 220 ms. A cubic Bézier fallback and the 380 ms rail easing are provided. CSS transitions can reverse, but they do not maintain Compose's continuous spring velocity. Reduced motion shortens animations and transitions and suppresses dashboard GSAP and chart animation.
 
-All ten active routes now use the shared design system. Allocation pairs each range input with an exact percentage field. Its decorative chart is inert and its legend opens keyboard-accessible holdings tables. The Import page shares radio controls, review sheets and responsive records. Leftover styles, inactive components and repeated checkbox layouts remain to be audited. Validate screen readers, text scaling, RTL across the app, physical touch input and interrupted motion before retiring compatibility styles.
+All ten active routes now use the shared design system. Allocation pairs each range input with an exact percentage field. Its decorative chart is inert and its legend opens keyboard-accessible holdings tables. The Import page shares radio controls, review sheets and responsive records. Audit leftover styles and inactive components. Validate screen readers, scaling and RTL across all routes, physical touch input and interrupted motion before retiring compatibility styles.

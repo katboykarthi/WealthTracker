@@ -6,9 +6,9 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 
 - [x] 1. Discovery and risk reduction. Audit source, public documentation, architecture, build, calculations and visual baseline.
 - [ ] 2. Foundation (core implemented). Complete the remaining controls and migrate legacy components and page-local icons.
-- [ ] 3. Application shell (implemented in synthetic sessions). Chrome covers Back, Forward and dialog handling. Real sign-in, other browser engines and device accessibility remain open.
+- [ ] 3. Application shell (implemented in synthetic sessions). Chrome covers Back, Forward, dialog handling and zoom. Firefox covers selection interactions. Real sign-in, device accessibility and broader engine checks remain open.
 - [ ] 4. Existing screens (underway). All ten active routes use shared controls. Synthetic checks cover import retries, holdings recovery, repeated IDs, cash flow by currency, allocation drafts and ordinary save conflicts. Physical devices and assistive technology still need verification.
-- [ ] 5. Financial expansion. Ledger, accounts, portfolio, planning, imports, market data, automation and sharing.
+- [ ] 5. Financial expansion. Transfer exclusions, refunds, goal changes and JSON backups are available. Accounts, ledger postings, portfolio, planning, restore, market data, automation and sharing need more work.
 - [ ] 6. Advanced integrations. Consent-based AI providers, MCP, PWA and offline support.
 - [ ] 7. Quality. Cleanup, security, accessibility, visual coverage and performance.
 - [ ] 8. Release. Production build, PR, checks, merge, deployment, live verification and rollback evidence.
@@ -121,11 +121,21 @@ Resumed from `f6c989993798fb19f7c81c64765f0d5a7f06a11a` on 24 December after fet
 - [x] `122eec2` combines search terms and quick filters in record lists. Changing the list clears pending row selections. Summary calculations stay unchanged. The dashboard asset picker uses the shared select.
 - [x] `a190669` covers keyboard and simulated touch input, viewport placement, focus, long labels, the native fallback and filter behavior in Chrome.
 
-### Resume with selection controls and accessibility
+### Selection, reporting and backups
 
-1. Fetch origin and check the development branch. Read [the plan](MASTER_PLAN.md) §§12, 33–34 and 36–41. Preserve local files and the separate Essentials worktree. Keep generated builds outside the checkout.
-2. Continue phases 2–4 with the checkbox layouts in record tables, import reviews and sync confirmations. Preserve partial selection, disabled rows, explicit consent and keyboard focus. Check long labels and visible focus at enlarged text sizes and in right-to-left layouts. Keep the screens usable on short mobile viewports.
-3. Verify manual savings, transfers, refunds, account identity and goal contributions as the ledger develops. Track currency scales, FX rates, broker lots, recurring deposits, actual loan payments, prepayment scenarios and charges separately from the current estimates.
-4. Finish shell checks including real OAuth in isolation, physical back gestures, screen readers, true browser zoom and RTL. Plan full export, backup and restore separately from import undo. Review [the backend decision](architecture/0001-backend.md) before any migration.
+Resumed from `13fd98e7d7d5ecfcafd9a2f4dfe33a32ef8149fe` on 24 December after fetching origin. Saved earlier captures in `artifacts/v2/preselection`. See [the test report](VERIFICATION.md#selection-reporting-and-backups).
 
-Seven phases remain open. Phases 2–4 have partial implementations. Phases 5–8 cover expanded finance, integrations, remaining quality work and release. No PR, merge or production deployment has occurred.
+- [x] `a0c01d4` shares the [checkbox and focus behavior](DESIGN_SYSTEM.md#selection-and-zoom) across tables, import reviews and sync consent. Tall headings can scroll away.
+- [x] `f304a25` checks partial selection, keyboard focus, short screens, disabled rows, enlarged labels, RTL, forced colors and Chrome zoom up to 400%.
+- [x] `611d619` adds [transfer and refund reporting](AUDIT.md#reporting-choices-and-goal-balances), manual contributions and withdrawals, event history and conflict tests. Statement nicknames remain distinct in duplicate checks.
+- [x] `01d0b16` enables separate browser runs. Firefox passed the selection interactions. Its axe scan and the WebKit launch remain blocked on this host.
+- [x] `3f49150` adds owner-scoped [backup export and local comparison](BACKUP.md), separate from import undo. Restored a synthetic profile in an isolated emulator test.
+
+### Resume with account identity and reconciliation
+
+1. Fetch origin and check the development branch. Preserve the Essentials worktree. Read [the plan](MASTER_PLAN.md) §§15–16, 23 and 36–41 and [the backend decision](architecture/0001-backend.md). Keep builds outside the checkout.
+2. Verify stable account IDs and opening balances with a read-only reconciliation against synthetic statements. Model paired postings with retries, cross-month reporting and same-name accounts. Keep manual reporting choices reversible. Do not infer balances from names or import metadata.
+3. Track [currency scales, conversion, lots, deposits, loan payments, prepayments and charges](AUDIT.md#separate-financial-work-still-open) independently. Follow the [restore checks](BACKUP.md#restore-boundary) before implementing a user-facing replacement.
+4. Complete the isolated OAuth, physical Back, screen reader and other browser checks. Extend RTL and zoom coverage beyond the selection flows. Check focus after interruptions and audit remaining compatibility styles.
+
+Seven phases remain open. Phases 2–5 and 7 have partial implementations. No PR, merge or production deployment has occurred.
