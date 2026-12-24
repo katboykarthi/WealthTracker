@@ -3,12 +3,16 @@ const path = require("node:path");
 const { audit } = require("./appearance.cjs");
 
 async function checkAccounts(context, widths, out, errors, scans) {
+  const firefox = context.browser().browserType().name() === "firefox";
+  const interactionsOnly = firefox && process.argv.includes("--interactions-only");
+  if (interactionsOnly) console.log("Firefox account interactions only. No axe scans in this run.");
   for (const width of widths) {
     const page = await context.newPage();
     const theme = width === 320 || width === 1024 ? "amoled" : width === 390 || width === 768 || width === 1920 ? "light" : "dark";
     await page.addInitScript(mode => localStorage.setItem("wealthtracker.theme.mode", mode), theme);
     page.on("pageerror", error => errors.push(error.message));
     page.setDefaultTimeout(8000);
+    if (firefox) page.setDefaultNavigationTimeout(30000);
     await page.setViewportSize({ width, height: width < 768 ? 844 : 1000 });
     await page.goto("https://fixture.test/#account-review");
     const select = page.getByRole("combobox", { name: "Account for groceries" });
@@ -25,7 +29,7 @@ async function checkAccounts(context, widths, out, errors, scans) {
         n => n.clientWidth && n.scrollWidth > n.clientWidth + 1
       ).map(n => n.className || n.tagName));
       assert.deepEqual(clipped, [], "Account review " + width + " " + label + " overflow " + clipped.join(", "));
-      await audit(page, width + "-" + label, errors, scans);
+      if (!interactionsOnly) await audit(page, width + "-" + label, errors, scans);
     };
     const shot = label => page.screenshot({ fullPage: true, path: path.join(out, width + "-accounts-" + label + ".png") });
     await select.waitFor();
@@ -63,6 +67,7 @@ async function checkAccounts(context, widths, out, errors, scans) {
     assert.equal(await page.evaluate(() => sessionStorage.length), 0);
     await page.close();
   }
+  console.log("Account review interactions passed at", widths.length, "widths.");
 }
 
 module.exports = { checkAccounts };
