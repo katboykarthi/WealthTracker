@@ -80,8 +80,8 @@ export default function Dashboard({
 
   const combinedCashflow = useMemo(() => {
     const rows = [
-      ...incomes.map(e => ({ ...e, id: "inc-" + e.id, type: "Income", amount: cashAmount(e), color: "var(--md-sys-color-income)" })),
-      ...expenses.map(e => ({ ...e, id: "exp-" + e.id, type: "Expense", amount: cashAmount(e), color: "var(--md-sys-color-expense)" })),
+      ...incomes.map((e, i) => ({ ...e, id: "inc-" + i, type: "Income", amount: cashAmount(e), color: "var(--md-sys-color-income)" })),
+      ...expenses.map((e, i) => ({ ...e, id: "exp-" + i, type: "Expense", amount: cashAmount(e), color: "var(--md-sys-color-expense)" })),
     ];
     return rows.sort((a, b) => (b.amount ?? -1) - (a.amount ?? -1));
   }, [incomes, expenses]);

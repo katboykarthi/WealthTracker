@@ -1,7 +1,6 @@
 import { useCallback } from "react";
 import { useWealth } from "../features/wealth/useWealth";
 import { linkedAsset } from "../features/goals/progress";
-import { cashUnit } from "../features/money/cashFlow";
 import { ASSET_TYPES } from "../constants";
 
 export function useTrackerActions({
@@ -58,26 +57,28 @@ export function useTrackerActions({
     setIncomes((prev) => [...prev, income]);
   }, [setIncomes]);
 
-  const updateIncome = useCallback((updated) => {
-    setIncomes(prev => prev.map(row => row.id === updated.id && cashUnit(row) === cashUnit(updated) ? updated : row));
+  // Older imports can reuse an ID within one currency. Only change the exact
+  // immutable record that the user reviewed in the editor or deletion dialog.
+  const updateIncome = useCallback((updated, original) => {
+    setIncomes(prev => prev.map(row => row === original ? updated : row));
     pushToast("Income updated successfully", "success");
   }, [setIncomes, pushToast]);
 
-  const deleteIncome = useCallback((id, unit) => {
-    setIncomes(prev => prev.filter(row => row.id !== id || cashUnit(row) !== unit));
+  const deleteIncome = useCallback(original => {
+    setIncomes(prev => prev.filter(row => row !== original));
   }, [setIncomes]);
 
   const addExpense = useCallback((expense) => {
     setExpenses((prev) => [...prev, expense]);
   }, [setExpenses]);
 
-  const updateExpense = useCallback((updated) => {
-    setExpenses(prev => prev.map(row => row.id === updated.id && cashUnit(row) === cashUnit(updated) ? updated : row));
+  const updateExpense = useCallback((updated, original) => {
+    setExpenses(prev => prev.map(row => row === original ? updated : row));
     pushToast("Expense updated successfully", "success");
   }, [setExpenses, pushToast]);
 
-  const deleteExpense = useCallback((id, unit) => {
-    setExpenses(prev => prev.filter(row => row.id !== id || cashUnit(row) !== unit));
+  const deleteExpense = useCallback(original => {
+    setExpenses(prev => prev.filter(row => row !== original));
   }, [setExpenses]);
 
   const undoStatement = useCallback(batchId => {

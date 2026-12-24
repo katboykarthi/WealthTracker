@@ -63,7 +63,7 @@ export default function CashRecords({ income = false, cash, onAdd, onUpdate, onD
   const title = income ? "Income" : "Expenses";
   const close = () => setEditor(null);
   function save(entry) {
-    if (editor.record) onUpdate(entry);
+    if (editor.record) onUpdate(entry, editor.record);
     else onAdd(entry);
     close();
   }
@@ -90,7 +90,8 @@ export default function CashRecords({ income = false, cash, onAdd, onUpdate, onD
         : <RecordBrowser key={currency + "/" + data.period} records={entries} label={title.toLowerCase()} sorts={sorts}
             describe={row => [row.name, row.date || row.month, formatBalance(cashAmount(row), currency)]
               .filter(Boolean).join(" · ")}
-            columns={columns} onEdit={record => setEditor({ record })} onDelete={id => onDelete(id, currency)} />}
+            rowKey={row => entries.indexOf(row)} selectionKey={row => row}
+            columns={columns} onEdit={record => setEditor({ record })} onDelete={onDelete} />}
       {editor && (
         <Modal wide title={(editor.record ? "Edit " : "Add ") + kind} onDismiss={close}>
           <CashForm record={editor.record} currency={currency} income={income} close={close}
