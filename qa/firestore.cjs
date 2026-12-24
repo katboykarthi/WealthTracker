@@ -23,6 +23,10 @@ buildSync({
     contributions: path.join(root, "src/features/goals/contributions.js"),
     cash: path.join(root, "src/features/money/cashFlow.js"),
     archive: path.join(root, "src/features/backup/archive.js"),
+    ledger: path.join(root, "src/services/database/ledger.js"),
+    transfers: path.join(root, "src/features/accounts/transfers.js"),
+    mapping: path.join(root, "src/features/accounts/mapping.js"),
+    balances: path.join(root, "src/features/accounts/reconcile.js"),
   },
   bundle: true, packages: "external", platform: "node", outdir, outExtension: { ".js": ".cjs" },
 });
@@ -261,6 +265,7 @@ async function run() {
   assert.deepEqual((await getDocFromServer(copy)).data(), result);
   assert.deepEqual((await getDocFromServer(alternate)).data(), result);
   console.log("Passed backup round trip with timestamps and isolated demo restore.");
+  await require("./ledger.cjs").checkLedger(client, outdir);
 }
 
 run().catch(error => { console.error(error); process.exitCode = 1; })

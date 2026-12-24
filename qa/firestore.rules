@@ -1,7 +1,84 @@
-// Candidate rules for the isolated legacy-document fixture. No deployment configuration.
+// Candidate rules for isolated legacy and ledger fixtures. No deployment configuration.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Owner-only rehearsal. The parent profile and all other paths stay closed.
+    match /profiles/{uid} {
+      function owner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function key(id) {
+        return id is string && id.matches('[A-Za-z0-9][A-Za-z0-9_-]{0,79}');
+      }
+      function safe(n) {
+        return n is int && n >= -9007199254740991 && n <= 9007199254740991;
+      }
+      function day(value) {
+        let parts = value.split('-');
+        let date = timestamp.date(int(parts[0]), int(parts[1]), int(parts[2]));
+        return value.matches('[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}') &&
+          date.year() == int(parts[0]) && date.month() == int(parts[1]) && date.day() == int(parts[2]);
+      }
+      function unit(data) {
+        return data.currency == 'INR' && data.scale is int && data.scale == 2;
+      }
+      function account(id) {
+        return /databases/$(database)/documents/profiles/$(uid)/accounts/$(id);
+      }
+      function transfer(id) {
+        return /databases/$(database)/documents/profiles/$(uid)/transfers/$(id);
+      }
+      function newTransferFor(accountId, id) {
+        let event = getAfter(transfer(id)).data;
+        return !exists(transfer(id)) && (event.from == accountId || event.to == accountId);
+      }
+      match /accounts/{id} {
+        function validOpening(data) {
+          return data.keys().hasOnly(['name', 'currency', 'scale', 'openedOn', 'openingMinor',
+            'balanceMinor', 'revision', 'lastTransfer']) &&
+            data.name is string && data.name.size() <= 80 && data.name.matches('.*\\S.*') &&
+            unit(data) && day(data.openedOn) && safe(data.openingMinor) &&
+            safe(data.balanceMinor) && data.balanceMinor == data.openingMinor &&
+            data.revision is int && data.revision == 0 && data.lastTransfer == null;
+        }
+        allow get: if owner();
+        allow create: if owner() && key(id) && validOpening(request.resource.data);
+        allow update: if owner() && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['balanceMinor', 'revision', 'lastTransfer']) &&
+          key(request.resource.data.lastTransfer) && newTransferFor(id, request.resource.data.lastTransfer);
+      }
+      match /transfers/{id} {
+        function posted(accountId, revision, date, change) {
+          let path = account(accountId);
+          let before = get(path).data;
+          let after = getAfter(path).data;
+          return unit(before) && date >= before.openedOn &&
+            safe(revision) && before.revision == revision &&
+            safe(after.revision) && after.revision == revision + 1 && after.lastTransfer == id &&
+            safe(after.balanceMinor) && after.balanceMinor == before.balanceMinor + change;
+        }
+        function reverses(data) {
+          let original = get(transfer(data.reversalOf)).data;
+          return id == 'r-' + data.reversalOf && original.reversalOf == null &&
+            data.from == original.to && data.to == original.from && data.amountMinor == original.amountMinor &&
+            data.debitDate == data.creditDate && data.debitDate >= original.debitDate &&
+            data.debitDate >= original.creditDate;
+        }
+        function balanced(data) {
+          return data.keys().hasOnly(['from', 'to', 'amountMinor', 'currency', 'scale', 'debitDate',
+            'creditDate', 'fromRevision', 'toRevision', 'reversalOf', 'createdAt']) &&
+            key(data.from) && key(data.to) && data.from != data.to && unit(data) &&
+            safe(data.amountMinor) && data.amountMinor > 0 && data.createdAt == request.time &&
+            day(data.debitDate) && day(data.creditDate) &&
+            (data.reversalOf == null ? id.size() <= 78 && !id.matches('r-.*') :
+              key(data.reversalOf) && reverses(data)) &&
+            posted(data.from, data.fromRevision, data.debitDate, -data.amountMinor) &&
+            posted(data.to, data.toRevision, data.creditDate, data.amountMinor);
+        }
+        allow get: if owner();
+        allow create: if owner() && key(id) && balanced(request.resource.data);
+      }
+    }
     match /wealthtrackerUsers/{uid} {
       function owner() {
         return request.auth != null && request.auth.uid == uid;
