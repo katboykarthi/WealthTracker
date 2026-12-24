@@ -18,12 +18,16 @@ buildSync({
     profile: path.join(root, "src/services/database/profile.js"),
     capacity: path.join(root, "src/services/database/capacity.js"),
     reconcile: path.join(root, "src/features/sync/reconcile.js"),
+    holdings: path.join(root, "src/features/imports/holdings.js"),
+    imports: path.join(root, "src/features/imports/patch.js"),
   },
   bundle: true, packages: "external", platform: "node", outdir, outExtension: { ".js": ".cjs" },
 });
 const { writeChanges, readTracker } = require(path.join(outdir, "profile.cjs"));
 const { profileSize } = require(path.join(outdir, "capacity.cjs"));
 const { buildReview, resolveReview } = require(path.join(outdir, "reconcile.cjs"));
+const { holdingsBatch } = require(path.join(outdir, "holdings.cjs"));
+const { importPatch } = require(path.join(outdir, "imports.cjs"));
 const apps = [];
 function client(uid) {
   const app = initializeApp({ projectId }, "test" + apps.length);
@@ -165,6 +169,38 @@ async function run() {
   assert.deepEqual(resolved.incomes, local.incomes);
   assert.deepEqual(resolved.expenses, [local.expenses[0], remote[1], { id: 10, amount: 5 }, local.expenses[2]]);
   console.log("Passed two-device review, stale confirmation and combined save checks.");
+
+  const original = { ...position, name: "Original" };
+  await updateDoc(demo, { assets: [original], goals: [goal] });
+  const prior = (await getDocFromServer(demo)).data();
+  const holdings = holdingsBatch([
+    { line: 2, existing: prior.assets[0], name: "Revalued", typeId: "stocks", minor: 825 },
+    { line: 3, name: "New holding", typeId: "cash", minor: 475 },
+  ], "Broker", "standard", "example");
+  const commit = (base, patch) => writeChanges(bob, demo, base, patch, () => true, { importing: true });
+  await commit(prior, importPatch(prior, holdings));
+  const imported = (await getDocFromServer(alternate)).data();
+  const undo = state => importPatch(state,
+    { undoHoldings: "example", selected: state.assets, reviewedGoals: state.goals });
+  const late = { ...goal, id: 8, linkedAssetId: "example/3", manualCurrent: 2 };
+  await updateDoc(alternate, { goals: [goal, late] });
+  let refreshed;
+  await assert.rejects(commit(imported, undo(imported)), error => {
+    refreshed = error.refresh;
+    return error.code === "tracker-conflict" && error.field === "goals";
+  });
+  assert.deepEqual(refreshed.goals, [goal, late]);
+  assert.deepEqual((await getDocFromServer(alternate)).data().assets, imported.assets);
+  const restore = undo(refreshed);
+  await commit(refreshed, restore);
+  const restored = (await getDocFromServer(alternate)).data();
+  assert.deepEqual(restored.assets, [original]);
+  assert.deepEqual(restored.goals, [goal, { ...late, linkedAssetDeleted: true }]);
+  assert.deepEqual(restored.expenses, resolved.expenses);
+  await commit(refreshed, restore);
+  assert.deepEqual((await getDocFromServer(alternate)).data(), restored);
+  console.log("Passed holdings undo, competing link and retry. Profile bytes before and after import:",
+    profileSize(demo.path, prior), profileSize(demo.path, imported));
 }
 
 run().catch(error => { console.error(error); process.exitCode = 1; })

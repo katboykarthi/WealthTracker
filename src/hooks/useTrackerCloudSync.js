@@ -235,12 +235,12 @@ export function useTrackerCloudSync({
       // replace any local change that has not reached the cloud.
       await session.pending;
       if (!active()) throw Error("Session changed");
-      if (session.unsaved || session.saved.assets !== assets ||
+      if (session.unsaved || session.saved.assets !== assets || session.saved.goals !== goals ||
           session.saved.incomes !== incomes || session.saved.expenses !== expenses) {
         throw Object.assign(Error("Unsaved changes"), { code: "tracker-unsaved" });
       }
       const patch = importPatch(session.saved, batch);
-      const setters = { assets: setAssets, incomes: setIncomes, expenses: setExpenses };
+      const setters = { assets: setAssets, incomes: setIncomes, expenses: setExpenses, goals: setGoals };
       function accept(data) {
         if (!active() || session.unsaved) return;
         session.saved = { ...session.saved, ...data };
