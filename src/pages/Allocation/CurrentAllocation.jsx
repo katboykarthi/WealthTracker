@@ -69,7 +69,7 @@ export default function CurrentAllocation({ assets, total, targets, currency }) 
       {detail && (
         <Modal title={detail.label} onDismiss={() => setDetail(null)} wide contentLabel="Category holdings"
           actions={<Button onClick={() => setDetail(null)}>Done</Button>}>
-          <Records label="Category holdings" rows={holdings} columns={[
+          <Records label="Category holdings" rows={holdings} rowKey={row => holdings.indexOf(row)} columns={[
             { label: "Holding", render: row => <>{row.name}<span className="wt-caption">{row.note}</span></> },
             { label: "Value", numeric: true, render: row => money(row.value) },
             { label: "Portfolio share", numeric: true, render: row => percent(row.value / total * 100) + "%" },

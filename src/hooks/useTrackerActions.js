@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { useWealth } from "../features/wealth/useWealth";
-import { linkedAsset } from "../features/goals/progress";
+import { linkCandidates } from "../features/goals/progress";
 import { ASSET_TYPES } from "../constants";
 
 export function useTrackerActions({
@@ -22,17 +22,17 @@ export function useTrackerActions({
     setAssets((prev) => [...prev, asset]);
   }, [setAssets]);
 
-  const updateAsset = useCallback((updatedAsset) => {
-    setAssets((prev) => prev.map((asset) => (asset.id === updatedAsset.id ? updatedAsset : asset)));
+  const updateAsset = useCallback((updated, original) => {
+    setAssets(prev => prev.map(row => row === original ? updated : row));
     pushToast("Asset updated successfully", "success");
   }, [setAssets, pushToast]);
 
-  const deleteAsset = useCallback((id) => {
-    setAssets((prev) => prev.filter((asset) => asset.id !== id));
+  const deleteAsset = useCallback(original => {
+    setAssets(prev => prev.filter(row => row !== original));
     setGoals(previous => {
       let changed = false;
       const next = previous.map(goal => {
-        if (linkedAsset(goal, assets)?.id !== id) return goal;
+        if (!linkCandidates(goal, assets).includes(original)) return goal;
         changed = true;
         return { ...goal, linkedAssetDeleted: true };
       });
@@ -44,13 +44,13 @@ export function useTrackerActions({
     setLiabilities((prev) => [...prev, liability]);
   }, [setLiabilities]);
 
-  const updateLiability = useCallback((updatedLiability) => {
-    setLiabilities((prev) => prev.map((liability) => (liability.id === updatedLiability.id ? updatedLiability : liability)));
+  const updateLiability = useCallback((updated, original) => {
+    setLiabilities(prev => prev.map(row => row === original ? updated : row));
     pushToast("Liability updated successfully", "success");
   }, [setLiabilities, pushToast]);
 
-  const deleteLiability = useCallback((id) => {
-    setLiabilities((prev) => prev.filter((liability) => liability.id !== id));
+  const deleteLiability = useCallback(original => {
+    setLiabilities(prev => prev.filter(row => row !== original));
   }, [setLiabilities]);
 
   const addIncome = useCallback((income) => {

@@ -277,7 +277,7 @@ test("a newly linked goal requires fallback confirmation before a holding can be
   await act(() => changeUser(alice));
   const goal = { id: 3, trackBy: "asset", linkedAssetId: 2, manualCurrent: 1 };
   stored.goals = [goal];
-  await act(async () => state.deleteAsset(2));
+  await act(async () => state.deleteAsset(state.assets[0]));
   const remove = new Map([[state.conflict.choices[0].key, "local"]]);
   await expect(state.resolveConflict(remove)).rejects.toThrow("Confirm the affected goals");
   expect(applyUpdate).not.toHaveBeenCalled();
@@ -524,6 +524,44 @@ test("an invalid legacy value cannot produce a snapshot even through the direct 
   expect(applyUpdate).not.toHaveBeenCalled();
 });
 
+test("same-ID assets and loans change independently and a surviving namesake cannot take over a goal", async () => {
+  await mount();
+  stored.assets = [{ id: 7, value: 13 }, { id: 7, value: 35 }];
+  stored.liabilities = [{ id: 7, value: 2 }, { id: 7, value: 5 }];
+  stored.goals = [{ id: 4, trackBy: "asset", linkedAssetId: 7, manualCurrent: 9, target: 100 }];
+  await act(() => changeUser(alice));
+  expect(goalProgress(state.goals[0], state.assets).current).toBe(9);
+  await act(async () => {
+    state.updateAsset({ id: 7, value: 16 }, state.assets[0]);
+    state.updateLiability({ id: 7, value: 3 }, state.liabilities[0]);
+  });
+  expect(stored.assets.map(row => row.value)).toEqual([16, 35]);
+  expect(stored.liabilities.map(row => row.value)).toEqual([3, 5]);
+  await act(async () => {
+    state.deleteAsset(state.assets[1]);
+    state.deleteLiability(state.liabilities[1]);
+  });
+  expect(stored.assets).toEqual([{ id: 7, value: 16 }]);
+  expect(stored.liabilities).toEqual([{ id: 7, value: 3 }]);
+  expect(stored.goals[0].linkedAssetDeleted).toBe(true);
+  expect(goalProgress(state.goals[0], state.assets).current).toBe(9);
+});
+
+test("a concurrent ambiguous goal cannot attach to a remaining duplicate without review", async () => {
+  await mount();
+  stored.assets = [{ id: 2, value: 10 }, { id: 2, value: 15 }];
+  await act(() => changeUser(alice));
+  const goal = { id: 3, trackBy: "asset", linkedAssetId: 2, manualCurrent: 1 };
+  stored.goals = [goal];
+  await act(async () => state.deleteAsset(state.assets[0]));
+  const remove = new Map([[state.conflict.choices[0].key, "local"]]);
+  await expect(state.resolveConflict(remove)).rejects.toThrow("Confirm the affected goals");
+  expect(applyUpdate).not.toHaveBeenCalled();
+  await act(() => state.resolveConflict(remove, true));
+  expect(stored.assets).toEqual([{ id: 2, value: 15 }]);
+  expect(stored.goals).toEqual([{ ...goal, linkedAssetDeleted: true }]);
+});
+
 test("deleting linked assets saves fallback state and removals together without rebinding similar IDs", async () => {
   await mount();
   stored.assets = [{ id: "22", value: 80 }, { id: 22, value: 40 }, { id: 3, value: 10 }];
@@ -531,7 +569,7 @@ test("deleting linked assets saves fallback state and removals together without 
   stored.goals = [{ id: 1, trackBy: "asset", linkedAssetId: "22", manualCurrent: 0, target: 100 },
     { id: 2, trackBy: "asset", linkedAssetId: "3", manualCurrent: 7, target: 50 }, savings];
   await act(() => changeUser(alice));
-  await act(async () => { state.deleteAsset("22"); state.deleteAsset(3); });
+  await act(async () => { state.deleteAsset(state.assets[0]); state.deleteAsset(state.assets[2]); });
   expect(applyUpdate).toHaveBeenCalledTimes(1);
   expect(Object.keys(applyUpdate.mock.calls[0][1]).sort()).toEqual(["assets", "goals", "updatedAt"]);
   expect(stored.assets).toEqual([{ id: 22, value: 40 }]);

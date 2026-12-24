@@ -201,6 +201,17 @@ async function run() {
   assert.deepEqual((await getDocFromServer(alternate)).data(), restored);
   console.log("Passed holdings undo, competing link and retry. Profile bytes before and after import:",
     profileSize(demo.path, prior), profileSize(demo.path, imported));
+
+  const twins = [original, { ...original, name: "Another lot", value: 6 }];
+  await updateDoc(demo, { assets: twins, goals: [] });
+  const ambiguous = (await getDocFromServer(demo)).data();
+  await updateDoc(alternate, { goals: [goal] });
+  await assert.rejects(writeChanges(bob, demo, ambiguous, { assets: [original] }, () => true),
+    { code: "tracker-conflict", field: "goals" });
+  const stillBoth = (await getDocFromServer(alternate)).data();
+  assert.deepEqual(stillBoth.assets, twins);
+  assert.deepEqual(stillBoth.goals, [goal]);
+  console.log("Passed duplicate holding ID and concurrent goal check.");
 }
 
 run().catch(error => { console.error(error); process.exitCode = 1; })
