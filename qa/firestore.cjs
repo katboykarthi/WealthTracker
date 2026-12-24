@@ -41,11 +41,11 @@ const { adjustGoal } = require(path.join(outdir, "contributions.cjs"));
 const { cashTotals } = require(path.join(outdir, "cash.cjs"));
 const { readBackup, makeBackup, compareBackup } = require(path.join(outdir, "archive.cjs"));
 const apps = [];
-function client(uid) {
+function client(uid, claims = {}) {
   const app = initializeApp({ projectId }, "test" + apps.length);
   apps.push(app);
   const db = getFirestore(app);
-  connectFirestoreEmulator(db, "127.0.0.1", 8189, uid ? { mockUserToken: { sub: uid } } : {});
+  connectFirestoreEmulator(db, "127.0.0.1", 8189, uid ? { mockUserToken: { ...claims, sub: uid } } : {});
   return db;
 }
 const ref = (db, uid) => doc(db, "wealthtrackerUsers", uid);

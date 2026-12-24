@@ -26,13 +26,13 @@ async function checkMigration(client, outdir) {
   const credit = { ...debit, date: "2024-02-01", month: "2024-02" };
   await setDoc(legacy, { incomes: [salary, refund, credit], expenses: [expense, debit], assets: [{ id: "a" }] });
   const original = await read(legacy);
-  function prepare(data, transferId) {
-    const choices = ["incomes", "expenses"].flatMap(group => data[group].map(row => ({
+  function decide(data, transferId) {
+    return ["incomes", "expenses"].flatMap(group => data[group].map(row => ({
       group, row, accountId: row.id === debit.id && group === "incomes" ? "b" : "a",
       ...(row.cashTreatment === "transfer" && { transferId }),
     })));
-    return dryRunCash(data, accounts, choices);
   }
+  const prepare = (data, transferId) => dryRunCash(data, accounts, decide(data, transferId));
   const plan = await prepare(original, "transfer1");
   assert(plan.ready);
   assert.deepEqual(plan.totals, { count: 5, income: 100005, expense: 35025, refund: 20,
@@ -57,6 +57,26 @@ async function checkMigration(client, outdir) {
     if (editOriginal) batch.update(legacy, { assets: [] });
     return batch.commit();
   }
+  const header = ref("manifests", plan.runId);
+  const page = doc(header, "pages", "0");
+  const { cashManifest } = require(path.join(outdir, "migration.cjs"));
+  const manifest = cashManifest(plan);
+  await assert.rejects(postCashStep(db, owner, plan, 0), { code: "ledger-conflict" });
+  await denied(rawCash(first.key));
+  await denied(setDoc(header, manifest.header));
+  await denied(setDoc(page, manifest.pages[0]));
+  for (const reviewer of [client(owner, { cashReviewerFor: owner }), client("reviewer", { cashReviewerFor: "stranger" })]) {
+    await denied(setDoc(ref("manifests", plan.runId, reviewer), manifest.header));
+  }
+  await require("./reviewer.cjs").approve(client, outdir, owner, original, accounts, decide(original, "transfer1"));
+  assert.deepEqual(await read(header), manifest.header);
+  await denied(read(ref("manifests", plan.runId, client("not-owner"))));
+  await denied(read(page));
+  await denied(updateDoc(header, { stepCount: 999 }));
+  await denied(deleteDoc(header));
+  await denied(rawCash(first.key, { sequence: 1 }));
+  await denied(rawCash(first.key, { version: "0".repeat(64) }));
+  await denied(rawCash(first.key, { runId: "f".repeat(64) }));
   await denied(setDoc(link, details));
   await denied(rawCash("0".repeat(64)));
   await denied(rawCash(first.key, { index: 1 }));
@@ -92,6 +112,8 @@ async function checkMigration(client, outdir) {
   assert.equal(await postCashStep(restarted, owner, plan, 2), "posted");
   assert.equal((await read(ref("accounts", "a"))).balanceMinor, 65000);
   const alternate = await prepare(reordered, "transfer2");
+  await assert.rejects(postCashStep(other, owner, alternate, 3), { code: "ledger-conflict" });
+  await assert.rejects(postCashStep(other, owner, alternate, 0), { code: "ledger-conflict" });
   const race = await Promise.allSettled([postCashStep(db, owner, plan, 3), postCashStep(other, owner, alternate, 3)]);
   assert.equal(race.filter(result => result.status === "fulfilled").length, 1);
   assert.equal(race.find(result => result.status === "rejected").reason.code, "ledger-conflict");

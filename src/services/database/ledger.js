@@ -126,6 +126,11 @@ export async function readAccountHistory(db, owner, pageSize = 100) {
   return rebuildAccountHistory({ accounts, sources, transfers, corrections });
 }
 
+function verifyManifest(plan, header) {
+  if (!header || header.reviewId !== plan.reviewId || header.stepCount !== plan.steps.length ||
+      header.sourceCount !== plan.totals.count) conflict();
+}
+
 // A step is one ordinary posting or a complete pair. Unacknowledged writes
 // can be replayed from the first step without resetting any account.
 export async function postCashStep(db, owner, plan, stepIndex) {
@@ -143,6 +148,7 @@ export async function postCashStep(db, owner, plan, stepIndex) {
     const legacy = await tx.get(doc(db, "wealthtrackerUsers", owner));
     const positions = legacy.exists() && plan.locate(readTracker(legacy.data()));
     if (!positions) throw Object.assign(Error("Review changed cash records"), { code: "source-conflict" });
+    verifyManifest(plan, (await tx.get(reference(db, owner, "manifests", plan.runId))).data());
     const saved = await Promise.all(refs.map(ref => tx.get(ref)));
     const prior = event && await tx.get(event);
     if (saved.some(snapshot => snapshot.exists()) || prior?.exists()) {
@@ -203,6 +209,7 @@ export async function closeCashRun(db, owner, plan, day) {
   if (!plan.ready || !cashKey(plan.runId) || !calendarDay(day) ||
       plan.steps.some(step => step.links.some(link => link.data.date > day))) throw Error("Invalid rollback date or plan");
   const stored = await readSourceLinks(db, owner, plan.runId);
+  verifyManifest(plan, (await getDocFromServer(reference(db, owner, "manifests", plan.runId))).data());
   const comparison = compareCashLinks(plan, stored);
   if (comparison.extra.length || comparison.changed.length) conflict();
   rollbackSteps(plan.runId, day, stored);
