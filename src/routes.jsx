@@ -49,6 +49,7 @@ export function renderAppRoute({
   addExpense,
   updateExpense,
   deleteExpense,
+  prepareBackup,
   saveImport,
   undoStatement,
   onToast,
@@ -155,6 +156,7 @@ export function renderAppRoute({
           goals={goals}
           incomes={incomes}
           expenses={expenses}
+          prepareBackup={prepareBackup}
           onImport={saveImport}
           onUndoStatement={undoStatement}
         />

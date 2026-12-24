@@ -75,6 +75,42 @@ test.each(["unavailable", "permission-denied"])("a failed %s read cannot start s
   expect(applyUpdate).not.toHaveBeenCalled();
 });
 
+test("a backup reads the latest whole cloud profile and never creates a missing one", async () => {
+  await mount();
+  await act(() => changeUser(alice));
+  stored = { ...stored, assets: [{ id: 9 }], legacy: { name: "Old field" } };
+  const prepared = await state.prepareBackup();
+  expect(prepared.owner).toBe("alice");
+  expect(prepared.data).toEqual(stored);
+  expect(state.assets).toEqual([]);
+  get.mockResolvedValueOnce({ exists: () => false });
+  await expect(state.prepareBackup()).rejects.toThrow("Profile missing");
+  expect(create).not.toHaveBeenCalled();
+  expect(applyUpdate).not.toHaveBeenCalled();
+});
+
+test("a pending backup is abandoned when the signed-in owner changes", async () => {
+  await mount();
+  await act(() => changeUser(alice));
+  let finish;
+  get.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const pending = state.prepareBackup();
+  await act(async () => { await Promise.resolve(); });
+  await act(() => changeUser(bob));
+  finish(record({ assets: [{ name: "First owner" }] }));
+  await expect(pending).rejects.toThrow("Session changed");
+  expect(state.authUser.uid).toBe("bob");
+  expect(applyUpdate).not.toHaveBeenCalled();
+});
+
+test("an unsaved balance blocks a stale backup", async () => {
+  await mount();
+  await act(() => changeUser(alice));
+  applyUpdate.mockRejectedValueOnce({ code: "unavailable" });
+  await act(async () => state.setAssets([{ id: 4, value: 10 }]));
+  await expect(state.prepareBackup()).rejects.toMatchObject({ code: "tracker-unsaved" });
+});
+
 test("an invalid collection cannot be silently replaced with empty data", async () => {
   await mount();
   get.mockResolvedValueOnce(record({ expenses: null }));
