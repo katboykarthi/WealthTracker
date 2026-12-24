@@ -1,5 +1,11 @@
 # Baseline and verification
 
+## Live release and recovery rehearsal · 24 December 2026
+
+After `git fetch origin`, run `node qa/pages.cjs`. Pages commit `1d89f73` identified main `21749e4`. Ten public files matched byte for byte. The owner confirmed existing-account login. Live writes, persistence after reload and production rollback were not tested.
+
+The demo Firestore suite passed restore, stale review rejection and reversal. The CLI left its emulator running on 127.0.0.1 port 8189. After confirming the demo project and rules, the volume test reused that instance. It completed in 175 seconds, resumed rollback after five steps and verified 2,000 source links, 4,000 postings, opening balances and the original 127,499-byte backup. No production data was used.
+
 ## Dependency remediation
 
 24 December 2026. The former root audit count of 40 fell to zero after removing react-scripts and overriding vulnerable glob, minimatch and parse5 ranges in the test stack. QA and integrations also reported zero. Recheck these major-version overrides on Jest and jsdom upgrades. npm warned about unsupported ESLint 9 (the React plugin accepts through 9) and deprecated whatwg-encoding. Audit results cover known advisories only.
