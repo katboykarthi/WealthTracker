@@ -68,6 +68,10 @@ function checkTransfer(id, transfer, transfers, sources) {
 // Rebuild the whole owner ledger. Dates describe statement activity, while
 // revisions determine the order of writes (including backdated corrections).
 export function rebuildAccountHistory(documents) {
+  return rebuildLedger(documents).history;
+}
+
+export function rebuildLedger(documents) {
   const accounts = index(documents.accounts);
   const sources = index(documents.sources);
   const transfers = index(documents.transfers);
@@ -110,9 +114,17 @@ export function rebuildAccountHistory(documents) {
   }
 
   const queue = [...states.values()];
+  const independent = [];
   for (const state of queue) {
     const legs = state.pending.get(state.current.revision);
     if (!legs || legs.some(leg => states.get(leg.accountId).current.revision !== leg.revision)) continue;
+    if (legs.length === 2) {
+      const id = legs[0].id;
+      const event = transfers.get(id);
+      // Both the imported transfer and its compensation belong to the
+      // migration. Carry only independent activity, in account revision order.
+      if (!transfers.get(event.reversalOf ?? id).debitSource) independent.push({ id, event });
+    }
     for (const leg of legs) {
       const { id, accountId, kind, amountMinor, date, revision, otherAccountId } = leg;
       const next = states.get(accountId);
@@ -141,5 +153,5 @@ export function rebuildAccountHistory(documents) {
     }
     result.push(current);
   }
-  return result.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  return { history: result.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0), independent };
 }

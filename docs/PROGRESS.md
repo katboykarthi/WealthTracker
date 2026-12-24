@@ -12,7 +12,8 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 - [x] Verify saved tracker data from a fresh owner client in the demo emulator. Guard reviewed migrations with a [legacy write lock](architecture/0001-backend.md#legacy-profile-write-lock-in-the-demo) through interrupted rollback.
 - [ ] Confirm [live persistence after reload and sign-in](BACKUP.md#check-persistence-after-sign-in). Existing-account login was confirmed separately. The demo lock has no effect on production.
 - [x] Rehearse the [per-profile cash read switch](architecture/0001-backend.md#read-only-cash-preview) in the demo. Both stores stay read-only during verification and preview.
-- [ ] Export and reconcile later ledger activity and demonstrate a lossless return after new writes before production cutover.
+- [x] Export and reconcile [independent transfers after rollback](architecture/0001-backend.md#returning-with-later-transfers) in the demo. Verify the recovered book from a fresh client and retry without duplicating events.
+- [ ] Rehearse a writable cutover with broader activity, including transfers across posting days. Provide a trusted review service, a recovery path for unmatched accounts and repeatable migration runs before deployment.
 
 ## Phase checklist
 

@@ -5,6 +5,9 @@ service cloud.firestore {
     function legacyLock(uid) {
       return /databases/$(database)/documents/profiles/$(uid)/locks/legacy;
     }
+    function returned(uid) {
+      return /databases/$(database)/documents/profiles/$(uid)/locks/returned;
+    }
     // Owner-only rehearsal. The parent profile and all other paths stay closed.
     match /profiles/{uid} {
       function owner() {
@@ -60,7 +63,7 @@ service cloud.firestore {
         return /databases/$(database)/documents/profiles/$(uid)/locks/preview;
       }
       function outsidePreview() {
-        return !exists(preview()) && !existsAfter(preview());
+        return !exists(preview()) && !existsAfter(preview()) && !existsAfter(returned(uid));
       }
       // This mock claim exists only in the isolated reviewer fixture. A
       // reviewer can seal a new run for its assigned owner, never edit it.
@@ -86,19 +89,29 @@ service cloud.firestore {
       // Guarded rehearsals keep the legacy profile readable but immutable.
       match /locks/legacy {
         function canStart(run) {
-          return run.matches('[0-9a-f]{64}') && get(manifest(run)).data.freezeLegacy == true &&
+          return run.matches('[0-9a-f]{64}') && !exists(returned(uid)) && get(manifest(run)).data.freezeLegacy == true &&
             get(checkpoint(run)).data.completed == 0 &&
             exists(/databases/$(database)/documents/wealthtrackerUsers/$(uid));
         }
         function canRelease(run) {
           let n = get(checkpoint(run)).data.completed;
-          return outsidePreview() && (n == 0 || (exists(rollback(run)) &&
+          return !exists(preview()) && !existsAfter(preview()) &&
+            (n == 0 || (getAfter(returned(uid)).data.runId == run && exists(rollback(run)) &&
             get(/databases/$(database)/documents/profiles/$(uid)/reverse/$(run)).data.count == n));
         }
         allow get: if owner();
         allow create: if owner() && request.resource.data.keys().hasOnly(['runId']) &&
           canStart(request.resource.data.runId);
         allow delete: if owner() && canRelease(resource.data.runId);
+      }
+      // One completed return retires this demo ledger. No new postings may
+      // race the final revision checks or arrive after the legacy handoff.
+      match /locks/returned {
+        allow get: if owner();
+        allow create: if owner() && request.resource.data.keys().hasOnly(['runId', 'createdAt']) &&
+          request.resource.data.createdAt == request.time &&
+          get(legacyLock(uid)).data.runId == request.resource.data.runId &&
+          get(checkpoint(request.resource.data.runId)).data.completed > 0 && !existsAfter(legacyLock(uid));
       }
       // Freeze both stores while comparing pages and during ledger reads.
       match /locks/preview {
@@ -187,7 +200,8 @@ service cloud.firestore {
         }
         allow get: if owner();
         allow list: if historyPage();
-        allow create: if owner() && outsidePreview() && key(id) && validOpening(request.resource.data);
+        allow create: if owner() && outsidePreview() && !exists(legacyLock(uid)) &&
+          !existsAfter(legacyLock(uid)) && key(id) && validOpening(request.resource.data);
         function validChange(data) {
           let fields = data.diff(resource.data).affectedKeys();
           return fields.hasAny(['lastCorrection'])
@@ -395,7 +409,13 @@ service cloud.firestore {
       allow get: if owner();
       allow create: if owner() && validGroups(request.resource.data) &&
         (!("allocationTargets" in request.resource.data) || validTargets(request.resource.data.allocationTargets));
-      allow update: if owner() && !exists(legacyLock(uid)) && !existsAfter(legacyLock(uid)) &&
+      function returningBook() {
+        return !exists(returned(uid)) && existsAfter(returned(uid)) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accountBook', 'updatedAt']) &&
+          request.resource.data.updatedAt == request.time && request.resource.data.accountBook.events is list;
+      }
+      allow update: if owner() && !existsAfter(legacyLock(uid)) &&
+        (!exists(legacyLock(uid)) || returningBook()) &&
         validGroups(request.resource.data) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           "phase", "assets", "liabilities", "incomes", "expenses", "goals", "snapshots",
