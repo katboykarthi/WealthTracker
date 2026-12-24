@@ -11,6 +11,7 @@ import { useAllocation } from "../features/allocation/useAllocation";
 import { makeBackup } from "../features/backup/archive";
 import { emptyBook } from "../features/accounts/book";
 import { saveBookEvent } from "../services/database/book";
+import { restoreProfile } from "../services/database/restore";
 
 export function useTrackerCloudSync({
   phase,
@@ -244,7 +245,18 @@ export function useTrackerCloudSync({
     const snapshot = await runTransaction(db, transaction => transaction.get(session.ref));
     check();
     if (!snapshot.exists()) throw Error("Profile missing");
-    return makeBackup(session.uid, snapshot.data());
+    const prepared = makeBackup(session.uid, snapshot.data());
+    async function restore(input) {
+      check();
+      session.importing = true;
+      try {
+        await restoreProfile(db, session.ref, prepared, input, () =>
+          sessionRef.current === session && !session.unsaved && !session.resolving);
+      } finally {
+        session.importing = false;
+      }
+    }
+    return { ...prepared, restore };
   }
 
   async function saveEvent(event) {

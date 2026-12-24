@@ -1,0 +1,129 @@
+import { equal } from "../../services/database/equal";
+import { checkImportCapacity } from "../../services/database/capacity";
+import { readBackup } from "./archive";
+import { availableCash, display, emptyBook, matchesSource, minor, readBook, scales } from "../accounts/book";
+import { calendarDay } from "../accounts/identity";
+import { linkedAsset } from "../goals/progress";
+import { validTargets } from "../allocation/targets";
+import { decimal } from "../wealth/amounts";
+
+const groups = ["assets", "liabilities", "incomes", "expenses", "goals", "snapshots"];
+const textFields = new Set(["name", "notes", "type", "typeId", "label", "icon", "templateId", "incomeType",
+  "bankName", "valuationMode", "holdingType", "symbol", "ticker", "isin", "exchange", "schemeCode", "folio",
+  "category", "subCategory", "account", "priceSource", "trackBy", "cashTreatment"]);
+const amounts = new Set(["principal", "emi", "value", "amount", "current", "manualCurrent", "startingAmount",
+  "target", "maturityAmount", "invested"]);
+const numbers = new Set(["interest", "rate", "shares", "units", "cmp", "avgNav", "avgPrice", "pricePerGram", "weightGrams"]);
+const idValid = id => Number.isSafeInteger(id) || (typeof id === "string" && id.trim() && id.length <= 512);
+const stamp = value => typeof value === "string" && Number.isFinite(Date.parse(value)) &&
+  new Date(value).toISOString() === value;
+
+function check(ok) {
+  if (!ok) throw Error("Unsupported restore field, date, amount or identity");
+}
+
+function validateRow(group, row) {
+  check(row && idValid(row.id) && !Array.isArray(row));
+  const unit = row.currency === undefined ? "INR" : row.currency;
+  check(typeof unit === "string" && Object.hasOwn(scales, unit));
+  for (const [key, value] of Object.entries(row)) {
+    if (key === "id" || key === "currency") continue;
+    if (textFields.has(key)) check(typeof value === "string");
+    else if (amounts.has(key)) {
+      if (value === null && ["invested", "principal", "maturityAmount"].includes(key)) continue;
+      check((typeof value === "number" || typeof value === "string") &&
+        (minor(value, unit) >= 0 || (group === "snapshots" && key === "value")));
+    } else if (numbers.has(key)) check(value === null || decimal(value));
+    else if (["pnl", "pnlPct"].includes(key)) check(value === null || Number.isFinite(value));
+    else if (["excluded", "estimatedCount", "reviewCount", "tenureMonths"].includes(key)) check(Number.isSafeInteger(value) && value >= 0);
+    else if (["endDateEstimated", "linkedAssetDeleted"].includes(key)) check(typeof value === "boolean");
+    else if (["timestamp", "createdAt", "priceUpdatedAt"].includes(key)) check(stamp(value));
+    else if (key === "month") check(typeof value === "string" && calendarDay(value + "-01") && (!row.date || row.date.startsWith(value + "-")));
+    else if (key === "date" && group === "snapshots" && row.timestamp) check(typeof value === "string" && value.length <= 40);
+    else if (key === "date") check(calendarDay(value));
+    else if (["startDate", "endDate", "targetDate", "maturityDate"].includes(key)) check(value === "" || calendarDay(value));
+    else if (key === "linkedAssetId") check(value === null || idValid(value));
+    else if (key === "statement") {
+      check(value && Object.keys(value).length === 5 && typeof value.account === "string" && typeof value.reference === "string" &&
+        typeof value.batchId === "string" && Number.isSafeInteger(value.occurrence) && value.occurrence > 0 && stamp(value.importedAt));
+    } else check(false);
+  }
+  if (group === "incomes" || group === "expenses") {
+    check((row.date || row.month) && minor(row.amount, unit) > 0 &&
+      [undefined, "transfer", "standard", ...(group === "incomes" ? ["refund"] : [])].includes(row.cashTreatment));
+  } else if (group === "goals") {
+    check(minor(row.target, unit) > 0 && [undefined, "asset", "manual", "savings"].includes(row.trackBy));
+  } else {
+    check(row.value != null);
+    if (group === "snapshots") check(row.timestamp || row.date);
+  }
+  return unit;
+}
+
+function index(group, rows, totals) {
+  const map = new Map();
+  for (const row of rows) {
+    const unit = validateRow(group, row);
+    check(!map.has(row.id));
+    map.set(row.id, row);
+    if (group === "snapshots" || row.cashTreatment === "transfer") continue;
+    const category = row.cashTreatment === "refund" ? "refunds" : group === "goals" ? "goal targets" : group;
+    const key = category + " · " + unit;
+    const source = ["incomes", "expenses"].includes(group) ? row.amount : group === "goals" ? row.target : row.value;
+    const value = (totals.get(key)?.value ?? 0) + minor(source, unit);
+    check(Number.isSafeInteger(value));
+    totals.set(key, { value, unit });
+  }
+  return map;
+}
+
+// A recovery copy must pass the same checks in both directions. Keep profile
+// metadata, authentication, settings and any unrecognized cloud fields intact.
+export function reviewRestore(text, prepared) {
+  const before = prepared.data;
+  const file = readBackup(text, prepared.owner);
+  const patch = {};
+  const changes = [];
+  const totals = [new Map(), new Map()];
+  check(groups.some(key => Array.isArray(file[key])));
+  for (const key of groups) {
+    const oldRows = before[key] ?? [];
+    const newRows = file[key] ?? oldRows;
+    const a = index(key, oldRows, totals[0]);
+    const b = index(key, newRows, totals[1]);
+    if (equal(oldRows, newRows)) continue;
+    check(Array.isArray(before[key]));
+    patch[key] = newRows;
+    changes.push({ key, added: newRows.filter(row => !a.has(row.id)).length,
+      removed: oldRows.filter(row => !b.has(row.id)).length,
+      updated: newRows.filter(row => a.has(row.id) && !equal(a.get(row.id), row)).length });
+  }
+  const book = file.accountBook === undefined ? before.accountBook : file.accountBook;
+  if (!equal(book, before.accountBook)) {
+    check(before.accountBook !== undefined);
+    patch.accountBook = book;
+  }
+  if (file.allocationTargets !== undefined && !equal(file.allocationTargets, before.allocationTargets)) {
+    check(validTargets(before.allocationTargets) && validTargets(file.allocationTargets));
+    patch.allocationTargets = file.allocationTargets;
+  }
+  const after = { ...before, ...patch };
+  const details = [before, after].map(data => {
+    const state = readBook(data.accountBook === undefined ? emptyBook : data.accountBook);
+    const cash = availableCash(data);
+    for (const event of state.linked.values()) check(matchesSource(event, cash));
+    const linked = (data.goals ?? []).filter(goal => goal.trackBy === "asset" && !goal.linkedAssetDeleted);
+    for (const goal of linked) {
+      const asset = linkedAsset(goal, data.assets ?? []);
+      check(asset && (asset.currency ?? "INR") === (goal.currency ?? "INR"));
+    }
+    return { goals: linked.length, accounts: [...state.accounts.values()].map(row => row.name + " " + display(row.balance, row.currency)),
+      events: data.accountBook?.events.length ?? 0 };
+  });
+  const summary = [...new Set(totals.flatMap(values => [...values.keys()]))].map(key => {
+    const { unit } = totals[0].get(key) ?? totals[1].get(key);
+    return key + " · " + totals.map(values => display(values.get(key)?.value ?? 0, unit)).join(" → ");
+  });
+  const bytes = checkImportCapacity("wealthtrackerUsers/" + prepared.owner, before, patch);
+  return { patch, changes, summary, details, bytes };
+}
