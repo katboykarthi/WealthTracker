@@ -4,13 +4,15 @@ import { readBackup } from "./archive";
 import { availableCash, display, emptyBook, matchesSource, minor, readBook, scales } from "../accounts/book";
 import { calendarDay } from "../accounts/identity";
 import { linkedAsset } from "../goals/progress";
+import { validEvent } from "../goals/contributions";
 import { validTargets } from "../allocation/targets";
 import { decimal } from "../wealth/amounts";
+import { validatePaymentHistory } from "../wealth/payments";
 
 const groups = ["assets", "liabilities", "incomes", "expenses", "goals", "snapshots"];
 const textFields = new Set(["name", "notes", "type", "typeId", "label", "icon", "templateId", "incomeType",
   "bankName", "valuationMode", "holdingType", "symbol", "ticker", "isin", "exchange", "schemeCode", "folio",
-  "category", "subCategory", "account", "priceSource", "trackBy", "cashTreatment"]);
+  "category", "subCategory", "account", "priceSource", "trackBy", "cashTreatment", "source"]);
 const amounts = new Set(["principal", "emi", "value", "amount", "current", "manualCurrent", "startingAmount",
   "target", "maturityAmount", "invested"]);
 const numbers = new Set(["interest", "rate", "shares", "units", "cmp", "avgNav", "avgPrice", "pricePerGram", "weightGrams"]);
@@ -22,7 +24,7 @@ function check(ok) {
   if (!ok) throw Error("Unsupported restore field, date, amount or identity");
 }
 
-function validateRow(group, row) {
+function validateRow(group, row, nested = false) {
   check(row && idValid(row.id) && !Array.isArray(row));
   const unit = row.currency === undefined ? "INR" : row.currency;
   check(typeof unit === "string" && Object.hasOwn(scales, unit));
@@ -41,9 +43,29 @@ function validateRow(group, row) {
     else if (key === "month") check(typeof value === "string" && calendarDay(value + "-01") && (!row.date || row.date.startsWith(value + "-")));
     else if (key === "date" && group === "snapshots" && row.timestamp) check(typeof value === "string" && value.length <= 40);
     else if (key === "date") check(calendarDay(value));
-    else if (["startDate", "endDate", "targetDate", "maturityDate"].includes(key)) check(value === "" || calendarDay(value));
+    else if (["startDate", "endDate", "targetDate", "maturityDate", "priceAsOf"].includes(key)) check(value === "" || calendarDay(value));
     else if (key === "linkedAssetId") check(value === null || idValid(value));
-    else if (key === "statement") {
+    else if (group === "goals" && key === "savingsEvents") {
+      check(Array.isArray(value) && value.every(item => validEvent(item) && Object.keys(item).length === 5 &&
+        item.currency === unit && Number.isSafeInteger(item.balanceMinor - item.amountMinor) &&
+        item.balanceMinor - item.amountMinor >= 0));
+      check(new Set(value.map(event => event.id)).size === value.length);
+    } else if (group === "assets" && key === "holdingImport") {
+      check(value && typeof value.account === "string" && typeof value.batchId === "string" &&
+        value.batchId && stamp(value.importedAt) && Object.keys(value).every(field =>
+          ["batchId", "account", "importedAt", "undo"].includes(field)));
+      if (value.undo !== undefined) {
+        const undo = value.undo;
+        check(!nested && undo && undo.version === 1 && Object.keys(undo).length === 3 &&
+          undo.expected?.holdingImport?.batchId === value.batchId);
+        for (const item of [undo.expected, ...(undo.previous === null ? [] : [undo.previous])]) {
+          check(item.id === row.id && item.typeId === row.typeId && validateRow(group, item, true) === unit);
+        }
+      }
+    } else if (group === "liabilities" && key === "payments") {
+      check(Array.isArray(value));
+      validatePaymentHistory(row);
+    } else if (["incomes", "expenses"].includes(group) && key === "statement") {
       check(value && Object.keys(value).length === 5 && typeof value.account === "string" && typeof value.reference === "string" &&
         typeof value.batchId === "string" && Number.isSafeInteger(value.occurrence) && value.occurrence > 0 && stamp(value.importedAt));
     } else check(false);

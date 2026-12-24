@@ -28,6 +28,10 @@ In **Tools → Import history**, use **Undo** for a statement batch or [**Review
 
 Use **Back** and **Forward** to revisit pages and tabs in the signed-in workspace. Back first closes an open dialog. If you edited a form or opened an import review, Back asks before discarding it. Forward keeps closed dialogs closed. Navigation history resets on reload or sign-out. See [navigation and drafts](docs/DESIGN_SYSTEM.md#navigation-and-drafts).
 
+The production shell can offer installation and replace the static worker after an update. Offline mode preserves the installed shell only; it does not claim live financial sync or offline writes. Private network requests are not added to the shell cache.
+
+In Account planning, **Review report export** creates a local JSON file only after explicit consent. The export contains monthly minor-unit totals, month and currency, not records or account balances. The isolated MCP package can expose one exported report with a `monthly:read` scope. It does not access the profile or accept prompts for alternate files. The optional local-model adapter requires a fixed loopback endpoint and rejects cloud, remote and redirected models.
+
 ### Find records
 
 Type in **Search** to narrow a list. Press **Enter** to keep a term while you add another. Each record must match all terms and selected filters. For example, on Assets, select **Price review** and **Imported** to find imported holdings with stale or undated prices. Filters appear when relevant records exist. Summary balances still cover the original portfolio or reporting period.

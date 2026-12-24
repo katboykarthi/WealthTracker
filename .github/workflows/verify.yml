@@ -1,0 +1,44 @@
+name: Verify WealthTracker
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  release-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CI: "true"
+      BUILD_PATH: ${{ github.workspace }}/artifacts/verified-build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            qa/package-lock.json
+            integrations/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix qa
+      - run: npm ci --prefix integrations --ignore-scripts
+      - run: npm run lint
+      - run: npm test -- --silent
+        env:
+          TZ: Asia/Kolkata
+      - run: npm test -- --silent
+        env:
+          TZ: America/Los_Angeles
+      - run: npm --prefix integrations test
+      - run: node qa/reconcile.cjs
+      - run: npm run build
+      - run: node qa/pwa.cjs "$BUILD_PATH"
+      - run: npm audit --audit-level=critical
+      - run: npm audit --prefix integrations --audit-level=critical
+      - run: npm audit --prefix qa --audit-level=critical

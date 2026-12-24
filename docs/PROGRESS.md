@@ -9,7 +9,7 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 - [ ] 3. Application shell (implemented in synthetic sessions). Chrome covers Back, Forward, dialog handling and zoom. Firefox covers selection interactions. Real sign-in, device accessibility and broader engine checks remain open.
 - [ ] 4. Existing screens (underway). All ten active routes use shared controls. Synthetic checks cover import retries, holdings recovery, repeated IDs, cash flow by currency, allocation drafts and ordinary save conflicts. Physical devices and assistive technology still need verification.
 - [ ] 5. Financial expansion. Transfer exclusions, refunds, goal changes and JSON backups are available. The account review and history screens use sample data. Account mappings, INR cash postings, corrections, rollback and paged history reads passed isolated tests. Saved account screens, full migration and restore, other ledger entries, portfolio, planning, market data, automation and sharing remain open.
-- [ ] 6. Advanced integrations. Consent-based AI providers, MCP, PWA and offline support.
+- [ ] 6. Advanced integrations. Consent-based AI providers, MCP, PWA and offline support. A scoped PWA shell and consented monthly report adapter have isolated verification; live providers and production OAuth remain open.
 - [ ] 7. Quality. Cleanup, security, accessibility, visual coverage and performance.
 - [ ] 8. Release. Production build, PR, checks, merge, deployment, live verification and rollback evidence.
 
@@ -191,5 +191,14 @@ Resumed from `565f32758d24fe7a09966e147141d8145b96935a` on 24 December after fet
 3. Preserve the original tracker and verify the [migration checks](architecture/0001-backend.md#migration-and-rollback-boundary) before any production cutover. Saved account screens, migration approval and deployed rule verification remain open.
 4. Track [currency scales, conversion, lots, deposits, loan payments, prepayments and charges](AUDIT.md#separate-financial-work-still-open) independently. Follow the [restore checks](BACKUP.md#restore-boundary) before implementing a user-facing replacement.
 5. Complete the isolated OAuth, physical Back, screen reader and other browser checks. Extend RTL and zoom coverage beyond the selection flows. Check focus after interruptions and audit remaining compatibility styles.
+
+### PWA and local integrations
+
+- [x] Added install and offline-shell status, a scoped static asset cache and an update confirmation for the GitHub Pages subpath.
+- [x] Added a consented monthly JSON export containing only minor-unit totals, month and currency.
+- [x] Added an MCP stdio server that exposes one immutable monthly aggregate and rejects extra arguments and write scopes.
+- [x] Added a fixed-loopback local model adapter that rejects remote/cloud models, redirects and missing consent.
+
+Verified the unshipped fixture with the production build, integration tests and a Chromium PWA run. The browser check loaded the scoped manifest and service worker, kept private requests out of the cache and accepted a replacement worker. Live install prompts, managed model availability and OAuth are not verified.
 
 Seven phases remain open. Phases 2–5 and 7 have partial implementations. No V2 PR, merge or production deployment has occurred.
