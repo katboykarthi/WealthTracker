@@ -6,6 +6,7 @@ import { getFirestoreErrorMessage } from "../services/firestoreErrors";
 
 import { readTracker, writeChanges } from "../services/database/profile";
 import { importPatch } from "../features/imports/patch";
+import { buildReview, resolveReview } from "../features/sync/reconcile";
 import { useAllocation } from "../features/allocation/useAllocation";
 
 export function useTrackerCloudSync({
@@ -35,6 +36,14 @@ export function useTrackerCloudSync({
   const allocation = useAllocation();
   const { initialize: initializeAllocation } = allocation;
   const [conflict, setConflict] = useState(false);
+
+  function pauseForReview(session, cloud, refreshed = false) {
+    const revision = (session.review?.revision ?? 0) + 1;
+    session.review = { ...buildReview(session.saved, session.latest, cloud), revision, refreshed };
+    session.unsaved = true;
+    setConflict(session.review);
+    setAuthError("Saving paused. Another device changed your records.");
+  }
 
   const handleGoogleSignIn = async () => {
     if (!isFirebaseConfigured || !auth || !googleProvider) {
@@ -160,6 +169,11 @@ export function useTrackerCloudSync({
     session.unsaved = true;
     session.pending = session.pending.then(async () => {
       if (sessionRef.current !== session) return;
+      if (session.review) {
+        // Keep collecting edits, without replaying stale writes behind the review.
+        if (session.review.local !== session.latest) pauseForReview(session, session.review.cloud, true);
+        return;
+      }
       const changed = Object.entries(next).filter(([key, value]) => session.saved[key] !== value);
       if (!changed.length) {
         session.unsaved = session.latest !== next;
@@ -176,14 +190,38 @@ export function useTrackerCloudSync({
       } catch (error) {
         if (sessionRef.current !== session) return;
         session.unsaved = true;
-        const stale = error.code === "tracker-conflict";
-        setConflict(stale);
-        setAuthError(stale
-          ? "Another session changed " + error.field + ". Your local changes are unsaved. Copy them before reloading."
-          : getFirestoreErrorMessage(error, "Changes could not be saved. Check your connection and retry."));
+        if (error.code === "tracker-conflict") pauseForReview(session, error.tracker);
+        else setAuthError(getFirestoreErrorMessage(error, "Changes could not be saved. Check your connection and retry."));
       }
     });
   }, [authUser, cloudHydrated, phase, assets, liabilities, incomes, expenses, goals, snapshots, retry]);
+
+  async function resolveConflict(selections, confirmDetach = false) {
+    const session = sessionRef.current;
+    const active = () => sessionRef.current === session && session.review === conflict && session.latest === conflict.local;
+    if (!session || !conflict || !active() || session.resolving) throw Error("Review changed");
+    const { patch, detached } = resolveReview(conflict, selections);
+    if (detached.length && !confirmDetach) throw Error("Confirm the affected goals");
+    session.resolving = true;
+    try {
+      await writeChanges(db, session.ref, conflict.cloud, patch, active, { reviewing: true });
+      if (!active()) return;
+      const setters = { phase: setPhase, assets: setAssets, liabilities: setLiabilities, incomes: setIncomes,
+        expenses: setExpenses, goals: setGoals, snapshots: setSnapshots };
+      session.saved = { ...session.saved, ...patch };
+      session.review = null;
+      session.unsaved = false;
+      for (const [key, rows] of Object.entries(patch)) setters[key](rows);
+      setConflict(false);
+      setAuthError("");
+    } catch (error) {
+      if (!active()) return;
+      if (error.code === "tracker-conflict") pauseForReview(session, error.tracker, true);
+      else throw error;
+    } finally {
+      session.resolving = false;
+    }
+  }
 
   async function saveImport(batch) {
     const session = sessionRef.current;
@@ -225,6 +263,7 @@ export function useTrackerCloudSync({
     allocation,
     saveImport,
     conflict,
+    resolveConflict,
     retrySave: () => setRetry(value => value + 1),
     authUser,
     authLoading,
