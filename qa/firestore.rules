@@ -40,6 +40,32 @@ service cloud.firestore {
       function rollback(id) {
         return /databases/$(database)/documents/profiles/$(uid)/rollbacks/$(id);
       }
+      function manifest(id) {
+        return /databases/$(database)/documents/profiles/$(uid)/manifests/$(id);
+      }
+      // This mock claim exists only in the isolated reviewer fixture. A
+      // reviewer can seal a new run for its assigned owner, never edit it.
+      match /manifests/{run} {
+        function reviewer() {
+          return request.auth != null && request.auth.uid != uid &&
+            request.auth.token.get('cashReviewerFor', '') == uid && run.matches('[0-9a-f]{64}');
+        }
+        function header(data) {
+          return data.keys().hasOnly(['reviewId', 'stepCount', 'sourceCount']) &&
+            data.reviewId.matches('[0-9a-f]{64}') && safe(data.stepCount) && data.stepCount > 0 &&
+            safe(data.sourceCount) && data.sourceCount >= data.stepCount && data.sourceCount <= 2 * data.stepCount;
+        }
+        allow get: if owner();
+        allow create: if reviewer() && header(request.resource.data);
+        match /pages/{page} {
+          allow create: if reviewer() && !exists(manifest(run)) &&
+            page.matches('0|[1-9][0-9]*') && int(page) * 50 < getAfter(manifest(run)).data.stepCount &&
+            request.resource.data.keys().hasOnly(['reviewId', 'entries']) &&
+            request.resource.data.reviewId == getAfter(manifest(run)).data.reviewId &&
+            request.resource.data.entries is map && request.resource.data.entries.size() > 0 &&
+            request.resource.data.entries.size() <= 100;
+        }
+      }
       function newCorrectionFor(accountId, id) {
         let entry = getAfter(correction(id)).data;
         return !exists(correction(id)) && entry.accountId == accountId;
@@ -160,6 +186,18 @@ service cloud.firestore {
             : event.debitSource == id && event.from == data.accountId && event.debitDate == data.date &&
               event.fromRevision == data.revision && event.amountMinor == -data.amountMinor);
         }
+        function approved(data) {
+          let run = data.runId;
+          let page = string(int(data.sequence / 50));
+          let header = get(manifest(run)).data;
+          let records = get(/databases/$(database)/documents/profiles/$(uid)/manifests/$(run)/pages/$(page)).data;
+          let entry = records.entries[id];
+          let before = get(account(data.accountId)).data;
+          return data.sequence < header.stepCount && records.reviewId == header.reviewId &&
+            data.diff(entry.posting).affectedKeys().hasOnly(['index', 'createdAt']) &&
+            before.openedOn == entry.before.openedOn && before.openingMinor == entry.before.openingMinor &&
+            before.balanceMinor == entry.before.balanceMinor;
+        }
         function validSource(data) {
           return data.keys().hasOnly(['index', 'accountId', 'amountMinor', 'date', 'kind', 'currency',
             'scale', 'revision', 'transferId', 'version', 'createdAt', 'runId', 'sequence', 'through']) &&
@@ -167,7 +205,7 @@ service cloud.firestore {
             safe(data.sequence) && data.sequence >= 0 && day(data.through) && data.through >= data.date &&
             key(data.accountId) && safe(data.amountMinor) && safe(data.revision) && unit(data) &&
             day(data.date) && data.createdAt == request.time && data.version.matches('[0-9a-f]{64}') &&
-            data.index is int && data.index >= 0 && matchesRow(data) &&
+            data.index is int && data.index >= 0 && approved(data) && matchesRow(data) &&
             (data.kind == 'transfer' ? key(data.transferId) && paired(data) : cashPosted(data));
         }
         allow get: if owner();

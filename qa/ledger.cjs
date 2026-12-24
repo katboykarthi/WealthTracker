@@ -40,6 +40,7 @@ async function checkLedger(client, outdir) {
   const plan = reviewAccountMapping(original, initial, decisions);
   assert(plan.ready);
   const migration = await dryRunCash(original, initial, decisions);
+  await require("./reviewer.cjs").approve(client, outdir, owner, original, initial, decisions);
   const unsupported = { app: { options: { projectId: "another-demo" } } };
   await assert.rejects(openAccount(unsupported, owner, "a", source), /requires the demo project/);
   assert.equal(await openAccount(db, owner, "a", source), "opened");

@@ -111,12 +111,15 @@ export async function dryRunCash(profile, accounts, decisions) {
   const balances = new Map();
   const revisions = new Map();
   const openings = new Map();
+  const statements = [];
   for (const account of accounts) {
     const openedOn = account.openedOn ?? account.from;
     if (!calendarDay(openedOn) || openedOn > account.from) throw Error("Invalid shadow opening date");
     balances.set(account.id, account.openingMinor);
     revisions.set(account.id, 0);
     openings.set(account.id, { openedOn, openingMinor: account.openingMinor });
+    const { id, from, through, openingMinor, closingMinor } = account;
+    statements.push({ id, from, through, openedOn, openingMinor, closingMinor });
   }
   const pairs = new Map();
   const groups = [];
@@ -150,8 +153,28 @@ export async function dryRunCash(profile, accounts, decisions) {
     }
     steps.push(Object.freeze({ transfer: transfer && Object.freeze(transfer), links: Object.freeze(links) }));
   }
-  return Object.freeze({ ready: true, runId, review, steps: Object.freeze(steps), locate: current => positions(records, current),
+  // The run ID identifies the source set across retries. Its separate review
+  // ID binds the exact decisions, versions, statement periods and balances.
+  statements.sort((a, b) => a.id < b.id ? -1 : 1);
+  const approved = steps.map(step => step.links.map(({ key, data }) => [key, data]));
+  const reviewId = await digest(JSON.stringify(["cash-v1", statements, approved]));
+  return Object.freeze({ ready: true, runId, reviewId, review, steps: Object.freeze(steps), locate: current => positions(records, current),
     totals: Object.freeze(totals(review.entries)) });
+}
+
+// Sealed in one batch by the isolated reviewer fixture. Only fingerprints
+// and the fields needed to authorize postings leave the reviewed plan.
+export function cashManifest(plan) {
+  if (!plan.ready || !plan.steps.length) throw Error("Nothing reviewed for migration");
+  const header = { reviewId: plan.reviewId, stepCount: plan.steps.length, sourceCount: plan.totals.count };
+  const pages = [];
+  for (const [i, step] of plan.steps.entries()) {
+    if (i % 50 === 0) pages.push({ reviewId: plan.reviewId, entries: {} });
+    for (const { key, data, before } of step.links) {
+      pages[pages.length - 1].entries[key] = { posting: data, before };
+    }
+  }
+  return { header, pages };
 }
 
 export function sameLink(saved, expected) {

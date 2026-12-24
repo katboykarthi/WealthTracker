@@ -62,6 +62,7 @@ async function checkRollback(client, outdir) {
     assert.deepEqual(before.worth, [4000, 10]);
     assert.deepEqual(before.totals, { income: 100.5, expense: 0.5, net: 100 });
     const plan = await dryRunCash(restored, [a, b], choices);
+    await require("./reviewer.cjs").approve(client, outdir, owner, restored, [a, b], choices);
     assert(plan.ready);
     const { runId } = plan;
     const marker = ref("rollbacks", runId);
@@ -178,7 +179,7 @@ async function checkRollback(client, outdir) {
   }
   console.log("Passed partial and full cash rollback, corrections, preserved later activity and legacy backup checks.");
   console.log("Rebuilt identical owner history with 1, 2 and 100 document pages after rollback.");
-  await sampleReads(client, ledger, dryRunCash);
+  await sampleReads(client, ledger, dryRunCash, outdir);
 }
 
 // Count client transaction.get calls, including any retries. This probe runs
@@ -200,7 +201,7 @@ async function measure(action) {
   }
 }
 
-async function sampleReads(client, ledger, dryRunCash) {
+async function sampleReads(client, ledger, dryRunCash, outdir) {
   const owner = "rollback-volume";
   const db = client(owner);
   const legacy = doc(db, "wealthtrackerUsers", owner);
@@ -215,8 +216,12 @@ async function sampleReads(client, ledger, dryRunCash) {
     }
   }
   await setDoc(legacy, profile);
-  const plan = await dryRunCash(profile, [{ ...a, closingMinor: a.openingMinor + 99000 }], decisions);
+  const statements = [{ ...a, closingMinor: a.openingMinor + 99000 }];
+  const plan = await dryRunCash(profile, statements, decisions);
   assert(plan.ready && plan.steps.length === 2000);
+  const manifest = await require("./reviewer.cjs").approve(client, outdir, owner, profile, statements, decisions);
+  assert.equal(manifest.pages.length, 40);
+  assert(!JSON.stringify(manifest).includes("Synthetic cash entry"));
   await ledger.openAccount(db, owner, a.id, a);
   const forward = await measure(async () => {
     for (let i = 0; i < 3; i++) assert.equal(await ledger.postCashStep(db, owner, plan, i), "posted");

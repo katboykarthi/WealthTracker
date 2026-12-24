@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import { webcrypto } from "crypto";
 import { TextEncoder as NodeEncoder } from "util";
-import { compareCashLinks, dryRunCash, recoverCashDecisions } from "./migration";
+import { cashManifest, compareCashLinks, dryRunCash, recoverCashDecisions } from "./migration";
 
 global.crypto = webcrypto;
 global.TextEncoder = NodeEncoder;
@@ -28,6 +28,7 @@ test("a dry run is deterministic across map, row and decision order and preserve
   const reordered = { ...data, incomes: [refund, { ...salary, details: { a: true, z: [1, 2] } }] };
   const again = await dryRunCash(reordered, [account], choices(data).reverse());
   expect(again.steps).toEqual(plan.steps);
+  expect(again.reviewId).toBe(plan.reviewId);
   expect(plan.steps.map(step => step.links[0].data.revision)).toEqual([0, 1, 2]);
   const keys = saved(plan).map(({ key }) => key);
   expect(new Set(keys).size).toBe(3);
@@ -67,6 +68,8 @@ test("metadata changes leave the source key stable and invalidate persisted deci
   const plan = await run();
   const changed = { ...data, incomes: [{ ...salary, details: { z: [2, 1], a: true } }, refund] };
   const edited = await run(changed);
+  expect(edited.runId).toBe(plan.runId);
+  expect(edited.reviewId).not.toBe(plan.reviewId);
   expect(plan.locate(changed)).toBeNull();
   expect(plan.locate({ ...data, expenses: [] })).toBeNull();
   const result = compareCashLinks(edited, saved(plan));
@@ -123,6 +126,8 @@ test("pairing preserves both posting dates, account sequences and the reviewed t
   const renamed = await dryRunCash(mixed, accounts, decisions.map(item =>
     item.transferId ? { ...item, transferId: "different-id" } : item));
   expect(renamed.runId).toBe(plan.runId);
+  expect(renamed.reviewId).not.toBe(plan.reviewId);
+  expect((await dryRunCash(mixed, [...accounts].reverse(), decisions)).reviewId).toBe(plan.reviewId);
   expect(last.links.every(link => link.data.runId === plan.runId && link.data.sequence === 3)).toBe(true);
   expect(last.transfer).toMatchObject({ debitDate: debit.date, creditDate: credit.date,
     from: "a", to: "b", fromRevision: 3, toRevision: 0, amountMinor: 525 });
@@ -130,4 +135,30 @@ test("pairing preserves both posting dates, account sequences and the reviewed t
   expect(last.links.map(link => link.data.amountMinor)).toEqual([-525, 525]);
   expect(plan.totals).toMatchObject({ count: 5, transferIn: 525, transferOut: 525 });
   expect((await recoverCashDecisions(mixed, saved(plan))).decisions).toEqual(decisions);
+});
+
+test("a review binds statement periods and balances even with an identical set of postings", async () => {
+  const plan = await run();
+  for (const change of [{ through: "2024-02-28" }, { openingMinor: 0, closingMinor: 25 }]) {
+    const other = await dryRunCash(data, [{ ...account, ...change }], choices(data));
+    expect(other.ready).toBe(true);
+    expect(other.runId).toBe(plan.runId);
+    expect(other.reviewId).not.toBe(plan.reviewId);
+  }
+});
+
+test("manifest pages preserve reviewed decisions without source IDs or narration", async () => {
+  const profile = { incomes: Array.from({ length: 101 }, (_, i) =>
+    ({ ...salary, id: "fictional-row/" + i, amount: "1.00", notes: "fictional note" })), expenses: [] };
+  const plan = await dryRunCash(profile, [{ ...account, closingMinor: 10200 }], choices(profile));
+  const manifest = cashManifest(plan);
+  expect(manifest.header).toEqual({ reviewId: plan.reviewId, stepCount: 101, sourceCount: 101 });
+  expect(manifest.pages.map(page => Object.keys(page.entries).length)).toEqual([50, 50, 1]);
+  expect(JSON.stringify(manifest)).not.toContain("fictional");
+  for (const [i, step] of plan.steps.entries()) {
+    const { key, data: posting, before } = step.links[0];
+    expect(manifest.pages[Math.floor(i / 50)].entries[key]).toEqual({ posting, before });
+  }
+  expect(() => cashManifest({ ready: false })).toThrow("Nothing reviewed");
+  expect(() => cashManifest({ ready: true, steps: [] })).toThrow("Nothing reviewed");
 });
