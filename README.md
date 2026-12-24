@@ -27,7 +27,9 @@ Use a supported Node runtime and the root lockfile. The current verification use
 
 ## Data and appearance
 
-The current document is `wealthtrackerUsers/{uid}`. Sign-in loads the document online. When a read fails, retry or sign out. A failed save leaves changes in memory with a retry action. Resolve it before closing the page. Avoid editing the same collection from multiple devices at once. Review [storage and migration constraints](docs/architecture/0001-backend.md).
+The current document is `wealthtrackerUsers/{uid}`. Sign-in loads the document online. When a read fails, retry or sign out. If a save fails, keep the page open and retry. Unsaved changes are held in memory and can be lost on reload or sign-out.
+
+When another device changes the same records, choose **Review changes**. Expand **Compare all fields** to compare the last synced record with both versions. Choose **This device** or **Cloud** for each conflict, including deletions. Check the independent changes included in the result, then choose **Apply changes**. If records changed again, review the updated comparison. **Later** keeps your edits on the open page with saving paused. See [how conflicts are resolved](docs/architecture/0001-backend.md#reviewing-concurrent-edits).
 
 The palette button opens Appearance from the sign-in screen or workspace. Preview System, Light, Dark or AMOLED with a preset, hex value, color picker or local image. Apply saves the choice on this device. Reset and Apply restore defaults. The [design system](docs/DESIGN_SYSTEM.md) documents controls, motion, typography and licenses.
 

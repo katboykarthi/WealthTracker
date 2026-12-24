@@ -7,7 +7,7 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 - [x] 1. Discovery and risk reduction. Audit source, public documentation, architecture, build, calculations and visual baseline.
 - [ ] 2. Foundation (core implemented). Complete the remaining controls and migrate legacy components and page-local icons.
 - [ ] 3. Application shell (implemented in synthetic sessions). Real sign-in, device accessibility and navigation history remain open.
-- [ ] 4. Existing screens (underway). All ten active routes use shared controls. Import retries and per-currency cash flow are verified with synthetic data. Ordinary edit conflicts, history recovery and device checks remain open.
+- [ ] 4. Existing screens (underway). All ten active routes use shared controls. Synthetic checks cover import retries, cash flow by currency and ordinary save conflicts. Holdings recovery, further identity checks and physical device verification remain open.
 - [ ] 5. Financial expansion. Ledger, accounts, portfolio, planning, imports, market data, automation and sharing.
 - [ ] 6. Advanced integrations. Consent-based AI providers, MCP, PWA and offline support.
 - [ ] 7. Quality. Cleanup, security, accessibility, visual coverage and performance.
@@ -87,10 +87,19 @@ Resumed from `eecffb9` on 24 December after fetching origin. Preserved the earli
 - [x] `2ab194c` and `7265e8b` reconcile Dashboard and Money using integer hundredths and one selected currency. Missing amounts remain editable. Statement rows with recognized foreign currency markers are excluded from INR posting.
 - [x] `693aaf2` extends Chrome coverage. Lint, 248 tests in each of two time zones, the external production build, the demo emulator and eight browser widths passed. No violations were reported across 141 axe scans. The viewer decoded 152 local pairs.
 
-### Resume with data recovery and reconciliation
+### Ordinary save conflicts
+
+Resumed from `258471245317d8da32256844c53bcc329627c956` on 24 December after fetching origin. Kept earlier images in `artifacts/v2/preconflict`. See [how concurrent changes are reviewed](architecture/0001-backend.md#reviewing-concurrent-edits) and [verification](VERIFICATION.md#ordinary-save-conflicts).
+
+- [x] `aebe2e5` compares last synced, local and cloud records. A second demo client confirmed that a stale review could not write either array and a refreshed save retained independent changes.
+- [x] `58ebccb` pauses ordinary saves during a conflict, keeps local edits available and lets the user choose which records to keep. An asset deletion that breaks a new goal link requires explicit fallback confirmation.
+- [x] `9c876c3` protects individual income and expense rows when IDs repeat within one currency. Cross-device review compares ambiguous records together.
+- [x] `6ee6553` exercises the application sync hook and repository in Chrome using a simulated Firebase boundary. Checked repeat conflicts, retries, goal links, keyboard interaction and duplicate IDs in light, dark and AMOLED.
+
+### Resume with holdings recovery and record identity
 
 1. Fetch origin and check the development branch. Read [the plan](MASTER_PLAN.md) §§19–24 and 36–41. Preserve local files and the separate Essentials worktree. Keep generated builds outside the checkout.
-2. Continue phase 4 with recovery for ordinary save conflicts. Preserve unsaved local edits while reviewing newer server values. Test account changes and edits on two devices. Investigate ambiguous IDs within the same currency. Holdings still have no undo and history is derived from remaining rows. Review [the backend decision](architecture/0001-backend.md) before any migration.
+2. Continue phase 4 with holdings import recovery. History still comes from remaining rows. Check how to undo additions and restore previous values without overwriting later edits or breaking goal links. Cover document capacity, concurrent sessions and ambiguous IDs in assets, liabilities and goals. Review [the backend decision](architecture/0001-backend.md) before any migration.
 3. Verify manual savings, transfers, refunds, account identity and goal contributions as the ledger develops. Track currency scales, FX rates, broker lots, recurring deposits, actual loan payments, prepayment scenarios and charges separately from the current estimates.
 4. Finish foundation and shell checks including menus and chips, back navigation, real OAuth in isolation, physical devices, screen readers, true browser zoom and RTL.
 
