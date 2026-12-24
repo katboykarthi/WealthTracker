@@ -45,7 +45,7 @@ export default function BrokerReview({ rows, assets, book, onConfirm, onDismiss 
       error={invalid ? "Enter a nickname without an account number or special markup." : ""}
       onChange={event => { setNickname(event.target.value); setChoices({}); review.reset(); }} />
     <span className="wt-caption">Existing holdings start unchecked. Matched trades only gain a broker reference.
-      Only new trades post to the chosen account, on the trade date. There is no batch undo.</span>
+      Only new trades post to the chosen account, on the trade date. Review undo in Import history.</span>
     {["INR", "USD"].filter(unit => entries.some(row => !row.error && !row.link && row.currency === unit)).map(unit =>
       <TradeAccount key={unit} state={accounts} currency={unit} value={choices[unit]} select={value => {
         setChoices({ ...choices, [unit]: value });

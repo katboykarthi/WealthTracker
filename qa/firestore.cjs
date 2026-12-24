@@ -160,7 +160,7 @@ async function run() {
   assert.deepEqual(final.snapshots, [snapshot]);
   console.log("Passed fractional holding, snapshot and atomic linked goal deletion checks.");
 
-  const { recordTrade, stockHistory } = require(path.join(outdir, "trades.cjs"));
+  const { recordTrade, stockHistory, correctTrade } = require(path.join(outdir, "trades.cjs"));
   const purchase = { id: "b1", currency: "USD", date: "2024-01-10", kind: "buy",
     quantity: "2.5", price: "10", fee: "0.50", name: "Example" };
   const bought = recordTrade(null, purchase);
@@ -225,6 +225,16 @@ async function run() {
   const credited = await readCash();
   assert.equal(credited.accountBook.events.at(-1).value, 1475);
   assert.deepEqual(credited.assets, [sold]);
+  const corrected = correctTrade(credited.assets[0], "s1", { ...purchase, id: "new-sale",
+    kind: "sell", quantity: "1", price: "16", fee: "0.25" });
+  const correctionPatch = importPatch(credited, withTradeCash({ reverseTrades: "correct",
+    changes: new Map([[credited.assets[0], corrected]]), additions: [] }, credited.accountBook, { USD: opening.id }));
+  await settle(credited, correctionPatch);
+  await settle(credited, correctionPatch);
+  const amended = await readCash();
+  assert.equal(amended.accountBook.events.at(-2).original, "s1");
+  assert.equal(amended.accountBook.events.at(-1).value, 1575);
+  assert.equal(amended.assets[0].realizedMinor, 555);
   await denied(updateDoc(ref(bob, "trade-owner"), { accountBook: cashBook, assets: [] }));
   console.log("Passed atomic trade cash posting, replay, competing balance and owner isolation checks.");
   console.log("Passed cross-device stock trade replay and stale edit checks.");

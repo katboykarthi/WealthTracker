@@ -1,5 +1,13 @@
 # Baseline and verification
 
+## Trade corrections and import undo
+
+25 December 2026. Chrome at 320 and 1440 pixels undid a stock import after the sale cash entry had already been reversed. The matched manual purchase remained at 2.5 shares. Correcting it to 2 shares at USD 10 with USD 0.50 in fees restored USD 5.00 to the cash balance. The demo Firestore suite confirmed that retrying a linked sale correction produced one reversal and one replacement.
+
+Tests cover FIFO recalculation, overselling, imported fills, matched manual entries, prior cash reversals, opening valuations, price changes and linked goals. New broker imports keep the original opening valuation fields for exact restoration when the market price is unchanged.
+
+Lint, all 581 tests in both Asia/Kolkata and America/Los_Angeles, 32 browser sync scans, the demo Firestore suite, production build and offline update checks passed. Vite retained its warning about chunks over 500 kB.
+
 ## Stock trade cash postings
 
 25 December 2026. Choose an active cash account when recording a purchase or sale, or one account per currency during broker review. The default leaves cash unchanged. New executions post on the trade date. Balances may go negative, with a warning in the preview. Each posting uses its trade ID and stores the stock ID, gross amount, fees and net movement. Income, expenses and the cash budget stay separate. A matched manual trade and an opening lot never trigger a second posting.

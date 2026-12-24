@@ -8,6 +8,7 @@ import HoldingsReview from "../../features/imports/HoldingsReview";
 import BrokerReview from "../../features/imports/BrokerReview";
 import { brokerTemplate, parseBrokerFile } from "../../features/imports/broker";
 import HoldingsUndo from "../../features/imports/HoldingsUndo";
+import TradeUndo from "../../features/imports/TradeUndo";
 import StatementReview from "../../features/imports/StatementReview";
 import { BackupPanel } from "../../features/backup/BackupPanel";
 import { parseHdfcStatementFile } from "../../services/hdfcImportService";
@@ -29,7 +30,7 @@ function FilePicker({ busy, choose }) {
   );
 }
 
-function History({ batches, onUndo, assets, goals, onImport, setStatus, busy }) {
+function History({ batches, onUndo, assets, goals, book, onImport, setStatus, busy }) {
   const [undo, setUndo] = useState(null);
   const current = undo && batches.find(batch => batch.kind === "statement" && batch.id === undo.id);
   return (
@@ -42,12 +43,18 @@ function History({ batches, onUndo, assets, goals, onImport, setStatus, busy }) 
           { label: "Import", render: row => row.kind === "statement" ? "Statement" : row.kind === "trades" ? "Stock trades" : "Holdings" },
           { label: "Imported", render: row => row.importedAt ? new Date(row.importedAt).toLocaleString() : "Date unavailable" },
           { label: "Records", numeric: true, render: row => row.count },
-          { label: "Action", render: row => row.kind === "statement" || row.hasRecovery ?
+          { label: "Action", render: row => row.kind !== "holdings" || row.hasRecovery ?
             <Button variant="tonal" disabled={busy} onClick={() => { setStatus(""); setUndo(row); }}>
               {row.kind === "statement" ? "Undo" : "Review undo"}
             </Button> : "No undo" },
         ]} />
       </> : <EmptyState icon="history" title="No imports yet">Reviewed entries will appear here.</EmptyState>}
+      {undo?.kind === "trades" && <TradeUndo batch={undo} assets={assets} goals={goals} book={book}
+        close={() => setUndo(null)} confirm={async batch => {
+          await onImport(batch);
+          setUndo(null);
+          setStatus("Stock import undone.");
+        }} />}
       {undo?.kind === "holdings" && <HoldingsUndo batch={undo} assets={assets} goals={goals}
         onDismiss={() => setUndo(null)} onConfirm={async (batch, count) => {
           await onImport(batch);
@@ -159,7 +166,7 @@ export default function ImportPage({ assets, goals, incomes, expenses, book, onI
         {(busy || status) && <div role="status">{busy ? "Reading file…" : status}</div>}
         {error && <div role="alert">{error}</div>}
       </section>
-      <History batches={batches} onUndo={onUndoStatement} assets={assets} goals={goals}
+      <History batches={batches} onUndo={onUndoStatement} assets={assets} goals={goals} book={book}
         busy={busy} onImport={onImport} setStatus={setStatus} />
       {prepareBackup && <BackupPanel prepare={prepareBackup} />}
       {review?.trades && <BrokerReview rows={review.rows} assets={assets} book={book} onDismiss={() => setReview(null)} onConfirm={finish} />}
