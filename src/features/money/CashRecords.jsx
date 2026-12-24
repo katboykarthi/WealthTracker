@@ -14,6 +14,12 @@ const sorts = recordSorts(cashAmount, [
   { label: "Oldest first", compare: (a, b) => parseEntryDate(a) - parseEntryDate(b) },
 ]);
 
+const quickFilters = [
+  { id: "imported", label: "Imported", icon: "history", matches: row => Boolean(row.statement) },
+  { id: "undated", label: "Missing date", icon: "calendar", matches: row => !parseEntryDate(row) },
+  { id: "invalid", label: "Check amounts", matches: row => cashAmount(row) === null },
+];
+
 function CashForm({ record, income, currency, defaultMonth, onSave, close }) {
   const [error, setError] = useState("");
   const originalMonth = record ? getMonthValueFromEntry(record) || "" : defaultMonth;
@@ -88,6 +94,7 @@ export default function CashRecords({ income = false, cash, onAdd, onUpdate, onD
       {entries.length === 0
         ? <EmptyState icon={kind} title={"No " + kind + " entries"}>Add a record or choose another reporting period.</EmptyState>
         : <RecordBrowser key={currency + "/" + data.period} records={entries} label={title.toLowerCase()} sorts={sorts}
+            quickFilters={quickFilters}
             describe={row => [row.name, row.date || row.month, formatBalance(cashAmount(row), currency)]
               .filter(Boolean).join(" · ")}
             rowKey={row => entries.indexOf(row)} selectionKey={row => row}

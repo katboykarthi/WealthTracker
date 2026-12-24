@@ -1,26 +1,49 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, IconButton, SelectField, TextField } from "./Controls";
+import { ChoiceMenu } from "./ChoiceMenu";
+import { FilterChip, InputChip } from "./Chips";
+import { addTerm, matchingRecords } from "./recordFilters";
 import { EmptyState } from "./Finance";
 import { Modal } from "./Modal";
 import "./records.css";
 
 const pageSize = 10;
 
-export function RecordBrowser({ records, label, sorts, filter, ...props }) {
+export function RecordBrowser({ records, label, sorts, filter, quickFilters = [], ...props }) {
+  const search = useRef(null);
   const [query, setQuery] = useState("");
+  const [terms, setTerms] = useState([]);
+  const [active, setActive] = useState([]);
   const [sort, setSort] = useState(sorts[0].label);
   const [category, setCategory] = useState("all");
-  const search = query.trim().toLowerCase();
-  const rows = records.filter(row =>
-    (category === "all" || filter?.value(row) === category) &&
-    (!search || [row.name, row.notes, row.label, row.statement?.account]
-      .some(value => String(value ?? "").toLowerCase().includes(search)))
-  ).sort(sorts.find(option => option.label === sort).compare);
+  const checks = quickFilters.filter(item => active.includes(item.id)).map(item => item.matches);
+  if (category !== "all") checks.push(row => filter.value(row) === category);
+  const rows = matchingRecords(records, [...terms, query], checks)
+    .sort(sorts.find(option => option.label === sort).compare);
+  const filtered = Boolean(checks.length || terms.length || query.trim());
+  const available = quickFilters.filter(item => active.includes(item.id) || records.some(item.matches));
+
+  function keepTerm(event) {
+    if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    setTerms(addTerm(terms, query));
+    setQuery("");
+  }
+
+  function clear() {
+    setTerms([]);
+    setActive([]);
+    setCategory("all");
+    setQuery("");
+    search.current.focus();
+  }
 
   return (
     <div className="wt-browser">
       <div className="wt-filters" data-pair={!filter}>
-        <TextField label={"Search " + label} type="search" value={query}
+        <TextField ref={search} label={"Search " + label} type="search" value={query}
+          hint={query.trim() ? "Press Enter to keep this term and add another." : undefined}
+          enterKeyHint="search" onKeyDown={keepTerm}
           onChange={event => setQuery(event.target.value)} />
         {filter && (
           <SelectField label={filter.label} value={category} onChange={event => setCategory(event.target.value)}>
@@ -28,12 +51,27 @@ export function RecordBrowser({ records, label, sorts, filter, ...props }) {
             {filter.options.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
           </SelectField>
         )}
-        <SelectField label="Sort by" value={sort} onChange={event => setSort(event.target.value)}>
-          {sorts.map(option => <option key={option.label}>{option.label}</option>)}
-        </SelectField>
+        <ChoiceMenu label="Sort by" value={sort} onChange={setSort}
+          options={sorts.map(({ label }) => ({ id: label, label }))} />
       </div>
+      {(available.length > 0 || filtered) && (
+        <div className="wt-chips" role="group" aria-label={"Filter " + label}>
+          {available.map(item => (
+            <FilterChip key={item.id} label={item.label} icon={item.icon} selected={active.includes(item.id)}
+              onChange={next => setActive(next ? [...active, item.id] : active.filter(id => id !== item.id))} />
+          ))}
+          {terms.map(term => (
+            <InputChip key={"term-" + term} label={term} removeLabel={"Remove search term " + term}
+              onRemove={() => { setTerms(terms.filter(entry => entry !== term)); search.current.focus(); }} />
+          ))}
+          {filtered && <Button variant="text" onClick={clear}>Clear filters</Button>}
+        </div>
+      )}
+      {filtered && <span className="wt-caption" role="status">
+        Showing {rows.length} of {records.length}. Filters only affect this list.
+      </span>}
       {rows.length
-        ? <Records key={JSON.stringify([category, query, sort])} rows={rows} label={label} {...props} />
+        ? <Records key={JSON.stringify([category, query, terms, active, sort])} rows={rows} label={label} {...props} />
         : <EmptyState icon="search" title="No matches">Try another search or filter.</EmptyState>}
     </div>
   );
