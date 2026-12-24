@@ -3,6 +3,7 @@ import { Button, SelectField, TextField } from "../../design-system/components/C
 import { EmptyState, FinancePage } from "../../design-system/components/Finance";
 import { Modal } from "../../design-system/components/Modal";
 import { cashTotals, cashUnit } from "../money/cashFlow";
+import ReportExport from "../money/ReportExport";
 import { getMonthValueFromEntry } from "../../utils/dateFilters";
 import { localDay } from "../wealth/calendar";
 import { availableCash, display, matchesSource, minor, readBook, scales, types } from "./book";
@@ -112,7 +113,8 @@ function Editor({ action, account, targets, choices, save, close, month, unit })
 
 function Planning({ state, incomes, expenses, month, setMonth, unit, setUnit, open }) {
   const matches = row => cashUnit(row) === unit && getMonthValueFromEntry(row) === month;
-  const { expense } = cashTotals(incomes.filter(matches), expenses.filter(matches));
+  const totals = cashTotals(incomes.filter(matches), expenses.filter(matches));
+  const { expense } = totals;
   const limit = state.budgets.get(unit + month);
   const remaining = expense === null || !limit ? null : limit - Math.round(expense * 100);
   return <section className="wt-finance-panel">
@@ -135,6 +137,7 @@ function Planning({ state, incomes, expenses, month, setMonth, unit, setUnit, op
       <Button variant="tonal" onClick={() => open("template")}>New monthly template</Button>
     </div>
     <span className="wt-caption">Dated income and expenses only. Transfers are excluded. Confirm each recurring item once per month.</span>
+    <ReportExport key={month + unit} month={month} currency={unit} {...totals} limit={limit} />
     {[...state.templates.values()].filter(row => row.currency === unit).map(row => {
       const posted = state.posted.has(row.id + month);
       return <div key={row.id} className="wt-finance-preview">

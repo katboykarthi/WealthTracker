@@ -292,6 +292,13 @@ The emulator tests cover individual transaction failures and resuming a partiall
 - For 100 independent postings in the smaller fixture, client transaction reads increased from 350 to 402. The added reads checked progress and loaded pending pages. Full tracker reads remained 50. The benefit is avoiding a growing scan of prior links at each forward restart. Each successful group also writes two progress documents. These counts exclude rule reads, queries, initial approval and billing. Reverse recovery still loads all links in the run.
 - `node --expose-gc qa/reconcile.cjs` also passed the separate 2,000-row offline replay across 50 accounts, the integer arithmetic checks and the 10,000 transfer pairs.
 
+## PWA and local integrations
+
+- The external production build compiled successfully after adding the scoped manifest and static shell worker.
+- `npm --prefix integrations test` passed two MCP and local-model suites. It verified an immutable monthly scope, strict report fields, argument rejection, rate limiting, local-only model selection and cloud/redirect refusal.
+- `node qa/pwa.cjs <external-build-path>` passed in Chrome. It verified manifest install metadata, the `/WealthTracker/` worker scope, static-shell caching, private request bypass, offline reload status and accepted worker replacement.
+- These checks do not test a real browser install prompt, a managed AI endpoint, live OAuth or a deployed service worker. No private report or production credentials were used.
+
 ## Release and rollback
 
 1. Use the [phase checklist](PROGRESS.md). Keep development commits on the rebuild branch. Review rules and data migration evidence before enabling writes to a new schema. Verify real project settings privately. Example fallback values only show that a string exists.

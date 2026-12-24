@@ -27,3 +27,15 @@ test.each([{ expenses: [row, row] }, { expenses: [{ ...row, date: "2024-02-30" }
   { assets: [{ id: "a", value: 100, name: "a".repeat(1050000) }] },
 ])("blocks unsafe input %#", async patch => { await expect(review(patch)).rejects.toThrow(); });
 test("rejects a different owner", async () => { await expect(review({}, "other")).rejects.toThrow(); });
+
+test("validates nested holding recovery and goal history before restoring either", async () => {
+  const holdingImport = { account: "Broker", batchId: "x", importedAt: "2024-02-29T00:00:00.000Z" };
+  const expected = { id: "x/1", name: "Fund", typeId: "mutual_funds", currency: "INR", value: 30, holdingImport };
+  const asset = { ...expected, holdingImport: { ...holdingImport, undo: { version: 1, expected, previous: null } } };
+  const savings = { id: "g", date: row.date, currency: "INR", balanceMinor: 100, amountMinor: 20 };
+  const goal = { id: "goal", target: 2, savingsEvents: [savings] };
+  expect((await review({ assets: [asset], goals: [goal] })).patch.assets).toEqual([asset]);
+  await expect(review({ goals: [{ ...goal, savingsEvents: [savings, savings] }] })).rejects.toThrow();
+  asset.holdingImport.undo.previous = { ...expected, value: -1 };
+  await expect(review({ assets: [asset] })).rejects.toThrow();
+});

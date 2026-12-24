@@ -1,0 +1,16 @@
+{
+  "name": "WealthTracker",
+  "short_name": "WealthTracker",
+  "description": "Track holdings, cash flow and monthly plans.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6faf1",
+  "theme_color": "#215c38",
+  "icons": [
+    { "src": "wallet-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "wallet-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "wallet-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
