@@ -23,6 +23,7 @@ export function renderAppRoute({
   assets,
   wealth,
   cash,
+  portfolioFx,
   liabilities,
   incomes,
   expenses,
@@ -104,6 +105,8 @@ export function renderAppRoute({
       return (
         <NetWorthPage
           wealth={wealth}
+          loans={liabilities}
+          portfolioFx={portfolioFx}
           currency={currency}
           snapshots={snapshots}
           onSnapshot={() => takeSnapshot(true)}

@@ -3,11 +3,12 @@ import { Button } from "../../design-system/components/Controls";
 import { EmptyState, FinancePage, Summary } from "../../design-system/components/Finance";
 import { SnapshotDialog, ValuationNotes, valuationNotes } from "../../features/wealth/ValuationNotes";
 import { snapshotTrend } from "../../features/wealth/valuation";
+import ConsolidatedWealth from "./ConsolidatedWealth";
 import { Records } from "../../design-system/components/Records";
 import TrendChart from "../../design-system/components/TrendChart";
 import { buildSnapshotChartData, formatBalance } from "../../utils/formatting";
 
-export default function NetWorthPage({ wealth, currency, snapshots, onSnapshot }) {
+export default function NetWorthPage({ wealth, loans, portfolioFx, currency, snapshots, onSnapshot }) {
   const [confirm, setConfirm] = useState(false);
   const { assets, liabilities, totalAssets, totalLiabilities, netWorth } = wealth;
   const value = formatBalance(netWorth, currency);
@@ -27,6 +28,7 @@ export default function NetWorthPage({ wealth, currency, snapshots, onSnapshot }
         { label: "Net worth", detail: "Assets less liabilities", value, icon: "wealth" },
       ]} />
       <ValuationNotes wealth={wealth} />
+      <ConsolidatedWealth holdings={wealth.holdings} loans={loans} day={wealth.day} {...portfolioFx} />
       {trend.length !== data.length && <span className="wt-caption">The timeline shows {currency} snapshots only.</span>}
       {trend.length < 2 ? (
         <EmptyState icon="timeline" title={trend.length ? "One snapshot saved" : "Start your timeline"}>

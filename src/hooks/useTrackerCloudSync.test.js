@@ -75,6 +75,19 @@ test.each(["unavailable", "permission-denied"])("a failed %s read cannot start s
   expect(applyUpdate).not.toHaveBeenCalled();
 });
 
+test("a portfolio quote stays out of sync and snapshots and clears on user change", async () => {
+  await mount();
+  stored.assets = [{ value: 25 }, { value: 100, currency: "USD" }];
+  await act(() => changeUser(alice));
+  await act(async () => state.setPortfolioRate({ rate: "82.50", source: "Example bank", date: "2024-01-01" }));
+  expect(applyUpdate).not.toHaveBeenCalled();
+  await act(async () => state.takeSnapshot());
+  expect(stored.snapshots[0]).toMatchObject({ currency: "INR", value: 25, excluded: 1 });
+  expect(JSON.stringify(stored)).not.toContain("Example bank");
+  await act(() => changeUser(bob));
+  expect(state.portfolioRate).toBeNull();
+});
+
 test("account history persists, stops on a competing change and clears at sign-out", async () => {
   await mount();
   await act(() => changeUser(alice));
