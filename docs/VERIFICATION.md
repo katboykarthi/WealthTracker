@@ -1,5 +1,15 @@
 # Baseline and verification
 
+## Combined INR and USD net worth
+
+25 December 2026. Open Wealth → Net Worth with a USD asset or liability. Use Set exchange rate to enter rupees per dollar, the date and the source. Older rates are marked as historical. The quote follows navigation and clears on reload, sign-out or user change. Estimates use portfolio assets and liabilities. Account book balances stay separate to avoid double counting.
+
+With a synthetic rate of INR 82.5 per USD, INR 10,825.00 and USD 939.00 in native net worth produced combined estimates of INR 88,292.50 and USD 1,070.22. The calculation converts foreign assets and liabilities separately, rounding each subtotal half up to hundredths before subtraction. It uses the exact inverse for the USD view. Invalid balances and overflow block both estimates. Snapshots retain only the original INR valuation.
+
+Tests cover legacy untagged records, other currencies, projected deposits, negative net worth, precision boundaries, invalid rates and user changes. Chrome exercises applying the rate with Enter, navigating away and back, editing and clearing the quote, and checking the existing snapshot.
+
+Lint, 545 tests in each of Asia/Kolkata and America/Los_Angeles, 89 finance scans, 24 sync scans, the production build and offline/update checks passed. Inspected the combined totals in black at 320 pixels, light at 390 and dark at 1440. Vite still reports a bundle above 500 kB.
+
 ## INR and USD cash flow · 25 December 2026
 
 Chrome started with INR expenses only at 320 and 1440 pixels. The first USD income and expense carried the selected currency through Insights and Accounts. USD 105.45 income and USD 20.15 spending left USD 85.30 net and USD 29.85 available against a USD 50 budget. The USD export matched to the cent. Switching to INR restored INR 185 spending without the USD budget. Both layouts were inspected.

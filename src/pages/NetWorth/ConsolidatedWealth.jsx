@@ -1,0 +1,78 @@
+import { useState } from "react";
+import { Button, TextField } from "../../design-system/components/Controls";
+import { Modal } from "../../design-system/components/Modal";
+import { display } from "../../features/accounts/book";
+import { consolidatedWealth, rateError } from "../../features/wealth/consolidated";
+import { valuationNotes } from "../../features/wealth/ValuationNotes";
+
+function RateDialog({ quote, day, onSave, onDismiss }) {
+  const [error, setError] = useState("");
+  function submit(event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const next = { rate: form.get("rate").trim(), date: form.get("date"), source: form.get("source").trim() };
+    const message = rateError(next, day);
+    if (message) return setError(message);
+    onSave(next);
+    onDismiss();
+  }
+  return (
+    <Modal title="USD to INR exchange rate" onDismiss={onDismiss} actions={<>
+      <Button variant="text" onClick={onDismiss}>Cancel</Button>
+      <Button type="submit" form="portfolio-rate">Apply rate</Button>
+    </>}>
+      <form id="portfolio-rate" className="wt-form" onSubmit={submit}>
+        <span>Enter the value of one US dollar in rupees. This estimate clears on reload or sign-out.</span>
+        <TextField label="INR per USD" name="rate" inputMode="decimal" required defaultValue={quote?.rate} />
+        <TextField label="Rate date" name="date" type="date" max={day} required defaultValue={quote?.date || day} />
+        <TextField label="Rate source" name="source" maxLength={80} required defaultValue={quote?.source} />
+        {error && <div role="alert">{error}</div>}
+      </form>
+    </Modal>
+  );
+}
+
+function Totals({ row, combined }) {
+  const money = value => value === null ? "Unavailable" : display(value, row.currency);
+  return (
+    <div className="wt-finance-preview">
+      <div>{combined ? "Combined estimate in " + row.currency : row.currency + " balances"}</div>
+      <div>Assets <span>{money(row.assets)}</span></div>
+      <div>Liabilities <span>{money(row.debts)}</span></div>
+      <div>Net worth <strong>{money(row.net)}</strong></div>
+    </div>
+  );
+}
+
+export default function ConsolidatedWealth({ holdings, loans, quote, setQuote, day }) {
+  const [editing, setEditing] = useState(false);
+  const { inr, usd, excluded, combined, error } = consolidatedWealth(holdings, loans, quote, day);
+  if (!usd.count && !quote) return null;
+  const notes = valuationNotes(usd);
+  return (
+    <section className="wt-finance-panel" aria-label="INR and USD net worth">
+      <h2>INR and USD net worth</h2>
+      <span className="wt-caption">Snapshots and the timeline include only INR assets and liabilities.</span>
+      {excluded > 0 && <span>Excluded {excluded} {excluded === 1 ? "record" : "records"} in other currencies.</span>}
+      <div className="wt-form-row">
+        <Totals row={inr} />
+        <Totals row={usd} />
+      </div>
+      {notes && <span className="wt-caption">USD · {notes}</span>}
+      {quote && <span>1 USD = {quote.rate} INR · {quote.source} · {quote.date}
+        {quote.date < day && <span className="wt-caption">Historical rate applied to today’s balances</span>}
+      </span>}
+      {error && <div role="alert">{error}</div>}
+      {combined && <div className="wt-form-row" role="status">
+        {combined.map(row => <Totals key={row.currency} row={row} combined />)}
+      </div>}
+      <div className="wt-form-actions">
+        {quote && <Button variant="text" onClick={() => setQuote(null)}>Clear rate</Button>}
+        <Button variant="tonal" onClick={() => setEditing(true)}>
+          {quote ? "Edit exchange rate" : "Set exchange rate"}
+        </Button>
+      </div>
+      {editing && <RateDialog quote={quote} day={day} onSave={setQuote} onDismiss={() => setEditing(false)} />}
+    </section>
+  );
+}

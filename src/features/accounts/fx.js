@@ -11,17 +11,22 @@ function decimal(value, places) {
   return (value < 0n ? "-" : "") + (places ? digits.slice(0, -places) + "." + digits.slice(-places) : digits);
 }
 
-// Quote in receiving currency per one sending unit. Keep the full product
-// until rounding half up once, then record rounded minus exact in major units.
-export function conversion(sent, from, to, rate) {
-  check(Number.isSafeInteger(sent) && sent > 0 && Object.hasOwn(scales, from) &&
-    Object.hasOwn(scales, to) && from !== to, "Choose two currencies and a positive amount.");
+export function rateRatio(rate) {
   const parts = typeof rate === "string" && /^(\d{1,12})(?:\.(\d{1,18}))?$/.exec(rate);
   check(parts, "Enter a positive exchange rate with up to 18 decimal places.");
   const fraction = parts[2] || "";
   const factor = BigInt(parts[1] + fraction);
   check(factor > 0n, "Enter a positive exchange rate.");
-  const places = scales[from] + fraction.length;
+  return { factor, decimals: fraction.length };
+}
+
+// Quote in receiving currency per one sending unit. Keep the full product
+// until rounding half up once, then record rounded minus exact in major units.
+export function conversion(sent, from, to, rate) {
+  check(Number.isSafeInteger(sent) && sent > 0 && Object.hasOwn(scales, from) &&
+    Object.hasOwn(scales, to) && from !== to, "Choose two currencies and a positive amount.");
+  const { factor, decimals } = rateRatio(rate);
+  const places = scales[from] + decimals;
   const divisor = 10n ** BigInt(places);
   const product = BigInt(sent) * factor * 10n ** BigInt(scales[to]);
   const rounded = (product + divisor / 2n) / divisor;
