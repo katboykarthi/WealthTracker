@@ -46,4 +46,4 @@ New imports keep [one recovery step per holding](architecture/0001-backend.md#ho
 
 ## Remaining limits
 
-These are fixed formats tested with synthetic files. Column mapping, broker-specific variants, trade lot matching, durable account identities, transfer pairing, worker isolation and full backup and restore remain open. Remove transfers from the selection when they would double-count income or spending. The [mixed profile checks](VERIFICATION.md#import-recovery-and-cash-flow) cover an estimate. File size and row count alone cannot predict whether a save will succeed.
+These are fixed formats tested with synthetic files. Column mapping, broker-specific variants, trade lot matching, durable account identities, transfer pairing, worker isolation and user-facing restore remain open. Exclude transfers at review time or mark each imported side as a transfer in Money. Mark an incoming refund on its credit record. The [mixed profile checks](VERIFICATION.md#import-recovery-and-cash-flow) cover an estimate. File size and row count alone cannot predict whether a save will succeed. [Profile backups](BACKUP.md) are independent of import undo.
