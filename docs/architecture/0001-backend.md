@@ -104,7 +104,19 @@ Each committed row gets an immutable document at `profiles/{uid}/sources/{key}`.
 - Each transaction reads the current tracker. An added, missing or edited cash row stops a stale plan. A cash step creates one link and updates one account. A transfer step creates both links and the transfer and updates both accounts together. The [rules compare the state before and after the transaction](https://firebase.google.com/docs/firestore/security/rules-conditions) and require the original tracker to remain unchanged. Neither a later reversal nor a replay releases a source key. Manual transfers have no source claims.
 - The owner can list their own source links to recover committed choices. Changed and missing records require review. A new run still needs the statement periods, balances and any uncommitted decisions. Compare missing, changed and extra links, counts, category totals and account balances before treating the run as reconciled.
 
-This is a [small emulator rehearsal](../VERIFICATION.md#durable-source-links-and-cash-postings). A forward step rereads the full legacy document. Recovery queries the source links for a selected run. The [read sample](../VERIFICATION.md#cash-rollback-and-account-review) shows the cost of repeatedly loading the original document. Test bounded reads and resumable checkpoints before scaling. No production client or rules deployment uses these paths.
+This is an [emulator rehearsal](../VERIFICATION.md#durable-source-links-and-cash-postings). Each forward transaction rereads the full legacy document. Recovery queries the source links for a selected run. The [batch measurements](../VERIFICATION.md#reviewed-cash-batches) show how often that document was loaded. No production client or rules deployment uses these paths.
+
+### Reviewed cash batches
+
+The [dry run](../../src/features/accounts/migration.js) identifies a set of source IDs with `runId`. A separate `reviewId` identifies the exact reviewed versions, accounts, statement periods, balances, sequences and transfer choices. Reordering input leaves both values stable. Changing a transfer ID or editing an unposted row requires fresh review.
+
+In the emulator, a [reviewer fixture](../../qa/reviewer.cjs) independently rebuilds the plan from synthetic inputs. Its mock claim is scoped to a different user's profile. It writes the header at `manifests/{runId}` and all pages under that document in one batch. Each page covers up to 50 steps. The pages retain amounts, account IDs, before balances and version digests. Raw narration and legacy source identifiers stay out of the manifest. The owner can read the header. Neither actor can replace the approval or append a page after sealing.
+
+The [candidate rules](../../qa/firestore.rules) require each new source to be in the approved page with the correct posting and prior account state. The existing checks on the original row, balance update, rollback marker and transfer pair still apply. The [demo client](../../src/services/database/ledger.js) checks the current legacy cash arrays and exact review ID on every forward transaction, including retries.
+
+`postCashBatch` takes a positive step budget. It reads committed links in pages, checks them against the plan and resumes at the first missing step. It skips independent progress elsewhere in the run. Adjacent ordinary steps for two different accounts share a transaction. Transfers always use one dedicated transaction. A group can fail without losing earlier groups. A fresh client can repeat the call after recovering the reviewed inputs. The result distinguishes previously completed steps, newly posted steps, concurrent replays and remaining work as seen by that caller. Verify the final links and reconstructed history independently before treating a migration as complete.
+
+The reviewer represents a test trust boundary. No approval service, claim issuance or review storage exists in production. Rules rely on the reviewer for complete membership and cannot verify every legacy metadata field from the digest. A deployment would need a trusted snapshot or write barrier, a protocol for replacing a rejected review, and a way to reconcile changes after approval. Resume still reads all prior receipts for the run. Page limits bound individual queries and leave total memory and read costs dependent on history length.
 
 ### Cash corrections and rollback
 
@@ -116,7 +128,7 @@ The [dry run](../../src/features/accounts/migration.js) computes a run ID from t
 
 Each step is atomic. A failure can leave a closed run partly compensated. Retrying checks existing entries before writing. Corrections retain all source claims and activity posted later. The [emulator tests](../../qa/rollback.cjs) check balances independently of the original profile. Matching source links describe the import history, even for corrected rows. Current balance reports must include corrections and reversals.
 
-This covers the shadow cash records only. The repository derives the run ID and checks full plan membership. The emulator rules check individual records and closed run IDs. They do not independently reconstruct the reviewed set. Before any production migration, establish a trusted run manifest, review reads and rule budgets, reconcile subsequent writes and verify the cutover procedure below.
+This covers shadow cash records only. The emulator checks membership against the [reviewer fixture](#reviewed-cash-batches). Before any production migration, verify the approval service, read and rule budgets, subsequent writes and the cutover procedure below.
 
 ### Reading account history
 
