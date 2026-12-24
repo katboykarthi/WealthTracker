@@ -2,7 +2,7 @@ import { collection, doc, documentId, getDocFromServer, getDocsFromServer, limit
   runTransaction, serverTimestamp, startAfter, where } from "firebase/firestore";
 import { rebuildAccountHistory } from "../../features/accounts/history";
 import { calendarDay, ledgerId } from "../../features/accounts/identity";
-import { compareCashLinks, sameLink } from "../../features/accounts/migration";
+import { compareCashLinks, pendingCashGroups, sameLink } from "../../features/accounts/migration";
 import { cashCorrection, cashKey, rollbackSteps } from "../../features/accounts/rollback";
 import { projectedBalances, reversal, validateTransfer } from "../../features/accounts/transfers";
 import { equal } from "./equal";
@@ -131,50 +131,88 @@ function verifyManifest(plan, header) {
       header.sourceCount !== plan.totals.count) conflict();
 }
 
-// A step is one ordinary posting or a complete pair. Unacknowledged writes
-// can be replayed from the first step without resetting any account.
-export async function postCashStep(db, owner, plan, stepIndex) {
-  if (!plan.ready || !Number.isInteger(stepIndex) || !plan.steps[stepIndex]) throw Error("Invalid cash step");
-  const { links, transfer } = plan.steps[stepIndex];
+async function checkCashRun(tx, db, owner, plan) {
+  if ((await tx.get(reference(db, owner, "rollbacks", plan.runId))).exists()) {
+    throw Object.assign(Error("Cash migration closed for rollback"), { code: "ledger-closed" });
+  }
+  const legacy = await tx.get(doc(db, "wealthtrackerUsers", owner));
+  const positions = legacy.exists() && plan.locate(readTracker(legacy.data()));
+  if (!positions) throw Object.assign(Error("Review changed cash records"), { code: "source-conflict" });
+  verifyManifest(plan, (await tx.get(reference(db, owner, "manifests", plan.runId))).data());
+  return positions;
+}
+
+// Read every participating account and receipt before staging any writes.
+async function prepareStep(tx, db, owner, { links, transfer }, positions) {
   const refs = links.map(link => reference(db, owner, "sources", link.key));
   const accounts = links.map(link => reference(db, owner, "accounts", link.data.accountId));
   const id = links[0].data.transferId;
   const event = transfer ? reference(db, owner, "transfers", id) : null;
   const payload = transfer ? { ...transfer, debitSource: links[0].key, creditSource: links[1].key } : null;
-  return commit(db, async tx => {
-    if ((await tx.get(reference(db, owner, "rollbacks", plan.runId))).exists()) {
-      throw Object.assign(Error("Cash migration closed for rollback"), { code: "ledger-closed" });
-    }
-    const legacy = await tx.get(doc(db, "wealthtrackerUsers", owner));
-    const positions = legacy.exists() && plan.locate(readTracker(legacy.data()));
-    if (!positions) throw Object.assign(Error("Review changed cash records"), { code: "source-conflict" });
-    verifyManifest(plan, (await tx.get(reference(db, owner, "manifests", plan.runId))).data());
-    const saved = await Promise.all(refs.map(ref => tx.get(ref)));
-    const prior = event && await tx.get(event);
-    if (saved.some(snapshot => snapshot.exists()) || prior?.exists()) {
-      if (saved.some((snapshot, i) => !sameLink(snapshot.data(), links[i].data))) conflict();
-      if (event && (!prior.exists() || !equal(prior.data(), { ...payload, createdAt: prior.data().createdAt }))) conflict();
-      return null;
-    }
-    const current = await Promise.all(accounts.map(ref => tx.get(ref).then(snapshot => snapshot.data())));
-    for (const [i, account] of current.entries()) {
-      const { before, data } = links[i];
-      if (!account || account.revision !== data.revision || account.currency !== data.currency ||
-          account.scale !== data.scale || Object.keys(before).some(field => account[field] !== before[field])) conflict();
-    }
-    const updates = transfer ? projectedBalances(id, transfer, current[0], current[1]) : [{
-      balanceMinor: current[0].balanceMinor + links[0].data.amountMinor,
-      revision: current[0].revision + 1, lastCash: links[0].key,
-    }];
+  const saved = await Promise.all(refs.map(ref => tx.get(ref)));
+  const prior = event && await tx.get(event);
+  if (saved.some(snapshot => snapshot.exists()) || prior?.exists()) {
+    if (saved.some((snapshot, i) => !sameLink(snapshot.data(), links[i].data))) conflict();
+    if (event && (!prior.exists() || !equal(prior.data(), { ...payload, createdAt: prior.data().createdAt }))) conflict();
+    return null;
+  }
+  const current = await Promise.all(accounts.map(ref => tx.get(ref).then(snapshot => snapshot.data())));
+  for (const [i, account] of current.entries()) {
+    const { before, data } = links[i];
+    if (!account || account.revision !== data.revision || account.currency !== data.currency ||
+        account.scale !== data.scale || Object.keys(before).some(field => account[field] !== before[field])) conflict();
+  }
+  const updates = transfer ? projectedBalances(id, transfer, current[0], current[1]) : [{
+    balanceMinor: current[0].balanceMinor + links[0].data.amountMinor,
+    revision: current[0].revision + 1, lastCash: links[0].key,
+  }];
+  return () => {
+    if (event) tx.set(event, { ...payload, createdAt: serverTimestamp() });
+    links.forEach(({ data, source }, i) => {
+      tx.set(refs[i], { ...data, index: positions.get(source), createdAt: serverTimestamp() });
+      tx.update(accounts[i], updates[i]);
+    });
+  };
+}
+
+// A transaction has at most two accounts. Each must change once, so two
+// independent ordinary postings can share one read of the legacy tracker.
+async function postGroup(db, owner, plan, group) {
+  const result = await commit(db, async tx => {
+    const positions = await checkCashRun(tx, db, owner, plan);
+    const actions = await Promise.all(group.map(step => prepareStep(tx, db, owner, step, positions)));
+    const pending = actions.filter(Boolean);
+    if (!pending.length) return null;
     return () => {
-      if (event) tx.set(event, { ...payload, createdAt: serverTimestamp() });
-      links.forEach(({ data, source }, i) => {
-        tx.set(refs[i], { ...data, index: positions.get(source), createdAt: serverTimestamp() });
-        tx.update(accounts[i], updates[i]);
-      });
-      return "posted";
+      for (const write of pending) write();
+      return pending.length;
     };
   });
+  return result === "replayed" ? 0 : result;
+}
+
+export async function postCashStep(db, owner, plan, stepIndex) {
+  if (!plan.ready || !Number.isInteger(stepIndex) || !plan.steps[stepIndex]) throw Error("Invalid cash step");
+  return await postGroup(db, owner, plan, [plan.steps[stepIndex]]) ? "posted" : "replayed";
+}
+
+// Each committed group is a restart point. Read immutable receipts instead
+// of trusting a client cursor or treating an interrupted prefix as complete.
+export async function postCashBatch(db, owner, plan, budget) {
+  if (!plan.ready || !plan.steps.length || !Number.isSafeInteger(budget) || budget <= 0) {
+    throw Error("Invalid cash batch");
+  }
+  const saved = await readSourceLinks(db, owner, plan.runId);
+  const { groups, completed, remaining } = pendingCashGroups(plan, saved, budget);
+  if (!groups.length) await runTransaction(db, tx => checkCashRun(tx, db, owner, plan));
+  let posted = 0;
+  let replayed = 0;
+  for (const group of groups) {
+    const count = await postGroup(db, owner, plan, group);
+    posted += count;
+    replayed += group.length - count;
+  }
+  return { completed, posted, replayed, remaining };
 }
 
 // Each source has exactly one correction ID. Standalone corrections require

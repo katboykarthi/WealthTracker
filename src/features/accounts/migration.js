@@ -199,3 +199,31 @@ export function compareCashLinks(plan, stored) {
   const matches = !extra.length && !changed.length && !missing.length && equal(plan.totals, actual);
   return { matches, missing, changed, extra, expected: plan.totals, actual };
 }
+
+export function pendingCashGroups(plan, stored, budget) {
+  if (!Number.isSafeInteger(budget) || budget <= 0) throw Error("Invalid cash batch");
+  const { missing, changed, extra } = compareCashLinks(plan, stored);
+  if (changed.length || extra.length) {
+    throw Object.assign(Error("Review changed cash receipts"), { code: "ledger-conflict" });
+  }
+  const absent = new Set(missing);
+  const groups = [];
+  let completed = 0;
+  let remaining = 0;
+  let selected = 0;
+  for (const step of plan.steps) {
+    const count = step.links.filter(link => absent.has(link.key)).length;
+    if (count === 0) completed++;
+    else if (count !== step.links.length) throw Error("Incomplete transfer receipts");
+    else if (selected >= budget) remaining++;
+    else {
+      const last = groups[groups.length - 1];
+      if (!step.transfer && last?.length === 1 && !last[0].transfer &&
+          last[0].links[0].data.accountId !== step.links[0].data.accountId) {
+        last.push(step);
+      } else groups.push([step]);
+      selected++;
+    }
+  }
+  return { groups, completed, remaining };
+}

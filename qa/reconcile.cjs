@@ -73,7 +73,7 @@ async function checkCashMigration() {
   const migration = path.join(root, "artifacts/v2/accounts/migration.cjs");
   buildSync({ entryPoints: [path.join(root, "src/features/accounts/migration.js")],
     platform: "node", format: "cjs", bundle: true, outfile: migration });
-  const { dryRunCash, compareCashLinks, recoverCashDecisions } = require(migration);
+  const { dryRunCash, compareCashLinks, recoverCashDecisions, cashManifest } = require(migration);
   const statements = accounts.map(a => ({ ...a, id: "a" + a.id, closingMinor: a.openingMinor }));
   const profile = { incomes: [], expenses: [] };
   const decisions = [];
@@ -96,7 +96,22 @@ async function checkCashMigration() {
     add("expenses", "file/" + i, a, minor, "transferOut", "pair" + i);
     add("incomes", "file/" + i, b, minor, "transferIn", "pair" + i);
   }
+  // Optional retained heap sample in a separate process without the SDK.
+  // Let earlier, unrelated replay fixtures leave the top-level call stack.
+  if (global.gc) {
+    await new Promise(resolve => setImmediate(resolve));
+    global.gc();
+  }
+  const beforePlan = process.memoryUsage().heapUsed;
   const plan = await dryRunCash(profile, statements, decisions);
+  if (global.gc) {
+    const manifest = cashManifest(plan);
+    global.gc();
+    const afterPlan = process.memoryUsage().heapUsed;
+    console.log("Approximate retained heap with plan and manifest", {
+      beforePlan, afterPlan, delta: afterPlan - beforePlan, pages: manifest.pages.length,
+    });
+  }
   assert(plan.ready);
   assert.equal(plan.steps.length, 1600);
   assert.deepEqual(plan.totals, expected);
