@@ -167,6 +167,20 @@ service cloud.firestore {
         allow get: if owner();
         allow create: if owner() && closesRun(request.resource.data);
       }
+      match /reverse/{run} {
+        function compensated(data) {
+          let row = get(source(data.key)).data;
+          return data.keys().hasOnly(['count', 'sequence', 'key']) && exists(rollback(run)) &&
+            safe(data.count) && data.count <= get(checkpoint(run)).data.completed &&
+            safe(data.sequence) && data.sequence == row.sequence && row.runId == run &&
+            (row.transferId == null ? existsAfter(correction(data.key)) :
+              row.amountMinor < 0 && getAfter(transfer('r-' + row.transferId)).data.reversalOf == row.transferId);
+        }
+        allow get: if owner();
+        allow create: if owner() && request.resource.data.count == 1 && compensated(request.resource.data);
+        allow update: if owner() && request.resource.data.count == resource.data.count + 1 &&
+          request.resource.data.sequence < resource.data.sequence && compensated(request.resource.data);
+      }
       match /corrections/{id} {
         function offsets(data) {
           let original = get(source(id)).data;

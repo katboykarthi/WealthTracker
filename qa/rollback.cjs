@@ -139,7 +139,13 @@ async function checkRollback(client, outdir) {
       await denied(batch.commit());
       assert.equal(await read(ref("sources", row.key)), undefined);
     }
+    const cursor = ref("reverse", runId);
+    await denied(setDoc(cursor, { key, sequence: 0, count: 2 }));
+    await denied(read(ref("reverse", runId, client("foreign"))));
     const one = await ledger.rollbackCash(db, owner, runId, 1);
+    assert.equal((await read(cursor)).count, 1);
+    await denied(updateDoc(cursor, { count: 2 }));
+    await denied(deleteDoc(cursor));
     assert.deepEqual(one, { corrected: 1, replayed: 0, remaining: count - 1 });
     if (!partial) {
       // Independent activity lands between the first reversal and the restart.
@@ -152,6 +158,7 @@ async function checkRollback(client, outdir) {
     assert.deepEqual(result, partial ? { corrected: 0, replayed: 2, remaining: 0 }
       : { corrected: 3, replayed: 1, remaining: 0 });
     const replay = await ledger.rollbackCash(db, owner, runId);
+    assert.deepEqual(await measure(() => ledger.rollbackCash(other, owner, runId)), { total: 0, legacy: 0 });
     assert.deepEqual(replay, { corrected: 0, replayed: count, remaining: 0 });
     await denied(deleteDoc(receipt));
     await denied(updateDoc(receipt, { amountMinor: 0 }));
@@ -183,7 +190,28 @@ async function checkRollback(client, outdir) {
   console.log("Passed partial and full cash rollback, corrections, preserved later activity and legacy backup checks.");
   console.log("Rebuilt identical owner history with 1, 2 and 100 document pages after rollback.");
   await checkBatches(client, outdir, ledger, dryRunCash);
+  await checkSparse(client, outdir, ledger, dryRunCash);
   await sampleReads(client, ledger, dryRunCash, outdir);
+}
+
+async function checkSparse(client, outdir, ledger, dryRunCash) {
+  const owner = "sparse-rollback";
+  const db = client(owner);
+  const extra = { ...cash, id: "later", date: "2024-02-10", amount: 1 };
+  const skipped = { ...cash, id: "skipped", date: "2024-02-05", amount: 1 };
+  const data = { ...original, incomes: [...original.incomes, skipped, extra] };
+  const accounts = [{ ...a, closingMinor: 9600 }, { ...b, closingMinor: 1800 }];
+  const entries = [...choices, { group: "incomes", row: skipped, accountId: "a" },
+    { group: "incomes", row: extra, accountId: "b" }];
+  await setDoc(doc(db, "wealthtrackerUsers", owner), data);
+  const plan = await dryRunCash(data, accounts, entries);
+  await require("./reviewer.cjs").approve(client, outdir, owner, data, accounts, entries);
+  for (const item of accounts) await ledger.openAccount(db, owner, item.id, item);
+  for (const index of [0, 1, 2, 3, 5]) await ledger.postCashStep(db, owner, plan, index);
+  await ledger.closeCashRun(db, owner, plan, day);
+  assert.deepEqual(await ledger.rollbackCash(db, owner, plan.runId, 2, 2), { corrected: 2, replayed: 0, remaining: 3 });
+  assert.deepEqual(await ledger.rollbackCash(client(owner), owner, plan.runId), { corrected: 3, replayed: 2, remaining: 0 });
+  assert.deepEqual((await ledger.readAccountHistory(db, owner)).map(row => row.balanceMinor), [1500, -300]);
 }
 
 async function checkBatches(client, outdir, ledger, dryRunCash) {
@@ -258,6 +286,9 @@ async function checkBatches(client, outdir, ledger, dryRunCash) {
   assert.deepEqual(await ledger.rollbackCash(other, owner, plan.runId, 1), { corrected: 1, replayed: 0, remaining: 102 });
   const after = await ledger.readAccountHistory(db, owner);
   assert.deepEqual(after.map(item => item.balanceMinor), [6600, 4800]);
+  const clients = await Promise.all([other, fresh].map(user => ledger.rollbackCash(user, owner, plan.runId, 3, 2)));
+  assert.equal(clients[0].corrected + clients[1].corrected, 6);
+  assert.equal((await read(doc(db, "profiles", owner, "reverse", plan.runId))).count, 7);
   assert.deepEqual(await read(legacy), reordered);
   console.log("Resumed 103 steps across devices. 100 independent postings used transaction.get calls", calls);
 }

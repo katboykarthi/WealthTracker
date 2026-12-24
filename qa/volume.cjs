@@ -82,6 +82,8 @@ async function checkVolume(client, outdir) {
   console.log("Verified balances, stopped rollback after five steps, elapsed seconds", elapsed());
   const fresh = client(owner);
   assert.deepEqual(await ledger.rollbackCash(fresh, owner, plan.runId), { corrected: 1994, replayed: 5, remaining: 0 });
+  assert.deepEqual(await ledger.rollbackCash(db, owner, plan.runId), { corrected: 0, replayed: 1999, remaining: 0 });
+  assert.equal((await getDocFromServer(doc(db, "profiles", owner, "reverse", plan.runId))).data().sequence, 0);
   const final = await ledger.readAccountHistory(fresh, owner);
   assert.deepEqual(final.map(row => [row.revision, row.balanceMinor]), [[2000, 1500], [2000, -300]]);
   for (const row of final) {
