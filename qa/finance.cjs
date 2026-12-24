@@ -286,6 +286,19 @@ async function checkFinance(context, out, errors, checks) {
       await dialog.getByText(/Balance reconciliation/).waitFor();
       await dialog.getByText("Balance INR 700.25 → INR 690.00", { exact: true }).waitFor();
       await page.keyboard.press("Escape");
+      await button("Compare prepayment for Training").click();
+      await field("Extra principal").fill("125.50");
+      await field("Prepayment fee").fill("2.50");
+      await field("Tax on fee").fill("0.25");
+      await button("Calculate savings").click();
+      await dialog.getByText("INR 564.50", { exact: true }).waitFor();
+      await dialog.getByText("Lowest EMI within original term").waitFor();
+      await field("Extra principal").fill("690");
+      assert.equal(await dialog.getByText("Lowest EMI within original term").count(), 0);
+      await button("Calculate savings").click();
+      await dialog.getByText("Settle in full").waitFor();
+      await page.keyboard.press("Escape");
+      await table.getByText("₹690", { exact: true }).waitFor();
     }
     await load(390, "invalid-amount", "light");
     await page.getByRole("alert").filter({ hasText: /Check missing/ }).waitFor();
