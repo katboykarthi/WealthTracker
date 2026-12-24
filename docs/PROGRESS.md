@@ -7,7 +7,7 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 - [x] 1. Discovery and risk reduction. Audit source, public documentation, architecture, build, calculations and visual baseline.
 - [ ] 2. Foundation (core implemented). Complete the remaining controls and migrate legacy components and page-local icons.
 - [ ] 3. Application shell (implemented in synthetic sessions). Real sign-in, device accessibility and navigation history remain open.
-- [ ] 4. Existing screens (underway). All ten active routes use shared controls. Synthetic checks cover import retries, cash flow by currency and ordinary save conflicts. Holdings recovery, further identity checks and physical device verification remain open.
+- [ ] 4. Existing screens (underway). All ten active routes use shared controls. Synthetic checks cover import retries, holdings recovery, repeated IDs, cash flow by currency and ordinary save conflicts. Navigation, physical devices and assistive technology still need verification.
 - [ ] 5. Financial expansion. Ledger, accounts, portfolio, planning, imports, market data, automation and sharing.
 - [ ] 6. Advanced integrations. Consent-based AI providers, MCP, PWA and offline support.
 - [ ] 7. Quality. Cleanup, security, accessibility, visual coverage and performance.
@@ -96,11 +96,20 @@ Resumed from `258471245317d8da32256844c53bcc329627c956` on 24 December after fet
 - [x] `9c876c3` protects individual income and expense rows when IDs repeat within one currency. Cross-device review compares ambiguous records together.
 - [x] `6ee6553` exercises the application sync hook and repository in Chrome using a simulated Firebase boundary. Checked repeat conflicts, retries, goal links, keyboard interaction and duplicate IDs in light, dark and AMOLED.
 
-### Resume with holdings recovery and record identity
+### Holdings recovery and record identity
+
+Resumed from `dfc3dc29b65d7370689095e4921f32dfcd768c51` on 24 December after fetching origin. Kept the earlier images in `artifacts/v2/preundo`. See [undo in history](IMPORTS.md#undo-a-holdings-import), [the storage decision](architecture/0001-backend.md#holdings-recovery) and [verification](VERIFICATION.md#holdings-recovery-and-record-identity).
+
+- [x] `68dc744` keeps one recovery step per holding on new imports. The size check includes both recovery copies for updates. A new goal on another device blocks the entire undo until reviewed.
+- [x] `2e00aac` adds a selection for removals and restorations. Linked holdings need individual confirmation. Changed records and records without usable recovery data stay protected.
+- [x] `d6c37aa` targets individual assets, liabilities and goals when IDs repeat. Ambiguous asset links use fallback balances and stay inactive after a possible match is removed.
+- [x] `69387e6` exercises these changes in Chrome with light, dark and AMOLED themes. The test sessions use synthetic profiles. See the verification log for the emulator, build and browser results.
+
+### Resume with navigation and recovery checks
 
 1. Fetch origin and check the development branch. Read [the plan](MASTER_PLAN.md) §§19–24 and 36–41. Preserve local files and the separate Essentials worktree. Keep generated builds outside the checkout.
-2. Continue phase 4 with holdings import recovery. History still comes from remaining rows. Check how to undo additions and restore previous values without overwriting later edits or breaking goal links. Cover document capacity, concurrent sessions and ambiguous IDs in assets, liabilities and goals. Review [the backend decision](architecture/0001-backend.md) before any migration.
+2. Continue phases 3 and 4 by testing browser back and forward across destinations, tabs and open dialogs. Check keyboard focus, scroll restoration, sign-out and unsaved edits. Keep financial details out of URLs and history state. Verify mobile and desktop layouts.
 3. Verify manual savings, transfers, refunds, account identity and goal contributions as the ledger develops. Track currency scales, FX rates, broker lots, recurring deposits, actual loan payments, prepayment scenarios and charges separately from the current estimates.
-4. Finish foundation and shell checks including menus and chips, back navigation, real OAuth in isolation, physical devices, screen readers, true browser zoom and RTL.
+4. Finish foundation and shell checks including menus and chips, real OAuth in isolation, physical devices, screen readers, true browser zoom and RTL. Plan full export, backup and restore separately from import undo. Review [the backend decision](architecture/0001-backend.md) before any migration.
 
 Seven phases remain open. Phases 2–4 have partial implementations. Phases 5–8 cover expanded finance, integrations, remaining quality work and release. No PR, merge or production deployment has occurred.

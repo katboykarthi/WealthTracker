@@ -144,6 +144,21 @@ The browser tests use simulated cloud responses. The emulator checks use the rep
 
 These tests run the browser and emulator separately. Live account behavior, deployed rules, network loss on physical devices and screen reader interaction remain unverified. Unsaved changes are held only in the open session. No production data, rules or deployments changed.
 
+## Holdings recovery and record identity
+
+24 December 2026. Checked the changes from `dfc3dc2` through `69387e6` with synthetic data. See [the recovery boundary](architecture/0001-backend.md#holdings-recovery).
+
+| Check | Evidence |
+|---|---|
+| Lint and unit tests | `npm run lint` passed. All 268 tests in 14 suites passed with `npm test` under both `TZ=Asia/Kolkata` and `TZ=America/Los_Angeles`. Cases include partial undo after reload, exact field restoration, later edits, invalid metadata, repeated updates, ambiguous IDs, storage overhead, sign-in, denied writes and stale selections. |
+| Firestore | `npm --prefix qa run firestore` passed in the demo emulator. An update and an addition changed one synthetic profile’s estimated size from 742 to 1,927 bytes, including the new data and recovery copies. A second client linked a goal to the addition. The stale undo changed neither holding. A refreshed undo restored the original fractional position, detached only the new link and preserved unrelated expenses. Repeating the transaction left the document unchanged. A new goal also blocked deletion of one of two same-ID assets. |
+| Import review | `node qa/visual-check.cjs --imports` passed at 320 px AMOLED, 390 px light and 1440 px dark. Inspected the restoration and fallback dialogs. Chrome restored a competing ₹812.75 valuation after a ₹888.25 update, cleared choices after a new link, showed the ₹1 fallback, retried the same removal after a simulated disconnect and verified the assets list. |
+| Record identity | `node qa/visual-check.cjs --sync` passed in the same three layouts. The production hook and repository ran against simulated Firebase APIs. Edited one record and removed another with the same ID in each of Assets, Liabilities and Goals. Checked the saved arrays and confirmed that an ambiguous goal remained on its fallback balance. |
+| Full browser run | `npm --prefix qa run check` passed all eight widths from 320 to 1920 px. No violations were reported across 68 main, 77 finance and 15 sync axe scans. The run produced 97 current PNGs. `node qa/compare.cjs` decoded all 196 local screenshot pairs in the [comparison viewer](../qa/compare.html). |
+| Production build | `CI=true` and `npm run build` with a fresh external `BUILD_PATH` passed. Main JS was 377.1 kB gzip, main CSS was 7.38 kB and the largest deferred chunk was 110.1 kB. No checked QA markers appeared in the shipped scripts or styles. Existing Browserslist and Node fs.F_OK notices remain. |
+
+The browser and emulator checks run separately. No live accounts, private files, deployed rules or real device accessibility services were tested. No production changes or data migration occurred.
+
 ## Release and rollback
 
 1. Use the [phase checklist](PROGRESS.md). Keep development commits on the rebuild branch. Review rules and data migration evidence before enabling writes to a new schema. Verify real project settings privately. Example fallback values only show that a string exists.

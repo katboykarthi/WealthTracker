@@ -33,7 +33,16 @@ Choose Assets → Angel One for a holdings report, or Standard import for a shee
 - **Append** keeps separate holdings, including individually selected repeated rows. Possible duplicates start unchecked. File lines are scoped by a fresh batch ID. Existing IDs and notes are preserved on updates. New rows do not copy a client code into notes. This does not remove notes written by older versions.
 - The parser checks rupee values as integer paise. Stock and fund imports accept up to 12 decimal places for quantities and prices. The application stores a decimal string when conversion to a number would lose digits. It calculates cost in decimal and rounds once to paise. A partial update can combine an imported quantity with an existing average or vice versa. Check the result against the broker’s report, especially after trades. Spreadsheet precision already lost in the file cannot be recovered.
 - The report value takes precedence over a rounded quote. When absent, the unit price can be derived from value and quantity. An update clears previous quote dates and source labels. File upload time is separate from observation time. Imported deposits use the recorded balance until the user chooses an estimate.
-- Import history counts holdings by the most recent batch attached to each remaining record. Replaced holdings no longer count toward an earlier batch. There is no holdings rollback or immutable audit log. The history cannot recover deleted entries or prior versions.
+- Import history counts holdings by the most recent batch attached to each remaining record. Replaced holdings no longer count toward an earlier batch.
+
+### Undo a holdings import
+
+1. In **Tools → Import history**, find the portfolio and time, then choose **Review undo**. **No undo** means the remaining holdings have no supported recovery copies.
+2. Check the removal and restoration counts across all pages. An addition will be removed. An update will restore the previous record, including its ID, notes, quantity, price details and valuation settings. Uncheck any changes you want to keep. Holdings with later edits, missing or repeated IDs or unverifiable recovery data are unavailable.
+3. Select each linked holding individually. A restored holding keeps its links. Removing a holding switches its goals to the fallback balances shown in the review. The goals and their saved link IDs remain. Edit a goal to reconnect it.
+4. Confirm the selected count and wait for the saved result. A connection failure lets you retry. If holdings or goals changed on another device, check the refreshed lists and select again. The app saves both groups together.
+
+New imports keep [one recovery step per holding](architecture/0001-backend.md#holdings-recovery). A second update replaces the first recovery step. Undoing that update can bring back the earlier batch label, without a further undo for that row. The copies count toward the profile size limit and can include existing notes. Deleting a holding deletes its recovery data. History cannot reconstruct earlier versions of a manually deleted holding or serve as a full backup.
 
 ## Remaining limits
 

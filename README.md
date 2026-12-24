@@ -14,7 +14,9 @@ Net worth and new snapshots use INR. Assets, Liabilities and Allocation show oth
 
 Dashboard and Money share a [cash flow currency](docs/AUDIT.md#cash-flow-by-currency). Choose All time in Money to compare the same period. A missing amount leaves affected totals unavailable until corrected. When adding income or expenses, check the currency shown in the amount field.
 
-[Import review](docs/IMPORTS.md) supports HDFC statements, Angel One holdings and standard formats. If a batch is too large, reduce the selection in the open review. A cloud conflict refreshes matches for another review. Statement batches can be undone from history after reload. Holding updates require review and have no undo. Check ISIN, account nickname, quantity and value before confirming.
+[Import review](docs/IMPORTS.md) supports HDFC statements, Angel One holdings and standard formats. If a batch is too large, reduce the selection in the open review. A cloud conflict refreshes matches for another review. Check ISIN, account nickname, quantity and value before confirming.
+
+In **Tools → Import history**, use **Undo** for a statement batch or [**Review undo**](docs/IMPORTS.md#undo-a-holdings-import) for holdings. You can undo the latest import on each unchanged holding with recovery data. Check the effect on linked goals before selecting them. Recovery copies use profile storage.
 
 ## Run locally
 
