@@ -4,10 +4,10 @@ import { categories, getDefaultTargets, redistribute } from "../../features/allo
 
 export default function TargetAllocation({ allocation }) {
   const { draft, edit, dirty, pending, conflict, discard, save, confirmed, error, saved } = allocation;
-  const [expanded, setExpanded] = useState(false);
-  const [invalid, setInvalid] = useState({});
+  const invalid = allocation.invalidInputs ?? {};
   const base = useRef(null);
   const hasErrors = Object.keys(invalid).length > 0;
+  const [expanded, setExpanded] = useState(hasErrors);
   const disabled = pending || conflict;
 
   // Use one baseline for the entire drag or typing gesture. Intermediate
@@ -16,11 +16,11 @@ export default function TargetAllocation({ allocation }) {
     const next = { ...invalid };
     if (/^\d{1,3}$/.test(value) && Number(value) <= 100) {
       delete next[id];
-      edit(redistribute(base.current ?? draft, id, Number(value)));
+      edit(redistribute(base.current ?? draft, id, Number(value)), next);
     } else {
       next[id] = value;
+      edit(draft, next);
     }
-    setInvalid(next);
   }
 
   const message = pending ? "Saving targets…" : conflict ? "Newer targets available"
@@ -78,14 +78,13 @@ export default function TargetAllocation({ allocation }) {
       {conflict ? (
         <div role="alert">
           Another session changed these targets. Copy your draft before replacing it.
-          <Button variant="tonal" onClick={() => { setInvalid({}); discard(); }}>Use cloud targets</Button>
+          <Button variant="tonal" onClick={discard}>Use cloud targets</Button>
         </div>
       ) : (expanded || dirty || hasErrors) && (
         <div className="wt-form-actions">
           {expanded && <Button variant="text" icon="reset" disabled={pending}
-            onClick={() => { setInvalid({}); edit(getDefaultTargets()); }}>Reset to defaults</Button>}
-          <Button variant="tonal" disabled={pending || (!dirty && !hasErrors)}
-            onClick={() => { setInvalid({}); discard(); }}>Discard</Button>
+            onClick={() => edit(getDefaultTargets())}>Reset to defaults</Button>}
+          <Button variant="tonal" disabled={pending || !dirty} onClick={discard}>Discard</Button>
           <Button disabled={!dirty || pending || hasErrors} onClick={save}>{error ? "Retry save" : "Save targets"}</Button>
         </div>
       )}

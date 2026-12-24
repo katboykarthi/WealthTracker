@@ -287,6 +287,25 @@ test("a newly linked goal requires fallback confirmation before a holding can be
   expect(applyUpdate).toHaveBeenCalledTimes(1);
 });
 
+test("incomplete target text survives navigation and cannot submit an earlier valid value", async () => {
+  await mount();
+  await act(() => changeUser(alice));
+  await act(async () => state.allocation.edit(draft, { stocks: "101" }));
+  await act(async () => state.setActiveNav("assets"));
+  expect(state.allocation.dirty).toBe(true);
+  expect(state.allocation.invalidInputs).toEqual({ stocks: "101" });
+  await act(() => state.allocation.save());
+  expect(applyUpdate).not.toHaveBeenCalled();
+  await act(async () => state.allocation.discard());
+  expect(state.allocation.dirty).toBe(false);
+  expect(state.allocation.invalidInputs).toBeUndefined();
+  await act(async () => state.allocation.edit(state.allocation.draft, { stocks: "" }));
+  expect(state.allocation.dirty).toBe(true);
+  await act(() => changeUser(bob));
+  expect(state.allocation.invalidInputs).toBeUndefined();
+  expect(state.allocation.dirty).toBe(false);
+});
+
 test("targets are only submitted on explicit save, then survive navigation and a fresh read", async () => {
   await mount();
   await act(() => changeUser(alice));
