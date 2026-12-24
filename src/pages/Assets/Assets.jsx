@@ -7,6 +7,7 @@ import { BottomSheet, Modal } from "../../design-system/components/Modal";
 import { RecordBrowser, recordSorts } from "../../design-system/components/Records";
 import { formatBalance } from "../../utils/formatting";
 import { assetSummary } from "../../features/wealth/valuation";
+import { holdingFilters } from "../../features/wealth/holdingFilters";
 import { useCurrencyView } from "../../features/wealth/CurrencyView";
 import { linkCandidates } from "../../features/goals/progress";
 import "./assets.css";
@@ -98,6 +99,7 @@ export default function AssetsPage({
             {total === null && <span role="alert">Check missing, invalid or out-of-range asset values.</span>}
             {covered < assets.length && <span className="wt-caption">Gain and return include only assets with a known cost.</span>}
             <RecordBrowser key={currency} label="assets" records={assets} sorts={sorts} columns={columns}
+              quickFilters={holdingFilters}
               rowKey={row => assets.indexOf(row)} selectionKey={row => row.record}
               describe={a => <>
                 {a.name} · {typeOf(a).label} · {formatBalance(a.value, currency)}

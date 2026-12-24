@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import styled from "@emotion/styled";
 import Icon from "../../design-system/Icon";
-import { Button, ConnectedGroup, Progress } from "../../design-system/components/Controls";
+import { Button, ConnectedGroup, Progress, SelectField } from "../../design-system/components/Controls";
 import { FinancialRow } from "../../design-system/components/FinancialRow";
 import { BottomSheet } from "../../design-system/components/Modal";
 import { TabList } from "../../design-system/components/Tabs";
@@ -16,6 +16,7 @@ import { ASSET_TYPES } from "../../constants";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { SnapshotDialog, ValuationNotes } from "../../features/wealth/ValuationNotes";
 import { snapshotTrend } from "../../features/wealth/valuation";
+import { holdingFilters } from "../../features/wealth/holdingFilters";
 import { buildSnapshotChartData, formatBalance } from "../../utils/formatting";
 import { EmptyBlock } from "../../components/shared/ui";
 import { RecordBrowser, Records, recordSorts } from "../../design-system/components/Records";
@@ -244,7 +245,7 @@ export default function Dashboard({
           <PanelCard className="dashboard-anim">
             <PanelTitle>Holdings</PanelTitle>
             <PanelHint>Search, filter and sort your holdings.</PanelHint>
-            <RecordBrowser label="holdings" records={wealth.holdings} sorts={sorts}
+            <RecordBrowser label="holdings" records={wealth.holdings} sorts={sorts} quickFilters={holdingFilters}
               rowKey={row => wealth.holdings.indexOf(row)}
               filter={{ label: "Asset type", options: ASSET_TYPES, value: row => row.typeId }}
               columns={[
@@ -282,12 +283,9 @@ export default function Dashboard({
             <Button onClick={openAssetFromModal}>Continue</Button>
           </>
         }>
-          <label className="wt-field">
-            Asset category
-            <select value={selectedType} onChange={e => setSelectedType(e.target.value)}>
-              {ASSET_TYPES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
-            </select>
-          </label>
+          <SelectField label="Asset category" value={selectedType} onChange={e => setSelectedType(e.target.value)}>
+            {ASSET_TYPES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+          </SelectField>
         </BottomSheet>
       )}
     </div>

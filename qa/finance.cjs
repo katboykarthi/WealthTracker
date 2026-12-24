@@ -238,7 +238,8 @@ async function checkFinance(context, out, errors, checks) {
       await page.getByText("No matches").waitFor();
       await page.getByRole("searchbox").fill("");
       await page.getByRole("combobox", { name: "Asset type" }).selectOption("cash");
-      await page.getByRole("combobox", { name: "Sort by" }).selectOption({ label: "Name Z–A" });
+      await page.getByRole("button", { name: /^Sort by/ }).click();
+      await page.getByRole("menuitemradio", { name: "Name Z–A" }).click();
 
       await button("Plan").click();
       await button("New goal").click();
