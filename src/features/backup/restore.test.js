@@ -4,6 +4,7 @@ import { makeBackup } from "./archive";
 import { reviewRestore } from "./restore";
 import { recordPayment } from "../wealth/payments";
 import { recordTrade } from "../wealth/trades";
+import { withTradeCash } from "../accounts/tradeCash";
 
 global.Blob = NodeBlob;
 const row = { id: 1, name: "Test", date: "2024-02-29", amount: 100 };
@@ -43,6 +44,21 @@ test("stock trades replay to the saved balances before restoration", async () =>
     { trades: [...stock.trades, ...stock.trades] }, { trades: [{ ...stock.trades[0], grossMinor: 1 }] }]) {
     await expect(review({ assets: [{ ...stock, ...patch }] })).rejects.toThrow();
   }
+});
+
+test("restore requires active cash postings to match the original stock execution", async () => {
+  const stock = recordTrade(null, { id: "b", name: "Demo", currency: "INR", date: row.date,
+    kind: "buy", quantity: "2", price: "10", fee: "0.05" });
+  const accountBook = { version: 1, events: [{ id: "cash", kind: "open", date: row.date, currency: "INR",
+    name: "Daily", type: "Cash", group: "", value: 10000 }] };
+  const current = makeBackup("owner", { ...base, accountBook });
+  const batch = withTradeCash({ changes: new Map(), additions: [stock] }, accountBook, { INR: "cash" });
+  const uploaded = { ...base, assets: [stock], accountBook: batch.accountBook };
+  const restore = async data => reviewRestore(await makeBackup("owner", data).file.text(), current);
+  expect((await restore(uploaded)).details[1].accounts).toEqual(["Daily INR 79.95"]);
+  await expect(restore({ ...uploaded, assets: [] })).rejects.toThrow();
+  const events = [...accountBook.events, { ...uploaded.accountBook.events.at(-1), feeMinor: 6, value: -2006 }];
+  await expect(restore({ ...uploaded, accountBook: { version: 1, events } })).rejects.toThrow();
 });
 
 test("loan activity must reconcile with the liability in both directions", async () => {

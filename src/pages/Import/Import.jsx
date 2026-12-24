@@ -71,7 +71,7 @@ function History({ batches, onUndo, assets, goals, onImport, setStatus, busy }) 
   );
 }
 
-export default function ImportPage({ assets, goals, incomes, expenses, onImport, onUndoStatement, prepareBackup }) {
+export default function ImportPage({ assets, goals, incomes, expenses, book, onImport, onUndoStatement, prepareBackup }) {
   const [kind, setKind] = useState("wealth");
   const [sources, setSources] = useState({ wealth: "broker", money: "bank" });
   const [mode, setMode] = useState("update");
@@ -162,7 +162,7 @@ export default function ImportPage({ assets, goals, incomes, expenses, onImport,
       <History batches={batches} onUndo={onUndoStatement} assets={assets} goals={goals}
         busy={busy} onImport={onImport} setStatus={setStatus} />
       {prepareBackup && <BackupPanel prepare={prepareBackup} />}
-      {review?.trades && <BrokerReview rows={review.rows} assets={assets} onDismiss={() => setReview(null)} onConfirm={finish} />}
+      {review?.trades && <BrokerReview rows={review.rows} assets={assets} book={book} onDismiss={() => setReview(null)} onConfirm={finish} />}
       {review?.wealth && !review.trades && <HoldingsReview rows={review.rows} mode={review.mode} standard={review.standard}
         assets={assets} onDismiss={() => setReview(null)}
         onConfirm={finish} />}

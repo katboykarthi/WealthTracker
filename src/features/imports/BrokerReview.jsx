@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { TextField } from "../../design-system/components/Controls";
 import { display } from "../accounts/book";
+import { TradeAccount, TradeCashPreview, useTradeAccounts } from "../accounts/TradeAccounts";
+import { withTradeCash } from "../accounts/tradeCash";
 import { parsePaise } from "../../utils/amounts";
 import { brokerBatch, reviewBroker } from "./broker";
 import { invalidNickname } from "./history";
@@ -20,17 +22,20 @@ function Preview({ batch }) {
   </details>;
 }
 
-export default function BrokerReview({ rows, assets, onConfirm, onDismiss }) {
+export default function BrokerReview({ rows, assets, book, onConfirm, onDismiss }) {
   const [nickname, setNickname] = useState("Broker");
+  const [choices, setChoices] = useState({});
+  const accounts = useTradeAccounts(book);
   const account = nickname.trim();
   const entries = useMemo(() => reviewBroker(rows, assets, account), [rows, assets, account]);
-  const review = useImportReview(entries, (selected, id) => brokerBatch(selected, account, id), onConfirm);
+  const build = (selected, id) => withTradeCash(brokerBatch(selected, account, id), book, choices);
+  const review = useImportReview(entries, build, onConfirm);
   const { selected } = review;
   const links = selected.filter(row => row.link).length;
   const invalid = invalidNickname(account);
   let preview, problem;
   if (selected.length && !invalid) {
-    try { preview = brokerBatch(selected, account, "preview"); }
+    try { preview = build(selected, "preview"); }
     catch (error) { problem = error.message; }
   }
   return <ImportReview title="Review stock trades" onDismiss={onDismiss} review={review}
@@ -38,13 +43,19 @@ export default function BrokerReview({ rows, assets, onConfirm, onDismiss }) {
     <TextField label="Broker nickname" value={nickname} maxLength={40}
       hint="Reuse this nickname for the same account. Changing it resets the selection."
       error={invalid ? "Enter a nickname without an account number or special markup." : ""}
-      onChange={event => { setNickname(event.target.value); review.reset(); }} />
+      onChange={event => { setNickname(event.target.value); setChoices({}); review.reset(); }} />
     <span className="wt-caption">Existing holdings start unchecked. Matched trades only gain a broker reference.
-      Check the shares before saving. This leaves cash accounts unchanged and has no batch undo.</span>
+      Only new trades post to the chosen account, on the trade date. There is no batch undo.</span>
+    {["INR", "USD"].filter(unit => entries.some(row => !row.error && !row.link && row.currency === unit)).map(unit =>
+      <TradeAccount key={unit} state={accounts} currency={unit} value={choices[unit]} select={value => {
+        setChoices({ ...choices, [unit]: value });
+        review.invalidate();
+      }} />)}
     <div className="wt-review-totals" role="status">
       {selected.length - links} new · {links} matched · {entries.filter(row => row.error).length} unavailable
     </div>
     {problem && <span role="alert" className="wt-loss">{problem}</span>}
+    {preview && <TradeCashPreview batch={preview} />}
     {preview && <Preview batch={preview} />}
     <ReviewRows review={review}>{row => <span>
       <strong>{row.name || "Row " + row.line} · {row.reference}</strong>

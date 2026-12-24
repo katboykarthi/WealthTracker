@@ -12,6 +12,7 @@ import { useCurrencyView } from "../../features/wealth/CurrencyView";
 import { linkCandidates } from "../../features/goals/progress";
 import { TradeDialog, TrackedStockEditor } from "../../features/wealth/TradeDialog";
 import { display } from "../../features/accounts/book";
+import { useTradeAccounts } from "../../features/accounts/TradeAccounts";
 import "./assets.css";
 
 const symbols = {
@@ -42,9 +43,12 @@ function returnLabel(gain, cost) {
 }
 
 export default function AssetsPage({
+  book, saveTrades,
   holdings, goals, currency: primary, onAdd, onUpdate, onDelete, openAssetComposerRequest, onConsumeAssetComposerRequest,
 }) {
   const [editor, setEditor] = useState(null);
+  const accounts = useTradeAccounts(book);
+  const posted = new Set(accounts ? [...accounts.tradeLinks.values()].map(event => event.assetId) : []);
   const { rows: assets, currency, picker, setCurrency } = useCurrencyView(holdings, primary);
   const { totalAssets: total, cost, gain, covered } = assetSummary(assets);
   const close = () => setEditor(null);
@@ -109,11 +113,13 @@ export default function AssetsPage({
             {total === null && <span role="alert">Check missing, invalid or out-of-range asset values.</span>}
             {covered < assets.length && <span className="wt-caption">Gain and return include only assets with a known cost.</span>}
             <RecordBrowser key={currency} label="assets" records={assets} sorts={sorts} columns={columns}
+              canDelete={row => !posted.has(row.id)}
               quickFilters={holdingFilters}
               rowKey={row => assets.indexOf(row)} selectionKey={row => row.record}
               describe={a => <>
                 {a.name} · {typeOf(a).label} · {formatBalance(a.value, currency)}
-                {a.record.trades && <span className="wt-caption">This also deletes the stock’s entire trade history.</span>}
+                {posted.has(a.id) ? <span role="alert">Reverse the linked cash entries in Accounts before deleting this stock.</span>
+                  : a.record.trades && <span className="wt-caption">This also deletes the stock’s entire trade history.</span>}
                 {goals.filter(goal => linkCandidates(goal, holdings).includes(a)).map((goal, index) =>
                   <span key={index} className="wt-caption">
                     {goal.name} will use its fallback balance of {formatBalance(goal.manualCurrent ?? goal.current ?? 0, primary)}.
@@ -123,6 +129,11 @@ export default function AssetsPage({
               onEdit={({ record }) => setEditor({ record, typeId: record.typeId || "other" })} onDelete={onDelete} />
           </>}
       {editor?.trade && <TradeDialog stock={editor.record} currency={currency} close={close}
+        book={book} accounts={accounts} saveLinked={async (batch, unit) => {
+          await saveTrades(batch);
+          setCurrency(unit);
+          close();
+        }}
         save={asset => { save(asset); setCurrency(asset.currency); }} />}
       {editor && !editor.typeId && !editor.trade && (
         <BottomSheet title="Choose asset type" wide onDismiss={close}>

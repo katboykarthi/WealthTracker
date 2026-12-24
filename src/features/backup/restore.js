@@ -10,6 +10,7 @@ import { decimal } from "../wealth/amounts";
 import { validatePaymentHistory } from "../wealth/payments";
 import { stockHistory } from "../wealth/trades";
 import { brokerKey } from "../imports/brokerIdentity";
+import { checkTradeLinks } from "../accounts/tradeCash";
 
 const groups = ["assets", "liabilities", "incomes", "expenses", "goals", "snapshots"];
 const textFields = new Set(["name", "notes", "type", "typeId", "label", "icon", "templateId", "incomeType",
@@ -148,6 +149,7 @@ export function reviewRestore(text, prepared) {
   const after = { ...before, ...patch };
   const details = [before, after].map(data => {
     const state = readBook(data.accountBook === undefined ? emptyBook : data.accountBook);
+    checkTradeLinks(data.assets ?? [], state);
     const cash = availableCash(data);
     for (const event of state.linked.values()) check(matchesSource(event, cash));
     const linked = (data.goals ?? []).filter(goal => goal.trackBy === "asset" && !goal.linkedAssetDeleted);

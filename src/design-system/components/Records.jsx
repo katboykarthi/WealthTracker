@@ -90,7 +90,7 @@ export function recordSorts(amount, extra = []) {
 
 // The same column definitions and cells supply the table and narrow card views.
 export function Records({ rows, label, columns, onEdit, onDelete, rowKey = row => JSON.stringify(row.id),
-  selectionKey = row => row.id, describe = row => row.name }) {
+  selectionKey = row => row.id, describe = row => row.name, canDelete = () => true }) {
   const [current, setCurrent] = useState(1);
   const [ids, setIds] = useState(new Set());
   const [pending, setPending] = useState(null);
@@ -103,6 +103,7 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowKey = row =
   const count = visible.filter(row => ids.has(selectionKey(row))).length;
   const checked = count === visible.length;
   const changed = pending && (selected.length !== pending.length || pending.some((row, i) => row !== selected[i]));
+  const blocked = pending?.some(row => !canDelete(row));
 
   function toggle(items, remove) {
     const next = new Set(ids);
@@ -114,7 +115,7 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowKey = row =
   }
 
   function confirm() {
-    if (changed) return;
+    if (changed || blocked) return;
     pending.forEach(row => onDelete(selectionKey(row)));
     setIds(new Set());
     setPending(null);
@@ -186,7 +187,7 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowKey = row =
         <Modal contentLabel="Records to delete" title={pending.length === 1 ? "Delete this record?" : "Delete " + pending.length + " records?"}
           onDismiss={() => setPending(null)} actions={<>
             <Button variant="text" onClick={() => setPending(null)}>Cancel</Button>
-            <Button variant="danger" disabled={changed} onClick={confirm}>Delete permanently</Button>
+            <Button variant="danger" disabled={changed || blocked} onClick={confirm}>Delete permanently</Button>
           </>}>
           {changed ? <p role="alert">The selection changed. Close this dialog and review the records again.</p> :
             <>This cannot be undone.

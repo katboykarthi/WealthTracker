@@ -135,7 +135,9 @@ function Editor({ action, account, targets, choices, save, close, month, unit })
         <ExchangeFields key={to} sent={sent} from={currency} to={destination.currency} today={today} />}
       {["transfer", "adjust"].includes(kind) && <TextField name="note" label={kind === "adjust" ? "Reason" : "Note (optional)"}
         required={kind === "adjust"} maxLength={80} />}
-      {kind === "undo" && <span>Reverse the {prior.kind} from {prior.date}.
+      {kind === "undo" && prior.kind === "trade" && <span>Reverse the cash posting for {prior.name} from {prior.date}.
+        Shares and trade history stay unchanged.</span>}
+      {kind === "undo" && prior.kind !== "trade" && <span>Reverse the {prior.kind} from {prior.date}.
         {prior.creditDate && <> Credited on {prior.creditDate}.</>} Both sides of a transfer are reversed.
         Original cash records stay in place.</span>}
       {kind === "archive" && <span>History stays available. Reopen this account to add entries.</span>}
@@ -216,7 +218,7 @@ export default function AccountPage({ book, save, incomes, expenses, cash }) {
   };
   return <FinancePage title="Accounts" action={<Button icon="add" onClick={() => open("open")}>Add account</Button>}>
     <span className="wt-caption">These balances are tracked separately from net worth. Link existing income and expenses to
-      reflect them here. Transfers only change these accounts.</span>
+      reflect them here. Choose a cash account when recording or importing stock trades to post the net amounts here.</span>
     {totals.length > 1 && <section className="wt-finance-panel">
       <h2>Active balances by currency</h2>
       <div className="wt-finance-preview">{totals.map(({ currency, amount }) =>
@@ -246,6 +248,7 @@ export default function AccountPage({ book, save, incomes, expenses, cash }) {
         {current.history.slice().reverse().map(({ event, postingDate, delta, balance }) => {
           const other = event.kind === "transfer" && state.accounts.get(event.account === current.id ? event.to : event.account);
           const summary = [postingDate, titles[event.kind], other?.name, event.note,
+            event.kind === "trade" && (event.side === "buy" ? "Stock purchase · " : "Stock sale · ") + event.name,
             event.kind === "link" && event.group + " " + event.sourceId,
             event.kind === "check" && display(event.value, current.currency)].filter(Boolean).join(" · ");
           const fx = event.fx;
@@ -261,7 +264,7 @@ export default function AccountPage({ book, save, incomes, expenses, cash }) {
               {fx.residual !== "0" && <span className="wt-caption">Quote rounding · {fx.to} {fx.residual}</span>}
             </>}
             <div>Balance after posting · {display(balance, current.currency)}
-              {!current.archived && !reversed && ["link", "transfer", "adjust"].includes(event.kind) &&
+              {!current.archived && !reversed && ["link", "transfer", "adjust", "trade"].includes(event.kind) &&
                 <Button variant="text" onClick={() => open("undo", event)}>Reverse entry</Button>}</div>
             {event.kind === "link" && !reversed && !matchesSource(event, sources) &&
               <span role="alert">The linked record changed or is missing. Review this posting and reverse it before relinking.</span>}
