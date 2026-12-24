@@ -41,6 +41,7 @@ function TradeDetails({ row }) {
   const sale = row.kind === "sell";
   return <div className="wt-finance-preview">
     <div>{row.date} · {sale ? "Sell" : "Buy"} <strong>{shareLabel(row.quantity)}</strong></div>
+    {row.broker && <span className="wt-caption">{row.broker.account} · Trade ID {row.broker.reference}</span>}
     <div>Price per share <span>{row.currency} {row.price}</span></div>
     <div>Fees <span>{money(row.feeMinor)}</span></div>
     {sale ? <>

@@ -1,5 +1,11 @@
 # Baseline and verification
 
+## Broker trade imports
+
+25 December 2026. Chrome downloaded the [CSV template](IMPORTS.md#stock-trades) and reviewed a synthetic mixed INR and USD file at 320, 390 and 1440 pixels in black, light and dark themes. The review linked an existing USD purchase by ID without adding shares, recorded a sale of one share, added a new INR holding and excluded an invalid date. An offline retry reused the selected batch. Reimport recognized all three saved IDs. The review showed 1.5 shares, USD 15.30 remaining cost and USD 4.55 realized gain for Oak and INR 301.00 cost for Pine.
+
+The demo Firestore suite linked manual trades, wrote both currencies together, retried the same save, rejected a stale edit and checked reimport from a fresh owner client. Tests covered XLS and XLSX date cells, fractional quantities, leading zeroes, duplicate IDs, manual mismatches, same-day ordering, overselling, backup review and ignored client codes. Lint, 572 tests in each of Asia/Kolkata and America/Los_Angeles, import checks, production build and offline/update checks passed. Vite still warns about bundle size. No broker-specific export or real statement was used.
+
 ## Stock trades
 
 25 December 2026. In Wealth → Assets, use **Buy stock** for a new INR or USD position. Use **Trades** on an existing stock for later purchases and sales. A pre-existing position needs shares, a known cost and a market price. Its recorded cost takes precedence over the average price. The opening lot has no assumed purchase date. Enter trades in date order, with same-day trades in execution order. The first purchase sets the initial price. Later trades keep the saved market price until it is edited.

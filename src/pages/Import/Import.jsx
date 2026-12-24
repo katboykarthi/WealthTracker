@@ -5,6 +5,8 @@ import { Modal } from "../../design-system/components/Modal";
 import { Records } from "../../design-system/components/Records";
 import { importHistory } from "../../features/imports/history";
 import HoldingsReview from "../../features/imports/HoldingsReview";
+import BrokerReview from "../../features/imports/BrokerReview";
+import { brokerTemplate, parseBrokerFile } from "../../features/imports/broker";
 import HoldingsUndo from "../../features/imports/HoldingsUndo";
 import StatementReview from "../../features/imports/StatementReview";
 import { BackupPanel } from "../../features/backup/BackupPanel";
@@ -37,7 +39,7 @@ function History({ batches, onUndo, assets, goals, onImport, setStatus, busy }) 
         <span className="wt-caption">Counts include remaining entries only. Each holding shows its latest import. Older imports may lack recovery data.</span>
         <Records rows={batches} label="Import history" rowKey={row => row.kind + "/" + row.id} columns={[
           { label: "Account", render: row => row.account },
-          { label: "Import", render: row => row.kind === "statement" ? "Statement" : "Holdings" },
+          { label: "Import", render: row => row.kind === "statement" ? "Statement" : row.kind === "trades" ? "Stock trades" : "Holdings" },
           { label: "Imported", render: row => row.importedAt ? new Date(row.importedAt).toLocaleString() : "Date unavailable" },
           { label: "Records", numeric: true, render: row => row.count },
           { label: "Action", render: row => row.kind === "statement" || row.hasRecovery ?
@@ -81,6 +83,7 @@ export default function ImportPage({ assets, goals, incomes, expenses, onImport,
   useEffect(() => () => { request.current++; }, []);
   const wealth = kind === "wealth";
   const standard = sources[kind] === "standard";
+  const trades = sources[kind] === "trades";
   const batches = useMemo(() => importHistory(incomes, expenses, assets), [incomes, expenses, assets]);
 
   async function choose(files) {
@@ -92,16 +95,17 @@ export default function ImportPage({ assets, goals, incomes, expenses, onImport,
     setError("");
     setBusy(true);
     try {
-      const rows = wealth
+      const rows = trades ? await parseBrokerFile(file) : wealth
         ? await (await import("../../services/angelOneImportService")).parseAngelOneHoldingsFile(file, standard)
         : await parseHdfcStatementFile(file);
       if (id !== request.current) return;
-      if (rows.length) setReview({ rows, wealth, standard, mode });
+      if (rows.length) setReview({ rows, wealth, standard, mode, trades });
       else setError("No entries found in this file.");
     } catch (err) {
-      if (id === request.current) setError(err.name === "ChunkLoadError"
+      if (id === request.current) setError(err.code === "broker-header" ? err.message : err.name === "ChunkLoadError"
         ? "Spreadsheet tools unavailable. Reconnect and try again."
-        : "Check the file type, size and headers." + (wealth ? " Choose up to 2,000 holdings." : ""));
+        : "Check the file type, size and headers." + (trades ? " Choose up to 2,000 trades."
+          : wealth ? " Choose up to 2,000 holdings." : ""));
     } finally {
       if (id === request.current) setBusy(false);
     }
@@ -122,25 +126,31 @@ export default function ImportPage({ assets, goals, incomes, expenses, onImport,
           onClick={() => { setKind("money"); setError(""); }}>Income &amp; Expenses</Button>
       </div>
       <section className="wt-finance-panel">
-        <h2>{wealth ? "Holdings report" : "Bank statement"}</h2>
+        <h2>{trades ? "Broker trades" : wealth ? "Holdings report" : "Bank statement"}</h2>
         <div className="wt-form-row">
           <SelectField label="Source" disabled={busy} value={sources[kind]} onChange={event => {
             setSources({ ...sources, [kind]: event.target.value });
             setError("");
           }}>
             {wealth ? <option value="broker">Angel One</option> : <option value="bank">HDFC Bank</option>}
+            {wealth && <option value="trades">Stock trades</option>}
             <option value="standard">Standard import</option>
           </SelectField>
-          {wealth && <ChoiceGroup label="Import mode" value={mode} disabled={busy} onChange={setMode}
+          {wealth && !trades && <ChoiceGroup label="Import mode" value={mode} disabled={busy} onChange={setMode}
             options={[{ id: "update", label: "Update matches" }, { id: "append", label: "Append" }]} />}
         </div>
         <span className="wt-caption">
-          {wealth
+          {trades ? "Use Trade ID, Date, Stock, Currency, Side, Shares, Price and Fees. Use one account per file and one unique ID per execution."
+            : wealth
             ? mode === "update"
               ? "Review matches by ISIN or name before updating. Ambiguous matches are blocked."
               : "Add separate holdings. Existing holdings stay unchanged."
             : "Review income, expenses, possible duplicates and transfers before adding entries."}
         </span>
+        {trades && <span className="wt-caption">Use YYYY-MM-DD, INR or USD, Buy or Sell and 0 for no fees.
+          Trades run in date order and then file order on the same day. Existing holdings match by name or symbol.</span>}
+        {trades && <a className="wt-button" data-variant="tonal" download="wealthtracker-stock-trades.csv"
+          href={"data:text/csv;charset=utf-8," + encodeURIComponent(brokerTemplate)}>Download CSV template</a>}
         {standard && <span className="wt-caption">{wealth
           ? "Use Name and Value in INR. Optional columns include Type, ISIN, Quantity and Avg Price. Missing types go to Other."
           : "Use Date, Narration and Amount in INR. Enter expenses as negative amounts. Use YYYY-MM-DD dates."}</span>}
@@ -152,7 +162,8 @@ export default function ImportPage({ assets, goals, incomes, expenses, onImport,
       <History batches={batches} onUndo={onUndoStatement} assets={assets} goals={goals}
         busy={busy} onImport={onImport} setStatus={setStatus} />
       {prepareBackup && <BackupPanel prepare={prepareBackup} />}
-      {review?.wealth && <HoldingsReview rows={review.rows} mode={review.mode} standard={review.standard}
+      {review?.trades && <BrokerReview rows={review.rows} assets={assets} onDismiss={() => setReview(null)} onConfirm={finish} />}
+      {review?.wealth && !review.trades && <HoldingsReview rows={review.rows} mode={review.mode} standard={review.standard}
         assets={assets} onDismiss={() => setReview(null)}
         onConfirm={finish} />}
       {review && !review.wealth && <StatementReview rows={review.rows} standard={review.standard}

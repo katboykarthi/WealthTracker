@@ -9,6 +9,7 @@ import { validTargets } from "../allocation/targets";
 import { decimal } from "../wealth/amounts";
 import { validatePaymentHistory } from "../wealth/payments";
 import { stockHistory } from "../wealth/trades";
+import { brokerKey } from "../imports/brokerIdentity";
 
 const groups = ["assets", "liabilities", "incomes", "expenses", "goals", "snapshots"];
 const textFields = new Set(["name", "notes", "type", "typeId", "label", "icon", "templateId", "incomeType",
@@ -90,8 +91,17 @@ function validateRow(group, row, nested = false) {
 
 function index(group, rows, totals) {
   const map = new Map();
+  const references = new Set();
   for (const row of rows) {
     const unit = validateRow(group, row);
+    if (group === "assets" && row.trades) {
+      for (const trade of row.trades) {
+        if (!trade.broker) continue;
+        const key = brokerKey(trade.broker.account, trade.broker.reference);
+        check(!references.has(key));
+        references.add(key);
+      }
+    }
     check(!map.has(row.id));
     map.set(row.id, row);
     if (group === "snapshots" || row.cashTreatment === "transfer") continue;
