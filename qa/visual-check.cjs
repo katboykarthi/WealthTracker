@@ -8,11 +8,13 @@ const { AxeBuilder } = require("@axe-core/playwright");
 const { checkAppearance, audit } = require("./appearance.cjs");
 const { checkStatement } = require("./import.cjs");
 const { checkFinance } = require("./finance.cjs");
+const { checkSync, firebase } = require("./sync.cjs");
 const root = path.resolve(__dirname, "..");
 const baseline = process.argv.includes("--baseline");
 const financeOnly = process.argv.includes("--finance");
 const importOnly = process.argv.includes("--imports");
-const out = path.join(root, "artifacts", "v2", importOnly ? "imports" : financeOnly ? "finance" : baseline ? "before" : "current");
+const syncOnly = process.argv.includes("--sync");
+const out = path.join(root, "artifacts", "v2", syncOnly ? "sync" : importOnly ? "imports" : financeOnly ? "finance" : baseline ? "before" : "current");
 const widths = [320, 360, 390, 412, 768, 1024, 1440, 1920];
 const sections = {
   Overview: ["Dashboard"], Wealth: ["Assets", "Liabilities", "Net Worth"],
@@ -131,7 +133,7 @@ const fixture = `
   }
 `;
 
-async function bundle(development = false) {
+async function bundle(development = false, sync = false) {
   const result = await build({
     absWorkingDir: root, entryPoints: ["src/index.js"], outdir: "out",
     bundle: true, write: false, jsx: "automatic",
@@ -140,10 +142,11 @@ async function bundle(development = false) {
     plugins: [{
       name: "synthetic-account",
       setup(builder) {
-        builder.onResolve({ filter: /\/(firebase|useTrackerCloudSync)$/ }, () => ({
+        const filter = sync ? /(?:\/firebase|^firebase\/(auth|firestore))$/ : /\/(firebase|useTrackerCloudSync)$/;
+        builder.onResolve({ filter }, () => ({
           path: "fixture", namespace: "mock"
         }));
-        builder.onLoad({ filter: /.*/, namespace: "mock" }, () => ({ contents: fixture, resolveDir: root }));
+        builder.onLoad({ filter: /.*/, namespace: "mock" }, () => ({ contents: sync ? firebase : fixture, resolveDir: root }));
       }
     }]
   });
@@ -170,6 +173,19 @@ async function run() {
       const types = { ".css": "text/css", ".js": "text/javascript" };
       return route.fulfill({ body: file, contentType: types[path.extname(url.pathname)] || "text/html" });
     });
+    if (!baseline && !importOnly && !financeOnly) {
+      const sync = {};
+      const original = files;
+      files = await bundle(false, true);
+      await checkSync(context, out, errors, sync);
+      files = original;
+      await fs.writeFile(path.join(out, "sync.json"), JSON.stringify(sync, null, 2));
+      console.log("Sync scans:", Object.keys(sync).length);
+      if (syncOnly) {
+        if (errors.length) throw Error(errors.join("\n"));
+        return;
+      }
+    }
     if (importOnly) {
       for (const width of [320, 390, 1440]) {
         const page = await context.newPage();
