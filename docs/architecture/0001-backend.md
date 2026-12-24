@@ -85,14 +85,26 @@ The [mapping review](../../src/features/accounts/mapping.js) reads the supplied 
 
 Only explicit INR amounts with up to two decimal places qualify. The review requires a calendar day in the statement period and checks any reporting month against that day. It reconciles income, expenses, refunds and both sides of each explicitly linked transfer against independently supplied balances. A request for one transfer requires a resolved review and both account revisions.
 
-The [demo repository](../../src/services/database/ledger.js) accepts only the `demo-wealthtracker` project. The [isolated rules](../../qa/firestore.rules) scope access to the signed-in owner under `profiles/{uid}`. They permit individual reads and deny collection listing, deletion and edits to the profile itself.
+The [demo repository](../../src/services/database/ledger.js) accepts only the `demo-wealthtracker` project. The [isolated rules](../../qa/firestore.rules) scope access to the signed-in owner under `profiles/{uid}`. They permit individual account and transfer reads and deny listing those collections, deleting records and editing the parent profile.
 
 - Opening an account at `accounts/{id}` sets the balance to the signed opening amount in paise and starts revision zero. Reopening with identical details leaves later activity intact.
 - A [transaction](https://firebase.google.com/docs/firestore/manage-data/transactions) creates an immutable `transfers/{id}` event and advances both account revisions. The two [postings](../../src/features/accounts/transfers.js) have opposite signs and can have different dates. The rules [restrict changed fields](https://firebase.google.com/docs/firestore/security/rules-fields) and check both resulting balances with [getAfter](https://firebase.google.com/docs/firestore/security/rules-conditions). Each account update must reference the same new event.
 - An identical request under the same ID is a replay. A changed payload or stale revision is a conflict. After a denied write following successful reads, the repository checks once more without writing. If it cannot confirm a replay or conflict, access remains denied.
 - A reversal uses the reserved ID `r-{originalId}` and swaps the accounts for the original amount. Its date must be on or after both posting days. The original remains intact. Replaying it after reversal does not move money again.
 
-The [emulator evidence](../VERIFICATION.md#account-mapping-and-transfer-storage) covers owner-only transfers. Mapping decisions are in memory. There is no durable link preventing reuse of the same source rows under a different transfer ID. Ordinary cash postings, shared profiles, migration and account screens remain open. The running app still uses `wealthtrackerUsers/{uid}`.
+The [initial emulator evidence](../VERIFICATION.md#account-mapping-and-transfer-storage) covers owner-only transfers. The running app still uses `wealthtrackerUsers/{uid}`.
+
+### Durable cash source links
+
+The [cash dry run](../../src/features/accounts/migration.js) starts with a reconciled INR review and fresh shadow accounts at revision zero. It groups a transfer into one step, orders steps by debit or ordinary posting day and typed source key, and checks every intermediate balance. It preserves each side's posting date. Missing decisions or statement differences prevent a run.
+
+Each committed row gets an immutable document at `profiles/{uid}/sources/{key}`. The key uses [SHA-256](https://firebase.google.com/docs/reference/rules/rules.hashing) over the array name, currency, ID type and original ID. The rules derive the same key from the original row. Reordering a file leaves the key unchanged. The stored index lets the rules locate the row at commit time. Key equality makes no assumptions about two rows with different IDs that represent the same real-world transaction.
+
+- A link contains the account, signed amount in paise, date, treatment, revision, optional transfer ID and a digest of the reviewed row. The digest allows the repository to detect metadata changes without copying notes or narration. It is a comparison value. Rules verify its format and independently check the row's identity and financial fields. The repository checks the full content and duplicate IDs.
+- Each transaction reads the current tracker. An added, missing or edited cash row stops a stale plan. A cash step creates one link and updates one account. A transfer step creates both links and the transfer and updates both accounts together. The [rules compare the state before and after the transaction](https://firebase.google.com/docs/firestore/security/rules-conditions) and require the original tracker to remain unchanged. Neither a later reversal nor a replay releases a source key. Manual transfers have no source claims.
+- The owner can list their own source links to recover committed choices. Changed and missing records require review. A new run still needs the statement periods, balances and any uncommitted decisions. Compare missing, changed and extra links, counts, category totals and account balances before treating the run as reconciled.
+
+This is a [small emulator rehearsal](../VERIFICATION.md#durable-source-links-and-cash-postings). A step rereads the full legacy document and recovery reads all saved links. Measure costs and test bounded reads before scaling. Posting is atomic per step. A partial run can resume, but correcting ordinary postings and rolling back an entire migration still need a separate design. No production client or rules deployment uses these paths.
 
 ## Target schema and invariants
 

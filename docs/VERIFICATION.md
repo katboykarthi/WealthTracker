@@ -230,6 +230,19 @@ Still pending are a real Google sign-in against an isolated test project, physic
 
 No live project, user data or deployed rules were involved. Reversing a transfer verifies event correction. Migration rollback still requires the [separate checks](architecture/0001-backend.md#migration-and-rollback-boundary).
 
+## Durable source links and cash postings
+
+24 December 2026. Changes in `eefd237` and `e3d0fb9`. Used synthetic records for the [cash migration rehearsal](architecture/0001-backend.md#durable-cash-source-links).
+
+- Lint passed. All 387 tests in 23 suites passed under both Asia/Kolkata and America/Los_Angeles. The [new suite](../src/features/accounts/migration.test.js) checks reordered rows and map keys, typed IDs, incomplete reviews, changed timestamps, edits during recovery, interim overflow and account changes hidden by matching totals.
+- `node qa/reconcile.cjs` recovered 2,000 simulated links across 50 accounts after reversing the arrays and link order. All 1,600 steps and totals for income, expenses, refunds and both transfer directions matched. This was an offline test. The 25,000 integer comparisons and 10,000 transfer pairs with 20,000 retries also passed.
+- `npm --prefix qa run firestore` passed in `demo-wealthtracker` on loopback. The [mixed fixture](../qa/migration.cjs) started at ₹0 and −₹10. Income of ₹1,000.05, spending of ₹350.25, a ₹0.20 refund and a ₹500 transfer closed at ₹150 and ₹490. The five persisted source records reconciled independently to the same statement balances.
+- After two steps the audit identified three missing links. Edits and deletion blocked the stale plan. Reordering rows allowed a fresh client to replay the committed steps and finish. Two transfer IDs competed for the same records. Only one succeeded. A fresh session recovered all five decisions including the winning transfer ID. Further retries left balances and revisions unchanged.
+- The emulator rejected a second transfer with current revisions and reused source keys, reassignment to a fresh account, edits to the original profile in a posting batch, invalid row references, incorrect amounts and unauthorized reads or writes. The [transfer reversal test](../qa/ledger.cjs) also passed with linked sources.
+- A CI build in a fresh external directory passed. Four JavaScript source maps contained 933 entries and none of the new ledger modules. Main JS stayed at 385.57 kB gzipped and CSS at 8.06 kB. The Node deprecation and old Browserslist data warnings remain. No UI changed and browser checks were not repeated.
+
+The emulator tests cover individual transaction failures and resuming a partially completed run. Whole-profile migration rollback, deployed access rules and real account behavior remain unverified.
+
 ## Release and rollback
 
 1. Use the [phase checklist](PROGRESS.md). Keep development commits on the rebuild branch. Review rules and data migration evidence before enabling writes to a new schema. Verify real project settings privately. Example fallback values only show that a string exists.
