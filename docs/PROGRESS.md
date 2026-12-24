@@ -170,10 +170,17 @@ Resumed from `28dfe14845a48e545354f3d01e3829e4fd70179c` on 24 December after fet
 - [x] `4a1143a` and `7426d9d` add owner-only paged reads in the demo emulator. All 201 account balances matched across two page sizes. A later transfer survived rollback and repeated reads.
 - [x] `b59f5ef` adds a [changed refund example and running balances](DESIGN_SYSTEM.md#account-review-preview). Chrome and Firefox passed interactions at eight widths. Run `node qa/account-preview.cjs` to package and verify the offline sample.
 
-### Resume with migration batches and review integrity
+### Reviewed cash batches
+
+Resumed after pushing `875444fadde269b348f19b1a11edf5cdbafa8a67` on 24 December. See [verification](VERIFICATION.md#reviewed-cash-batches) and [the approval boundary](architecture/0001-backend.md#reviewed-cash-batches).
+
+- [x] `fe1e925` binds the synthetic migration to a reviewed set of source versions, step numbers, account openings, statement periods and transfer IDs. A separate mock reviewer seals the manifest in the demo emulator.
+- [x] `8d11501` resumes from committed links, groups adjacent ordinary postings for distinct accounts and keeps each transfer atomic. Exercised an interruption, unposted edits, concurrent devices, a missing account, a partial rollback and repeated reads. Measured 50 full tracker reads for 100 independent postings.
+
+### Resume with recovery and migration costs
 
 1. Fetch origin and check the development branch. Preserve the Essentials worktree. Read [the plan](MASTER_PLAN.md) §§15–16, 23 and 36–41 and [the backend decision](architecture/0001-backend.md). Keep builds outside the checkout.
-2. Test resumable forward batches and a trusted migration manifest against larger profiles. Cover stale reviews, changes to unposted rows, independent account progress, interrupted transfers, rollback and conflicting devices. Measure full tracker reads, memory and retry costs. The current history reader bounds each query but still retains the full result.
+2. Bound total recovery work when resuming a long migration. Current queries are paged, but each restart loads all prior receipts. Test a checkpoint against missing or inconsistent receipts, later corrections, concurrent account activity and a closed run. Rehearse a complete larger migration and rollback with a backup before considering a real approval service.
 3. Preserve the original tracker and verify the [migration checks](architecture/0001-backend.md#migration-and-rollback-boundary) before any production cutover. Saved account screens, migration approval and deployed rule verification remain open.
 4. Track [currency scales, conversion, lots, deposits, loan payments, prepayments and charges](AUDIT.md#separate-financial-work-still-open) independently. Follow the [restore checks](BACKUP.md#restore-boundary) before implementing a user-facing replacement.
 5. Complete the isolated OAuth, physical Back, screen reader and other browser checks. Extend RTL and zoom coverage beyond the selection flows. Check focus after interruptions and audit remaining compatibility styles.
