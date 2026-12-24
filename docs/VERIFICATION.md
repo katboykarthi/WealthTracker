@@ -217,6 +217,19 @@ Still pending are a real Google sign-in against an isolated test project, physic
 - The production build passed with CI enabled and a fresh external output directory. Main JS was 385.57 kB gzipped, CSS 8.06 kB and the largest deferred chunk 110.1 kB. No QA markers appeared in the generated scripts. The previous Node and Browserslist warnings remain.
 - `npm --prefix qa run check` passed all eight Chrome widths. The 217 axe scans reported no violations across 70 main, 83 finance, 18 sync, 8 navigation, 20 menu and 18 selection checks. The run produced 134 current PNGs. `node qa/compare.cjs` decoded 288 local screenshot pairs.
 
+## Account mapping and transfer storage
+
+24 December 2026. Changes in `c8c59b6` and `1e1507a`. Used synthetic data throughout the [account rehearsal](architecture/0001-backend.md#account-mapping-and-transfer-rehearsal).
+
+- Lint passed. All 378 tests in 22 suites passed in Asia/Kolkata and America/Los_Angeles. Coverage includes actual parser output from a synthetic CSV, typed IDs, duplicate decisions, changed records, unresolved pairs, currency and date checks, signed balances and overflow.
+- `node qa/reconcile.cjs` reproduced 18,842 exact results and 6,158 unsafe rejections in 25,000 comparisons. It reconciled 50 accounts across 10,000 pairs and 20,000 replayed postings and detected the omitted leg.
+- `npm --prefix qa run firestore` passed the existing profile and backup checks plus the [new ledger tests](../qa/ledger.cjs) on `demo-wealthtracker` at `127.0.0.1:8189`. Guests and other users could not access owner records. Direct writes with one missing side, wrong totals, invalid dates, altered opening data or stale revisions failed without altering either account.
+- Two clients submitted the same ₹500 transfer across January and February. One posted and one replayed. Two competing five-paise transfers with different IDs produced one posting and one conflict. The first run surfaced a permissions error for the losing writer. A read-only recheck now distinguishes the changed revision from a genuine denial.
+- Reversing both successful transfers restored the original ₹1,000 and −₹10 balances at revision four. Reading all four stored events and reconstructing the postings confirmed both balances independently. The original event and the original tracker document were unchanged.
+- The CI production build passed in a fresh external directory. No new ledger modules appeared among 933 source entries in four JavaScript source maps. Gzipped main JS stayed at 385.57 kB, CSS at 8.06 kB and the largest deferred chunk at 110.1 kB. Existing Node and Browserslist warnings remain. No UI changed, so browser checks were not repeated.
+
+No live project, user data or deployed rules were involved. Reversing a transfer verifies event correction. Migration rollback still requires the [separate checks](architecture/0001-backend.md#migration-and-rollback-boundary).
+
 ## Release and rollback
 
 1. Use the [phase checklist](PROGRESS.md). Keep development commits on the rebuild branch. Review rules and data migration evidence before enabling writes to a new schema. Verify real project settings privately. Example fallback values only show that a string exists.
