@@ -214,7 +214,7 @@ async function checkReturn(client, outdir, ledger, dryRunCash, makeBackup, readB
   await ledger.closeCashRun(db, owner, plan, day);
   await ledger.rollbackCash(db, owner, plan.runId, 1);
   const later = { ...unit, from: "b", to: "a", amountMinor: 333, fromRevision: 2, toRevision: 5,
-    debitDate: "2024-03-11", creditDate: "2024-03-11", reversalOf: null };
+    debitDate: "2024-03-31", creditDate: "2024-04-01", reversalOf: null };
   await ledger.postTransfer(fresh, owner, "later", later);
   await ledger.rollbackCash(fresh, owner, plan.runId);
   const prepare = () => ledger.prepareLegacyReturn(fresh, owner, plan, backup);
@@ -224,10 +224,11 @@ async function checkReturn(client, outdir, ledger, dryRunCash, makeBackup, readB
   await assert.rejects(release(), { code: "ledger-conflict" });
   await denied(deleteDoc(doc(db, "profiles", owner, "locks", "legacy")));
   // Two more events return the balances to the reviewed amounts.
-  const next = { ...later, fromRevision: 3, toRevision: 9, amountMinor: 25 };
+  const next = { ...later, debitDate: "2024-04-02", creditDate: "2024-04-03",
+    fromRevision: 3, toRevision: 9, amountMinor: 25 };
   await ledger.postTransfer(db, owner, "second", next);
   await ledger.postTransfer(db, owner, "r-second", { ...next, from: "a", to: "b",
-    fromRevision: 10, toRevision: 4, reversalOf: "second" });
+    debitDate: "2024-04-04", creditDate: "2024-04-04", fromRevision: 10, toRevision: 4, reversalOf: "second" });
   await assert.rejects(release(await first.file.text()), { code: "ledger-conflict" });
   assert.deepEqual(await read(profile(db)), saved);
   const reviewed = await prepare();
@@ -235,6 +236,8 @@ async function checkReturn(client, outdir, ledger, dryRunCash, makeBackup, readB
   const text = await reviewed.file.text();
   const restored = readBackup(text, owner, (s, n) => new Timestamp(s, n));
   assert.deepEqual(restored.accountBook.events.slice(2).map(event => event.id), ["later", "second", "r-second"]);
+  assert.deepEqual(restored.accountBook.events.slice(2).map(event => [event.date, event.creditDate]),
+    [["2024-03-31", "2024-04-01"], ["2024-04-02", "2024-04-03"], ["2024-04-04", undefined]]);
   assert.equal(await release(text), "returned");
   assert.equal(await release(text), "replayed");
   const result = await read(profile(client(owner)));

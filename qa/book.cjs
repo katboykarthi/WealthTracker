@@ -64,6 +64,25 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await audit(page, width + "-book", errors, checks);
       await page.getByRole("heading", { name: "Accounts" }).scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(out, width + "-Book.png") });
+      await page.goto("https://fixture.test/?book-dates");
+      await button("Money").click();
+      await page.getByRole("tab", { name: "Accounts", exact: true }).click();
+      const search = field("Find a date, entry or note");
+      await search.fill("2024-03-31");
+      await page.getByText(/2024-03-31 .*Transfer .*Daily/).waitFor();
+      await page.getByRole("combobox", { name: /^Account/ }).selectOption("daily");
+      await search.fill("2024-03-31");
+      assert.equal(await button("Reverse entry").count(), 0);
+      await search.fill("2024-04-01");
+      await page.getByText(/2024-04-01 .*Transfer .*Cash/).waitFor();
+      await button("Reverse entry").scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(out, width + "-Recovered.png") });
+      await button("Reverse entry").click();
+      assert.equal(await field("Date").getAttribute("min"), "2024-04-01");
+      await field("Date").fill("2024-04-01");
+      await save();
+      await page.getByText(/2024-04-01 .*Transfer .*Reversed/).waitFor();
+      await page.getByText(/Current balance/).getByText("INR 200.00", { exact: true }).waitFor();
     }
   } finally {
     await page.close();

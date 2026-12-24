@@ -6,7 +6,7 @@ import { cashTotals, cashUnit } from "../money/cashFlow";
 import ReportExport from "../money/ReportExport";
 import { getMonthValueFromEntry } from "../../utils/dateFilters";
 import { localDay } from "../wealth/calendar";
-import { availableCash, display, matchesSource, minor, readBook, scales, types } from "./book";
+import { availableCash, display, earliestReversalDay, matchesSource, minor, readBook, scales, types } from "./book";
 
 const titles = {
   open: "Add account", edit: "Edit account", archive: "Archive", reopen: "Reopen",
@@ -97,12 +97,13 @@ function Editor({ action, account, targets, choices, save, close, month, unit })
           hint="Use the amount actually credited after conversion." />}
       {["transfer", "adjust"].includes(kind) && <TextField name="note" label={kind === "adjust" ? "Reason" : "Note (optional)"}
         required={kind === "adjust"} maxLength={80} />}
-      {kind === "undo" && <span>Reverse the {prior.kind} from {prior.date}. Both sides of a transfer are reversed.
+      {kind === "undo" && <span>Reverse the {prior.kind} from {prior.date}.
+        {prior.creditDate && <> Credited on {prior.creditDate}.</>} Both sides of a transfer are reversed.
         Original cash records stay in place.</span>}
       {kind === "archive" && <span>History stays available. Reopen this account to add entries.</span>}
       {!["link", "archive", "reopen", "edit", "stop"].includes(kind) &&
         <TextField label={kind === "check" ? "Statement date" : "Date"} type="date" name="date"
-          min={planning ? start : kind === "undo" ? prior.date : kind === "open" ? undefined : account.date}
+          min={planning ? start : kind === "undo" ? earliestReversalDay(prior) : kind === "open" ? undefined : account.date}
           max={planning ? new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).toISOString().slice(0, 10) : today}
           defaultValue={planning ? start : today} required />}
       {error && <span role="alert" className="wt-loss">{error}</span>}
@@ -195,9 +196,9 @@ export default function AccountPage({ book, save, incomes, expenses }) {
           matching currency and a date since opening. Add another account to transfer funds.</span>}
         <h2>Account history</h2>
         <TextField label="Find a date, entry or note" value={search} onChange={e => setSearch(e.target.value)} />
-        {current.history.slice().reverse().map(({ event, delta, balance }) => {
+        {current.history.slice().reverse().map(({ event, postingDate, delta, balance }) => {
           const other = event.kind === "transfer" && state.accounts.get(event.account === current.id ? event.to : event.account);
-          const summary = [event.date, titles[event.kind], other?.name, event.note,
+          const summary = [postingDate, titles[event.kind], other?.name, event.note,
             event.kind === "link" && event.group + " " + event.sourceId,
             event.kind === "check" && display(event.value, current.currency)].filter(Boolean).join(" · ");
           if (!summary.toLowerCase().includes(search.trim().toLowerCase())) return null;

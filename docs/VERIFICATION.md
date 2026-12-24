@@ -1,5 +1,11 @@
 # Baseline and verification
 
+## Cross-day transfer recovery · 25 December 2026
+
+The Firestore emulator returned a March 31 debit and April 1 credit to the original book, then recovered another cross-day transfer and reversal. A fresh client verified both dates, the unchanged profile fields and a retry without duplicates. Unit checks covered credit-first ordering, account opening dates, month-end statements and the earliest valid reversal day.
+
+Lint and 513 tests passed in each of Asia/Kolkata and America/Los_Angeles. The external production build passed with the existing bundle size warning. Chrome passed offline and update checks and 20 sync scans. The 320 and 1440 pixel account fixtures verified date search, reversal eligibility and restored balance. Both captures were inspected. Recovery remains demo-only because older clients do not accept the optional credit date.
+
 ## Recovered transfer activity · 24 December 2026
 
 The demo emulator posted a transfer during interrupted compensation. After a first export, another transfer and its reversal left balances unchanged. The repository rejected the missing and stale copies. A fresh client reopened the reviewed export, restored the three events in revision order, and verified every profile field except the server timestamp. Retrying returned the original receipt without duplicate entries. The retired ledger rejected another transfer.

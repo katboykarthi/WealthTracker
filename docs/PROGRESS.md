@@ -13,7 +13,8 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 - [ ] Confirm [live persistence after reload and sign-in](BACKUP.md#check-persistence-after-sign-in). Existing-account login was confirmed separately. The demo lock has no effect on production.
 - [x] Rehearse the [per-profile cash read switch](architecture/0001-backend.md#read-only-cash-preview) in the demo. Both stores stay read-only during verification and preview.
 - [x] Export and reconcile [independent transfers after rollback](architecture/0001-backend.md#returning-with-later-transfers) in the demo. Verify the recovered book from a fresh client and retry without duplicating events.
-- [ ] Rehearse a writable cutover with broader activity, including transfers across posting days. Provide a trusted review service, a recovery path for unmatched accounts and repeatable migration runs before deployment.
+- [x] Recover INR transfers with different debit and credit dates in the demo, including month boundaries. Keep one transfer ID and reconcile each account on its own posting day.
+- [ ] Rehearse a writable cutover with broader activity. Provide a trusted review service, a recovery path for unmatched accounts and repeatable migration runs before deployment. Verify client compatibility before enabling cross-day recovery.
 
 ## Phase checklist
 
