@@ -22,7 +22,8 @@ const quickFilters = [
   { id: "invalid", label: "Check amounts", matches: row => cashAmount(row) === null },
 ];
 
-function CashForm({ record, income, currency, defaultMonth, onSave, close }) {
+function CashForm({ record, income, cash, defaultMonth, onSave, close }) {
+  const [currency, setCurrency] = useState(cash.currency);
   const [error, setError] = useState("");
   const originalMonth = record ? getMonthValueFromEntry(record) || "" : defaultMonth;
   const [month, setMonth] = useState(originalMonth);
@@ -59,6 +60,9 @@ function CashForm({ record, income, currency, defaultMonth, onSave, close }) {
         </SelectField>
       )}
       <div className="wt-form-row">
+        {!record && <SelectField label="Entry currency" value={currency} onChange={event => setCurrency(event.target.value)}>
+          {cash.units.map(code => <option key={code}>{code}</option>)}
+        </SelectField>}
         <TextField label={"Amount (" + currency + ")"} name="amount" inputMode="decimal"
           required defaultValue={record?.amount} placeholder="0.00" />
         <TextField label="Month" type="month" name="month" value={month}
@@ -85,7 +89,10 @@ export default function CashRecords({ income = false, cash, onAdd, onUpdate, onD
   const close = () => setEditor(null);
   function save(entry) {
     if (editor.record) onUpdate(entry, editor.record);
-    else onAdd(entry);
+    else {
+      onAdd(entry);
+      cash.setCurrency(entry.currency);
+    }
     close();
   }
 
@@ -117,7 +124,7 @@ export default function CashRecords({ income = false, cash, onAdd, onUpdate, onD
             columns={columns} onEdit={record => setEditor({ record })} onDelete={onDelete} />}
       {editor && (
         <Modal wide title={(editor.record ? "Edit " : "Add ") + kind} onDismiss={close}>
-          <CashForm record={editor.record} currency={currency} income={income} close={close}
+          <CashForm record={editor.record} cash={cash} income={income} close={close}
             defaultMonth={data.defaultMonth} onSave={save} />
         </Modal>
       )}

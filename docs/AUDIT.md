@@ -126,7 +126,7 @@ Cash edits and deletions now target the exact selected record in memory. Earlier
 | Work | Evidence needed before completion |
 |---|---|
 | Account identity and paired transfers | The saved book supports paired transfers, reversals, manual cash links and statement checks. Verify deployed ownership rules, production migration and concurrent imports. |
-| Currency scales | Account balances handle zero, two and three decimal places. Legacy income and expense reports, budgets and templates still use hundredths. |
+| Currency scales | INR and USD are the selected currencies. Both use hundredths in cash reports, budgets and templates. Keep existing account balances at their recorded precision. Other currency expansion is deferred. |
 | FX rates | Account transfers support optional dated manual quotes. Portfolio conversion and automatic rate sourcing remain open. |
 | Broker lots | Reconcile trades, fees, cost basis and partial disposals against statements. Holdings snapshots alone cannot reconstruct trades. |
 | Recurring deposits | Verify each dated payment and missed instalment separately from a single fixed-deposit estimate. |

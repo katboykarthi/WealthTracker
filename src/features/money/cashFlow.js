@@ -1,4 +1,5 @@
 import { parsePaise } from "../../utils/amounts";
+import { CURRENCIES } from "../../constants";
 
 // Legacy rows without a unit were entered in INR. Preserve the original
 // records for editing and use the normalized code only for comparisons.
@@ -6,8 +7,12 @@ export function cashUnit(row) {
   return String(row.currency ?? "").trim().toUpperCase() || "INR";
 }
 
-export function selectCash(incomes, expenses, selected) {
-  const units = [...new Set(["INR", ...incomes.map(cashUnit), ...expenses.map(cashUnit)])];
+export function selectCash(incomes, expenses, selected, book) {
+  // Keep pre-existing currencies reachable even in months with no cash rows.
+  const planned = Array.isArray(book?.events) ? book.events.filter(event =>
+    event?.kind === "budget" || event?.kind === "template").map(cashUnit) : [];
+  const units = [...new Set([...CURRENCIES.map(item => item.code), ...incomes.map(cashUnit),
+    ...expenses.map(cashUnit), ...planned])];
   const currency = units.includes(selected) ? selected : "INR";
   const matches = row => cashUnit(row) === currency;
   return { units, currency, incomes: incomes.filter(matches), expenses: expenses.filter(matches) };

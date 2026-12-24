@@ -1,5 +1,11 @@
 # Baseline and verification
 
+## INR and USD cash flow · 25 December 2026
+
+Chrome started with INR expenses only at 320 and 1440 pixels. The first USD income and expense carried the selected currency through Insights and Accounts. USD 105.45 income and USD 20.15 spending left USD 85.30 net and USD 29.85 available against a USD 50 budget. The USD export matched to the cent. Switching to INR restored INR 185 spending without the USD budget. Both layouts were inspected.
+
+Lint, 531 tests in each of Asia/Kolkata and America/Los_Angeles, 24 sync scans, 83 finance scans, the demo Firestore suite, the production build and Chrome offline/update checks passed. Vite still warns about the main bundle size. INR remains the session default. The two currencies are reported separately without automatic conversion.
+
 ## Account currencies and exchange rates
 
 25 December 2026. Accounts displays separate totals for active currencies. For a cross-currency transfer enter the amounts sent and received. Optionally enter the receiving currency per one sending unit, its source and date. The transfer stores the decimal rate string and rounds the exact product half up to the receiving currency's precision. The rounding difference is the rounded quote minus the exact product. Received minus quote is shown separately. Only actual amounts affect balances. Reversals use the original amounts.

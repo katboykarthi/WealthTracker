@@ -5,7 +5,8 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 ## Account currencies and exchange rates · 25 December 2026
 
 - [x] Show separate active balances by currency. Cross-currency transfers can record a manual rate, date and source. Keep the actual credited amount, the rounded quote and the exact rounding difference. See [verification](VERIFICATION.md#account-currencies-and-exchange-rates).
-- [ ] Extend currency precision to legacy cash reporting, budgets and templates. Portfolio conversion and automatic rate retrieval remain open. Confirm older client compatibility before releasing the new optional transfer field.
+- [x] Focus income, expenses, monthly budgets, recurring items and new accounts on INR and USD. Both currencies are available from the first entry. Cash reporting and planning share the selection during a session. Existing records in other currencies remain accessible.
+- [ ] Portfolio conversion between INR and USD remains open. Confirm older client compatibility before releasing the optional transfer quote field. Additional currency precision work is deferred per owner preference.
 
 Repeatable migration runs and a trusted migration review service are deferred at the owner's request. Production cutover remains pending.
 

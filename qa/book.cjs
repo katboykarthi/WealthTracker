@@ -116,6 +116,59 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await save();
       await page.getByText("200.00", { exact: true }).waitFor();
       await page.getByText("0.000", { exact: true }).waitFor();
+      // Start with INR expenses only. USD must be selectable before its first entry.
+      await page.goto("https://fixture.test/?two-currencies");
+      await button("Money").click();
+      const tab = name => page.getByRole("tab", { name, exact: true }).click();
+      const cash = page.getByRole("combobox", { name: "Cash flow currency" });
+      assert.deepEqual(await cash.locator("option").allTextContents(), ["INR only", "USD only"]);
+      await button("Add income").click();
+      await field("Income source").fill("Consulting");
+      await page.getByRole("combobox", { name: "Entry currency" }).selectOption("USD");
+      await field("Amount (USD)").fill("105.45");
+      await button("Save income").click();
+      await button("Edit Consulting").waitFor();
+      assert.equal(await cash.inputValue(), "USD");
+      await tab("Expenses");
+      assert.equal(await button("Edit Train pass").count(), 0);
+      await button("Add expense").click();
+      await field("Expense name").fill("Membership");
+      await field("Amount (USD)").fill("20.15");
+      await button("Save expense").click();
+      await button("Edit Membership").waitFor();
+      await tab("Insights");
+      assert.equal(await cash.inputValue(), "USD");
+      await tab("Accounts");
+      const plan = page.getByRole("combobox", { name: "Plan currency" });
+      assert.equal(await plan.inputValue(), "USD");
+      assert.deepEqual(await plan.locator("option").allTextContents(), ["INR", "USD"]);
+      await button("Add account").click();
+      const picker = page.getByRole("dialog").getByRole("combobox", { name: "Currency" });
+      assert.deepEqual(await picker.locator("option").allTextContents(), ["INR", "USD"]);
+      assert.equal(await picker.inputValue(), "USD");
+      await page.keyboard.press("Escape");
+      await button("Set budget").click();
+      await page.getByLabel(/Monthly spending limit/).fill("50");
+      await save();
+      await page.getByText("USD 29.85", { exact: true }).waitFor();
+      await page.getByText("USD 85.30", { exact: true }).waitFor();
+      await plan.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(out, width + "-UsdPlan.png") });
+      await audit(page, width + "-usd-plan", errors, checks);
+      await button("Review report export").click();
+      await page.getByRole("checkbox", { name: /private totals/ }).check();
+      const [usd] = await Promise.all([page.waitForEvent("download"), button("Download monthly report").click()]);
+      assert(usd.suggestedFilename().endsWith("-USD.json"));
+      assert.deepEqual(JSON.parse(await fs.readFile(await usd.path(), "utf8")), {
+        format: "wealthtracker-month-v1", currency: "USD", month: await field("Plan month").inputValue(),
+        scale: 2, incomeMinor: 10545, expenseMinor: 2015, netMinor: 8530, budgetMinor: 5000,
+      });
+      await plan.selectOption("INR");
+      await page.getByText("No limit set", { exact: true }).waitFor();
+      await page.getByText("INR 185.00", { exact: true }).waitFor();
+      await tab("Expenses");
+      await button("Edit Train pass").waitFor();
+      assert.equal(await button("Edit Membership").count(), 0);
     }
   } finally {
     await page.close();

@@ -20,7 +20,7 @@ export default function ReportExport({ month, currency, income, expense, net, li
       expenseMinor, netMinor, budgetMinor: limit || null };
     const url = URL.createObjectURL(new Blob([JSON.stringify(report)], { type: "application/json" }));
     const link = document.createElement("a");
-    link.download = "wealthtracker-month-" + month + ".json";
+    link.download = "wealthtracker-month-" + month + "-" + currency + ".json";
     link.href = url;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
