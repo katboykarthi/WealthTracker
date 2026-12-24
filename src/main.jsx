@@ -8,6 +8,12 @@ import "./styles/globals.css";
 export function mountApp(container = document.getElementById("root")) {
   if (!container) return;
   const root = createRoot(container);
+  if (process.env.NODE_ENV === "development" && window.location.hash === "#account-review") {
+    import("./features/accounts/AccountPreview").then(({ default: AccountPreview }) => {
+      root.render(<ThemeProvider><AccountPreview /></ThemeProvider>);
+    });
+    return;
+  }
   if (process.env.NODE_ENV === "development" && window.location.hash === "#design-system") {
     import("./design-system/Showcase").then(({ default: Showcase }) => {
       root.render(<ThemeProvider><Showcase /></ThemeProvider>);

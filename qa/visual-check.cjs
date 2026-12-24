@@ -12,6 +12,7 @@ const { checkSync, firebase } = require("./sync.cjs");
 const { checkNavigation } = require("./navigation.cjs");
 const { checkControls } = require("./controls.cjs");
 const { checkSelection } = require("./selection.cjs");
+const { checkAccounts } = require("./accounts.cjs");
 const root = path.resolve(__dirname, "..");
 const baseline = process.argv.includes("--baseline");
 const financeOnly = process.argv.includes("--finance");
@@ -20,9 +21,10 @@ const syncOnly = process.argv.includes("--sync");
 const navigationOnly = process.argv.includes("--navigation");
 const controlsOnly = process.argv.includes("--controls");
 const selectionOnly = process.argv.includes("--selection");
+const accountsOnly = process.argv.includes("--accounts");
 const engine = process.argv.includes("--firefox") ? firefox : process.argv.includes("--webkit") ? webkit : chromium;
 const out = path.join(root, "artifacts", "v2", engine === chromium ? "" : engine.name(),
-  selectionOnly ? "selection" : controlsOnly ? "controls" : navigationOnly ? "navigation" : syncOnly ? "sync" : importOnly ? "imports" : financeOnly ? "finance" : baseline ? "before" : "current");
+  accountsOnly ? "accounts" : selectionOnly ? "selection" : controlsOnly ? "controls" : navigationOnly ? "navigation" : syncOnly ? "sync" : importOnly ? "imports" : financeOnly ? "finance" : baseline ? "before" : "current");
 const widths = [320, 360, 390, 412, 768, 1024, 1440, 1920];
 const sections = {
   Overview: ["Dashboard"], Wealth: ["Assets", "Liabilities", "Net Worth"],
@@ -184,7 +186,7 @@ async function bundle(development = false, sync = false) {
 
 async function run() {
   await fs.mkdir(out, { recursive: true });
-  let files = await bundle();
+  let files = await bundle(accountsOnly);
   const browser = await engine.launch(engine === chromium ? { channel: process.env.QA_BROWSER || "chrome" } : {});
   const results = [];
   const errors = [];
@@ -202,6 +204,19 @@ async function run() {
       return route.fulfill({ body: file, contentType: types[path.extname(url.pathname)] || "text/html" });
     });
     await isolate(context);
+    if (accountsOnly || !(baseline || selectionOnly || controlsOnly || navigationOnly || syncOnly || financeOnly || importOnly)) {
+      const original = files;
+      if (!accountsOnly) files = await bundle(true);
+      const accounts = {};
+      await checkAccounts(context, widths, out, errors, accounts);
+      files = original;
+      await fs.writeFile(path.join(out, "accounts.json"), JSON.stringify(accounts, null, 2));
+      console.log("Account review scans:", Object.keys(accounts).length);
+      if (accountsOnly) {
+        if (errors.length) throw Error(errors.join("\n"));
+        return;
+      }
+    }
     if (!baseline && !importOnly && !financeOnly && !syncOnly && !navigationOnly && !controlsOnly) {
       const selection = {};
       const original = files;
