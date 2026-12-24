@@ -408,22 +408,23 @@ test("rejected holding updates leave records intact and retry uses the same IDs"
   expect(applyUpdate).toHaveBeenCalledTimes(2);
 });
 
-test("cash filters stay local and an edit or removal leaves another currency with the same ID untouched", async () => {
+test("cash selection edits or removes only the chosen row even with repeated IDs and currencies", async () => {
   await mount();
   const local = { id: 7, amount: "1.00" };
   const other = { id: 7, amount: 2, currency: "USD" };
-  stored.incomes = [local, other];
-  stored.expenses = [local, other];
+  const sameUnit = { ...other, amount: 9 };
+  stored.incomes = [local, other, sameUnit];
+  stored.expenses = [local, other, sameUnit];
   await act(() => changeUser(alice));
   await act(async () => state.setCashCurrency("USD"));
   expect(applyUpdate).not.toHaveBeenCalled();
   const changed = { ...other, amount: 3 };
-  await act(async () => { state.updateExpense(changed); state.updateIncome(changed); });
-  expect(stored.incomes).toEqual([local, changed]);
-  expect(stored.expenses).toEqual([local, changed]);
-  await act(async () => { state.deleteExpense(7, "USD"); state.deleteIncome(7, "USD"); });
-  expect(stored.incomes).toEqual([local]);
-  expect(stored.expenses).toEqual([local]);
+  await act(async () => { state.updateExpense(changed, other); state.updateIncome(changed, other); });
+  expect(stored.incomes).toEqual([local, changed, sameUnit]);
+  expect(stored.expenses).toEqual([local, changed, sameUnit]);
+  await act(async () => { state.deleteExpense(changed); state.deleteIncome(changed); });
+  expect(stored.incomes).toEqual([local, sameUnit]);
+  expect(stored.expenses).toEqual([local, sameUnit]);
   await act(() => changeUser(bob));
   expect(state.cashCurrency).toBe("INR");
 });

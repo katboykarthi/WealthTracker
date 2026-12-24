@@ -61,7 +61,8 @@ function PageCheckbox({ checked, mixed, toggle }) {
 }
 
 // The same column definitions and cells supply the table and narrow card views.
-export function Records({ rows, label, columns, onEdit, onDelete, rowKey = row => JSON.stringify(row.id), describe = row => row.name }) {
+export function Records({ rows, label, columns, onEdit, onDelete, rowKey = row => JSON.stringify(row.id),
+  selectionKey = row => row.id, describe = row => row.name }) {
   const [current, setCurrent] = useState(1);
   const [ids, setIds] = useState(new Set());
   const [pending, setPending] = useState(null);
@@ -70,23 +71,23 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowKey = row =
   const page = Math.min(current, pages);
   const start = (page - 1) * pageSize;
   const visible = rows.slice(start, start + pageSize);
-  const selected = ids.size ? rows.filter(row => ids.has(row.id)) : [];
-  const count = visible.filter(row => ids.has(row.id)).length;
+  const selected = ids.size ? rows.filter(row => ids.has(selectionKey(row))) : [];
+  const count = visible.filter(row => ids.has(selectionKey(row))).length;
   const checked = count === visible.length;
   const changed = pending && (selected.length !== pending.length || pending.some((row, i) => row !== selected[i]));
 
   function toggle(items, remove) {
     const next = new Set(ids);
     for (const item of items) {
-      if (remove) next.delete(item.id);
-      else next.add(item.id);
+      if (remove) next.delete(selectionKey(item));
+      else next.add(selectionKey(item));
     }
     setIds(next);
   }
 
   function confirm() {
     if (changed) return;
-    pending.forEach(row => onDelete(row.id));
+    pending.forEach(row => onDelete(selectionKey(row)));
     setIds(new Set());
     setPending(null);
     status.current.focus();
@@ -123,11 +124,11 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowKey = row =
         </thead>
         <tbody>
           {visible.map(row => (
-            <tr key={rowKey(row)} data-selected={ids.has(row.id)}>
+            <tr key={rowKey(row)} data-selected={ids.has(selectionKey(row))}>
               {onDelete && (
                 <td className="wt-record-action">
                   <label className="wt-checkbox">
-                    <input type="checkbox" checked={ids.has(row.id)} aria-label={"Select " + row.name}
+                    <input type="checkbox" checked={ids.has(selectionKey(row))} aria-label={"Select " + row.name}
                       onChange={event => toggle([row], !event.target.checked)} />
                   </label>
                 </td>
