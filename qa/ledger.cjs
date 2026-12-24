@@ -6,7 +6,8 @@ const { collection, doc, getDocFromServer, getDocs, setDoc, updateDoc, deleteDoc
 async function checkLedger(client, outdir) {
   assert.equal(process.env.FIRESTORE_EMULATOR_HOST, "127.0.0.1:8189");
   assert.equal(process.env.GCLOUD_PROJECT, "demo-wealthtracker");
-  const { openAccount, postTransfer } = require(path.join(outdir, "ledger.cjs"));
+  const { openAccount, postTransfer, postCashStep } = require(path.join(outdir, "ledger.cjs"));
+  const { dryRunCash } = require(path.join(outdir, "migration.cjs"));
   const { reversal, transferPostings } = require(path.join(outdir, "transfers.cjs"));
   const { reviewAccountMapping, transferFromReview } = require(path.join(outdir, "mapping.cjs"));
   const { reconcileAccounts } = require(path.join(outdir, "balances.cjs"));
@@ -38,6 +39,7 @@ async function checkLedger(client, outdir) {
   assert.equal(reviewAccountMapping(original, initial, []).ready, false);
   const plan = reviewAccountMapping(original, initial, decisions);
   assert(plan.ready);
+  const migration = await dryRunCash(original, initial, decisions);
   const unsupported = { app: { options: { projectId: "another-demo" } } };
   await assert.rejects(openAccount(unsupported, owner, "a", source), /requires the demo project/);
   assert.equal(await openAccount(db, owner, "a", source), "opened");
@@ -83,6 +85,9 @@ async function checkLedger(client, outdir) {
   await denied(direct("move", { amountMinor: 0 }));
   await denied(direct("move", { createdAt: null }));
   await denied(direct("move", { extra: "invalid" }));
+  await denied(direct("move", { debitSource: migration.steps[0].links[0].key }));
+  await denied(direct("move", { debitSource: migration.steps[0].links[0].key,
+    creditSource: migration.steps[0].links[1].key }));
   await denied(direct("move", { from: "b" }));
   await denied(direct("r-move"));
   await assert.rejects(postTransfer(db, owner, "move", { ...move, to: "missing" }), /Missing transfer account/);
@@ -90,9 +95,10 @@ async function checkLedger(client, outdir) {
   assert.deepEqual(await Promise.all([read(account("a")), read(account("b"))]), before);
 
   await assert.rejects(postTransfer(db, owner, "move", { ...move, createdAt: 0 }), /Unexpected transfer field/);
-  const simultaneous = await Promise.all([db, other].map(user => postTransfer(user, owner, "move", move)));
+  const simultaneous = await Promise.all([db, other].map(user => postCashStep(user, owner, migration, 0)));
   assert.deepEqual(simultaneous.sort(), ["posted", "replayed"]);
-  assert.equal(await postTransfer(other, owner, "move", move), "replayed");
+  assert.equal(await postCashStep(other, owner, migration, 0), "replayed");
+  await assert.rejects(postTransfer(other, owner, "move", move), { code: "ledger-conflict" });
   assert.equal(await openAccount(other, owner, "a", source), "replayed");
   await assert.rejects(openAccount(other, owner, "a", target), { code: "ledger-conflict" });
   await assert.rejects(postTransfer(db, owner, "move", { ...move, amountMinor: 1 }), { code: "ledger-conflict" });
@@ -126,7 +132,7 @@ async function checkLedger(client, outdir) {
   assert.equal((await read(account("b"))).balanceMinor, target.openingMinor + 5);
   const undoWinner = reversal(winner, competing, "2024-03-02", 3, 3);
   await postTransfer(other, owner, "r-" + winner, undoWinner);
-  assert.equal(await postTransfer(db, owner, "move", move), "replayed");
+  assert.equal(await postCashStep(db, owner, migration, 0), "replayed");
   const history = await Promise.all(["move", winner, "r-move", "r-" + winner].map(async id =>
     transferPostings(id, await read(transfer(id)))));
   const closing = initial.map(item => ({ ...item, closingMinor: item.openingMinor }));
