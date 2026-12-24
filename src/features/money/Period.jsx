@@ -5,7 +5,7 @@ import { formatBalance } from "../../utils/formatting";
 import {
   buildMonthOptions, getCurrentMonthValue, getMonthValueFromEntry, getDateRangeForFilter, getDateRangeForMonth, filterByRange, parseEntryDate,
 } from "../../utils/dateFilters";
-import { cashTotals } from "./cashFlow";
+import { cashTotals, reportGroups } from "./cashFlow";
 
 const ranges = [
   ["this_month", "This month"], ["last_month", "Last month"], ["3m", "Last 3 months"],
@@ -23,7 +23,8 @@ export function usePeriod(incomes, expenses, initial = "this_month") {
     const undated = [...incoming, ...outgoing].filter(item => !parseEntryDate(item)).length;
     const defaultMonth = month ? period : period === "last_month"
       ? getMonthValueFromEntry({ date: range.start }) : getCurrentMonthValue();
-    return { months, month, defaultMonth, period, setPeriod, incoming, outgoing, ...cashTotals(incoming, outgoing), undated };
+    return { months, month, defaultMonth, period, setPeriod, incoming, outgoing, ...reportGroups(incoming, outgoing),
+      ...cashTotals(incoming, outgoing), undated };
   }, [period, incomes, expenses]);
 }
 
@@ -45,8 +46,8 @@ export function CashWarning({ totals }) {
 
 export function PeriodSummary({ data, cash }) {
   const { currency } = cash;
-  const { months, month, period, setPeriod, incoming, outgoing, income, expense, net, undated } = data;
-  const count = entries => entries.length + (entries.length === 1 ? " entry" : " entries");
+  const { months, month, period, setPeriod, earnings, purchases, refunds, transfers, income, expense, net, undated } = data;
+  const count = size => size + (size === 1 ? " entry" : " entries");
   return <>
     <div className="wt-form-row">
       <CashCurrency cash={cash} />
@@ -61,12 +62,15 @@ export function PeriodSummary({ data, cash }) {
       </SelectField>
     </div>
     <Summary items={[
-      { label: "Income", icon: "income", tone: "success", value: formatBalance(income, currency), detail: count(incoming) },
-      { label: "Expenses", icon: "expense", tone: "error", value: formatBalance(expense, currency), detail: count(outgoing) },
+      { label: "Income", icon: "income", tone: "success", value: formatBalance(income, currency), detail: count(earnings.length) },
+      { label: "Expenses", icon: "expense", tone: expense < 0 ? "success" : "error", value: formatBalance(expense, currency),
+        detail: count(purchases.length) + (refunds.length ? " less " + refunds.length + (refunds.length === 1 ? " refund" : " refunds") : "") },
       { label: "Net cash flow", icon: net === null ? "money" : net >= 0 ? "up" : "down", tone: net < 0 ? "error" : "primary",
         value: formatBalance(net, currency, true), detail: net === null ? "Unavailable" : net > 0 ? "Surplus" : net < 0 ? "Deficit" : "Balanced" },
     ]} />
     <CashWarning totals={data} />
+    {transfers > 0 && <span className="wt-caption">Excluded from totals as transfers · {count(transfers)}</span>}
+    {refunds.length > 0 && <span className="wt-caption">Refunds reduce expenses when received. Expenses can be negative.</span>}
     {undated > 0 && <span className="wt-caption">Totals include {undated} undated {undated === 1 ? "entry" : "entries"}.
       Choose an individual month to exclude undated records.</span>}
   </>;

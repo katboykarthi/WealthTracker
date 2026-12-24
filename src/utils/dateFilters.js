@@ -107,6 +107,7 @@ export function buildMonthlyTrendData(incomes, expenses, range) {
 
   const addToMap = (entries, key) => {
     entries.forEach((e) => {
+      if (e.cashTreatment === "transfer") return;
       const d = parseEntryDate(e);
       if (!d) return;
       if (range && (d < range.start || d > range.end)) return;

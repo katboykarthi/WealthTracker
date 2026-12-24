@@ -20,6 +20,8 @@ buildSync({
     reconcile: path.join(root, "src/features/sync/reconcile.js"),
     holdings: path.join(root, "src/features/imports/holdings.js"),
     imports: path.join(root, "src/features/imports/patch.js"),
+    contributions: path.join(root, "src/features/goals/contributions.js"),
+    cash: path.join(root, "src/features/money/cashFlow.js"),
   },
   bundle: true, packages: "external", platform: "node", outdir, outExtension: { ".js": ".cjs" },
 });
@@ -28,6 +30,8 @@ const { profileSize } = require(path.join(outdir, "capacity.cjs"));
 const { buildReview, resolveReview } = require(path.join(outdir, "reconcile.cjs"));
 const { holdingsBatch } = require(path.join(outdir, "holdings.cjs"));
 const { importPatch } = require(path.join(outdir, "imports.cjs"));
+const { adjustGoal } = require(path.join(outdir, "contributions.cjs"));
+const { cashTotals } = require(path.join(outdir, "cash.cjs"));
 const apps = [];
 function client(uid) {
   const app = initializeApp({ projectId }, "test" + apps.length);
@@ -212,6 +216,34 @@ async function run() {
   assert.deepEqual(stillBoth.assets, twins);
   assert.deepEqual(stillBoth.goals, [goal]);
   console.log("Passed duplicate holding ID and concurrent goal check.");
+
+  const manual = { id: 16, name: "Deposit", current: 0.1, trackBy: "savings", target: 200 };
+  const leg = { id: "batch/1", amount: 500, currency: "INR", cashTreatment: "transfer" };
+  const movements = {
+    incomes: [{ ...leg, statement: { account: "Savings" } },
+      { id: "batch/2", amount: 1.1, currency: "INR", cashTreatment: "refund" }],
+    expenses: [{ ...leg, statement: { account: "Wallet" } }, { id: "batch/3", amount: 2.3, currency: "INR" }],
+    goals: [manual],
+  };
+  await writeChanges(bob, demo, stillBoth, movements, () => true);
+  const applied = (await getDocFromServer(alternate)).data();
+  assert.deepEqual(applied.incomes, movements.incomes);
+  assert.deepEqual(applied.expenses, movements.expenses);
+  assert.deepEqual(cashTotals(applied.incomes, applied.expenses), { income: 0, expense: 1.2, net: -1.2 });
+  const contribution = id => adjustGoal(manual, { id, date: "2024-02-29", currency: "INR",
+    amount: "0.20", direction: "add" }).updated;
+  const savings = { goals: [contribution("first")] };
+  await writeChanges(bob, demo, applied, savings, () => true);
+  await writeChanges(bob, demo, applied, savings, () => true);
+  await assert.rejects(writeChanges(second, alternate, applied, { goals: [contribution("other")] }, () => true),
+    { code: "tracker-conflict", field: "goals" });
+  const result = (await getDocFromServer(alternate)).data();
+  assert.deepEqual(result.goals, savings.goals);
+  assert.equal(result.goals[0].manualCurrent, 0.3);
+  assert.deepEqual(result.assets, applied.assets);
+  assert.deepEqual(result.incomes, applied.incomes);
+  assert.deepEqual(result.expenses, applied.expenses);
+  console.log("Passed transfer and refund reporting, goal contribution replay and stale device checks.");
 }
 
 run().catch(error => { console.error(error); process.exitCode = 1; })

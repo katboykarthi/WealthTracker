@@ -7,7 +7,7 @@ import { getMonthValueFromEntry, formatMonthLabel, parseEntryDate } from "../../
 import { formatBalance } from "../../utils/formatting";
 import { PeriodSummary, usePeriod } from "./Period";
 import { buildCashRecord, incomeTypes } from "./records";
-import { cashAmount } from "./cashFlow";
+import { cashAmount, cashLabel } from "./cashFlow";
 
 const sorts = recordSorts(cashAmount, [
   { label: "Newest first", compare: (a, b) => parseEntryDate(b) - parseEntryDate(a) },
@@ -15,6 +15,8 @@ const sorts = recordSorts(cashAmount, [
 ]);
 
 const quickFilters = [
+  { id: "transfer", label: "Transfers", icon: "money", matches: row => row.cashTreatment === "transfer" },
+  { id: "refund", label: "Refunds", matches: row => row.cashTreatment === "refund" },
   { id: "imported", label: "Imported", icon: "history", matches: row => Boolean(row.statement) },
   { id: "undated", label: "Missing date", icon: "calendar", matches: row => !parseEntryDate(row) },
   { id: "invalid", label: "Check amounts", matches: row => cashAmount(row) === null },
@@ -24,11 +26,12 @@ function CashForm({ record, income, currency, defaultMonth, onSave, close }) {
   const [error, setError] = useState("");
   const originalMonth = record ? getMonthValueFromEntry(record) || "" : defaultMonth;
   const [month, setMonth] = useState(originalMonth);
+  const [treatment, setTreatment] = useState(record?.cashTreatment ?? "standard");
   const type = record ? record.incomeType || "" : "salary";
   function submit(event) {
     event.preventDefault();
     const { entry, error } = buildCashRecord({
-      record, currency, ...Object.fromEntries(new FormData(event.currentTarget)),
+      record, currency, ...Object.fromEntries(new FormData(event.currentTarget)), treatment, credit: income,
     });
     if (error) return setError(error);
     onSave(entry);
@@ -37,8 +40,20 @@ function CashForm({ record, income, currency, defaultMonth, onSave, close }) {
     <form className="wt-form" onSubmit={submit}>
       <TextField label={income ? "Income source" : "Expense name"} name="name" required
         defaultValue={record?.name} maxLength={255} />
+      <SelectField label="Include in reports as" value={treatment} onChange={event => setTreatment(event.target.value)}>
+        <option value="standard">{income ? "Income" : "Expense"}</option>
+        <option value="transfer">Transfer between my accounts</option>
+        {income && <option value="refund">Expense refund</option>}
+      </SelectField>
+      {treatment === "transfer" && <span className="wt-caption">
+        Excludes this entry from income and spending. Mark the other side separately if recorded.
+        This does not move money or change account balances.
+      </span>}
+      {treatment === "refund" && <span className="wt-caption">
+        Reduces expenses in the month received. The original purchase stays unchanged.
+      </span>}
       {income && (
-        <SelectField label="Income type" name="incomeType" defaultValue={type}>
+        <SelectField label="Income type" name="incomeType" defaultValue={type} disabled={treatment !== "standard"}>
           {!incomeTypes.some(([id]) => id === type) && <option value={type}>{type || "Unspecified"}</option>}
           {incomeTypes.map(([id, label]) => <option value={id} key={id}>{label}</option>)}
         </SelectField>
@@ -76,9 +91,10 @@ export default function CashRecords({ income = false, cash, onAdd, onUpdate, onD
 
   const columns = [
     { label: income ? "Source" : "Expense", render: row => <>{row.name}
-      {income && <span className="wt-caption">{incomeTypes.find(([id]) => id === row.incomeType)?.[1] || "Income"}</span>}
+      {row.cashTreatment || income ? <span className="wt-caption">{row.cashTreatment
+        ? cashLabel(row, income) : incomeTypes.find(([id]) => id === row.incomeType)?.[1] || "Income"}</span> : null}
       {row.statement?.account && <span className="wt-caption">{row.statement.account}</span>}</> },
-    { label: "Amount", numeric: true, render: row => <span className={income ? "wt-gain" : "wt-loss"}>
+    { label: "Amount", numeric: true, render: row => <span className={row.cashTreatment ? undefined : income ? "wt-gain" : "wt-loss"}>
       {cashAmount(row) === null ? "Check amount" : formatBalance(cashAmount(row), currency)}</span> },
     { label: "Period", render: row => {
       const month = getMonthValueFromEntry(row);
@@ -95,7 +111,7 @@ export default function CashRecords({ income = false, cash, onAdd, onUpdate, onD
         ? <EmptyState icon={kind} title={"No " + kind + " entries"}>Add a record or choose another reporting period.</EmptyState>
         : <RecordBrowser key={currency + "/" + data.period} records={entries} label={title.toLowerCase()} sorts={sorts}
             quickFilters={quickFilters}
-            describe={row => [row.name, row.date || row.month, formatBalance(cashAmount(row), currency)]
+            describe={row => [row.name, row.cashTreatment && cashLabel(row, income), row.date || row.month, formatBalance(cashAmount(row), currency)]
               .filter(Boolean).join(" · ")}
             rowKey={row => entries.indexOf(row)} selectionKey={row => row}
             columns={columns} onEdit={record => setEditor({ record })} onDelete={onDelete} />}
