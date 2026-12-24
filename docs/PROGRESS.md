@@ -11,12 +11,12 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 
 - [x] 1. Discovery and risk reduction. Audit source, public documentation, architecture, build, calculations and visual baseline.
 - [ ] 2. Foundation (core implemented). Complete the remaining controls and migrate legacy components and page-local icons.
-- [ ] 3. Application shell (implemented in synthetic sessions). Chrome covers Back, Forward, dialog handling and zoom. Firefox covers selection interactions. Real sign-in, device accessibility and broader engine checks remain open.
+- [ ] 3. Application shell (implemented in synthetic sessions). Chrome covers Back, Forward, dialog handling and zoom. Firefox covers selection interactions. The owner confirmed existing-account sign-in on Pages. Device accessibility and broader engine checks remain open.
 - [ ] 4. Existing screens. Shared controls cover the ten original routes and the new Accounts route. Physical devices and assistive technology still need verification.
 - [ ] 5. Financial expansion. Saved accounts, paired transfers, cash links, history, budgets, recurring templates, actual loan activity and [reviewed restore](BACKUP.md#restore-reviewed-records) are implemented. Production rules, separate ledger migration, [remaining portfolio and cash features](AUDIT.md#separate-financial-work-still-open), automation and sharing remain open.
 - [ ] 6. Advanced integrations. A scoped offline shell, monthly export, read-only MCP server and local model adapter have isolated verification. See [local setup](INTEGRATIONS.md). Live provider and device checks remain open.
 - [ ] 7. Quality. Cleanup, security, accessibility, visual coverage and performance.
-- [ ] 8. Release. Production build passed locally. [Draft PR #4](https://github.com/katboykarthi/WealthTracker/pull/4) targets main. Confirm hosted checks, production rules and sign-in before merge, deployment and live rollback verification.
+- [ ] 8. Release. [PR #4](https://github.com/katboykarthi/WealthTracker/pull/4) merged and deployed. Existing-account login confirmed by the owner. Verify live persistence and release rollback before closing this phase.
 
 ## 2026-12-23
 
@@ -209,6 +209,6 @@ Verified the unshipped fixture with the production build, integration tests and 
 
 ### Hosted checks
 
-The first [PR run](https://github.com/katboykarthi/WealthTracker/actions/runs/51632965951) used npm 10.9.9 and stopped at installation because the lockfile omitted the YAML 2 peer required by the nested PostCSS config loader. Regenerating that entry with the runner's npm version passed clean-install dry runs with npm 10.9.9 and 11.9.0. Pages now uses the same Node major and locked install, checks the source before building and only publishes main. Check the newest run on [PR #4](https://github.com/katboykarthi/WealthTracker/pull/4/checks) before release. The Firebase CLI could not authenticate for project verification. Production rules and sign-in remain unverified.
+The first [PR run](https://github.com/katboykarthi/WealthTracker/actions/runs/51632965951) used npm 10.9.9 and stopped at installation because the lockfile omitted the YAML 2 peer required by the nested PostCSS config loader. Regenerating that entry with the runner's npm version passed clean-install dry runs with npm 10.9.9 and 11.9.0. Pages now uses the same Node major and locked install, checks the source before building and only publishes main. Check the newest run on [PR #4](https://github.com/katboykarthi/WealthTracker/pull/4/checks) before release. The initial CLI check failed. A subsequent check confirmed owner-only access for legacy profiles. Separate ledger deployment remains pending.
 
-Phases 2–7 have partial implementations. Release verification is underway. The V2 changes have not been merged into main or published to production.
+Phases 2–7 have partial implementations. Release verification is underway. The [Pages deployment](https://github.com/katboykarthi/WealthTracker/actions/runs/51636451396) published main at `21749e4`. The public files matched the deployment and the owner confirmed successful login on 24 December 2026.
