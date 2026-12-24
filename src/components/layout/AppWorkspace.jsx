@@ -1,3 +1,6 @@
+import { useLayoutEffect, useRef, useState } from "react";
+import { DialogHistory } from "../../design-system/components/Modal";
+import { createWorkspaceHistory } from "../../features/navigation/workspaceHistory";
 import Sidebar from "./Sidebar";
 import TopNavbar from "./TopNavbar";
 import BottomTabbar from "./BottomTabbar";
@@ -14,12 +17,18 @@ export default function AppWorkspace({
   syncMessage,
   activeSectionItems,
   activeNav,
+  dashboardTab,
   handleMainScroll,
   navSections,
   renderedPage,
   toast,
 }) {
-  return (
+  const scroll = useRef(null);
+  const [visits] = useState(createWorkspaceHistory);
+  useLayoutEffect(() => visits.start(window, scroll.current, setActiveNav), [visits, setActiveNav]);
+  useLayoutEffect(() => visits.show(activeNav, dashboardTab), [visits, activeNav, dashboardTab]);
+
+  const shell = (
     <AppShell className="wt-workspace" $isMobile={isMobile}>
       {!isMobile && (
         <Sidebar
@@ -30,6 +39,7 @@ export default function AppWorkspace({
       )}
 
       <PageContainer
+        scroll={scroll}
         isMobile={isMobile}
         topBar={(
           <TopNavbar
@@ -63,4 +73,5 @@ export default function AppWorkspace({
       )}
     </AppShell>
   );
+  return <DialogHistory.Provider value={visits.registerDialog}>{shell}</DialogHistory.Provider>;
 }

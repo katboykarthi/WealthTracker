@@ -18,6 +18,7 @@ import ImportPage      from "./pages/Import/Import";
 
 export function renderAppRoute({
   activeNav,
+  dashboardTab,
   assets,
   wealth,
   cash,
@@ -56,6 +57,7 @@ export function renderAppRoute({
     case "dashboard":
       return (
         <Dashboard
+          activeTab={dashboardTab}
           wealth={wealth}
           cash={cash}
           goals={goals}

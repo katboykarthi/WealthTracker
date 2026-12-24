@@ -1,13 +1,25 @@
-import { useId, useLayoutEffect, useRef } from "react";
+import { createContext, useContext, useId, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { IconButton } from "./Controls";
 import "./modal.css";
 
+export const DialogHistory = createContext(null);
+
 // Mount only while open. Native showModal makes the background inert, including for keyboard users.
-export function Modal({ title, onDismiss, children, actions, sheet = false, wide = false, contentLabel }) {
+export function Modal({ title, onDismiss, children, actions, sheet = false, wide = false, contentLabel, backWarning }) {
   const heading = useId();
   const ref = useRef(null);
   const backdrop = useRef(false);
+  const register = useContext(DialogHistory);
+  const changed = useRef(false);
+  const back = useRef(null);
+  useLayoutEffect(() => {
+    back.current = () => ({
+      dismiss: onDismiss,
+      warning: backWarning || (changed.current && "Discard your unsaved edits and close this form?"),
+    });
+  }, [backWarning, onDismiss]);
+  useLayoutEffect(() => register?.(() => back.current()), [register]);
   useLayoutEffect(() => {
     const dialog = ref.current;
     const trigger = document.activeElement;
@@ -20,6 +32,7 @@ export function Modal({ title, onDismiss, children, actions, sheet = false, wide
 
   return createPortal(
     <dialog ref={ref} className="wt-modal" data-sheet={sheet} data-wide={wide} aria-labelledby={heading}
+      onChangeCapture={event => { if (event.target.closest("form")) changed.current = true; }}
       onCancel={event => { event.preventDefault(); onDismiss?.(); }}
       onPointerDown={event => { backdrop.current = event.target === event.currentTarget; }}
       onClick={event => {

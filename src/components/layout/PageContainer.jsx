@@ -1,4 +1,3 @@
-import { useLayoutEffect, useRef } from "react";
 import styled from "@emotion/styled";
 import { TabList } from "../../design-system/components/Tabs";
 import SyncNotice from "../../features/sync/SyncNotice";
@@ -9,9 +8,7 @@ const SectionTabs = styled.div({
   alignSelf: "center", maxInlineSize: "calc(100% - 32px)", marginBlockStart: "var(--space-3)",
 });
 
-export default function PageContainer({ isMobile, topBar, syncMessage, activeSectionItems, activeNav, onTabSelect, onScroll, bottomBar, children }) {
-  const scroll = useRef(null);
-  useLayoutEffect(() => { scroll.current.scrollTop = 0; }, [activeNav]);
+export default function PageContainer({ isMobile, topBar, syncMessage, activeSectionItems, activeNav, onTabSelect, onScroll, bottomBar, children, scroll }) {
   const hasTabs = activeSectionItems.length > 1;
   return (
     <Surface $isMobile={isMobile}>
