@@ -6,8 +6,8 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 
 - [x] 1. Discovery and risk reduction. Audit source, public documentation, architecture, build, calculations and visual baseline.
 - [ ] 2. Foundation (core implemented). Complete the remaining controls and migrate legacy components and page-local icons.
-- [ ] 3. Application shell (implemented in synthetic sessions). Real sign-in, device accessibility and navigation history remain open.
-- [ ] 4. Existing screens (underway). All ten active routes use shared controls. Synthetic checks cover import retries, holdings recovery, repeated IDs, cash flow by currency and ordinary save conflicts. Navigation, physical devices and assistive technology still need verification.
+- [ ] 3. Application shell (implemented in synthetic sessions). Chrome covers Back, Forward and dialog handling. Real sign-in, other browser engines and device accessibility remain open.
+- [ ] 4. Existing screens (underway). All ten active routes use shared controls. Synthetic checks cover import retries, holdings recovery, repeated IDs, cash flow by currency, allocation drafts and ordinary save conflicts. Physical devices and assistive technology still need verification.
 - [ ] 5. Financial expansion. Ledger, accounts, portfolio, planning, imports, market data, automation and sharing.
 - [ ] 6. Advanced integrations. Consent-based AI providers, MCP, PWA and offline support.
 - [ ] 7. Quality. Cleanup, security, accessibility, visual coverage and performance.
@@ -105,11 +105,19 @@ Resumed from `dfc3dc29b65d7370689095e4921f32dfcd768c51` on 24 December after fet
 - [x] `d6c37aa` targets individual assets, liabilities and goals when IDs repeat. Ambiguous asset links use fallback balances and stay inactive after a possible match is removed.
 - [x] `69387e6` exercises these changes in Chrome with light, dark and AMOLED themes. The test sessions use synthetic profiles. See the verification log for the emulator, build and browser results.
 
-### Resume with navigation and recovery checks
+### Browser navigation and drafts
 
-1. Fetch origin and check the development branch. Read [the plan](MASTER_PLAN.md) §§19–24 and 36–41. Preserve local files and the separate Essentials worktree. Keep generated builds outside the checkout.
-2. Continue phases 3 and 4 by testing browser back and forward across destinations, tabs and open dialogs. Check keyboard focus, scroll restoration, sign-out and unsaved edits. Keep financial details out of URLs and history state. Verify mobile and desktop layouts.
+Resumed from `bfd043b25978e6ae3f6b28ca6d13fbe58c5faaa7` after fetching origin on 24 December. Preserved earlier captures in `artifacts/v2/prenavigation`. See [navigation behavior](DESIGN_SYSTEM.md#navigation-and-drafts), [the audit](AUDIT.md#browser-navigation-and-drafts) and [verification](VERIFICATION.md#browser-navigation-and-drafts).
+
+- [x] `a894d11` tracks pages, section tabs, dashboard views and scroll positions within a signed-in session. Back protects edited forms and import selections. Traversal cannot replay a confirmed action.
+- [x] `ee81235` preserves incomplete allocation inputs across navigation and blocks submission of the earlier valid mix. A session reset clears that text.
+- [x] `3f32ae7` covers actual Chrome traversal, focus, sign-out, a second synthetic account, a pending import and history privacy. The isolated navigation run includes mobile, tablet and wide layouts.
+
+### Resume with shared controls and accessibility
+
+1. Fetch origin and check the development branch. Read [the plan](MASTER_PLAN.md) §§12, 33–34 and 36–41. Preserve local files and the separate Essentials worktree. Keep generated builds outside the checkout.
+2. Continue the shared controls audit for phases 2–4. Review menus, filter chips and remaining page-local controls against the design system. Test keyboard use, focus, touch targets, long labels and narrow layouts in the gallery and on active screens.
 3. Verify manual savings, transfers, refunds, account identity and goal contributions as the ledger develops. Track currency scales, FX rates, broker lots, recurring deposits, actual loan payments, prepayment scenarios and charges separately from the current estimates.
-4. Finish foundation and shell checks including menus and chips, real OAuth in isolation, physical devices, screen readers, true browser zoom and RTL. Plan full export, backup and restore separately from import undo. Review [the backend decision](architecture/0001-backend.md) before any migration.
+4. Finish shell checks including real OAuth in isolation, physical back gestures, screen readers, true browser zoom and RTL. Plan full export, backup and restore separately from import undo. Review [the backend decision](architecture/0001-backend.md) before any migration.
 
 Seven phases remain open. Phases 2–4 have partial implementations. Phases 5–8 cover expanded finance, integrations, remaining quality work and release. No PR, merge or production deployment has occurred.

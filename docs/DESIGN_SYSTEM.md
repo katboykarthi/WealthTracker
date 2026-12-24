@@ -29,6 +29,16 @@ Open the palette button on an entry screen or in the workspace. Changes preview 
 | features/auth | Shared login, progress, configuration, recovery and onboarding layout. The inline wallet artwork is original. The WealthTracker name and Pages path stay unchanged. |
 | pages/Dashboard | Responsive summary, three keyboard views, themed charts, snapshot dialog, asset type sheet and goal progress. Holdings and cash flow use the shared Records table. |
 
+## Navigation and drafts
+
+The signed-in workspace owns [browser history](../src/features/navigation/workspaceHistory.js). The rail, dock, section tabs, dashboard views and in-page shortcuts use the same route state. Explicit page changes start at the top. Dashboard tab switches retain the surrounding page position. Back and Forward restore the visited page, selected tab and vertical offset, limited by the current content height. Focus moves to the selected tab when visible or to the active primary destination. Switching tabs by arrow key keeps native keyboard focus.
+
+Each dialog gets a temporary history entry. Back dismisses the open dialog first and normally returns focus to its trigger. Replacing a picker with an editor uses one step. When a dashboard picker opens an asset editor, Back closes the editor on Assets. Another Back returns to the dashboard. A closed dialog’s Forward entry can leave the same page visible. It cannot reopen the form or repeat a save.
+
+The shared modal tracks changes in HTML forms. Set `backWarning` for reviews that need a discard prompt even before any field changes. A missing `onDismiss` blocks Back during a pending transaction. Browser Back asks before dropping changed form fields or an import review. The existing close controls and Escape keep their own dismissal behavior. A page exit requests a browser warning where supported. Allocation keeps unsaved percentages, including invalid text, in the signed-in session until corrected, discarded or reset. Incomplete percentages block saving.
+
+The app writes only an opaque key to each history entry and leaves the URL unchanged. Routes and offsets live in memory. Search terms, filters, pagination and drafts are outside the history map. Reloading or switching accounts starts a new map. Older keys cannot select a page in another session. [Chrome checks](VERIFICATION.md#browser-navigation-and-drafts) cover synthetic sessions. Physical back gestures and other browser engines still need testing.
+
 ## Motion and remaining work
 
 The sampled CSS `linear()` curves in `variables.css` use a unit-mass step response sampled every 5% of the interval. Fast spatial uses damping 0.70 and stiffness 650 over 380 ms. Default spatial uses 0.82 and 300 over 500 ms. Effects use critical damping at 1300 over 220 ms. A cubic Bézier fallback and the 380 ms rail easing are provided. CSS transitions can reverse, but they do not maintain Compose's continuous spring velocity. Reduced motion shortens animations and transitions and suppresses dashboard GSAP and chart animation.

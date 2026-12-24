@@ -159,6 +159,21 @@ These tests run the browser and emulator separately. Live account behavior, depl
 
 The browser and emulator checks run separately. No live accounts, private files, deployed rules or real device accessibility services were tested. No production changes or data migration occurred.
 
+## Browser navigation and drafts
+
+24 December 2026. Checked `bfd043b` through `3f32ae7` using synthetic records. See [navigation and drafts](DESIGN_SYSTEM.md#navigation-and-drafts).
+
+| Check | Evidence |
+|---|---|
+| Lint and unit tests | `npm run lint` passed. All 275 tests in 15 suites passed with `npm test` in both `TZ=Asia/Kolkata` and `TZ=America/Los_Angeles`. Checks include separate scroll positions for repeat visits, replacing a picker, navigating while a dialog closes, rejected history writes, blocked dismissal, stale keys and unmount cleanup. The allocation hook rejected a save with incomplete text and reset it on an account change. |
+| Chrome navigation | `node qa/visual-check.cjs --navigation` exercised actual Back and Forward at 320 px AMOLED, 390 px light, 768 px light and 1440 px dark. Checked keyboard tab activation, focus, a 180 px scroll offset, theme preview dismissal, a dashboard shortcut and the asset form. Inspected the returned list and retained draft captures. History writes contained only the opaque key and kept the original URL. |
+| Drafts and account changes | Declining the browser prompt kept a typed asset name. Confirming dismissal produced no save. Back during a delayed import kept the pending sheet open. Only one new holding appeared after acknowledgement and traversal. Returning to Allocation retained an invalid 101% entry with Save disabled. A corrected 60% draft survived navigation and cancelled sign-out. After sign-out, Back stayed at the entry gate. A second synthetic user started on the dashboard with no assets. |
+| Firestore | `npm --prefix qa run firestore` passed against the demo emulator, including owner isolation, target validation, competing edits, imports, undo and goal links. The browser checked navigation with simulated Firebase APIs separately. |
+| Full browser run | `npm --prefix qa run check` passed at 320, 360, 390, 412, 768, 1024, 1440 and 1920 px. No violations were reported across 68 main, 77 finance, 15 sync and 8 navigation axe scans. The run produced 101 current PNGs. `node qa/compare.cjs` decoded 218 local pairs in the [viewer](../qa/compare.html). |
+| Production build | `CI=true` and `npm run build` passed with a fresh external `BUILD_PATH`. Main JS was 378.37 kB gzip, main CSS was 7.38 kB and the largest deferred chunk was 110.1 kB. No checked QA markers appeared in shipped scripts or styles. Existing Browserslist and Node fs.F_OK notices remain. |
+
+Physical device gestures, screen readers, real OAuth and other browser engines remain unverified. The browser controls page-exit prompts. Reloading can still discard unsaved work. No live data, rules, migrations or deployments changed.
+
 ## Release and rollback
 
 1. Use the [phase checklist](PROGRESS.md). Keep development commits on the rebuild branch. Review rules and data migration evidence before enabling writes to a new schema. Verify real project settings privately. Example fallback values only show that a string exists.
