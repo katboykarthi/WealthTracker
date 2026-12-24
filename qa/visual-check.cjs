@@ -33,6 +33,7 @@ const fixture = `
   import { useAllocation } from "./src/features/allocation/useAllocation";
   import { importPatch } from "./src/features/imports/patch";
   import { checkImportCapacity, documentLimit } from "./src/services/database/capacity";
+  import { makeBackup } from "./src/features/backup/archive";
   const gate = new URLSearchParams(window.location.search).get("entry");
   export const isFirebaseConfigured = gate !== "configuration";
   export function useTrackerCloudSync(state) {
@@ -152,7 +153,10 @@ const fixture = `
       if (patch.incomes) state.setIncomes(patch.incomes);
       if (patch.expenses) state.setExpenses(patch.expenses);
     }
-    return { authUser, cloudHydrated: true, allocation, saveImport };
+    const prepareBackup = async () => makeBackup(authUser.uid, { phase: "app", assets: state.assets,
+      liabilities: state.liabilities, incomes: state.incomes, expenses: state.expenses, goals: state.goals,
+      snapshots: state.snapshots });
+    return { authUser, cloudHydrated: true, allocation, saveImport, prepareBackup };
   }
 `;
 

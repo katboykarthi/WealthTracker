@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const fs = require("node:fs/promises");
 const { audit } = require("./appearance.cjs");
 
 // Keep the production hook, repository, review and editor. Only the Firebase
@@ -81,6 +82,36 @@ async function checkSync(context, out, errors, checks) {
   try {
     for (const [width, theme] of [[390, "light"], [320, "amoled"], [1440, "dark"]]) {
       await page.setViewportSize({ width, height: width === 1440 ? 960 : 844 });
+      await page.goto("https://fixture.test/?mode=" + theme);
+      await page.evaluate(() => sessionStorage.removeItem("fixture.written"));
+      await button("Tools").click();
+      await event("offline");
+      await button("Prepare backup").click();
+      await page.getByText(/No file was created/).waitFor();
+      await button("Prepare backup").press("Enter");
+      const backup = page.getByRole("dialog", { name: "Profile backup" });
+      await backup.waitFor();
+      assert(await button("Download JSON").isDisabled());
+      await backup.getByRole("checkbox", { name: /unencrypted/ }).press("Space");
+      const [download] = await Promise.all([page.waitForEvent("download"), button("Download JSON").click()]);
+      assert.equal(download.suggestedFilename(), "wealthtracker-backup.json");
+      const archive = JSON.parse(await fs.readFile(await download.path(), "utf8"));
+      assert.equal(archive.data.expenses.length, 2);
+      const compare = object => backup.locator("input[type=file]").setInputFiles({
+        name: "example.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(object)),
+      });
+      await compare({ ...archive, owner: "other" });
+      await backup.getByRole("alert").waitFor();
+      await compare(archive);
+      await backup.getByText("All profile fields match.").waitFor();
+      archive.data.expenses[0].amount++;
+      await compare(archive);
+      await backup.getByText("expenses · 2 in file · 2 in cloud · changed").waitFor();
+      await audit(page, width + "-backup", errors, checks);
+      await page.screenshot({ path: path.join(out, width + "-Backup.png") });
+      await page.keyboard.press("Escape");
+      assert(await button("Prepare backup").evaluate(node => node === document.activeElement));
+      assert.equal(await saved(), null);
       await load("competing&mode=" + theme);
       await event("compete");
       await button("Save changes").click();

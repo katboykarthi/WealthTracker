@@ -81,6 +81,7 @@ export function useTrackerRuntime() {
 
   const {
     allocation,
+    prepareBackup,
     saveImport,
     conflict,
     resolveConflict,
@@ -173,6 +174,7 @@ export function useTrackerRuntime() {
     addExpense,
     updateExpense,
     deleteExpense,
+    prepareBackup,
     saveImport,
     undoStatement,
     takeSnapshot,

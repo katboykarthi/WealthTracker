@@ -7,6 +7,7 @@ import { importHistory } from "../../features/imports/history";
 import HoldingsReview from "../../features/imports/HoldingsReview";
 import HoldingsUndo from "../../features/imports/HoldingsUndo";
 import StatementReview from "../../features/imports/StatementReview";
+import { BackupPanel } from "../../features/backup/BackupPanel";
 import { parseHdfcStatementFile } from "../../services/hdfcImportService";
 import "./import.css";
 
@@ -68,7 +69,7 @@ function History({ batches, onUndo, assets, goals, onImport, setStatus, busy }) 
   );
 }
 
-export default function ImportPage({ assets, goals, incomes, expenses, onImport, onUndoStatement }) {
+export default function ImportPage({ assets, goals, incomes, expenses, onImport, onUndoStatement, prepareBackup }) {
   const [kind, setKind] = useState("wealth");
   const [sources, setSources] = useState({ wealth: "broker", money: "bank" });
   const [mode, setMode] = useState("update");
@@ -150,6 +151,7 @@ export default function ImportPage({ assets, goals, incomes, expenses, onImport,
       </section>
       <History batches={batches} onUndo={onUndoStatement} assets={assets} goals={goals}
         busy={busy} onImport={onImport} setStatus={setStatus} />
+      {prepareBackup && <BackupPanel prepare={prepareBackup} />}
       {review?.wealth && <HoldingsReview rows={review.rows} mode={review.mode} standard={review.standard}
         assets={assets} onDismiss={() => setReview(null)}
         onConfirm={finish} />}

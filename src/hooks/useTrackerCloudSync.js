@@ -8,6 +8,7 @@ import { readTracker, writeChanges } from "../services/database/profile";
 import { importPatch } from "../features/imports/patch";
 import { buildReview, resolveReview } from "../features/sync/reconcile";
 import { useAllocation } from "../features/allocation/useAllocation";
+import { makeBackup } from "../features/backup/archive";
 
 export function useTrackerCloudSync({
   phase,
@@ -223,6 +224,23 @@ export function useTrackerCloudSync({
     }
   }
 
+  async function prepareBackup() {
+    const session = sessionRef.current;
+    if (!cloudHydrated || !session?.saved || session.uid !== authUser?.uid) throw Error("Session unavailable");
+    function check() {
+      if (sessionRef.current !== session) throw Error("Session changed");
+      if (session.unsaved || session.importing || session.resolving || allocation.dirty || allocation.pending) {
+        throw Object.assign(Error("Unsaved changes"), { code: "tracker-unsaved" });
+      }
+    }
+    await session.pending;
+    check();
+    const snapshot = await runTransaction(db, transaction => transaction.get(session.ref));
+    check();
+    if (!snapshot.exists()) throw Error("Profile missing");
+    return makeBackup(session.uid, snapshot.data());
+  }
+
   async function saveImport(batch) {
     const session = sessionRef.current;
     const active = () => sessionRef.current === session;
@@ -261,6 +279,7 @@ export function useTrackerCloudSync({
 
   return {
     allocation,
+    prepareBackup,
     saveImport,
     conflict,
     resolveConflict,

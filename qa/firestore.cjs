@@ -5,7 +5,7 @@ const { buildSync } = require("esbuild");
 const { initializeApp, deleteApp } = require("firebase/app");
 const {
   getFirestore, connectFirestoreEmulator, doc, setDoc, getDocFromServer,
-  updateDoc, getDocs, collection, setLogLevel,
+  updateDoc, getDocs, collection, setLogLevel, Timestamp,
 } = require("firebase/firestore");
 
 const projectId = "demo-wealthtracker";
@@ -22,6 +22,7 @@ buildSync({
     imports: path.join(root, "src/features/imports/patch.js"),
     contributions: path.join(root, "src/features/goals/contributions.js"),
     cash: path.join(root, "src/features/money/cashFlow.js"),
+    archive: path.join(root, "src/features/backup/archive.js"),
   },
   bundle: true, packages: "external", platform: "node", outdir, outExtension: { ".js": ".cjs" },
 });
@@ -32,6 +33,7 @@ const { holdingsBatch } = require(path.join(outdir, "holdings.cjs"));
 const { importPatch } = require(path.join(outdir, "imports.cjs"));
 const { adjustGoal } = require(path.join(outdir, "contributions.cjs"));
 const { cashTotals } = require(path.join(outdir, "cash.cjs"));
+const { readBackup, makeBackup, compareBackup } = require(path.join(outdir, "archive.cjs"));
 const apps = [];
 function client(uid) {
   const app = initializeApp({ projectId }, "test" + apps.length);
@@ -244,6 +246,21 @@ async function run() {
   assert.deepEqual(result.incomes, applied.incomes);
   assert.deepEqual(result.expenses, applied.expenses);
   console.log("Passed transfer and refund reporting, goal contribution replay and stale device checks.");
+
+  // Exercise the typed round trip on a separate synthetic profile. No restore
+  // writer is exposed to application clients.
+  const prepared = makeBackup("bob", result);
+  const content = await prepared.file.text();
+  assert.equal(compareBackup(content, prepared).same, true);
+  assert.throws(() => readBackup(content, "alice"));
+  const decoded = readBackup(content, "bob", (seconds, nanos) => new Timestamp(seconds, nanos));
+  assert.deepEqual(decoded, result);
+  const scratch = client("restore-test");
+  const copy = ref(scratch, "restore-test");
+  await setDoc(copy, decoded);
+  assert.deepEqual((await getDocFromServer(copy)).data(), result);
+  assert.deepEqual((await getDocFromServer(alternate)).data(), result);
+  console.log("Passed backup round trip with timestamps and isolated demo restore.");
 }
 
 run().catch(error => { console.error(error); process.exitCode = 1; })
