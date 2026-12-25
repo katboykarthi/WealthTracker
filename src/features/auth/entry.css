@@ -74,12 +74,16 @@
   background: var(--md-sys-color-primary);
   animation: wt-loading 1.2s var(--motion-emphasized) infinite alternate;
 }
+.wt-loading:dir(rtl)::before {
+  animation-name: wt-loading-rtl;
+}
 @media (forced-colors: active) {
   .wt-entry-error, .wt-loading { border: 1px solid CanvasText; }
   .wt-loading::before { forced-color-adjust: none; background: Highlight; }
 }
 @keyframes wt-wallet-in { from { transform: translateY(12px) rotate(-5deg) scale(.9); } }
 @keyframes wt-loading { to { transform: translateX(150%); } }
+@keyframes wt-loading-rtl { to { transform: translateX(-150%); } }
 @media (max-width: 720px) {
   .wt-entry > section { grid-template-columns: minmax(0, 1fr); max-inline-size: 28rem; }
   .wt-entry-copy { padding: var(--space-5) var(--space-2) var(--space-3); }
