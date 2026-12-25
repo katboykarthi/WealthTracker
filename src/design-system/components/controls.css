@@ -7,11 +7,11 @@
   min-inline-size: var(--target);
   padding-inline: var(--space-5);
   border: none;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-group);
   font: var(--type-label);
   background: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);
-  transition: transform var(--motion-fast), border-radius var(--motion-fast), background var(--motion-effect);
+  transition: transform var(--motion-fast), border-radius var(--motion-fast), background var(--motion-effect), box-shadow var(--motion-effect);
 }
 .wt-button[data-variant="tonal"], .wt-leading {
   background: var(--md-sys-color-secondary-container);
@@ -31,14 +31,14 @@
   background: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface);
 }
-.wt-button:active:not(:disabled) { border-radius: var(--radius-sm); }
+.wt-button:active:not(:disabled) { transform: scale(.97); border-radius: var(--radius-sm); transition-duration: 120ms; transition-timing-function: var(--motion-emphasized); }
 .wt-button:hover:not(:disabled) { box-shadow: inset 0 0 0 100px color-mix(in srgb, currentColor 8%, transparent); }
 .wt-button:disabled, .wt-switch:has(:disabled) { opacity: .55; cursor: default; }
 .wt-group { display: grid; gap: var(--gap-join); }
 .wt-group > * {
   border-radius: var(--radius-join);
   background: var(--md-sys-color-surface-container-high);
-  transition: border-radius var(--motion-fast), background var(--motion-effect);
+  transition: transform var(--motion-fast), border-radius var(--motion-fast), background var(--motion-effect);
 }
 .wt-group > :first-child { border-start-start-radius: var(--radius-group); border-start-end-radius: var(--radius-group); }
 .wt-group > :last-child { border-end-start-radius: var(--radius-group); border-end-end-radius: var(--radius-group); }
