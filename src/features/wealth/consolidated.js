@@ -32,13 +32,33 @@ function nativeTotals(holdings, loans, currency) {
 
 // Both currencies have two minor digits. Round each nonnegative subtotal once,
 // retaining the exact reciprocal so displayed assets less debts always equals net.
+function convertedTotal(local, foreign, numerator, denominator) {
+  const converted = (BigInt(foreign) * numerator + denominator / 2n) / denominator;
+  const sum = Number(BigInt(local) + converted);
+  return Number.isSafeInteger(sum) ? sum : null;
+}
+
 function combine(local, foreign, numerator, denominator) {
-  function total(key) {
-    const converted = (BigInt(foreign[key]) * numerator + denominator / 2n) / denominator;
-    const sum = Number(BigInt(local[key]) + converted);
-    return Number.isSafeInteger(sum) ? sum : null;
-  }
+  const total = key => convertedTotal(local[key], foreign[key], numerator, denominator);
   return balances(local.currency, total("assets"), total("debts"));
+}
+
+function portfolioGain(holdings, factor, unit) {
+  const eligible = holdings.filter(row => !row.currency || ["INR", "USD"].includes(row.currency));
+  const covered = eligible.filter(row => row.costMinor != null);
+  if (!covered.length) return null;
+  function sum(key) {
+    let inr = 0n, usd = 0n;
+    for (const row of covered) {
+      if (row.currency === "USD") usd += BigInt(row[key]);
+      else inr += BigInt(row[key]);
+    }
+    return convertedTotal(inr, usd, factor, unit);
+  }
+  const cost = sum("costMinor");
+  const value = sum("amountMinor");
+  return { cost, value, gain: cost === null || value === null ? null : value - cost,
+    covered: covered.length, total: eligible.length };
 }
 
 export function consolidatedWealth(holdings, loans, quote, day) {
@@ -57,5 +77,6 @@ export function consolidatedWealth(holdings, loans, quote, day) {
   if (combined.some(row => row.net === null)) {
     return { ...report, error: "The converted totals are too large. Check your rate and balances." };
   }
-  return { ...report, combined };
+  const performance = portfolioGain(holdings, factor, unit);
+  return performance ? { ...report, combined, performance } : { ...report, combined };
 }

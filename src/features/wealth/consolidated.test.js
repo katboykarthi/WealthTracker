@@ -23,6 +23,15 @@ test("legacy rupees count once, other currencies stay excluded and no quote mean
   ] });
 });
 
+test("gain compares the same covered assets at a constant rate, excluding debt and unknown costs", () => {
+  const holdings = [{ value: 50, invested: 100 }, { ...usd(2), invested: 1 }, usd(20),
+    { currency: "EUR", value: 100, invested: 10 }];
+  expect(report(holdings, [usd(90)]).performance).toEqual({
+    covered: 2, total: 3, cost: 18250, value: 21500, gain: 3250,
+  });
+  expect(report(holdings, [], null).performance).toBeUndefined();
+});
+
 test("round each foreign subtotal once and subtract converted liabilities", () => {
   const result = report([usd("0.01"), usd("0.01")], [usd("0.01")]);
   expect(result.combined[0]).toEqual({ currency: "INR", assets: 165, debts: 83, net: 82 });

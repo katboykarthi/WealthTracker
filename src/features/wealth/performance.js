@@ -2,6 +2,8 @@ import { calendarDay, localDay } from "./calendar";
 import { priceInfo } from "./prices";
 import { stockHistory } from "./trades";
 import { tradeAmount } from "../accounts/book";
+import { conversion } from "../accounts/fx";
+import { rateOnOrBefore } from "./referenceRates";
 
 const year = 365 * 86400000;
 const unavailable = reason => ({ reason, xirr: null, cagr: null });
@@ -71,4 +73,30 @@ export function stockPerformance(assets, currency, day = localDay()) {
   const included = rows.filter(row => row.flows);
   const result = annualReturns(included.flatMap(row => row.flows));
   return { ...result, rows, included: included.length, day, currency };
+}
+
+export function combinedStockPerformance(assets, rates, day = localDay()) {
+  const inr = stockPerformance(assets, "INR", day);
+  const usd = stockPerformance(assets, "USD", day);
+  const rows = [...inr.rows, ...usd.rows];
+  const report = { included: inr.included + usd.included, rows, day };
+  const flows = inr.rows.flatMap(row => row.flows || []);
+  const dollars = new Map();
+  for (const { date, amount } of usd.rows.flatMap(row => row.flows || [])) {
+    dollars.set(date, (dollars.get(date) || 0n) + BigInt(amount));
+  }
+  const quotes = [];
+  for (const [date, amount] of dollars) {
+    if (!amount) continue;
+    const quote = rateOnOrBefore(rates, date);
+    if (!quote) return { ...report, ...unavailable("No USD/INR reference rate within seven days on or before " + date + ".") };
+    try {
+      const value = conversion(Math.abs(Number(amount)), "USD", "INR", quote.rate).quotedMinor;
+      flows.push({ date, amount: amount < 0n ? -value : value });
+      quotes.push(quote);
+    } catch {
+      return { ...report, ...unavailable("Check USD amounts and exchange rates.") };
+    }
+  }
+  return { ...report, ...annualReturns(flows), quotes: quotes.sort((a, b) => a.date.localeCompare(b.date)) };
 }

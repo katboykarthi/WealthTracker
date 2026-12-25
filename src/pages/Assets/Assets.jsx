@@ -8,7 +8,7 @@ import { RecordBrowser, recordSorts } from "../../design-system/components/Recor
 import { formatBalance } from "../../utils/formatting";
 import { assetSummary, portfolioReport } from "../../features/wealth/valuation";
 import PortfolioExport from "../../features/wealth/PortfolioExport";
-import StockReturnsDialog from "../../features/wealth/StockReturnsDialog";
+import StockReturnsDialog, { CombinedReturnsDialog } from "../../features/wealth/StockReturnsDialog";
 import { stockPerformance } from "../../features/wealth/performance";
 import PriceUpdateDialog from "../../features/wealth/PriceUpdateDialog";
 import { priceCandidates } from "../../features/wealth/priceUpdates";
@@ -122,6 +122,8 @@ export default function AssetsPage({
             {(report || prices.length > 0) && <div className="wt-form-actions">
               {assets.some(row => row.typeId === "stocks" && row.trades?.length) &&
                 <Button variant="tonal" onClick={() => setEditor({ performance: stockPerformance(assets, currency) })}>Performance</Button>}
+              {holdings.some(row => row.typeId === "stocks" && row.currency === "USD" && row.trades?.length) &&
+                <Button variant="tonal" onClick={() => setEditor({ combined: true })}>Combined stock returns</Button>}
               {prices.length > 0 && <Button variant="tonal" onClick={() => setEditor({ prices })}>Update prices</Button>}
               {report && <Button variant="text" onClick={() => setEditor({ report })}>Export portfolio</Button>}
             </div>}
@@ -152,6 +154,7 @@ export default function AssetsPage({
         save={asset => { save(asset); setCurrency(asset.currency); }} />}
       {editor?.report && <PortfolioExport report={editor.report} close={close} />}
       {editor?.performance && <StockReturnsDialog report={editor.performance} close={close} />}
+      {editor?.combined && <CombinedReturnsDialog holdings={holdings} close={close} />}
       {editor?.prices && <PriceUpdateDialog rows={editor.prices} save={saveTrades} close={close} />}
       {editor && Object.keys(editor).length === 0 && (
         <BottomSheet title="Choose asset type" wide onDismiss={close}>

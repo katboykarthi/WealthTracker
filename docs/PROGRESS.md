@@ -2,6 +2,11 @@
 
 Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §41. The summary roadmap groups phases 3 and 4 together. Keep this file updated in each implementation session.
 
+## Combined portfolio performance · 25 December 2026
+
+- [x] Fetch [USD/INR rates](INTEGRATIONS.md#usd-and-inr-rates) automatically for Net Worth. Preserve manual overrides and show constant-rate gain with cost coverage.
+- [x] Calculate [combined stock returns](VERIFICATION.md#combined-portfolio-performance) in INR using dated rates. Expose the effective rate dates and the excluded positions. Dividends, interest and actual broker FX costs remain outside this calculation.
+
 ## Performance and price updates · 25 December 2026
 
 - [x] Show [stock XIRR and CAGR](VERIFICATION.md#stock-returns-and-price-updates) with date and coverage checks. Keep INR and USD separate and distinguish realized sales from open positions.

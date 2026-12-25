@@ -1,5 +1,13 @@
 # Baseline and verification
 
+## Combined portfolio performance
+
+25 December 2026. Chrome loaded the actual Net Worth panel and combined returns dialog with synthetic INR and USD trades. The [Frankfurter ECB endpoints](INTEGRATIONS.md#usd-and-inr-rates) returned a latest rate dated 24 December and history starting 13 January 2000. A purchase on 1 January 2022 and sale on 1 January 2023 used 74.368 from 31 December 2021 and 82.67 from 30 December 2022. Both positions went from 100 to 120 per share in their own currencies. Their combined INR XIRR and CAGR were 33.22%. No real account or API key was used.
+
+The isolated finance run passed 121 scans, including automatic conversion, failed refresh with a retained rate, manual override, clearing, offline history retry and expandable rate details. Reviewed narrow screenshots of both views. Unit cases cover coverage counts, mixed currencies, same-day rounding, unsafe amounts, rejected responses and the seven-day lookback limit.
+
+Lint, all 638 tests in both Asia/Kolkata and America/Los_Angeles, the external-directory production build and PWA offline/update checks passed. Vite retained its chunk-size warning. No account storage or profile schema changed.
+
 ## Stock quotes and rebalancing
 
 25 December 2026. **Plan → Allocation → Preview rebalancing** applies the current targets to the selected currency’s holdings plus any new cash. The full preview calculates each exact gap, including differences inside the comparison table’s half-point tolerance. **Add new cash only** divides the contribution in proportion to positive gaps without reducing any position. Both stages distribute rounding remainders in whole paise or cents, breaking ties in category order. The calculator does not model taxes, fees, trading restrictions or whole-share constraints. It writes no records.
