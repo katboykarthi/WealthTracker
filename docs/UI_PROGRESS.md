@@ -271,6 +271,28 @@ For each slice record branch, implementation commit, changed files, reproduction
 - `npm test -- --watchAll=false src/design-system src/components/layout src/features/settings/appearance src/features/auth`: passed — 16 suites, 116 tests.
 - Build not re-run (test- and doc-only slice; production bundle unchanged since `669e6d0`).
 
+## Slice 11 · Isolated `QuoteFreshness` and `ManualPriceOverride` presentation
+
+- **Branch**: `dev/antigravity-ui` (synced from `e7d530c`; local commit only — not pushed).
+- **Changed files**:
+  - `src/features/wealth/quote-status.css`
+  - `src/features/wealth/QuoteFreshness.jsx`
+  - `src/features/wealth/ManualPriceOverride.jsx`
+  - `src/features/wealth/QuoteFreshness.test.js`
+  - `docs/UI_PROGRESS.md`
+- **Local screenshots**: None generated (component tests only).
+- **Proposed UI contracts for Codex (`dev/codex-core`)**:
+  - `QuoteFreshness({ freshness, source, exchange, symbol, quotedAt, priceLabel, note, offline, error })` — `freshness` enum: `"live" | "delayed" | "previous_close" | "stale" | "manual" | "unpriced" | "ambiguous" | "loading"` (unknown values fall back to `"unpriced"`; `"Live"` only appears for `"live"` when a non-blank `priceLabel` is present with neither `offline` nor `error`; otherwise demotes to `"stale"`/`"unpriced"`; missing `priceLabel` renders `"—"`, never `0`).
+  - `ManualPriceOverride({ holdingName, currencyLabel, quoteLabel, freshness, source, exchange, symbol, quotedAt, note, active, overrideValue, busy, disabled, offline, error, overrideError, onRefresh, onApplyOverride, onClearOverride })` — presentation only; `error` stays on `QuoteFreshness` while `overrideError` opens and renders inside the manual form; emits trimmed raw string to `onApplyOverride(raw)` so Codex's domain layer owns decimal/minor-unit validation, persistence, and closing the form on success.
+- **No Codex-owned files touched**: `Assets.jsx`, `PriceUpdateDialog.jsx`, `prices.js`, `stockQuotes.js`, `valuation.js` remain untouched.
+- **Independent review**: Separate `research` subagent caught missing `container-type: inline-size` on `.wt-override`, initial `error` opening the override form on refresh failures, `"Live"` gating with empty/offline/error, `Cancel` focus while busy, and outer `.wt-quote-status` forced-colors border; all fixed before committing.
+
+### Checks run (Slice 11)
+
+- `npm run lint` (`eslint src`): passed (exit 0).
+- `npm test -- --watchAll=false src/features/wealth/QuoteFreshness.test.js`: passed — 1 suite, 15 tests.
+- `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build`): passed (Vite + `postbuild`; existing chunk-size warning for `main` > 500 kB).
+
 ### Checks run (Slice 6)
 
 - `npm run lint` (`eslint src`): passed (exit 0).
