@@ -1,0 +1,90 @@
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { ThemeProvider } from "../../../design-system/theme/ThemeProvider";
+import ThemePicker from "./ThemePicker";
+
+jest.mock("./appearance.css", () => ({}));
+jest.mock("../../../design-system/components/modal.css", () => ({}));
+jest.mock("../../../design-system/components/controls.css", () => ({}));
+jest.mock("../../../design-system/Icon", () => () => null);
+
+let container, root, showModal, closeModal;
+
+beforeEach(() => {
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  localStorage.clear();
+  showModal = HTMLDialogElement.prototype.showModal;
+  closeModal = HTMLDialogElement.prototype.close;
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  HTMLDialogElement.prototype.showModal = showModal;
+  HTMLDialogElement.prototype.close = closeModal;
+  localStorage.clear();
+  container = null;
+  root = null;
+});
+
+function renderPicker() {
+  act(() => {
+    root.render(<ThemeProvider><ThemePicker /></ThemeProvider>);
+  });
+}
+
+test("opens Appearance sheet, validates hex color and disables Apply when invalid", () => {
+  renderPicker();
+  const trigger = container.querySelector('button[aria-label="Open theme settings"]');
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+
+  act(() => trigger.click());
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  const dialog = document.body.querySelector("dialog");
+  expect(dialog.open).toBe(true);
+
+  const hexInput = [...dialog.querySelectorAll('input[type="text"]')][0];
+  const apply = [...dialog.querySelectorAll("button")].find(button => button.textContent === "Apply");
+  expect(apply.disabled).toBe(false);
+
+  act(() => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+    setter.call(hexInput, "#xyz");
+    hexInput.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(hexInput.getAttribute("aria-invalid")).toBe("true");
+  expect(apply.disabled).toBe(true);
+  expect(dialog.querySelector('[role="alert"]').textContent).toContain("six hex digits");
+
+  act(() => {
+    [...dialog.querySelectorAll("button")].find(button => button.textContent === "Cancel").click();
+  });
+  expect(document.body.querySelector("dialog")).toBeNull();
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+});
+
+test("shows dismissible alert when device storage fails on Apply", () => {
+  const spy = jest.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw Error("blocked"); });
+  try {
+    renderPicker();
+    act(() => container.querySelector('button[aria-label="Open theme settings"]').click());
+    const dialog = document.body.querySelector("dialog");
+    const apply = [...dialog.querySelectorAll("button")].find(button => button.textContent === "Apply");
+    act(() => apply.click());
+
+    const alert = document.body.querySelector('.wt-storage-alert[role="alert"]');
+    expect(alert).not.toBeNull();
+    expect(alert.parentElement).toBe(document.body);
+    expect(alert.textContent).toContain("Device storage unavailable");
+
+    act(() => [...alert.querySelectorAll("button")].find(button => button.textContent === "Dismiss").click());
+    expect(document.body.querySelector(".wt-storage-alert")).toBeNull();
+  } finally {
+    spy.mockRestore();
+  }
+});
