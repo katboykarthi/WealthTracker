@@ -18,10 +18,4 @@ input:focus, select:focus, textarea:focus { border-color: var(--md-sys-color-pri
 input::placeholder { color: var(--md-sys-color-on-surface-variant); opacity: 1; }
 option { color: var(--md-sys-color-on-surface); background: var(--md-sys-color-surface-container); }
 .money, [data-money] { font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
-.expressive-card { position: relative; background: var(--md-sys-color-surface-container-low); border: 1px solid var(--md-sys-color-outline-variant); border-radius: 24px; color: var(--md-sys-color-on-surface); box-shadow: var(--elevation-1); transition: background var(--motion-medium) ease, transform var(--motion-short) var(--motion-emphasized), box-shadow var(--motion-short) ease; }
-@media (hover: hover) { .expressive-card:hover { background: var(--md-sys-color-surface-container); box-shadow: var(--elevation-2); transform: translateY(-1px); } }
-/* Transitional safety net for legacy inline copy while pages are progressively
-   moved to semantic tokens. It keeps text legible in the new light palettes. */
-html[data-theme="light"] [style*="rgba(255, 255, 255"],
-html[data-theme="light"] [style*="color: white"] { color: var(--md-sys-color-on-surface) !important; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; } }
