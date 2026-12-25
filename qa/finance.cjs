@@ -749,18 +749,21 @@ async function checkFinance(context, out, errors, checks) {
       await check(type, true);
       if (type === "Stocks & Equity") {
         await field("Stock name").fill("relian");
-        await field("Stock name").press("Tab");
-        await page.keyboard.press("Enter");
+        await field("Stock name").press("ArrowDown");
+        await field("Stock name").press("Enter");
         assert((await field("Symbol").inputValue()).length > 0);
       }
       if (type === "Mutual Funds") {
-        await dialog.getByRole("textbox", { name: /Fund name/ }).fill("Synthetic");
-        await dialog.getByRole("button", { name: /Synthetic Direct Growth/ }).press("Enter");
+        const fund = dialog.getByRole("combobox", { name: /Fund name/ });
+        await fund.fill("Synthetic");
+        await dialog.getByRole("option", { name: /Synthetic Direct Growth/ }).waitFor();
+        await fund.press("ArrowDown");
+        await fund.press("Enter");
         await dialog.getByText(/Fetched NAV/).waitFor();
         await field("Units held").fill("0.005");
         await field("Average NAV (₹)").fill("10");
         await button("Save & add").click();
-        assert.equal(await dialog.getByRole("textbox", { name: /Fund name/ }).inputValue(), "");
+        assert.equal(await fund.inputValue(), "");
         assert.equal(await field("Current NAV (₹)").inputValue(), "");
       }
       await button("Back").click();
@@ -772,7 +775,7 @@ async function checkFinance(context, out, errors, checks) {
     await table.getByText("Fund NAV · 2024-02-29 · stale").waitFor();
     await button("Edit Synthetic Direct Growth").click();
     await dialog.getByText(/Scheme #800 · Fund NAV · 2024-02-29 · stale/).waitFor();
-    await dialog.getByRole("textbox", { name: /Fund name/ }).fill("New");
+    await dialog.getByRole("combobox", { name: /Fund name/ }).fill("New");
     assert.equal(await field("Current NAV (₹)").inputValue(), "");
     await button("Cancel").click();
     await search.fill("");
