@@ -484,3 +484,8 @@ The emulator tests cover individual transaction failures and resuming a partiall
 4. For a faulty frontend release, stop publication and revert the release through a reviewed commit on main. Rebuild from the last verified source with the same environment and workflow. Check the published revision and repeat smoke tests. Do not restore old generated files over local changes. If a data migration has happened, isolate writes, reconcile new entries and follow the [migration rollback boundary](architecture/0001-backend.md#migration-and-rollback-boundary) separately.
 
 Firebase changes in this phase cover application code, tests and isolated emulator fixtures. No production data or rules were modified and no database rollback is needed.
+
+
+## Monthly investments (0c4e208)
+
+Lint passed. Jest passed 662 tests in 43 suites including month ends, actual payment dates, corrections, NAV history and restore validation. The external-directory production build completed with a chunk size warning. The demo Firestore emulator suite exited successfully. No production migration or release.
