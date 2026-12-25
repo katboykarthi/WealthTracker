@@ -33,10 +33,12 @@ export function EmptyState({ icon, title, children }) {
 }
 
 export function Meter({ label, percent, suffix = "%" }) {
+  const raw = typeof percent === "string" && percent.trim() !== "" ? Number(percent) : percent;
+  const valid = Number.isFinite(raw);
   return (
     <div className="wt-meter">
-      <span>{percent}{suffix}</span>
-      <Progress label={label} value={Number(percent)} />
+      <span>{valid ? percent + suffix : "—"}</span>
+      <Progress label={label} value={valid ? raw : 0} />
     </div>
   );
 }

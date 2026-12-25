@@ -31,14 +31,14 @@ For each slice record branch, implementation commit, changed files, reproduction
 ### Additional read-only audit findings (unfixed, for subsequent slices)
 
 #### `src/design-system/`
-1. ~~`src/design-system/components/records.css` & `Records.jsx` (responsive card layout)~~ — resolved in Slice 3.
-2. ~~`src/design-system/components/Controls.jsx` (`Progress` non-finite value guard)~~ — resolved in Slice 2 (`Meter` raw `{percent}{suffix}` text display note still open if a caller ever passes non-finite text).
-3. ~~`src/design-system/components/controls.css` (`Switch` forced-colors fallback & logical thumb size)~~ — resolved in Slice 2 (CSS `translateX` / `:dir(rtl)` retained as web has no logical `translateInline()`; browser forced-colors check pending).
-4. **`src/design-system/components/choice-menu.css` & `ChoiceMenu.jsx`**: `.wt-menu` sets `border: 0` without a transparent border or `forced-colors` outline. In `move()`, if `document.activeElement` is the menu container itself (`index === -1`), `ArrowUp` skips the last enabled item.
-5. **`src/design-system/components/modal.css`**: `.wt-modal` uses `border: none` without a `forced-colors` outline/border.
-6. **`src/design-system/components/tabs.css`**: Tab button `min-block-size` is `44px` rather than `var(--target)` (`48px`).
-7. **`src/design-system/components/Tabs.jsx` (minor, from independent review)**: `move()` does not skip modifier-key chords (`altKey`/`ctrlKey`/`metaKey`), and derives step offset from `focusIndex` (controlled `active`) rather than the focused DOM element. In `Tabs.test.js`, optional additions include LTR last-to-first wrap (`2 -> 0`), unrelated key `defaultPrevented === false`, `id`/`aria-controls` assertions, and dispatching `Home`/`End` on the currently focused button.
-8. **`src/design-system/components/Finance.jsx` (`Meter`, minor, from independent review)**: Still renders raw `{percent}{suffix}` text (e.g. `"NaN%"` if passed a non-finite value) and coerces booleans via `Number(percent)` before reaching `Progress` (no current caller passes booleans).
+1. ~~`src/design-system/components/records.css` & `Records.jsx` (responsive card layout)~~ — resolved in Slice 3 (`ac26767`).
+2. ~~`src/design-system/components/Controls.jsx` (`Progress` non-finite value guard)~~ — resolved in Slice 2 (`fdbdfe0`).
+3. ~~`src/design-system/components/controls.css` (`Switch` forced-colors fallback & logical thumb size)~~ — resolved in Slice 2 (`fdbdfe0`; CSS `translateX` / `:dir(rtl)` retained as web has no logical `translateInline()`; browser forced-colors check pending).
+4. ~~`src/design-system/components/choice-menu.css` & `ChoiceMenu.jsx`~~ — resolved in Slice 4 (remaining minor notes: test dynamic all-disabled/empty open menu, and guard modifier keys on `ArrowUp`/`ArrowDown`/`Home`/`End` in `move()`).
+5. ~~`src/design-system/components/modal.css`~~ — resolved in Slice 5 (`@media (forced-colors: active)` border added; browser check pending).
+6. ~~`src/design-system/components/tabs.css`~~ — resolved in Slice 5 (`min-block-size: var(--target)`; verify 4px height bump spacing on `PageContainer` and `Dashboard` in browser QA).
+7. ~~`src/design-system/components/Tabs.jsx` (modifier-key guard & test coverage)~~ — resolved in Slice 5 (controlled `focusIndex` assumption remains as documented; minor only when `onSelect` is ignored/delayed).
+8. ~~`src/design-system/components/Finance.jsx` (`Meter` non-finite text guard)~~ — resolved in Slice 5 (minor notes: `Meter` shows `"—"` while `Progress` reports `aria-valuenow="0"`, whitespace-padded strings render untrimmed, and string parsing helper is duplicated between `Meter` and `Progress`).
 
 #### Assets screen (`src/pages/Assets/` and forms — read-only, Codex-owned mixed components)
 1. **`src/pages/Assets/Assets.jsx`**:
@@ -101,3 +101,44 @@ For each slice record branch, implementation commit, changed files, reproduction
 - `npm test -- --watchAll=false src/design-system`: passed — 5 suites, 81 tests (including 19 new tests in `Controls.test.js` and 6 new tests in `Records.test.js`).
 - `npm run build` with external `BUILD_PATH` (`.../scratch/wt-build`): passed (Vite build + `postbuild` shell worker; existing chunk-size warning for `main` > 500 kB).
 - Browser/QA/Firestore suites: **not run** (component tests only). Live visual checks across narrow/desktop widths, light/dark/AMOLED themes, and forced colors remain open.
+
+## Slice 4 · `ChoiceMenu` keyboard `ArrowUp` fix and forced-colors border
+
+- **Branch**: `dev/antigravity-ui` (local commit only — not pushed).
+- **Changed files**:
+  - `src/design-system/components/ChoiceMenu.jsx`
+  - `src/design-system/components/choice-menu.css`
+  - `src/design-system/components/ChoiceMenu.test.js`
+- **Local screenshots**: None generated (component tests only).
+- **Fixes**:
+  - Guarded `if (!items.length) return;` in `move()` and fixed `ArrowUp` when `index < 0` (focus on the menu container itself) to target `items.length - 1` instead of `items.length - 2`.
+  - Added `@media (forced-colors: active) { .wt-menu { border: 1px solid CanvasText; } }` so the popover boundary remains visible when shadows are stripped.
+- **Regression tests**: `ChoiceMenu.test.js` (3 tests) covers native `<SelectField>` fallback, `ArrowUp` from the menu container, keyboard navigation skipping disabled options, typeahead, `Home`/`End`, `Escape` focus return, and option selection.
+- **Independent review**: **APPROVE** (separate `research` subagent); non-blocking notes recorded above.
+
+## Slice 5 · `Modal` forced-colors border, `Tabs` target/modifier polish and `Meter` guard
+
+- **Branch**: `dev/antigravity-ui` (local commit only — not pushed).
+- **Changed files**:
+  - `src/design-system/components/modal.css`
+  - `src/design-system/components/tabs.css`
+  - `src/design-system/components/Tabs.jsx`
+  - `src/design-system/components/Tabs.test.js`
+  - `src/design-system/components/Finance.jsx`
+  - `src/design-system/components/Finance.test.js`
+  - `docs/UI_PROGRESS.md`
+- **Local screenshots**: None generated (component tests only).
+- **Fixes**:
+  - `modal.css`: added `@media (forced-colors: active) { .wt-modal { border: 1px solid CanvasText; } }`.
+  - `tabs.css`: aligned tab button `min-block-size` with `var(--target)` (`48px`).
+  - `Tabs.jsx`: ignored `altKey`/`ctrlKey`/`metaKey` chords in `move()` to preserve browser/OS shortcuts.
+  - `Finance.jsx`: `Meter` now checks finiteness before rendering `{percent}{suffix}` (falling back to `"—"` and `0` for `Progress`).
+- **Regression tests**: Expanded `Tabs.test.js` (LTR last-to-first wrap, `id`/`aria-controls`, modifier/unrelated keys, `Home`/`End` on active element) and added `Finance.test.js` (10 `Meter` formatting/ARIA cases).
+- **Independent review**: **APPROVE** (separate `research` subagent); non-blocking notes recorded above.
+
+### Checks run (Slices 4–5)
+
+- `npm run lint` (`eslint src`): passed (exit 0).
+- `npm test -- --watchAll=false src/design-system`: passed — 7 suites, 95 tests (including 3 new tests in `ChoiceMenu.test.js`, 1 new test in `Tabs.test.js`, and 10 new tests in `Finance.test.js`).
+- `npm run build` with external `BUILD_PATH` (`.../scratch/wt-build`): passed (Vite build + `postbuild` shell worker; existing chunk-size warning for `main` > 500 kB).
+- Browser/QA/Firestore suites: **not run** (component tests only). Live verification across narrow/desktop widths, `PageContainer`/`Dashboard` tab height, light/dark/AMOLED themes, forced colors, and screenshots remains open.

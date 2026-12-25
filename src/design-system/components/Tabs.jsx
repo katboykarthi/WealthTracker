@@ -5,7 +5,7 @@ export function TabList({ id, panelId = id, label, tabs, active, onSelect }) {
   const focusIndex = selectedIndex >= 0 ? selectedIndex : 0;
 
   function move(event) {
-    if (!tabs.length) return;
+    if (!tabs.length || event.altKey || event.ctrlKey || event.metaKey) return;
     const { key, currentTarget } = event;
     const direction = getComputedStyle(currentTarget).direction === "rtl" ? -1 : 1;
     let next;
