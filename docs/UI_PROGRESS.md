@@ -161,13 +161,35 @@ For each slice record branch, implementation commit, changed files, reproduction
   - Added component regression suites for `Checkbox`, `Chips`, `Modal` (with `try`/`finally` cleanup after review), and `FinancialRow`.
 - **Independent review**: Separate `research` subagent flagged `Modal.test.js` portal cleanup on assertion failure and minor `ChoiceMenu.test.js` assertions; both addressed before committing.
 
-### Application shell read-only audit (`src/components/layout/`, unfixed)
+### Application shell (`src/components/layout/`)
 
-1. **`TopNavbar.jsx`**: `Brand` uses physical `textAlign: "left"` instead of `"start"`, `Header` uses physical `borderBottom` instead of `borderBlockEnd`, and `TextAction` (Sign out) is `44px` instead of `var(--target)` (`48px`).
-2. **`Sidebar.jsx`**: `Toggle` button is `44×44` instead of `var(--target)` (`48px`); `Rail` uses physical `width` (while `borderInlineEnd` is logical).
-3. **`BottomTabbar.jsx`**: Active `Indicator` relies on background color + bold text without a forced-colors outline; `Item`/`Indicator` use physical `minHeight`/`minWidth`/`width`/`height`.
-4. **`AppShellStyles.jsx` & `AppWorkspace.jsx`**: `ToastStack` uses physical `bottom` instead of `insetBlockEnd`, `AppShell` uses `height: "100dvh"` instead of `blockSize`, and error toasts render with `role="status"` rather than `role="alert"`.
-5. **`PageContainer.jsx`**: `Scroll` uses physical `paddingBottom` instead of `paddingBlockEnd`; `ResizeObserver` is called without a feature guard; `section-content` `aria-labelledby` assumes `activeNav` always matches an item in `activeSectionItems`.
+1. ~~`TopNavbar.jsx`~~ — resolved in Slice 7 (`textAlign: "start"`, `borderBlockEnd`, `blockSize`, `var(--target)` Sign out button).
+2. ~~`Sidebar.jsx`~~ — resolved in Slice 7 (`var(--target)` Toggle with `flexShrink: 0`, logical `inlineSize`/`minBlockSize`).
+3. ~~`BottomTabbar.jsx`~~ — resolved in Slice 7 (forced-colors `Highlight` outline on active `Indicator`, logical sizing).
+4. ~~`AppShellStyles.jsx` & `AppWorkspace.jsx`~~ — resolved in Slice 7 (`insetBlockEnd`, `blockSize`, `minInlineSize`/`maxInlineSize`, error toast `role="alert"`).
+5. ~~`PageContainer.jsx`~~ — resolved in Slice 7 (`paddingBlockEnd`, `minInlineSize`/`minBlockSize`, `ResizeObserver` guard, `aria-labelledby` guard; minor note: `role="tabpanel"` remains unlabeled if `activeNav` ever mismatches).
+
+## Slice 7 · Application shell logical CSS, target sizing and a11y
+
+- **Branch**: `dev/antigravity-ui` (local commit only — not pushed).
+- **Changed files**:
+  - `src/components/layout/TopNavbar.jsx`
+  - `src/components/layout/Sidebar.jsx`
+  - `src/components/layout/BottomTabbar.jsx`
+  - `src/components/layout/AppShellStyles.jsx`
+  - `src/components/layout/AppWorkspace.jsx`
+  - `src/components/layout/PageContainer.jsx`
+  - `src/components/layout/Layout.test.js`
+  - `docs/UI_PROGRESS.md`
+- **Local screenshots**: None generated (component tests only).
+- **Tests**: `Layout.test.js` (4 tests) covers error/success toast ARIA roles, `PageContainer` `aria-labelledby` guard and missing `ResizeObserver`, `Sidebar` `aria-expanded` / `aria-current`, `BottomTabbar` visibility/active state, and `TopNavbar` accessible controls.
+- **Independent review**: Separate `research` subagent verified Emotion/stylis compilation of `@media (forced-colors: active)` and flagged minor remaining logical properties, `Sidebar` `Toggle` `flexShrink`, and `Layout.test.js` cleanup; all addressed before committing.
+
+### Checks run (Slice 7)
+
+- `npm run lint` (`eslint src`): passed (exit 0).
+- `npm test -- --watchAll=false src/design-system src/components/layout`: passed — 12 suites, 108 tests prior to polish patch; re-ran `Layout.test.js` after polish patch: 1 suite, 4 tests passed.
+- `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build`): passed (Vite + `postbuild`; existing chunk-size warning for `main` > 500 kB).
 
 ### Checks run (Slice 6)
 
