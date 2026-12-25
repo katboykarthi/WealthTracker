@@ -17,8 +17,9 @@ const Item = styled.button({
 });
 const Indicator = styled.span({
   display: "grid", placeItems: "center", inlineSize: "min(56px, 100%)", blockSize: 32,
-  borderRadius: 16, transition: "background var(--motion-effect)",
+  borderRadius: 16, transition: "transform var(--motion-press-curve, var(--motion-fast)), background var(--motion-effect)",
   "& > span": { transition: "transform var(--motion-fast)", transform: "scale(.92)" },
+  "button:active &": { "--motion-press-curve": "var(--motion-press)", transform: "scale(.94)" },
   '[aria-current="page"] &': {
     "& > span": { transform: "scale(1.04)" },
     background: "var(--md-sys-color-secondary-container)",
