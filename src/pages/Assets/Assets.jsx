@@ -9,7 +9,6 @@ import { formatBalance } from "../../utils/formatting";
 import { assetSummary, portfolioReport } from "../../features/wealth/valuation";
 import PortfolioExport from "../../features/wealth/PortfolioExport";
 import StockReturnsDialog, { CombinedReturnsDialog } from "../../features/wealth/StockReturnsDialog";
-import { stockPerformance } from "../../features/wealth/performance";
 import PriceUpdateDialog from "../../features/wealth/PriceUpdateDialog";
 import { priceCandidates } from "../../features/wealth/priceUpdates";
 import { holdingFilters } from "../../features/wealth/holdingFilters";
@@ -48,7 +47,7 @@ function returnLabel(gain, cost) {
 }
 
 export default function AssetsPage({
-  book, saveTrades,
+  book, saveTrades, incomes,
   holdings, goals, currency: primary, onAdd, onUpdate, onDelete, openAssetComposerRequest, onConsumeAssetComposerRequest,
 }) {
   const [editor, setEditor] = useState(null);
@@ -121,7 +120,7 @@ export default function AssetsPage({
             ]} />
             {(report || prices.length > 0) && <div className="wt-form-actions">
               {assets.some(row => row.typeId === "stocks" && row.trades?.length) &&
-                <Button variant="tonal" onClick={() => setEditor({ performance: stockPerformance(assets, currency) })}>Performance</Button>}
+                <Button variant="tonal" onClick={() => setEditor({ performance: true })}>Performance</Button>}
               {holdings.some(row => row.typeId === "stocks" && row.currency === "USD" && row.trades?.length) &&
                 <Button variant="tonal" onClick={() => setEditor({ combined: true })}>Combined stock returns</Button>}
               {prices.length > 0 && <Button variant="tonal" onClick={() => setEditor({ prices })}>Update prices</Button>}
@@ -153,8 +152,8 @@ export default function AssetsPage({
         }}
         save={asset => { save(asset); setCurrency(asset.currency); }} />}
       {editor?.report && <PortfolioExport report={editor.report} close={close} />}
-      {editor?.performance && <StockReturnsDialog report={editor.performance} close={close} />}
-      {editor?.combined && <CombinedReturnsDialog holdings={holdings} close={close} />}
+      {editor?.performance && <StockReturnsDialog holdings={holdings} currency={currency} incomes={incomes} close={close} />}
+      {editor?.combined && <CombinedReturnsDialog holdings={holdings} incomes={incomes} close={close} />}
       {editor?.prices && <PriceUpdateDialog rows={editor.prices} save={saveTrades} close={close} />}
       {editor && Object.keys(editor).length === 0 && (
         <BottomSheet title="Choose asset type" wide onDismiss={close}>

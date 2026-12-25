@@ -1,10 +1,39 @@
-import { buildCashRecord, savingsRate } from "./records";
+import { buildCashRecord, payoutMonths, savingsRate } from "./records";
 import { cashAmount, cashTotals, investmentIncome, selectCash } from "./cashFlow";
 import { parsePaise } from "../../utils/amounts";
 import { buildMonthlyTrendData, filterByRange, getDateRangeForMonth, parseEntryDate } from "../../utils/dateFilters";
 import { formatBalance, formatCurrency } from "../../utils/formatting";
 
 const input = { currency: "INR", name: "Rent", amount: "100.10", month: "2024-02", notes: "March posting" };
+
+test("an explicit stock link preserves statement fields, distinguishes ID types and clears on reclassification", () => {
+  const holding = { id: 0, typeId: "stocks", currency: "INR", trades: [{ kind: "buy", date: "2024-01-01" }] };
+  const record = { id: "credit", name: input.name, currency: "INR", amount: 100.1, date: "2024-02-29",
+    statement: { account: "Example", reference: "one" }, notes: input.notes };
+  const form = { ...input, incomeType: "dividend", paidOn: record.date, record, linkedAssetId: 0, holdings: [holding] };
+  const { entry } = buildCashRecord(form);
+  expect(entry).toEqual({ ...record, incomeType: "dividend", linkedAssetId: 0 });
+  for (const change of [{ incomeType: "interest" }, { treatment: "transfer" }, { treatment: "refund", credit: true },
+    { linkedAssetId: null }]) {
+    expect(buildCashRecord({ ...form, record: entry, ...change }).entry).not.toHaveProperty("linkedAssetId");
+  }
+  for (const change of [{ linkedAssetId: "0" }, { holdings: [] }, { holdings: [holding, holding] },
+    { holdings: [{ ...holding, currency: "USD" }] }, { paidOn: "2023-12-31" }]) {
+    expect(buildCashRecord({ ...form, ...change }).error).toMatch(/stock/);
+  }
+});
+
+test("monthly investment income keeps undated entries separate and excludes refunds and other units", () => {
+  const dividend = { incomeType: "dividend", date: "2024-02-29", amount: "0.1" };
+  const rows = [dividend, { ...dividend, incomeType: "interest", amount: 0.2 },
+    { ...dividend, currency: "USD" }, { ...dividend, cashTreatment: "refund" },
+    { ...dividend, date: "2024-03-01", amount: "bad" }, { ...dividend, date: null }];
+  expect(payoutMonths(rows, "INR")).toEqual([
+    { month: "2024-03", total: null, dividends: null, interest: 0 },
+    { month: "2024-02", total: 0.3, dividends: 0.1, interest: 0.2 },
+    { month: "", total: 0.1, dividends: 0.1, interest: 0 },
+  ]);
+});
 
 test("changing the type on a statement preserves the payment, source, date and identity", () => {
   const record = { id: "bank/3", name: "Bank", amount: 100.1, currency: "INR", date: "2024-02-29",

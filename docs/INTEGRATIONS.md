@@ -1,12 +1,20 @@
 # Optional integrations and local reports
 
+## Dividend returns and monthly income
+
+In **Money → Income**, edit an existing credit or add a payment once. Select **Dividend**, enter the net amount received and the actual payment date, then choose **Stock for returns (optional)**. The list shows stocks in the payment currency with a dated first purchase. A payment can arrive after you sell the shares. Choose **Unlinked** to remove the association. Changing the category to interest, a transfer or a refund also clears it.
+
+Under **Wealth → Assets**, use **Include linked dividends** in **Performance** or **Combined stock returns** to compare XIRR with and without payments. The switch affects the open report only. Review the included payment count. A missing stock, repeated record ID, invalid amount, date before purchase or unavailable position can exclude a payment. Interest stays separate. Linking a payment changes neither the trade history nor the account balance.
+
+In **Money → Income**, select the currency and reporting period. **Investment income** shows the share of reported income from dividends and interest. **Monthly breakdown** compares months with payments against the largest displayed total, including separate lines for dividends and interest. Undated payments appear separately when included in the period.
+
 ## USD and INR rates
 
 Open **Wealth → Net Worth** with USD holdings or liabilities to load a dated [ECB reference rate](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) through [Frankfurter](https://frankfurter.dev/). **Refresh rate** checks again. If a refresh fails, the last displayed rate stays visible. **Edit exchange rate** or **Set exchange rate** lets you supply a date, source and rate offline. A manual rate takes priority until you clear it, reload or sign out. **Clear rate** hides estimates for this visit. Choose **Refresh rate** to resume automatic lookup.
 
 The gain estimate converts known cost and current value at the same rate, so it excludes exchange-rate movements. It covers assets with recorded cost and excludes realized sales and debt. Snapshots, transfers and saved holdings stay unchanged.
 
-With USD stock trades, open **Wealth → Assets → Combined stock returns** for historical INR returns. Expand **ECB rates via Frankfurter** to check dates and rates. Each day’s net USD flow, including today's value of open shares, uses the most recent rate on or before that date. A gap over seven days blocks the calculation. Stocks missing dated trades or current prices are listed separately. Dividends and interest remain separate.
+With USD stock trades, open **Wealth → Assets → Combined stock returns** for historical INR returns. Expand **ECB rates via Frankfurter** to check dates and rates. Each day’s net USD flow, including linked dividends on their payment dates and today’s value of open shares, uses the most recent rate on or before that date. A gap over seven days blocks the calculation. Stocks missing dated trades or current prices are listed separately.
 
 The app requests the [latest rate](https://api.frankfurter.dev/v2/providers/ecb/rate/usd/inr) and, only when you open combined returns, a [fixed historical series](https://api.frankfurter.dev/v2/providers/ecb/rates?base=USD&quotes=INR&from=1999-01-01). Both requests omit credentials and the referrer. No trade dates, symbols, quantities or balances are sent. Public rates are cached in memory for up to 15 minutes for reuse on the same day. These estimates use reference rates and may differ from broker execution rates.
 

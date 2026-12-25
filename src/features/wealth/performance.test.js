@@ -11,6 +11,58 @@ const stock = recordTrade(null, buy);
 const project = (records, day = end) => valueWealth(records, [], "USD", day).holdings;
 const update = (record, price) => updatePrice(project([record])[0], { price }, new Date(2023, 0, 1));
 
+const dividend = { id: "inc", name: "Unrelated narration", currency: "USD", amount: "10.10",
+  incomeType: "dividend", date: end, linkedAssetId: stock.id };
+
+test("linked dividends are optional, paid once and converted on the payment date", () => {
+  const assets = project([update(stock, "10.10")]);
+  const payouts = [dividend, { ...dividend, id: "other", linkedAssetId: null, name: stock.name }];
+  const result = stockPerformance(assets, "USD", end, payouts);
+  expect(result).toMatchObject({ dividends: 1, totalDividends: 2 });
+  expect(result.rows[0].xirr).toBeCloseTo(0.1, 9);
+  expect(result.cagr).toBeCloseTo(0.1, 9);
+  expect(stockPerformance(assets, "USD", end, payouts, false).xirr).toBeCloseTo(0, 9);
+  const mid = "2022-07-02";
+  const rates = new Map([[start, "80"], [end, "80"]]);
+  const payment = [{ ...dividend, date: mid }];
+  expect(combinedStockPerformance(assets, rates, end, payment).missingRate).toBe(true);
+  rates.set(mid, "90");
+  const combined = combinedStockPerformance(assets, rates, end, payment);
+  expect(combined.cagr).toBeNull();
+  expect(combined.quotes[1].rate).toBe("90");
+  expect(combined.xirr).toBeCloseTo(flows([[start, -808000], [mid, 90900], [end, 808000]]).xirr, 9);
+  expect(combinedStockPerformance(assets, rates, end, payment, false).xirr).toBeCloseTo(0, 9);
+});
+
+test("unmatched, duplicate, invalid and reclassified payments stay out of returns", () => {
+  const assets = project([update(stock, "10.10")]);
+  for (const change of [{ date: "2021-12-31" }, { date: "2023-01-02" }, { month: "2022-12" },
+    { date: "2022-02-29" }, { currency: "INR" }, { amount: "invalid" }, { incomeType: "interest" },
+    { cashTreatment: "transfer" }, { cashTreatment: "refund" }, { linkedAssetId: "missing" }]) {
+    expect(stockPerformance(assets, "USD", end, [{ ...dividend, ...change }]).dividends).toBe(0);
+  }
+  expect(stockPerformance(assets, "USD", end, [dividend, dividend]).dividends).toBe(0);
+  expect(stockPerformance([...assets, ...assets], "USD", end, [dividend]).dividends).toBe(0);
+  expect(stockPerformance(project([stock]), "USD", end, [dividend]).dividends).toBe(0);
+});
+
+test("a payment after closing a position is included and extends its return period", () => {
+  const sold = recordTrade(stock, { ...buy, kind: "sell", id: "s", date: "2022-10-10" });
+  const report = stockPerformance(project([sold]), "USD", end, [dividend]);
+  expect(report).toMatchObject({ dividends: 1, end, cagr: null });
+  expect(report.xirr).toBeGreaterThan(0);
+});
+
+test("a dividend between buys can have one provable XIRR, while ambiguous returns remain unavailable", () => {
+  const series = [[start, -10000], [end, 500], ["2024-01-01", -4000]];
+  const last = "2024-12-31";
+  for (const growth of [0.9, 1, 1.1]) {
+    const terminal = Math.round(10000 * growth ** 3 - 500 * growth ** 2 + 4000 * growth);
+    expect(flows([...series, [last, terminal]]).xirr).toBeCloseTo(growth - 1, 9);
+  }
+  expect(flows([[start, -100], [end, 400], ["2024-01-01", -500], [last, 200]]).xirr).toBeNull();
+});
+
 test("combined returns revalue USD flows on their own dates and count eligible INR and USD stocks", () => {
   const rupees = recordTrade(null, { ...buy, currency: "INR" });
   const assets = project([update(stock, "10.10"), update(rupees, "11.11"), stock]);

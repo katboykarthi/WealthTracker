@@ -1,5 +1,13 @@
 # Baseline and verification
 
+## Dividend returns and monthly income
+
+25 December 2026. Chrome at 320, 390 and 1440 pixels rejected a payment before the purchase, saved a USD 1.25 dividend dated 29 February 2024 and reopened its stock link. The monthly report showed the payment once. Switching off dividends changed the stock XIRR and removed the payment date from the combined report’s FX details. Reviewed the narrow layouts. All 124 finance scans passed.
+
+Unit tests cover exact ID types, duplicate IDs, currency mismatch, invalid dates, unlinked and reclassified credits, a dividend after selling all shares, historical conversion and mixed dividend and interest totals. For dividends between purchases, the solver accepts additional sign changes when all proper cumulative prefixes are nonpositive and all proper suffixes are nonnegative. These bounds guarantee uniqueness. Other multiple-sign-change cases remain unavailable even if a unique root might exist.
+
+The demo Firestore suite verified a saved dividend and its original stock ID after a backup round trip, with unchanged account history and holdings. Lint, all 644 tests in both Asia/Kolkata and America/Los_Angeles, the external production build and PWA offline/update checks passed. Vite retained its chunk-size warning.
+
 ## Combined portfolio performance
 
 25 December 2026. Chrome loaded the actual Net Worth panel and combined returns dialog with synthetic INR and USD trades. The [Frankfurter ECB endpoints](INTEGRATIONS.md#usd-and-inr-rates) returned a latest rate dated 24 December and history starting 13 January 2000. A purchase on 1 January 2022 and sale on 1 January 2023 used 74.368 from 31 December 2021 and 82.67 from 30 December 2022. Both positions went from 100 to 120 per share in their own currencies. Their combined INR XIRR and CAGR were 33.22%. No real account or API key was used.
