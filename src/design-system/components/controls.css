@@ -142,7 +142,12 @@
   background: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface-variant);
   font: var(--type-caption);
-  transition: background var(--motion-effect), border-radius var(--motion-fast), color var(--motion-effect);
+  transition: transform var(--motion-press-curve, var(--motion-fast)), background var(--motion-effect), border-radius var(--motion-fast), color var(--motion-effect);
+}
+.wt-choices label:active:not(:has(:disabled)) .wt-choice {
+  --motion-press-curve: var(--motion-press);
+  transform: scale(.96);
+  border-radius: var(--radius-sm);
 }
 .wt-choices label:first-child .wt-choice { border-start-start-radius: var(--radius-group); border-end-start-radius: var(--radius-group); }
 .wt-choices label:last-child .wt-choice { border-start-end-radius: var(--radius-group); border-end-end-radius: var(--radius-group); }
