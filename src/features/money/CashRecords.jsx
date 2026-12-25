@@ -1,12 +1,13 @@
 import { useState } from "react";
-import { Button, SelectField, TextField } from "../../design-system/components/Controls";
+import { Button, Progress, SelectField, TextField } from "../../design-system/components/Controls";
 import { EmptyState, FinancePage } from "../../design-system/components/Finance";
 import { Modal } from "../../design-system/components/Modal";
 import { RecordBrowser, recordSorts } from "../../design-system/components/Records";
 import { getMonthValueFromEntry, formatMonthLabel, parseEntryDate } from "../../utils/dateFilters";
 import { formatBalance } from "../../utils/formatting";
 import { PeriodSummary, usePeriod } from "./Period";
-import { buildCashRecord, incomeTypes } from "./records";
+import { buildCashRecord, incomeTypes, payoutMonths } from "./records";
+import { dividendStocks, matchesDividend } from "./dividends";
 import { cashAmount, cashLabel, investmentIncome, payoutType } from "./cashFlow";
 import { localDay } from "../wealth/calendar";
 import { calendarDay } from "../accounts/identity";
@@ -16,12 +17,29 @@ const payoutFilter = {
   options: [{ id: "dividend", label: "Dividends" }, { id: "interest", label: "Interest" }],
 };
 
-function PayoutSummary({ totals, currency }) {
+function PayoutSummary({ totals, currency, entries, income }) {
   const show = value => value === null ? "Check amounts" : formatBalance(value, currency);
+  const months = payoutMonths(entries, currency);
+  const peak = months.reduce((max, row) => Math.max(max, row.total || 0), 0);
   return <section className="wt-finance-preview" aria-label="Investment income">
     <div><h2>Investment income</h2><strong>{show(totals.total)}</strong></div>
     <div>Dividends <span>{show(totals.dividends)}</span></div>
     <div>Interest <span>{show(totals.interest)}</span></div>
+    {income > 0 && totals.total != null &&
+      <span className="wt-caption">{(totals.total * 100 / income).toFixed(1)}% of income for this period</span>}
+    <details>
+      <summary className="wt-history-toggle">Monthly breakdown</summary>
+      <span className="wt-caption">Months with payments, compared with the highest total shown.</span>
+      {months.map(row => {
+        const label = row.month ? formatMonthLabel(row.month) : "Undated";
+        return <div className="wt-finance-preview" key={row.month}>
+          <div>{label}<strong>{show(row.total)}</strong></div>
+          {peak > 0 && row.total !== null && <Progress label={label + " relative to peak"} value={100 * row.total / peak} />}
+          <div>Dividends <span>{show(row.dividends)}</span></div>
+          <div>Interest <span>{show(row.interest)}</span></div>
+        </div>;
+      })}
+    </details>
     <details>
       <summary className="wt-history-toggle">View by source ({totals.sources.length})</summary>
       <div className="wt-finance-preview">
@@ -48,7 +66,7 @@ const quickFilters = [
   { id: "invalid", label: "Check amounts", matches: row => cashAmount(row) === null },
 ];
 
-function CashForm({ record, income, cash, defaultMonth, onSave, close }) {
+function CashForm({ record, income, cash, defaultMonth, onSave, close, holdings }) {
   const [currency, setCurrency] = useState(cash.currency);
   const [error, setError] = useState("");
   const originalMonth = record ? getMonthValueFromEntry(record) || "" : defaultMonth;
@@ -57,6 +75,8 @@ function CashForm({ record, income, cash, defaultMonth, onSave, close }) {
   const [type, setType] = useState(record ? record.incomeType || "" : "salary");
   const today = localDay();
   const [day, setDay] = useState(record?.date || today);
+  const [link, setLink] = useState(record?.linkedAssetId ?? null);
+  const stocks = dividendStocks(holdings, currency);
   const payout = income && payoutType({ incomeType: type, cashTreatment: treatment });
   // Leave month-only rows and legacy timestamps intact on a category edit.
   const exactDate = payout && (!record || (calendarDay(record.date) && record.date.startsWith(originalMonth + "-")));
@@ -64,6 +84,7 @@ function CashForm({ record, income, cash, defaultMonth, onSave, close }) {
     event.preventDefault();
     const { entry, error } = buildCashRecord({
       record, currency, ...Object.fromEntries(new FormData(event.currentTarget)), treatment, credit: income,
+      holdings, linkedAssetId: payout === "dividend" ? link : null,
     });
     if (error) return setError(error);
     onSave(entry);
@@ -92,7 +113,10 @@ function CashForm({ record, income, cash, defaultMonth, onSave, close }) {
         </SelectField>
       )}
       <div className="wt-form-row">
-        {!record && <SelectField label="Entry currency" value={currency} onChange={event => setCurrency(event.target.value)}>
+        {!record && <SelectField label="Entry currency" value={currency} onChange={event => {
+          setCurrency(event.target.value);
+          setLink(null);
+        }}>
           {cash.units.map(code => <option key={code}>{code}</option>)}
         </SelectField>}
         <TextField label={"Amount (" + currency + ")"} name="amount" inputMode="decimal"
@@ -105,6 +129,17 @@ function CashForm({ record, income, cash, defaultMonth, onSave, close }) {
           required={Boolean(originalMonth)} onChange={event => setMonth(event.target.value)}
           hint={record && month !== originalMonth ? "Moving the entry sets its date to the first of this month." : undefined} />}
       </div>
+      {payout === "dividend" && exactDate && (stocks.size > 0 || link != null) && <>
+        <SelectField label="Stock for returns (optional)" value={JSON.stringify(link)}
+          onChange={event => setLink(JSON.parse(event.target.value))}>
+          <option value="null">Unlinked</option>
+          {link != null && !stocks.has(link) && <option value={JSON.stringify(link)} disabled>Stock unavailable</option>}
+          {[...stocks].map(([id, stock]) => <option key={JSON.stringify(id)} value={JSON.stringify(id)}>
+            {stock.name} · {stock.trades[0].date}
+          </option>)}
+        </SelectField>
+        <span className="wt-caption">Include this payment in the stock’s returns from its first purchase date.</span>
+      </>}
       {payout && <span className="wt-caption">Enter the amount received. If it’s on a statement you imported,
         edit that income entry instead. Use Accounts → Link record to update a balance.</span>}
       <TextField label="Notes (optional)" name="notes" defaultValue={record?.notes} maxLength={255} />
@@ -117,12 +152,13 @@ function CashForm({ record, income, cash, defaultMonth, onSave, close }) {
   );
 }
 
-export default function CashRecords({ income = false, cash, onAdd, onUpdate, onDelete }) {
+export default function CashRecords({ income = false, cash, onAdd, onUpdate, onDelete, holdings = [] }) {
   const { incomes, expenses, currency } = cash;
   const [editor, setEditor] = useState(null);
   const data = usePeriod(incomes, expenses);
   const entries = income ? data.incoming : data.outgoing;
   const payouts = income && investmentIncome(entries, currency);
+  const stocks = dividendStocks(holdings, currency);
   const kind = income ? "income" : "expense";
   const title = income ? "Income" : "Expenses";
   const close = () => setEditor(null);
@@ -139,6 +175,9 @@ export default function CashRecords({ income = false, cash, onAdd, onUpdate, onD
     { label: income ? "Source" : "Expense", render: row => <>{row.name}
       {row.cashTreatment || income ? <span className="wt-caption">{row.cashTreatment && row.cashTreatment !== "standard"
         ? cashLabel(row, income) : incomeTypes.find(([id]) => id === row.incomeType)?.[1] || "Income"}</span> : null}
+      {payoutType(row) === "dividend" && row.linkedAssetId != null && <span className="wt-caption">
+        {matchesDividend(row, stocks.get(row.linkedAssetId)) ? "Linked to " + stocks.get(row.linkedAssetId).name : "Check stock link"}
+      </span>}
       {row.statement?.account && <span className="wt-caption">{row.statement.account}</span>}</> },
     { label: "Amount", numeric: true, render: row => <span className={row.cashTreatment ? undefined : income ? "wt-gain" : "wt-loss"}>
       {cashAmount(row) === null ? "Check amount" : formatBalance(cashAmount(row), currency)}</span> },
@@ -153,7 +192,7 @@ export default function CashRecords({ income = false, cash, onAdd, onUpdate, onD
   return (
     <FinancePage title={title} action={<Button icon="add" onClick={() => setEditor({})}>Add {kind}</Button>}>
       <PeriodSummary data={data} cash={cash} />
-      {payouts && <PayoutSummary totals={payouts} currency={currency} />}
+      {payouts && <PayoutSummary totals={payouts} currency={currency} entries={entries} income={data.income} />}
       {entries.length === 0
         ? <EmptyState icon={kind} title={"No " + kind + " entries"}>Add a record or choose another reporting period.</EmptyState>
         : <RecordBrowser key={currency + "/" + data.period + "/" + Boolean(payouts)} records={entries}
@@ -165,7 +204,7 @@ export default function CashRecords({ income = false, cash, onAdd, onUpdate, onD
             columns={columns} onEdit={record => setEditor({ record })} onDelete={onDelete} />}
       {editor && (
         <Modal wide title={(editor.record ? "Edit " : "Add ") + kind} onDismiss={close}>
-          <CashForm record={editor.record} cash={cash} income={income} close={close}
+          <CashForm record={editor.record} cash={cash} income={income} close={close} holdings={holdings}
             defaultMonth={data.defaultMonth} onSave={save} />
         </Modal>
       )}

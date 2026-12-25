@@ -4,13 +4,16 @@ import { sanitizeInput } from "../../utils/security";
 import { Amount } from "../wealth/amounts";
 import { calendarDay } from "../accounts/identity";
 import { localDay } from "../wealth/calendar";
+import { dividendStocks, matchesDividend } from "./dividends";
+import { investmentIncome, payoutType } from "./cashFlow";
 
 export const incomeTypes = [
   ["salary", "Salary"], ["freelance", "Freelance"], ["rental", "Rental"],
   ["dividend", "Dividend"], ["interest", "Interest"], ["business", "Business"], ["other", "Other"],
 ];
 
-export function buildCashRecord({ record, currency, name, amount, month, paidOn, notes, incomeType, treatment, credit }) {
+export function buildCashRecord({ record, currency, name, amount, month, paidOn, notes, incomeType, treatment, credit,
+  linkedAssetId = record?.linkedAssetId, holdings = [] }) {
   const cleanName = name === record?.name ? name : sanitizeInput(name);
   if (!cleanName?.trim()) return { error: "Enter a name." };
   const paise = parsePaise(amount);
@@ -39,7 +42,29 @@ export function buildCashRecord({ record, currency, name, amount, month, paidOn,
   if (treatment === "standard") delete entry.cashTreatment;
   else if (treatment === "transfer" || (credit && treatment === "refund")) entry.cashTreatment = treatment;
   else if (treatment !== undefined) return { error: "Choose how to include this entry in reports." };
+  if (payoutType(entry) !== "dividend" || linkedAssetId == null) delete entry.linkedAssetId;
+  else {
+    const stock = dividendStocks(holdings, currency).get(linkedAssetId);
+    if (!matchesDividend(entry, stock)) {
+      return { error: "Choose a stock purchased by the payment date in the same currency, or remove the link." };
+    }
+    entry.linkedAssetId = linkedAssetId;
+  }
   return { entry };
+}
+
+export function payoutMonths(incomes, currency) {
+  const groups = new Map();
+  for (const row of incomes) {
+    if (!payoutType(row)) continue;
+    const month = getMonthValueFromEntry(row) || "";
+    if (!groups.has(month)) groups.set(month, []);
+    groups.get(month).push(row);
+  }
+  return [...groups.keys()].sort().reverse().flatMap(month => {
+    const totals = investmentIncome(groups.get(month), currency);
+    return totals ? [{ month, total: totals.total, dividends: totals.dividends, interest: totals.interest }] : [];
+  });
 }
 
 export function savingsRate(income, expenses) {

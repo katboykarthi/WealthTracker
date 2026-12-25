@@ -33,6 +33,7 @@ buildSync({
     migration: path.join(root, "src/features/accounts/migration.js"),
     balances: path.join(root, "src/features/accounts/reconcile.js"),
     valuation: path.join(root, "src/features/wealth/valuation.js"),
+    performance: path.join(root, "src/features/wealth/performance.js"),
     updates: path.join(root, "src/features/wealth/priceUpdates.js"),
     quotes: path.join(root, "src/features/wealth/stockQuotes.js"),
     trades: path.join(root, "src/features/wealth/trades.js"),
@@ -217,7 +218,7 @@ async function run() {
   const settlementDb = client("trade-owner");
   const cashDoc = ref(settlementDb, "trade-owner");
   const cashBook = { version: 1, events: [{ ...opening, currency: "USD", value: 20000 }] };
-  const startTrades = { assets: [], accountBook: cashBook };
+  const startTrades = { assets: [], incomes: [], accountBook: cashBook };
   await setDoc(cashDoc, { phase: "app", ...startTrades });
   const purchasePatch = importPatch(startTrades, withTradeCash({ changes: new Map(), additions: [bought] },
     cashBook, { USD: opening.id }));
@@ -290,6 +291,20 @@ async function run() {
   assert.deepEqual(savedQuote.assets[0].trades, adjusted.trades);
   assert(!JSON.stringify(savedQuote).includes("fixture-only"));
   console.log("Passed stock quote persistence without key or account changes.");
+  const { stockPerformance } = require(path.join(outdir, "performance.cjs"));
+  const dividend = buildCashRecord({ name: "Example credit", amount: "1.25", paidOn: "2024-02-29",
+    currency: "USD", incomeType: "dividend", linkedAssetId: marked.id, holdings: savedQuote.assets, notes: "" }).entry;
+  await writeChanges(settlementDb, cashDoc, savedQuote, { incomes: [dividend] }, () => true);
+  const withIncome = await readCash();
+  assert.deepEqual(withIncome.accountBook, savedQuote.accountBook);
+  assert.deepEqual(withIncome.assets, savedQuote.assets);
+  const dividendFile = makeBackup("trade-owner", withIncome);
+  const restoredDividend = readBackup(await dividendFile.file.text(), "trade-owner");
+  const holdingsWithDividend = project(restoredDividend.assets, [], "USD").holdings;
+  const performance = stockPerformance(holdingsWithDividend, "USD", undefined, restoredDividend.incomes);
+  assert.equal(performance.dividends, 1);
+  assert.equal(performance.rows[0].flows.find(flow => flow.dividend).amount, 125);
+  console.log("Passed dividend link persistence, backup and unchanged trades and cash.");
   console.log("Passed reviewed price update, retry and unchanged trade history.");
   await denied(updateDoc(ref(bob, "trade-owner"), { accountBook: cashBook, assets: [] }));
   console.log("Passed atomic trade cash posting, replay, competing balance and owner isolation checks.");

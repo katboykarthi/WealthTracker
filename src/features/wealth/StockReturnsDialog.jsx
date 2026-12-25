@@ -1,7 +1,8 @@
+import { useState } from "react";
 import { Modal } from "../../design-system/components/Modal";
-import { Button } from "../../design-system/components/Controls";
+import { Button, Switch } from "../../design-system/components/Controls";
 import { localDay } from "./calendar";
-import { combinedStockPerformance } from "./performance";
+import { combinedStockPerformance, stockPerformance } from "./performance";
 import { useReferenceRates } from "./useReferenceRates";
 
 function percent(rate) {
@@ -22,10 +23,22 @@ function Returns({ result, title }) {
   </div>;
 }
 
-export function CombinedReturnsDialog({ holdings, close }) {
+function DividendOption({ report, checked, onChange }) {
+  if (!report.totalDividends) return null;
+  return <>
+    <Switch label="Include linked dividends" checked={checked} onChange={onChange}
+      description={report.dividends + " of " + report.totalDividends + " dividend payments included"} />
+    {checked && report.dividends < report.totalDividends && <span className="wt-caption">
+      Check payment dates and stock links in Income. Only valid payments for included stocks count.
+    </span>}
+  </>;
+}
+
+export function CombinedReturnsDialog({ holdings, incomes, close }) {
+  const [include, setInclude] = useState(true);
   const day = localDay();
   const rates = useReferenceRates(day, true, true);
-  const report = rates.value && combinedStockPerformance(holdings, rates.value, day);
+  const report = rates.value && combinedStockPerformance(holdings, rates.value, day, incomes, include);
   return <Modal title="Combined stock returns" onDismiss={close}>
     <div className="wt-form">
       <span>Each day’s net USD cash flow is converted to INR at the ECB rate for that date or up to seven days earlier.
@@ -34,11 +47,12 @@ export function CombinedReturnsDialog({ holdings, close }) {
       {rates.failed && <div role="alert">Rate history unavailable. Single-currency performance is still available.</div>}
       {report && <>
         <strong>{report.included} of {report.rows.length} INR and USD stocks included</strong>
+        <DividendOption report={report} checked={include} onChange={setInclude} />
         <Returns title="Stock returns in INR" result={report} />
         {report.rows.filter(row => !row.flows).map((row, index) =>
           <span className="wt-caption" key={index}>{row.name} · {row.reason}</span>)}
         <span className="wt-caption">Includes purchases and sales after fees and today’s value of open shares.
-          Excludes dividends and interest. CAGR requires two net cash flow dates. Short periods can exaggerate returns.</span>
+          Interest is excluded. CAGR requires two net cash flow dates. Short periods can exaggerate returns.</span>
         {report.quotes?.length > 0 && <details>
           <summary>ECB rates via Frankfurter ({report.quotes.length})</summary>
           <div className="wt-finance-preview">
@@ -49,20 +63,24 @@ export function CombinedReturnsDialog({ holdings, close }) {
           </div>
         </details>}
       </>}
-      {(rates.failed || report?.reason) && <Button variant="tonal" onClick={rates.refresh}>Retry rates</Button>}
+      {(rates.failed || report?.missingRate) && <Button variant="tonal" onClick={rates.refresh}>Retry rates</Button>}
     </div>
   </Modal>;
 }
 
-export default function StockReturnsDialog({ report, close }) {
+export default function StockReturnsDialog({ holdings, currency, incomes, close }) {
+  const [include, setInclude] = useState(true);
+  const report = stockPerformance(holdings, currency, localDay(), incomes, include);
   return <Modal title="Stock performance" onDismiss={close}>
     <div className="wt-form">
       <strong>{report.currency} · {report.day} · {report.included} of {report.rows.length} included</strong>
+      <DividendOption report={report} checked={include} onChange={setInclude} />
       {report.included > 0 && report.rows.length > 1 && <Returns title="Combined stocks" result={report} />}
       <span className="wt-caption">XIRR uses dated purchases and sales after fees, plus today’s value of open shares.
-        CAGR appears for two net cash flow dates. Dividends and interest are tracked separately.
+        CAGR appears for two net cash flow dates. Link dividends in Income. Interest is excluded.
         Short periods can exaggerate annualized returns.</span>
-      {report.rows.map((row, index) => <Returns title={row.name} result={row} key={index} />)}
+      {report.rows.map((row, index) => <Returns title={row.name + (row.dividends ? " · " + row.dividends +
+        (row.dividends === 1 ? " dividend" : " dividends") : "")} result={row} key={index} />)}
     </div>
   </Modal>;
 }
