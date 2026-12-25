@@ -1,5 +1,4 @@
 import styled from "@emotion/styled";
-import { serifFontFamily } from "../../styles";
 
 // Remaining compatibility components for Allocation and Import.
 const TOAST_EVENT_NAME = "wealthtracker:toast";
@@ -16,9 +15,9 @@ export function notifyApp(message, type = "info") {
 
 export const PageSection = styled.div(({ $isMobile }) => ({
   padding: $isMobile ? "24px 16px" : "20px 24px",
-  maxWidth: 1180,
-  width: "100%",
-  margin: "0 auto",
+  maxInlineSize: 1180,
+  inlineSize: "100%",
+  marginInline: "auto",
   boxSizing: "border-box",
 }));
 
@@ -28,17 +27,17 @@ export const PageHeader = styled.div(({ $isMobile }) => ({
   alignItems: $isMobile ? "flex-start" : "center",
   flexDirection: $isMobile ? "column" : "row",
   gap: $isMobile ? 12 : 0,
-  marginBottom: $isMobile ? "var(--space-6)" : "var(--space-8)",
+  marginBlockEnd: $isMobile ? "var(--space-6)" : "var(--space-8)",
 }));
 
 export function PageTitle({ title, subtitle }) {
   return (
     <div>
-      <h2 style={{ fontFamily: serifFontFamily, fontSize: 28, color: "var(--md-sys-color-on-surface)", margin: 0, letterSpacing: "-.025em" }}>
+      <h2 style={{ font: "var(--type-headline)", color: "var(--md-sys-color-on-surface)", margin: 0, letterSpacing: "-.025em" }}>
         {title}
       </h2>
       {subtitle && (
-        <p style={{ color: "var(--md-sys-color-on-surface-variant)", fontSize: 14, margin: "4px 0 0" }}>
+        <p style={{ font: "var(--type-body)", color: "var(--md-sys-color-on-surface-variant)", marginBlock: "4px 0", marginInline: 0 }}>
           {subtitle}
         </p>
       )}

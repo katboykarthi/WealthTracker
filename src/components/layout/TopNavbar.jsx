@@ -8,13 +8,13 @@ const Header = styled.header(({ $isMobile, $scrolled }) => ({
   display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12,
   background: $scrolled || $isMobile ? "var(--md-sys-color-surface-container-low)" : "var(--md-sys-color-background)",
   borderBlockEnd: $scrolled ? "1px solid var(--md-sys-color-outline-variant)" : "1px solid transparent",
-  transition: "background var(--motion-medium) ease, border-color var(--motion-short) ease",
+  transition: "background var(--motion-effect), border-color var(--motion-effect)",
 }));
 const Brand = styled.button({ border: "none", background: "transparent", display: "inline-flex", alignItems: "center", gap: 10, minInlineSize: 0, minBlockSize: "var(--target)", padding: 0, color: "var(--md-sys-color-on-surface)", textAlign: "start" });
-const Mark = styled.span({ flexShrink: 0, inlineSize: 40, blockSize: 40, borderRadius: 14, display: "grid", placeItems: "center", background: "var(--md-sys-color-primary-container)", color: "var(--md-sys-color-on-primary-container)", fontSize: 20 });
-const Title = styled.span(({ $isMobile }) => ({ fontSize: $isMobile ? 18 : 20, fontWeight: 760, letterSpacing: "-.02em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }));
+const Mark = styled.span({ flexShrink: 0, inlineSize: 40, blockSize: 40, borderRadius: 14, display: "grid", placeItems: "center", background: "var(--md-sys-color-primary-container)", color: "var(--md-sys-color-on-primary-container)", font: "var(--type-title)" });
+const Title = styled.span({ font: "var(--type-title)", fontWeight: 760, letterSpacing: "-.02em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" });
 const Actions = styled.div({ display: "inline-flex", alignItems: "center", gap: 8 });
-const TextAction = styled.button(({ $mobile }) => ({ minBlockSize: "var(--target)", padding: $mobile ? 0 : "0 16px", inlineSize: $mobile ? "var(--target)" : "auto", border: "none", borderRadius: 24, background: "transparent", color: "var(--md-sys-color-on-surface-variant)", fontSize: 14, fontWeight: 700, transition: "transform var(--motion-fast), background var(--motion-short) ease", "&:hover": { background: "var(--md-sys-color-error-container)", color: "var(--md-sys-color-on-error-container)" } }));
+const TextAction = styled.button(({ $mobile }) => ({ minBlockSize: "var(--target)", padding: $mobile ? 0 : "0 16px", inlineSize: $mobile ? "var(--target)" : "auto", border: "none", borderRadius: 24, background: "transparent", color: "var(--md-sys-color-on-surface-variant)", font: "var(--type-label)", fontWeight: 700, transition: "transform var(--motion-press-curve, var(--motion-fast)), background var(--motion-effect), color var(--motion-effect)", "&:hover": { background: "var(--md-sys-color-error-container)", color: "var(--md-sys-color-on-error-container)" } }));
 
 export default function TopNavbar({ isMobile, headerScrolled, onDashboardClick, onSignOut }) {
   return (
