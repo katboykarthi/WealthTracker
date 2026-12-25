@@ -17,7 +17,9 @@ Requested 25 December 2026. Checked against the existing quote dialog, account f
 - [x] Add [mapped Angel One reports](IMPORTS.md#map-bank-and-angel-one-reports) for INR equity executions, holdings updates and read-only cash ledgers. Check matching snapshots and broker trades for overlap.
 - [x] Add manual INR bank statement mapping, [optional on-device suggestions](IMPORTS.md#optional-on-device-suggestions), consent and rejection tests.
 - [x] Exercise synthetic imports, repeat uploads, overlap protection, cancellation and undo in [browser checks](VERIFICATION.md#mapped-reports).
-- [ ] Verify additional brokerage exports and real on-device inference. Retain separate report-price provenance after market refresh.
+- [x] Preserve the [reported value, price and date](IMPORTS.md#original-holding-prices) for new stock and fund imports across session quotes and saved updates.
+- [x] Connect Antigravity’s 2026 Wrapped to [annual cash flow and snapshots](INTEGRATIONS.md#2026-wrapped) in Money → Insights.
+- [ ] Verify additional brokerage exports and real on-device inference.
 
 Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §41. The summary roadmap groups phases 3 and 4 together. Keep this file updated in each implementation session.
 

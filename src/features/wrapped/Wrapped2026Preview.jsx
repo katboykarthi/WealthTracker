@@ -3,7 +3,7 @@ import { Wrapped2026 } from "./Wrapped2026";
 import { SAMPLE_WRAPPED_2026 } from "./sampleWrappedData";
 import "./wrapped.css";
 
-// Development-only preview ready to mount at #wrapped-2026 once coordinated with Codex in src/main.jsx.
+// Development-only preview at #wrapped-2026.
 export default function Wrapped2026Preview() {
   return (
     <main className="wt-wrapped-preview-page">

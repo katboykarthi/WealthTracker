@@ -1,5 +1,14 @@
 # Optional integrations and local reports
 
+## 2026 Wrapped
+
+Open **Money → Insights → 2026 Wrapped**. Amounts start hidden. Use **Hide amounts** to reveal them. The recap uses the selected cash currency across 2026 through the current day, independent of the Insights period filter. Open it after saving either two net worth snapshots or dated cash activity in that currency.
+
+- Net worth compares the earliest and latest available snapshots in the year. With fewer than two observations the trend stays unavailable. Percentage change requires a positive starting value.
+- Transfers are excluded. Refunds reduce expenses. Savings rate is net cash flow divided by positive income. Purchase categories use spending before refunds. Rows without a category appear under **Uncategorized**.
+- Allocation and goal progress describe the current portfolio. Historical snapshots contain net worth only. Goal progress is available in the primary currency.
+- The recap is calculated locally and uses the tracker’s existing sync settings. Review percentages, counts and holding types before sharing a screenshot. The development preview at `#wrapped-2026` uses synthetic records.
+
 ## Automatic stock prices
 
 Open **Wealth → Assets → Automatic stock prices**, enter your own Twelve Data key and choose **Enable automatic prices**. This is optional. Enabling sends exchange and symbol pairs for eligible holdings across currencies, including imported stocks, and new stock lookups. The key stays in the current tab’s memory until you turn off automatic prices, reload or sign out. It is separate from the [manual price dialog](#stock-quotes).

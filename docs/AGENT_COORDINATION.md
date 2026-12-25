@@ -24,6 +24,10 @@ Use D:\Projects\WealthTracker as the common folder prefix.
 
 Work only in the UI checkout. Use Helium for implementation and Hydrogen for independent review if available. Start with a read-only audit of the design system and Assets screen. Record reproducible findings in UI_PROGRESS.md. Address the first confirmed accessibility or responsive defect in src/design-system and add a regression test. Preserve workflows, use Material Symbols Rounded, logical CSS and reduced motion. Check keyboard focus, narrow and desktop widths and light, dark and black themes. Use synthetic data only. Record screenshots locally, test results, changed paths and outstanding requests. Commit locally on the UI branch. Do not push to rebuild, deploy, change dependencies or edit financial code.
 
+## 2026 Wrapped integration
+
+Antigravity supplied the presentation through `fb0e1c5`. Codex owns the live summary, Insights wiring and the data-dependent states in `Wrapped2026.jsx` for this integration. The development preview uses synthetic data. Keep follow-up styling and component tests in the UI checkout after syncing the verified baseline.
+
 ## Handoff
 
 1. Codex publishes contracts on dev/codex-core. Merge the agreed contract commit into the UI branch before dependent work. Never rely on uncommitted files in another checkout.

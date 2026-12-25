@@ -1,5 +1,13 @@
 # Baseline and verification
 
+## Original holding prices and annual recap
+
+Integrated Antigravity through `fb0e1c5`. Lint, 837 tests in 71 suites, 139 finance browser scans, the demo Firestore suite, a temporary production build and the offline shell checks passed. The existing main bundle size warning remains.
+
+- An imported INR position of ₹1,245.75 at ₹2,491.5000 per share rejected an older price. A newer synthetic quote of ₹2,700 valued the half share at ₹1,350, leaving the original report intact for both session display and saved updates. Tests covered missing and invalid dates, mapped month-first dates, backup validation and single-step recovery. The emulator read the report back on a second client and exercised undo.
+- Synthetic Chrome checks at 320, 390 and 1440 pixels covered an XLSX update with a reported unit price of ₹111.03125, the report date, the current unit price and undo. The annual recap opened with amounts hidden. With the seeded 2026 salary and groceries plus three imported records, expenses were ₹2,406.54 and net cash flow was +₹22,594.96. The missing snapshot history showed no trend.
+- Unit checks covered currency separation, transfers, refunds, incomplete totals, missing income, same-day snapshots, current holdings and linked goals. Screenshots are local under `artifacts/v2/imports`. No live credentials, provider requests or personal statements were used.
+
 ## Running balances and itemized trade charges
 
 Integrated Antigravity controls through aa0dad0. Lint, 828 unit tests in 69 suites, 20 control scans, 46 sync scans, the temporary production build and offline shell checks passed. The existing main chunk size warning remains.

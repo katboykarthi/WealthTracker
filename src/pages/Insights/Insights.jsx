@@ -1,5 +1,8 @@
-import { useMemo } from "react";
-import { ConnectedGroup } from "../../design-system/components/Controls";
+import { useMemo, useState } from "react";
+import { Wrapped2026 } from "../../features/wrapped/Wrapped2026";
+import { wrappedSummary } from "../../features/wrapped/summary";
+import { Modal } from "../../design-system/components/Modal";
+import { Button, ConnectedGroup } from "../../design-system/components/Controls";
 import { EmptyState, FinancePage } from "../../design-system/components/Finance";
 import { FinancialRow } from "../../design-system/components/FinancialRow";
 import { Records } from "../../design-system/components/Records";
@@ -16,7 +19,9 @@ function monthlyAverage(entries, total) {
   return total / Math.max(1, months.size);
 }
 
-export default function InsightsPage({ cash }) {
+export default function InsightsPage({ cash, wealth, goals, snapshots }) {
+  const [recap, setRecap] = useState(false);
+  const close = () => setRecap(false);
   const { incomes, expenses, currency } = cash;
   const data = usePeriod(incomes, expenses, "3m");
   const { income, expense, incoming, outgoing, earnings, purchases, refunds } = data;
@@ -38,7 +43,10 @@ export default function InsightsPage({ cash }) {
   ];
 
   return (
-    <FinancePage title="Insights">
+    <FinancePage title="Insights" action={<Button icon="timeline" onClick={() => setRecap(true)}>2026 Wrapped</Button>}>
+      {recap && <Modal title="Annual recap" wide="table" onDismiss={close}>
+        <Wrapped2026 initialRedacted summary={wrappedSummary({ cash, wealth, goals, snapshots })} onClose={close} />
+      </Modal>}
       <PeriodSummary data={data} cash={cash} />
       {trend.length === 0
         ? <EmptyState icon="timeline" title="No monthly trend">Choose a period with dated records.</EmptyState>
