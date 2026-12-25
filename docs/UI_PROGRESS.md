@@ -417,8 +417,33 @@ Merged `979536a` cleanly into `dev/antigravity-ui` (`bb0fbc3`), preserving `4594
 - **Inspected screenshots**: `390-Appearance-dark.png`, `320-Appearance-light.png` (subgrid color picker pixel-aligned at both widths), `1440-Dashboard-amoled.png`, `390-Dashboard.png`, `390-Showcase.png`, and `320-BankSetup.png`.
 - **Visual observations / minor notes**:
   - `390-Showcase.png`: `Progress` bar uses compositor-only `scaleX(0.6)`, which slightly flattens the leading rounded end cap compared with `inline-size`; harmless and smooth, easy to adjust if a round cap is preferred.
-  - Live `2026 Wrapped` browser screenshot awaits `#wrapped-2026` dev hook in `src/main.jsx` (component tests cover all 7 slides, redaction, keyboard, empty state).
   - Live mouse/touch feel check for press/release spring timing and Firefox/WebKit/physical-device checks remain open.
+
+## Follow-up Completion · Dashboard, Routes, Asset Forms, Wrapped & Legacy CSS Retirement
+
+- **Branch**: `dev/antigravity-ui` (local commits only — not pushed).
+- **Base synced**: `16710fd` (`Connect 2026 Wrapped to saved snapshots, cash flow and current portfolio data`, which wired `Wrapped2026` into `src/pages/Insights/Insights.jsx`, added the `#wrapped-2026` dev preview hook in `src/main.jsx`, added `src/features/wrapped/summary.js`, added `role="status"` on the non-primary currency notice in `src/pages/Assets/Assets.jsx`, and aligned the delete confirmation currency formatter to `a.currency || currency`).
+- **Local commits**:
+  1. **`7e73b51` — Dashboard a11y/tokens & unknown-route fallback**: wrapped decorative `PieChart` in `Dashboard.jsx` in `<div inert aria-hidden="true">`, guarded `tabpanel` `aria-labelledby`, moved inline physical margins and hardcoded pixel font sizes (`PanelTitle`, `PanelHint`, legend, goal cards) into `dashboard.css` using logical properties and type tokens, guarded `pct.toFixed(0)` with `Number.isFinite`, and replaced the `src/routes.jsx` unknown-route fallback (`🚧`, hardcoded dark colors) with `<FinancePage><EmptyState icon="tools" ... /></FinancePage>`.
+  2. **`bcc35d5` — `AssetForms` combobox/listbox keyboard navigation**: added `useSuggestionList` in `src/components/forms/AssetForms.jsx` with `role="combobox"`, `aria-autocomplete="list"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`, `role="listbox"`, `role="option"`, `aria-selected`, `onMouseDown` `preventDefault`, and `ArrowDown`/`ArrowUp`/`Enter`/`Escape` navigation (modifier-chord safe) for both `StocksForm` and `MutualFundForm`. Added active-option highlight and `forced-colors: active` `Highlight` outline in `src/pages/Assets/assets.css`, plus `src/components/forms/AssetForms.test.js`.
+  3. **`c539a9c` — Separate `src/styles/globals.css` legacy cleanup**: verified zero remaining consumers of `.expressive-card`, `rgba(255, 255, 255`, or `color: white` in `src/`, and removed `.expressive-card` and the transitional `html[data-theme="light"] [style*=...]` safety net while preserving `@media (prefers-reduced-motion: reduce)`. (`ASSET_TYPES` in `src/constants/index.js` was left intact for compatibility; rendered screens use Material Symbols Rounded via `Icon`.)
+  4. **`5a28b2f` — Finance QA combobox locators**: updated `qa/finance.cjs` (`Stocks & Equity` and `Mutual Funds` suggestion flows) from `Tab`/`Enter` and `textbox`/`button` queries to WAI-ARIA `ArrowDown`/`Enter` and `combobox`/`option` queries.
+
+### Verification & visual QA evidence
+
+- `npm run lint` (`eslint src`): passed (exit 0).
+- `npm test -- --watchAll=false`: **72 suites passed, 838 tests passed** (including new `AssetForms.test.js`).
+- `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build-final`): passed (Vite + `postbuild` shell worker; existing chunk-size warning for `main` > 500 kB).
+- `npm --prefix qa run check` (Playwright Chrome, synthetic data, screenshots under ignored `artifacts/v2/current/`): passed (exit 0) —
+  - Account review: 8 widths, **42 scans**
+  - Selection (`390`, `1440`, `320-text`, `640-short`, `2x-zoom`, `4x-zoom`): **18 scans**
+  - Controls (`390 light`, `1440 dark`, `320 amoled`, `768 light`): **20 scans**
+  - Navigation (`390 light`, `1440 dark`, `320 amoled`, `768 light`): **8 scans**
+  - Sync: **46 scans**
+  - Finance: **139 scans**
+  - Nav widths `320`/`360`/`390`/`412`/`768`/`1024`/`1440`/`1920`: all `aligned: true`, `axeRules: 0` at `390` and `1440`.
+- **Inspected screenshots**: `1440-Dashboard.png`, `390-Dashboard.png`, `1440-Dashboard-amoled.png`, `390-Assets.png`, `390-Appearance-light.png`, `1440-Insights.png`, `1440-Wrapped.png`, and `390-Wrapped.png` — confirmed crisp contrast, alignment, and zero light-mode regressions after removing the `globals.css` fallback.
+- **Remaining open checks**: live mouse/touch spring feel verification, Firefox/WebKit/physical-device checks, and `Progress` bar `scaleX` leading-cap polish (optional, cosmetic only).
 
 ### Checks run (Slice 6)
 
