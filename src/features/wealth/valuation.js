@@ -62,6 +62,22 @@ export function assetSummary(assets) {
   };
 }
 
+// Only projected holdings for one currency may reach the export. Build a
+// fresh allowlist of numbers so no raw record or import metadata is copied.
+export function portfolioReport(assets, currency, day = localDay()) {
+  if (!assets.length || !["INR", "USD"].includes(currency) || assets.some(row => row.currency !== currency)) return null;
+  const { totalMinor, covered, reviewCount, estimatedCount } = assetSummary(assets);
+  const known = assets.filter(row => row.costMinor != null);
+  const tracked = assets.filter(row => row.typeId === "stocks" && row.trades?.length);
+  const coveredMinor = sum(known, row => row.amountMinor);
+  const costMinor = sum(known, row => row.costMinor);
+  const realizedMinor = sum(tracked, row => row.realizedMinor);
+  if ([totalMinor, coveredMinor, costMinor, realizedMinor].includes(null)) return null;
+  return { format: "wealthtracker-portfolio-v1", day, currency, scale: 2, holdings: assets.length,
+    totalMinor, covered, coveredMinor, costMinor, gainMinor: coveredMinor - costMinor,
+    trackedStocks: tracked.length, realizedMinor, reviewCount, estimatedCount };
+}
+
 export function debtSummary(loans) {
   const totalMinor = sum(loans, loan => minor(decimal(loan.value ?? loan.principal)));
   return {

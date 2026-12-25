@@ -55,7 +55,7 @@ export function withTradeCash(batch, book, choices) {
     if (!account) return;
     const existing = new Set(before?.trades?.map(trade => trade.id));
     for (const trade of stock.trades) {
-      if (trade.kind !== "opening" && !existing.has(trade.id)) events.push(posting(stock, trade, account));
+      if (["buy", "sell"].includes(trade.kind) && !existing.has(trade.id)) events.push(posting(stock, trade, account));
     }
   }
   for (const [before, stock] of batch.changes) collect(stock, before);

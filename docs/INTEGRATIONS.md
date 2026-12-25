@@ -4,6 +4,12 @@ Financial tracking works without these tools. **Money → Accounts → Monthly p
 
 The export contains a format identifier, month, currency, scale, income, spending after refunds, net cash flow and the optional budget. Amounts use integer hundredths. It excludes transfers, account names, transactions, notes and owner IDs. A client or a local model can still disclose the totals. Use only software you trust.
 
+## Portfolio totals
+
+Choose **Wealth → Assets → Export portfolio** for the selected INR or USD view. Review the figures, check the consent box, then save the JSON outside this repository. This snapshot includes all holdings in that currency even if the list is filtered. It excludes names, identifiers, notes, cash accounts and transactions. Anyone with the file can read the totals.
+
+The date is the export day. Prices can be older. The report counts estimates and prices marked for review. All monetary values use integer hundredths. Subtracting known cost from the value of holdings with known cost gives the unrealized gain. If coverage is zero, the zero subtotal carries no gain information. Realized gain includes only recorded stock sales, including closed positions. There is no automatic upload or price refresh.
+
 ## Read-only MCP
 
 Use Node.js 22 or later. In the repository root, install the pinned integration dependencies with `npm ci --prefix integrations --ignore-scripts`. Run `npm --prefix integrations test` for the synthetic client and server checks.
@@ -12,12 +18,12 @@ Configure a trusted local client to launch `node` with the absolute path to `int
 
 | Variable | Value |
 |---|---|
-| `WT_SCOPE` | `monthly:read` |
-| `WT_REPORT` | Absolute path to one exported monthly JSON file |
+| `WT_SCOPE` | `monthly:read` or `portfolio:read` |
+| `WT_REPORT` | Absolute path to one exported JSON file matching the selected scope |
 
 The [stdio transport](https://modelcontextprotocol.io/specification/latest/basic/transports) uses a client-launched process. The operating system user and permission to launch that process with the selected file define the trust boundary. The scope is a required opt-in flag. It is not a password. No network listener, OAuth service or remote multi-user authentication is provided. The [TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) client is the only client tested here.
 
-The sole tool, `get_monthly_totals`, takes no arguments. The process validates the file once and keeps one frozen snapshot until exit. There is no write tool. The server logs the timestamp, scope and allow or limit outcome to standard error, excluding report contents. The process allows twelve accepted reads in a rolling minute. Stop it to revoke access and remove the client configuration. A client may retain data it already read.
+Each launch exposes just one tool. The monthly scope enables `get_monthly_totals` and the portfolio scope enables `get_portfolio_totals`. Neither takes arguments. The process validates the file once and keeps one frozen snapshot until exit. There is no write tool. The server logs the timestamp, scope and allow or limit outcome to standard error, excluding report contents. The process allows twelve accepted reads in a rolling minute. Stop it to revoke access and remove the client configuration. A client may retain data it already read.
 
 ## Optional local explanation
 

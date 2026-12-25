@@ -144,6 +144,46 @@ module.exports = async function checkBook(context, out, errors, checks) {
       assert.equal(corrected.assets[0].shares, 2);
       assert.equal(corrected.assets[0].trades.length, 1);
       assert.equal(corrected.accountBook.events.at(-1).value, -2050);
+      for (const [kind, count, per, price, expected] of [
+        ["split", "2", "1", "5", "2 → 4"], ["bonus", "1", "2", "3.50", "4 → 6"],
+      ]) {
+        await button("Trades for Oak").click();
+        await dialog.getByRole("combobox", { name: "Trade type" }).selectOption(kind);
+        await field("Effective date").fill("2024-03-01");
+        await field(kind === "split" ? "New shares" : "Extra shares").fill(count);
+        await field("For every").fill(per);
+        await field("Current market price (USD)").fill(price);
+        assert.equal(await account.count(), 0);
+        await button("Review action").click();
+        await dialog.getByText(expected, { exact: true }).waitFor();
+        await dialog.getByText("USD 20.50", { exact: true }).waitFor();
+        await audit(page, width + "-" + kind, errors, checks);
+        await page.screenshot({ path: path.join(out, width + "-" + kind + ".png") });
+        await button("Record action").click();
+        await dialog.waitFor({ state: "hidden" });
+      }
+      await button("Trades for Oak").click();
+      await button("Correct action").first().click();
+      await field("For every").fill("4");
+      await button("Review correction").click();
+      await dialog.getByText("4 → 5", { exact: true }).waitFor();
+      await button("Save correction").click();
+      await dialog.waitFor({ state: "hidden" });
+      const adjusted = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
+      assert.equal(adjusted.assets[0].shares, 5);
+      assert.deepEqual(adjusted.accountBook, corrected.accountBook);
+      await button("Export portfolio").click();
+      assert(await button("Download portfolio").isDisabled());
+      await dialog.getByRole("checkbox").check();
+      await audit(page, width + "-portfolio-report", errors, checks);
+      await page.screenshot({ path: path.join(out, width + "-Portfolio.png") });
+      const [download] = await Promise.all([page.waitForEvent("download"), button("Download portfolio").click()]);
+      const report = JSON.parse(await fs.readFile(await download.path(), "utf8"));
+      assert.equal(download.suggestedFilename(), "wealthtracker-portfolio-" + report.day + "-USD.json");
+      assert.deepEqual(report, { format: "wealthtracker-portfolio-v1", currency: "USD", scale: 2,
+        day: await page.evaluate(() => new Date().toLocaleDateString("sv-SE")), holdings: 1,
+        totalMinor: 1750, covered: 1, coveredMinor: 1750, costMinor: 2050, gainMinor: -300,
+        trackedStocks: 1, realizedMinor: 0, reviewCount: 0, estimatedCount: 0 });
       await page.goto("https://fixture.test/?book-dates");
       await button("Money").click();
       await page.getByRole("tab", { name: "Accounts", exact: true }).click();

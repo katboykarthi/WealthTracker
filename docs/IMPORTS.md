@@ -53,6 +53,12 @@ B2,2024-01-10,Pine,INR,Buy,3,100,1
 - In **Import history**, choose **Review undo** for a stock import. Review the remaining shares and cash changes. Undo removes the imported fills, clears broker references from matched manual trades and reverses active cash postings for the removed fills. A new holding is removed only if it has no later trades, price edits, notes or linked goals. Later trades that depend on the import block undo. Reopen archived cash accounts before reversing their entries.
 - In **Assets → Trades**, choose **Correct trade** for a manual entry. Keep the date in sequence and review the recalculated totals. For a broker entry, undo the import first and reimport the corrected file. Older imports without an original valuation use the saved market price to value the restored opening quantity.
 
+## Splits and bonus shares
+
+Use **Assets → Trades → Trade type** on an existing holding. Apply actions in date order, after earlier purchases and before importing later trades. For a split, enter the replacement share count and the original count. For a bonus, enter the extra shares and the number held to earn them. Enter a current price per share after the action. Review shares, cost and value before saving. Use **Correct action** in history to fix the date or ratio.
+
+A 2 for 1 split converts 4 shares into 8. A 1 for 2 reverse split converts 4 into 2. A 1 for 2 bonus adds 2 to the original 4. Splits scale each remaining lot and keep its unsold cost. This tracker adds bonus shares as a separate zero-cost FIFO lot for personal reporting. Neither action posts cash. Each type can occur once per date per holding. Only exact quantities up to 18 decimal places are supported. Skip actions involving cash in lieu of fractions.
+
 ## Holdings
 
 When a stock has trade history, **Update matches** blocks changes to that holding. Use **Assets → Trades** to record purchases and sales, or **Edit** for a market price. Appending the same stock creates a separate holding and can double count it. A holdings report alone cannot recover purchase dates, fees or past sales.

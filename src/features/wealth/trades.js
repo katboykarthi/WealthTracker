@@ -63,10 +63,42 @@ function sell(lots, quantity) {
   return basis;
 }
 
+export const isAction = kind => kind === "split" || kind === "bonus";
+
+function applyAction(row, shares, lots) {
+  const { kind, count, per, market } = row;
+  const ratio = n => typeof n === "string" && /^[1-9]\d{0,8}$/.test(n);
+  check(Object.keys(row).length === 7 && positive(market).toFixed() === market);
+  check(shares.gt(0), "This action requires an open position.");
+  check(ratio(count) && ratio(per) && (kind !== "split" || count !== per),
+    "Use positive whole numbers up to 9 digits. A split must change the share count.");
+  function scale(quantity) {
+    const numerator = quantity.times(count);
+    const result = numerator.div(per);
+    check(result.decimalPlaces() <= 18 && result.times(per).eq(numerator),
+      "This ratio needs more than 18 decimal places. Fractional settlements are unsupported.");
+    return result;
+  }
+  if (kind === "bonus") {
+    const quantity = scale(shares);
+    lots.push({ quantity, remaining: quantity, cost: 0, used: 0 });
+    return shares.plus(quantity);
+  }
+  // Only the unsold portion participates. Carry each lot's exact unspent
+  // minor units forward so a later sale cannot allocate any prior cost twice.
+  for (const lot of lots) {
+    lot.quantity = lot.remaining = scale(lot.remaining);
+    lot.cost -= lot.used;
+    lot.used = 0;
+  }
+  return scale(shares);
+}
+
 function replay(rows, currency, today) {
   check(["INR", "USD"].includes(currency) && Array.isArray(rows) && rows.length > 0);
   const ids = new Set();
   const references = new Set();
+  const actions = new Set();
   let brokerAccount;
   const lots = [];
   let shares = new Amount(0);
@@ -75,8 +107,25 @@ function replay(rows, currency, today) {
   let lastDate = "";
   const activity = rows.map((row, index) => {
     const { kind, id, date, price, grossMinor, feeMinor, costMinor } = row;
+    check(row.currency === currency);
+    if (kind !== "opening") {
+      check(ledgerId(id) && !ids.has(id));
+      check(calendarDay(date) && date >= lastDate && date <= today,
+        "Choose a date from the last recorded activity through today.");
+      ids.add(id);
+      lastDate = date;
+    }
+    if (isAction(kind)) {
+      const key = kind + date;
+      check(!actions.has(key), "This action is already recorded for that date. Correct it in history.");
+      actions.add(key);
+      const before = shares;
+      shares = applyAction(row, shares, lots);
+      check(shares.lt("1e18"), "The resulting share count is too large.");
+      return { ...row, before: before.toFixed(), after: shares.toFixed() };
+    }
     const quantity = positive(row.quantity);
-    check(row.currency === currency && row.quantity === quantity.toFixed());
+    check(row.quantity === quantity.toFixed());
     let basis, gain = null;
     if (kind === "opening") {
       check(index === 0 && Object.keys(row).length === (row.original ? 5 : 4) && validMinor(costMinor) && costMinor > 0);
@@ -84,7 +133,7 @@ function replay(rows, currency, today) {
       basis = costMinor;
     } else {
       const imported = Object.hasOwn(row, "broker");
-      check(Object.keys(row).length === (imported ? 9 : 8) && ledgerId(id) && !ids.has(id) && ["buy", "sell"].includes(kind));
+      check(Object.keys(row).length === (imported ? 9 : 8) && ["buy", "sell"].includes(kind));
       if (imported) {
         check(validBroker(row.broker));
         const key = brokerKey(row.broker.account, row.broker.reference);
@@ -92,10 +141,6 @@ function replay(rows, currency, today) {
         check(!references.has(key) && brokerAccount === normalized(row.broker.account));
         references.add(key);
       }
-      check(calendarDay(date) && date >= lastDate && date <= today,
-        "Choose a trade date from the last recorded trade through today.");
-      ids.add(id);
-      lastDate = date;
       const unit = positive(price);
       check(price === unit.toFixed() && grossMinor > 0 && grossMinor === minor(quantity.times(unit)) &&
         validMinor(feeMinor), "Check the trade total and fees. Use up to two decimal places for fees.");
@@ -157,11 +202,33 @@ export function repriceStock(stock, price) {
   return { ...stock, cmp, ...fields(state, cmp), ...priceFields(stock, cmp) };
 }
 
+export function recordAction(stock, input, originalId, today = localDay()) {
+  stockHistory(stock, today);
+  const { kind, id, date, currency, count, per } = input;
+  check(isAction(kind));
+  const market = positive(input.market);
+  const action = { kind, id, date, currency, count, per, market: market.toFixed() };
+  const trades = stock.trades?.slice() ?? [opening(stock)];
+  const existing = trades.find(row => row.id === id);
+  if (existing) {
+    check(equal(existing, action), "This action ID already exists with different details.");
+    return stock;
+  }
+  if (originalId) {
+    const index = trades.findIndex(row => row.id === originalId);
+    check(index >= 0 && isAction(trades[index].kind));
+    trades[index] = action;
+  } else trades.push(action);
+  const state = replay(trades, currency, today);
+  const cmp = stockDecimal(market);
+  return { ...stock, trades, currency, cmp, ...fields(state, cmp), ...priceFields(originalId ? stock : null, cmp) };
+}
+
 export function correctTrade(stock, originalId, input, today = localDay()) {
   stockHistory(stock, today);
   const index = stock.trades.findIndex(row => row.id === originalId);
   const prior = stock.trades[index];
-  check(prior && !prior.broker && prior.kind !== "opening" && prior.id !== input.id,
+  check(prior && !prior.broker && ["buy", "sell"].includes(prior.kind) && prior.id !== input.id,
     "Undo the broker import before correcting this trade.");
   const updated = tradeRow(input);
   const trades = stock.trades.slice();

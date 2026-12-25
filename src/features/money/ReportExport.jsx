@@ -4,6 +4,15 @@ import { Modal } from "../../design-system/components/Modal";
 import { Checkbox } from "../../design-system/components/Checkbox";
 import { display } from "../accounts/book";
 
+export function downloadReport(report, filename) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(report)], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.download = filename;
+  link.href = url;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
 export default function ReportExport({ month, currency, income, expense, net, limit }) {
   const [open, setOpen] = useState(false);
   const [consent, setConsent] = useState(false);
@@ -18,12 +27,7 @@ export default function ReportExport({ month, currency, income, expense, net, li
     if (!consent) return;
     const report = { format: "wealthtracker-month-v1", month, currency, scale: 2, incomeMinor,
       expenseMinor, netMinor, budgetMinor: limit || null };
-    const url = URL.createObjectURL(new Blob([JSON.stringify(report)], { type: "application/json" }));
-    const link = document.createElement("a");
-    link.download = "wealthtracker-month-" + month + "-" + currency + ".json";
-    link.href = url;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    downloadReport(report, "wealthtracker-month-" + month + "-" + currency + ".json");
     close();
   }
   return <>
