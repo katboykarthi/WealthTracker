@@ -1,3 +1,4 @@
+import { AutomaticPrices } from "../../features/wealth/AutomaticPrices";
 import { useEffect, useState } from "react";
 import { ASSET_TYPES } from "../../constants";
 import { AddAssetForm } from "../../components/forms/AssetForms";
@@ -109,6 +110,7 @@ export default function AssetsPage({
       <Button icon="add" onClick={() => setEditor({})}>Add asset</Button>
     </div>}>
       {picker}
+      <AutomaticPrices holdings={holdings} currency={primary} />
       {currency !== primary && <span className="wt-caption">{currency} holdings are excluded from {primary} snapshots.</span>}
       {assets.length === 0
         ? <EmptyState icon="wallet" title="No assets yet">Add savings, investments or property to track your wealth.</EmptyState>

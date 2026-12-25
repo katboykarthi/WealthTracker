@@ -1,3 +1,4 @@
+import { useStockSession } from "../features/wealth/useStockSession";
 import { useCallback, useMemo } from "react";
 import { selectCash } from "../features/money/cashFlow";
 import { useIsMobile } from "./useWindowSize";
@@ -46,38 +47,6 @@ export function useTrackerRuntime() {
   } = useTrackerState();
 
   const {
-    wealth,
-    addAsset,
-    updateAsset,
-    deleteAsset,
-    addLiability,
-    updateLiability,
-    deleteLiability,
-    addIncome,
-    updateIncome,
-    deleteIncome,
-    addExpense,
-    updateExpense,
-    deleteExpense,
-    undoStatement,
-    takeSnapshot,
-    openAssetComposer,
-  } = useTrackerActions({
-    currency,
-    assets,
-    liabilities,
-    setAssets,
-    setLiabilities,
-    setIncomes,
-    setExpenses,
-    setGoals,
-    setSnapshots,
-    setActiveNav,
-    setAssetComposerRequest,
-    pushToast,
-  });
-
-  const {
     allocation,
     accountBook,
     saveEvent,
@@ -112,6 +81,41 @@ export function useTrackerRuntime() {
     resetTrackerState,
   });
 
+  const stockSession = useStockSession(cloudHydrated && phase === "app" ? authUser?.uid : null, assets, currency);
+
+  const {
+    wealth,
+    addAsset,
+    updateAsset,
+    deleteAsset,
+    addLiability,
+    updateLiability,
+    deleteLiability,
+    addIncome,
+    updateIncome,
+    deleteIncome,
+    addExpense,
+    updateExpense,
+    deleteExpense,
+    undoStatement,
+    takeSnapshot,
+    openAssetComposer,
+  } = useTrackerActions({
+    prices: stockSession.prices,
+    currency,
+    assets,
+    liabilities,
+    setAssets,
+    setLiabilities,
+    setIncomes,
+    setExpenses,
+    setGoals,
+    setSnapshots,
+    setActiveNav,
+    setAssetComposerRequest,
+    pushToast,
+  });
+
   const cash = useMemo(() => ({
     ...selectCash(incomes, expenses, cashCurrency, accountBook), setCurrency: setCashCurrency,
   }), [incomes, expenses, cashCurrency, accountBook, setCashCurrency]);
@@ -144,6 +148,7 @@ export function useTrackerRuntime() {
     : null;
 
   return {
+    stockSession,
     isMobile,
     currency,
     cash,

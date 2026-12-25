@@ -4,7 +4,7 @@
 
 Extend sections 15, 18, 23 and 28 in the following order. These are requested capabilities. Track delivery in [Progress](PROGRESS.md#automatic-prices-and-account-imports).
 
-1. [Automatic pricing](INTEGRATIONS.md#planned-automatic-stock-prices) should fill the latest available quote when adding a stock and keep previously saved and imported positions valued.
+1. [Automatic pricing](INTEGRATIONS.md#automatic-stock-prices) should fill the latest available quote when adding a stock and keep previously saved and imported positions valued.
 2. [Bank account setup](IMPORTS.md#planned-account-linked-imports) should let someone track a real savings or current account and reconcile its statement against the ledger.
 3. Accept bank statements and Angel One reports through file upload. Offer [AI-assisted normalization](IMPORTS.md#planned-ai-assisted-normalization) for unfamiliar layouts with explicit review before saving.
 

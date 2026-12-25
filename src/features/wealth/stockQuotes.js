@@ -16,18 +16,18 @@ export function listingFor(row) {
   return validListing(listing, row.currency) ? listing : "";
 }
 
-// Scope the cache to this open price dialog. Never put a key in a URL, a
+// Scope the cache to one dialog or opted-in session. Never put a key in a URL, a
 // quote, an error message, storage, or the cache identity.
 export function stockProvider(request) {
   const cache = new Map();
   let retryAt = 0;
   const stop = message => Object.assign(Error(message), { stop: true });
   const limited = () => stop("Quote limit reached. Try again later.");
-  return async (listing, currency, key, signal) => {
+  return async (listing, currency, key, signal, force = false) => {
     if (!validListing(listing, currency)) throw Error("Check the exchange and symbol.");
     if (!key || !/^[A-Za-z0-9_-]{1,128}$/.test(key)) throw stop("Check your Twelve Data key.");
     const cached = cache.get(listing);
-    if (cached && Date.now() - cached.time < 900000) return cached.quote;
+    if (!force && cached && Date.now() - cached.time < 900000) return cached.quote;
     if (Date.now() < retryAt) throw limited();
     const [exchange, symbol] = listing.split(":");
     const params = new URLSearchParams({ symbol, exchange });
@@ -44,6 +44,7 @@ export function stockProvider(request) {
     if (status === 401) throw stop("Twelve Data rejected the key.");
     if (!response.ok || result?.status === "error" || result?.symbol !== symbol || result.exchange !== exchange ||
         result.currency !== currency || !calendarDay(result.datetime) || result.datetime > localDay() ||
+        (cached && result.datetime < cached.quote.observation.priceAsOf) ||
         !decimal(result.close)?.gt(0)) throw Error("Quote unavailable or mismatched.");
     const quote = { price: String(result.close), code: listing, currency,
       observation: { priceSource: "twelvedata", priceAsOf: result.datetime, priceUpdatedAt: new Date().toISOString() } };

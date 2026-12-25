@@ -1,3 +1,4 @@
+import { validListing } from "./stockQuotes";
 import { useMemo, useState } from "react";
 import { Button, SelectField, TextField } from "../../design-system/components/Controls";
 import { Modal } from "../../design-system/components/Modal";
@@ -65,6 +66,7 @@ function TradeDetails({ row, accounts }) {
 
 export function TradeDialog({ stock, currency, save, close, book, accounts, saveLinked }) {
   const [account, setAccount] = useState("");
+  const [listing, setListing] = useState("");
   const [editing, setEditing] = useState(null);
   const [busy, setBusy] = useState(false);
   const [id] = useState(() => crypto.randomUUID());
@@ -104,6 +106,11 @@ export function TradeDialog({ stock, currency, save, close, book, accounts, save
       const next = action ? recordAction(stock, { ...draft, id }, editing?.id, today)
         : editing ? correctTrade(stock, editing.id, { ...draft, id }, today)
         : recordTrade(stock, { ...draft, name, id }, today);
+      if (!stock && listing.trim()) {
+        const code = listing.trim().toUpperCase();
+        if (!validListing(code, draft.currency)) return setError("Check the listing exchange, symbol and currency.");
+        next.quoteListing = code;
+      }
       const batch = withTradeCash({ reverseTrades: editing && id,
         changes: new Map(stock ? [[stock, next]] : []), additions: stock ? [] : [next] },
         book, action ? {} : { [draft.currency]: account });
@@ -132,6 +139,7 @@ export function TradeDialog({ stock, currency, save, close, book, accounts, save
   </>}>
     <div className="wt-form">
       <strong>{review.next.name}</strong>
+      {!stock && review.next.quoteListing && <span>Quote listing · {review.next.quoteListing}</span>}
       {editing && <span className="wt-caption">Replaces {editing.date} · {action ? actionLabel(editing)
         : editing.kind + " " + editing.quantity + " × " + editing.price}.
         Later gains are recalculated.</span>}
@@ -169,6 +177,10 @@ export function TradeDialog({ stock, currency, save, close, book, accounts, save
         <span className="wt-caption">For an existing stock, use Trades on its holding. A new stock starts at its purchase price.</span>
         <TextField label="Stock name" required maxLength={255} {...field("name")} />
         <SelectField label="Trade currency" {...field("currency")}><option>INR</option><option>USD</option></SelectField>
+        <TextField label="Quote listing (optional)" value={listing} maxLength={37}
+          placeholder={draft.currency === "USD" ? "NASDAQ:AAPL" : "NSE:INFY"}
+          hint="Automatic prices use this listing after you save. Enter your actual trade price below."
+          onChange={e => { setListing(e.target.value); setError(""); }} />
       </>}
       <TextField label={action ? "Effective date" : "Trade date"} type="date" required min={editing ? undefined : history?.lastDate || undefined}
         max={today} {...field("date")} />
