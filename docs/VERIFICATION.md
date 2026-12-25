@@ -1,5 +1,14 @@
 # Baseline and verification
 
+## Linked bank statements
+
+The full bank setup browser run at 9666e75 passed all eight widths. After adding account-linked uploads, the Codex checkout passed lint, 770 tests in 62 suites, an external build, 42 sync scans and the separate import suite. The main JavaScript chunk still exceeds the warning threshold.
+
+The synthetic INR account started at 250.25. A credit of 10 and debit of 2.15 produced a preview of 258.10. At 320px and 1440px the repeat upload left both rows unchecked. Undo removed the batch and appended two reversals. Checked the full masked destination in the 320px review.
+
+The demo Firestore test verified paired cash records and postings, identical retries, a competing submission, rejection of an incomplete patch and a confirmed balance of 250.25 after undo. No live bank or brokerage data was used.
+
+
 ## Bank account setup
 
 The pricing integration at fbd2443 passed the entire Chrome suite at eight widths. The account changes then passed lint, 767 tests in 61 suites, the external build and 40 Chrome sync scans. Synthetic accounts were created, renamed and reconciled at 320px and 1440px. Tests covered two accounts at one bank, leading zeros, duplicate nicknames, invalid inputs, three-decimal amounts and mismatched statements.
