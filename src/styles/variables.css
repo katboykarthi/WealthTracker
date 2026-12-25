@@ -17,6 +17,20 @@
   --md-sys-color-secondary-container: #3b4b3a;
   --md-sys-color-on-secondary-container: #d5e8d0;
   --md-sys-color-tertiary-container: #1f4d52;
+  --md-sys-color-on-tertiary: #00373c;
+  --md-sys-color-on-tertiary-container: #b2ebf2;
+  --md-sys-color-success: #79dc9d;
+  --md-sys-color-on-success: #00391c;
+  --md-sys-color-success-container: #00522b;
+  --md-sys-color-on-success-container: #a5f5bd;
+  --md-sys-color-warning: #ecc24c;
+  --md-sys-color-on-warning: #3d2f00;
+  --md-sys-color-warning-container: #584400;
+  --md-sys-color-on-warning-container: #ffe08a;
+  --md-sys-color-info: #93ccff;
+  --md-sys-color-on-info: #003353;
+  --md-sys-color-info-container: #004a76;
+  --md-sys-color-on-info-container: #cde5ff;
   --md-sys-color-error: #ffb4ab;
   --md-sys-color-error-container: #93000a;
   --md-sys-color-on-error-container: #ffdad6;
@@ -53,6 +67,7 @@
   --radius-xl: 32px;
   --radius-full: 999px;
   --motion-rail: 380ms;
+  --motion-press: 120ms var(--motion-emphasized);
   --motion-fast: 380ms var(--motion-emphasized);
   --motion-spatial: 500ms var(--motion-emphasized);
   --motion-effect: 220ms var(--motion-emphasized);
