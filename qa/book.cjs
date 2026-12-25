@@ -92,15 +92,35 @@ module.exports = async function checkBook(context, out, errors, checks) {
       const events = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")).accountBook.events);
       assert.deepEqual(events.slice(-3).map(event => event.kind), ["open", "edit", "check"]);
       assert.equal(events.at(-1).account, bankId);
-      await button("Tools").click();
-      await button("Income & Expenses").click();
+      await button("Import statement").click();
+      assert.equal(await page.getByRole("combobox", { name: "Source" }).inputValue(), "mapped");
+      await page.getByText(/Everyday · Bank · Sample Bank/).waitFor();
+      await page.locator('input[type="file"]').setInputFiles(path.join(__dirname, "synthetic-bank.pdf"));
+      await bank.getByText("PDF page 2").waitFor();
+      assert.equal(await bank.getByRole("combobox", { name: "Post to account" }).inputValue(), bankId);
+      assert(await button("Import 0").isDisabled());
+      await bank.getByRole("checkbox").nth(0).check();
+      await bank.getByRole("checkbox").nth(1).check();
+      await bank.getByText(/Account balance after import: ₹258.10/).waitFor();
+      await audit(page, width + "-pdf-review", errors, checks);
+      await page.screenshot({ path: path.join(out, width + "-PdfReview.png") });
+      await button("Import 2").click();
+      await page.getByText("Saved 2 records.").waitFor();
       const uploadBank = async () => {
         await page.locator('input[type="file"]').setInputFiles({
           name: "demo.csv", mimeType: "text/csv",
           buffer: Buffer.from("Date,Narration,Amount,Ref No\n02/01/24,Deposit,10.00,ONE\n03/01/24,Coffee,-2.15,TWO"),
         });
+        await button("Review rows").click();
         await bank.getByRole("combobox", { name: "Post to account" }).selectOption(bankId);
       };
+      await uploadBank();
+      await bank.getByText(/2 possible duplicates/).waitFor();
+      assert(await button("Import 0").isDisabled());
+      await button("Cancel").click();
+      await button("Undo").click();
+      await button("Undo import").click();
+      await page.getByText("No imports yet").waitFor();
       await uploadBank();
       await bank.getByText(/Account balance after import: ₹258.10/).waitFor();
       await audit(page, width + "-linked-statement", errors, checks);

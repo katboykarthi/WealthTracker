@@ -172,6 +172,12 @@ async function bundle(development = false, sync = false) {
     plugins: [{
       name: "synthetic-account",
       setup(builder) {
+        builder.onResolve({ filter: /pdf\.worker\.min\.mjs\?url$/ }, () => ({
+          path: require.resolve("pdfjs-dist/build/pdf.worker.min.mjs"), namespace: "pdf-worker",
+        }));
+        builder.onLoad({ filter: /.*/, namespace: "pdf-worker" }, async args => ({
+          contents: await fs.readFile(args.path), loader: "file",
+        }));
         const filter = sync ? /(?:\/firebase|^firebase\/(auth|firestore))$/ : /\/(firebase|useTrackerCloudSync)$/;
         builder.onResolve({ filter }, () => ({
           path: "fixture", namespace: "mock"
@@ -201,7 +207,7 @@ async function run() {
         if (!baseline && url.origin !== "https://fixture.test") errors.push("External request to " + url.origin);
         return route.abort();
       }
-      const types = { ".css": "text/css", ".js": "text/javascript" };
+      const types = { ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript" };
       return route.fulfill({ body: file, contentType: types[path.extname(url.pathname)] || "text/html" });
     });
     await isolate(context);

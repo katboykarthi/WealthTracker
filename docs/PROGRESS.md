@@ -8,7 +8,9 @@ Requested 25 December 2026. Checked against the existing quote dialog, account f
 - [ ] Verify real provider coverage with an authorized provider account. Managed credentials and exchange-level timestamps remain open.
 - [x] Add [bank account setup](IMPORTS.md#bank-account-setup), masked endings and edit protection for opening balances.
 - [x] Link selected INR statement rows to [saved savings or current accounts](IMPORTS.md#post-a-statement-to-a-saved-account) with balance preview, retry and compensating undo.
-- [ ] Add an account-page import shortcut and bulk review for historical nickname-only uploads.
+- [x] Open the general statement mapper from an active INR savings or current account with the selected ID prefilled.
+- [x] Read [text-based INR bank PDFs](IMPORTS.md#text-pdf-bank-statements) locally. Check page layout and running balances, then require row selection. See [verification](VERIFICATION.md#account-shortcut-and-pdf-statements).
+- [ ] Add bulk review for historical nickname-only uploads and test further PDF layouts with synthetic files.
 - [x] Add [mapped Angel One reports](IMPORTS.md#map-bank-and-angel-one-reports) for INR equity executions, holdings updates and read-only cash ledgers. Check matching snapshots and broker trades for overlap.
 - [x] Add manual INR bank statement mapping, [optional on-device suggestions](IMPORTS.md#optional-on-device-suggestions), consent and rejection tests.
 - [x] Exercise synthetic imports, repeat uploads, overlap protection, cancellation and undo in [browser checks](VERIFICATION.md#mapped-reports).

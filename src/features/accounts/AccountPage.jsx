@@ -1,3 +1,4 @@
+import { canReceive } from "../imports/statementPosting";
 import AccountSetupForm from "./AccountSetupForm";
 import { bankDetails, bankEvent } from "./bankAccount";
 import { useMemo, useRef, useState } from "react";
@@ -216,7 +217,7 @@ function Planning({ state, incomes, expenses, month, setMonth, unit, cash, open 
   </section>;
 }
 
-export default function AccountPage({ book, save, incomes, expenses, cash }) {
+export default function AccountPage({ book, save, incomes, expenses, cash, openStatement }) {
   const [selected, setSelected] = useState("");
   const [action, setAction] = useState(null);
   const [month, setMonth] = useState(localDay().slice(0, 7));
@@ -263,6 +264,8 @@ export default function AccountPage({ book, save, incomes, expenses, cash }) {
           <div>Opening · {current.date}<strong>{display(current.history[0].delta, current.currency)}</strong></div>
         </div>
         <div className="wt-form-row">
+          {openStatement && canReceive(current) &&
+            <Button variant="tonal" icon="upload" onClick={() => openStatement(current.id)}>Import statement</Button>}
           {(current.archived ? ["reopen"] : ["link", "transfer", "adjust", "check", "edit", "archive"]).map(kind =>
             <Button variant="tonal" key={kind} disabled={(kind === "transfer" && !targets.length) || (kind === "link" && !choices.length)}
               onClick={() => open(kind)}>{titles[kind]}</Button>)}

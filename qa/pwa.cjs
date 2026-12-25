@@ -5,7 +5,7 @@ const http = require("node:http");
 const { chromium } = require("playwright");
 const root = path.resolve(process.argv[2]);
 const scope = "/WealthTracker/";
-const types = { ".js": "application/javascript", ".css": "text/css", ".woff2": "font/woff2",
+const types = { ".js": "application/javascript", ".mjs": "application/javascript", ".css": "text/css", ".woff2": "font/woff2",
   ".html": "text/html", ".png": "image/png", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml" };
 let update = false;
 const server = http.createServer((req, res) => {
@@ -41,6 +41,7 @@ async function run() {
     const current = await cacheInfo();
     assert.equal(current.keys.length, 1);
     assert(current.urls.some(u => u.includes("/static/js/main.")));
+    assert(current.urls.some(u => u.includes("/pdf.worker.min.") && u.endsWith(".mjs")));
     assert(current.urls.every(u => u.startsWith(url) && !u.includes("?") && !u.endsWith(".map")));
     await page.evaluate(async () => { await fetch("profile?private=true"); });
     assert.deepEqual(await cacheInfo(), current);

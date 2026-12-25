@@ -10,13 +10,24 @@ Use **Edit account** to change the nickname, bank details or account type. The o
 
 ## Post a statement to a saved account
 
-1. In **Tools → Import → Income & Expenses**, choose HDFC Bank or Standard import and upload a CSV, XLS or XLSX statement. Check the [supported columns](#statement-data-contract).
+1. In **Money → Accounts**, select an active INR savings or current account and choose **Import statement**. The general bank mapper opens with that specific account preselected. Use **Clear destination** to remove the choice. Alternatively, start in **Tools → Import → Income & Expenses**. Upload a [text PDF](#text-pdf-bank-statements), a [mapped spreadsheet](#map-bank-and-angel-one-reports) or a CSV, XLS or XLSX file with [standard headings](#statement-data-contract).
 2. In review, **Income and expenses only** keeps the nickname workflow and leaves account balances alone. If you have an active INR savings or current account, use **Post to account** to choose it explicitly. Check the displayed name and masked ending. Nothing is linked by bank name alone.
 3. Check the projected account balance and the selected rows. The preview starts from the saved balance. Rows before opening or after today are excluded. Opening-day movements and possible duplicates start unchecked. Include opening-day rows only if the initial balance excludes them. Exclude transfers already recorded. The separate statement balance check compares file totals.
 4. Confirm the count to save income, expenses and account postings in one transaction. An exact retry is safe. Reuploading a file is a new review. Manually selecting possible duplicates can still import them twice. If a concurrent save changes the review, recheck matches and the destination.
 5. **Import history → Undo** removes the remaining entries in the batch and reverses their active postings today. The original postings remain in account history. Reopen an archived destination first. If an individual source entry was already deleted, review its posting separately in Accounts.
 
 For earlier nickname-only uploads, use **Link record** to post eligible entries individually after checking the opening balance.
+
+## Text PDF bank statements
+
+Choose an unlocked INR statement with selectable text. The app loads its bundled [PDF.js](https://mozilla.github.io/pdf.js/) reader when you choose a PDF under **Income & Expenses**. PDF processing stays on this device and bypasses AI and spreadsheet mapping. The same PDF reader is used with every bank source.
+
+- Use up to 10 MiB, 50 pages and 2,000 transaction rows. Every page needs the same single-line column headings. Put the date first, followed by a description and either separate debit and credit columns or one signed amount. A direction column such as Dr/Cr can accompany Amount. References and running balances are optional.
+- Use day-first or ISO dates and one horizontal line per transaction. Check the dates against the statement, especially when both day and month are below 13. The reader assumes INR if the currency is missing. Check the currency before continuing.
+- If the file has a running balance column, the reader compares adjacent balances with movements across pages in ascending or descending order. This cannot verify the first movement without an opening balance. Use **Check statement balances** to compare opening and closing figures.
+- Every PDF entry starts unchecked. Compare each row with the indicated source page and select the entries to save. Changing the account clears the PDF selection. The file and page numbers remain local. Selected records follow the normal statement save, duplicate review and undo workflow.
+
+For scanned, password-protected, rotated or complex layouts, use CSV or Excel. Missing headings, wrapped transactions, unrecognized columns or inconsistent balances can stop the entire PDF review. Never send a statement password to the tracker.
 
 ## Map bank and Angel One reports
 
@@ -43,12 +54,12 @@ The response can suggest a numbered column for an unmapped field. Known mappings
 
 ## Remaining account import work
 
-Add an Accounts shortcut, bulk linking for older nickname-only imports, running-balance extraction and additional broker layouts. Retain the original report price and observation date separately from automatic refreshes. PDF statements and automatic broker cash posting remain outside this flow.
+Add bulk linking for older nickname-only imports, spreadsheet running-balance checks and additional broker layouts. Retain the original report price and observation date separately from automatic refreshes. Scanned statements and automatic broker cash posting remain outside this flow.
 
 
 ## Current upload workflow
 
-All imports start in Tools. The app reads a single file locally and shows a selection before changing records. The filename, file contents and client code column are not added to the profile. Selected record fields, including descriptions, references and account nicknames, sync through the existing tracker. Use a nickname without an account number. Reuse it for the same account. An account nickname is a user-supplied label and cannot establish account ownership.
+Start in Tools or use the bank account shortcut. The app reads a single file locally and shows a selection before changing records. The filename, file contents and client code column are not added to the profile. Selected record fields, including descriptions, references and account nicknames, sync through the existing tracker. Use a nickname without an account number. Reuse it for the same account. An account nickname is a user-supplied label and cannot establish account ownership.
 
 ## Saving and retrying
 
