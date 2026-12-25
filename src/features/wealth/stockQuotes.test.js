@@ -1,0 +1,63 @@
+import { listingFor, stockProvider, validListing } from "./stockQuotes";
+import { updatePrice } from "./priceUpdates";
+import { priceInfo } from "./prices";
+import { valueWealth } from "./valuation";
+import { recordTrade } from "./trades";
+
+const example = { symbol: "TEST", exchange: "NASDAQ", currency: "USD", datetime: "2024-05-01", close: "12.345" };
+const reply = data => ({ ok: true, json: async () => ({ ...example, ...data }) });
+const key = "fixture-only";
+afterEach(() => jest.useRealTimers());
+
+test("only the instrument leaves with the key header, and reviewed quotes preserve cost and trades", async () => {
+  const stock = recordTrade(null, { ...example, symbol: undefined, id: "buy", kind: "buy", name: "Private",
+    price: "10", date: "2024-04-30", quantity: "2", fee: "0.50" });
+  const row = valueWealth([stock], [], "USD").assets[0];
+  const request = jest.fn().mockResolvedValue(reply({ unexpected: key }));
+  const provider = stockProvider(request);
+  const quote = await provider("NASDAQ:TEST", "USD", key);
+  expect(request).toHaveBeenCalledWith("https://api.twelvedata.com/quote?symbol=TEST&exchange=NASDAQ",
+    expect.objectContaining({ headers: { Authorization: "apikey " + key }, cache: "no-store",
+      credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" }));
+  expect(await provider("NASDAQ:TEST", "USD", key)).toBe(quote);
+  expect(request).toHaveBeenCalledTimes(1);
+  const result = updatePrice(row, quote);
+  expect(result).toMatchObject({ value: 24.69, invested: 20.5, trades: stock.trades, priceAsOf: example.datetime });
+  expect(listingFor(result)).toBe("NASDAQ:TEST");
+  expect(priceInfo(result, example.datetime).text).toContain("Twelve Data · NASDAQ:TEST");
+  expect(JSON.stringify(result)).not.toContain(key);
+  expect(() => updatePrice({ ...row, currency: "INR" }, quote)).toThrow();
+  expect(() => updatePrice(row, { ...quote, observation: { ...quote.observation, priceAsOf: "2024-04-29" } })).toThrow();
+});
+
+test("Indian symbols are encoded and never guessed from holding names", async () => {
+  const data = { symbol: "M&M", exchange: "NSE", currency: "INR" };
+  expect(listingFor({ name: "M&M", currency: "INR" })).toBe("");
+  expect(listingFor(data)).toBe("NSE:M&M");
+  expect(validListing("NYSE:M&M", "INR")).toBe(false);
+  expect(validListing("BSE:500001", "INR")).toBe(true);
+  const request = jest.fn().mockResolvedValue(reply(data));
+  expect((await stockProvider(request)("NSE:M&M", "INR", key)).price).toBe("12.345");
+  expect(request.mock.calls[0][0]).toContain("symbol=M%26M&exchange=NSE");
+});
+
+test.each([{ symbol: "OTHER" }, { currency: "INR" }, { exchange: "NYSE" }, { close: "0" }, { close: "nan" },
+  { datetime: "2024-04-31" }, { datetime: "2999-01-01" }, { status: "error", code: 403 }])(
+  "bad or mismatched quote fails closed %j", async fields => {
+    const provider = stockProvider(async () => reply(fields));
+    await expect(provider("NASDAQ:TEST", "USD", key)).rejects.toThrow();
+  });
+
+test("reject invalid requests locally and stop on throttling or an invalid key", async () => {
+  jest.useFakeTimers();
+  const request = jest.fn().mockResolvedValueOnce(reply({ code: 429 })).mockResolvedValue({ status: 401 });
+  const provider = stockProvider(request);
+  await expect(provider("NASDAQ:TEST", "USD", "")).rejects.toThrow();
+  await expect(provider("NASDAQ:../TEST", "USD", key)).rejects.toThrow();
+  expect(request).not.toHaveBeenCalled();
+  await expect(provider("NASDAQ:TEST", "USD", key)).rejects.toMatchObject({ stop: true });
+  await expect(provider("NASDAQ:OTHER", "USD", key)).rejects.toThrow(/limit/);
+  expect(request).toHaveBeenCalledTimes(1);
+  jest.advanceTimersByTime(60000);
+  await expect(provider("NASDAQ:OTHER", "USD", key)).rejects.toThrow(/key/);
+});

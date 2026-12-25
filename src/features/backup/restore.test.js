@@ -35,6 +35,9 @@ test("stock trades replay to the saved balances before restoration", async () =>
   const stock = recordTrade(null, { id: "t1", name: "Example", currency: "INR", date: row.date,
     kind: "buy", quantity: "2.25", price: "10", fee: "0.05" });
   expect((await review({ assets: [stock] })).patch.assets).toEqual([stock]);
+  const quoted = { ...stock, quoteListing: "NSE:TEST", priceSource: "twelvedata" };
+  expect((await review({ assets: [quoted] })).patch.assets).toEqual([quoted]);
+  await expect(review({ assets: [{ ...quoted, quoteListing: "NYSE:TEST" }] })).rejects.toThrow();
   const sale = recordTrade(stock, { id: "s1", kind: "sell", date: row.date, currency: "INR",
     quantity: "1", price: "12", fee: "0.03" });
   expect((await review({ assets: [sale] })).patch.assets).toEqual([sale]);

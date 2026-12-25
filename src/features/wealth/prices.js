@@ -23,7 +23,8 @@ export function priceInfo(asset, today) {
   const source = asset.priceSource ?? (asset.holdingImport || asset.source === "angelone" ? "statement" : "legacy");
   const day = source === "legacy" ? timestampDay(asset.priceUpdatedAt)
     : source === "statement" ? null : calendarDay(asset.priceAsOf) ? asset.priceAsOf : null;
-  const label = source === "manual" ? "Manual price" : source === "mfapi" ? "Fund NAV"
+  const label = source === "twelvedata" ? "Twelve Data · " + asset.quoteListing
+    : source === "manual" ? "Manual price" : source === "mfapi" ? "Fund NAV"
     : source === "statement" ? "Imported value" : source === "cache" ? "Cached price"
       : source === "trade" ? "Trade price" : "Recorded price";
   if (!day || day > today) return { day: null, review: true, text: label + " · date unknown" };

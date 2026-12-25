@@ -57,6 +57,7 @@ function holding(row, account, source, batchId, importedAt) {
   delete item.priceUpdatedAt;
   delete item.priceAsOf;
   delete item.priceSource;
+  delete item.quoteListing;
   if (typeId === "fd") item.valuationMode = "recorded";
   const fund = typeId === "mutual_funds";
   if (fund || typeId === "stocks") {
