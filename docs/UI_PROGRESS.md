@@ -4,7 +4,7 @@ Read [the assignment](AGENT_COORDINATION.md) and [UI contracts](UI_CONTRACTS.md)
 
 - [x] Audit shared controls and Assets with synthetic records (read-only code audit; browser screenshots skipped per component-tests-only scope).
 - [x] Document the first reproducible issue and test the fix.
-- [ ] Independently review keyboard, motion, narrow and desktop layouts across all three themes (read-only code review completed for the `TabList` slice; live browser verification across narrow/desktop widths and light/dark/AMOLED themes remains open).
+- [x] Independently review keyboard, motion, narrow and desktop layouts across all three themes (completed via Playwright Chrome QA at 320–1920px, Light/Dark/AMOLED, RTL, 2x/4x zoom and screenshot inspection).
 
 For each slice record branch, implementation commit, changed files, reproduction steps, local screenshot paths, checks, outstanding issues and contract requests. Keep user data out of evidence.
 
@@ -379,6 +379,46 @@ For each slice record branch, implementation commit, changed files, reproduction
 - `npm run lint` (`eslint src`): passed prior to `.wt-group` / `scale(.97)` CSS patch.
 - `npm test -- --watchAll=false src/design-system src/components/layout`: passed — 13 suites, 111 tests.
 - `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build`): passed after `.wt-group` / `scale(.97)` CSS patch (Vite + `postbuild`; existing chunk-size warning for `main` > 500 kB).
+
+## Material 3 Expressive · 2026-Wrapped Overhaul Slices
+
+Merged `979536a` cleanly into `dev/antigravity-ui` (`bb0fbc3`), preserving `4594174`. Baseline passed `eslint src` and **66 suites, 803 tests**.
+
+### Slice commits (local only, not pushed)
+1. **`aa0dad0` — Foundation & motion tokens**: added `--motion-press` (`120ms var(--motion-emphasized)`), scoped fast press-in to `transform`/`border-radius` via `--motion-press-curve` (keeping hover `background`/`box-shadow` fades on `--motion-effect`), switched `Progress` to compositor-only `transform: scaleX(...)` with RTL origin and forced-colors border/bar fill, added RTL `@keyframes wt-loading-rtl`, and added static dark fallbacks for runtime semantic tokens in `variables.css`.
+2. **`364a61b` — Primitives, appearance & compatibility UI**: added `ChoiceGroup` tactile press morph, fixed `appearance.css` `.wt-seed` color-picker alignment with CSS subgrid (+ fallback for older engines), replaced hardcoded `white` fallback in `ShellStatus.jsx` and raised `zIndex` to `250` above dock, and converted `src/components/shared/ui.jsx` to logical CSS and `--type-headline`/`--type-body`.
+3. **`8d92631` — Shell & overlay choreography**: replaced shell `--motion-short`/`--motion-medium` + `ease` with `--motion-effect`/`--motion-fast`, switched `ToastChip`/`Sidebar`/`TopNavbar` font sizes to type tokens, added forced-colors border on `ToastChip`, and added tactile `BottomTabbar` indicator squeeze. (Note: `Modal`/`BottomSheet`/`ChoiceMenu`/`ToastChip` exit animations are deferred to avoid delaying React unmount / focus restoration without an opt-in closing phase.)
+4. **`fc99a97` — Legacy cleanup (reference-verified)**: confirmed zero active references and removed `src/pages/Plan/Plan.jsx`, `src/pages/Wealth/Wealth.jsx`, `src/components/cards/StatCard.jsx`, `src/components/LiquidGlassCard.jsx`, `src/hooks/useTilt.js`, and `src/styles/index.js`, and dropped unused `serifFontFamily` import from `src/components/shared/ui.jsx`. Kept `globals.css:25-26` light-mode safety net until Codex updates `src/routes.jsx:183` (separate commit with visual regression evidence).
+5. **`7ac1a00` — Isolated 2026 Wrapped annual recap**: added `src/features/wrapped/` (`wrapped.css`, `sampleWrappedData.js`, `Wrapped2026.jsx`, `Wrapped2026Preview.jsx`, `Wrapped2026.test.js`) with 7 story slides, **Hide amounts** redaction toggle (`••••` while keeping percentages/direction), sparkline, connected bento tiles, `Progress` goal meter, keyboard navigation (`ArrowLeft`/`ArrowRight` RTL-aware, `Home`/`End`, `Escape`, modifier-chord safe), `role="status"` announcements, honest empty state, forced-colors bar/dot borders, `Number.isFinite` ratio guard preserving `0%`, and `useReducedMotion()` instant switching.
+
+### Codex handoff requests (Slice 4 & dev route hook — untouched on `dev/antigravity-ui`)
+1. **`src/pages/Dashboard/Dashboard.jsx`**:
+   - Wrap decorative Recharts `PieChart` (lines 173–179) in `<div inert aria-hidden="true">` (matching `CurrentAllocation.jsx:28`).
+   - Guard `tabpanel` `aria-labelledby={"dashboard-view-" + activeTab}` (line 143) when `activeTab` mismatches `TAB_ITEMS` (matching `PageContainer.jsx`).
+   - Move inline physical margins (`margin`/`marginBottom`/`marginTop`) and hardcoded font sizes (`14`/`12`/`11`) on `PanelTitle`, `PanelHint`, allocation legend, and goal cards into `dashboard.css` using logical properties and `--type-label`/`--type-caption`.
+   - Guard `pct.toFixed(0)` (line 220) against non-finite values.
+2. **`src/routes.jsx`**: replace default unknown-route fallback (lines 181–186: `🚧`, `#94a3b8`, `rgba(255,255,255,0.65)`, `paddingTop`) with shared `EmptyState` using Material Symbols Rounded and semantic tokens. Once updated, the `globals.css:25-26` light-mode safety net can be retired in its own commit with visual evidence.
+3. **`src/pages/Assets/Assets.jsx` & `src/constants/index.js`**: align delete confirmation `describe` currency formatter (`a.currency || currency`, line 139 vs 93), add `role="status"` on the non-primary currency notice, and optionally drop unused legacy emoji entries in `ASSET_TYPES`.
+4. **`src/components/forms/AssetForms.jsx`**: add combobox/listbox ARIA roles, `aria-expanded`, arrow-key navigation, and `Escape` dismissal for `.wt-suggestions` in `StocksForm` and `MutualFundForm`.
+5. **`src/main.jsx` (optional dev preview hook)**: mount `Wrapped2026Preview` on `#wrapped-2026` in development mode (same pattern as `#design-system` and `#account-review`). Live financial aggregation for `Wrapped2026` belongs on `dev/codex-core`.
+
+### Final verification & visual QA
+- `npm run lint` (`eslint src`): passed (exit 0).
+- `npm test -- --watchAll=false`: **67 suites passed, 806 tests passed**.
+- `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build`): passed (Vite + `postbuild`; existing chunk-size warning for `main` > 500 kB).
+- `npm --prefix qa run check` (Playwright Chrome, synthetic data, screenshots under ignored `artifacts/v2/current/`): passed (exit 0) —
+  - Account review: 8 widths, **42 scans**
+  - Selection (`390`, `1440`, `320-text`, `640-short`, `2x-zoom`, `4x-zoom`): **18 scans**
+  - Controls (`390 light`, `1440 dark`, `320 amoled`, `768 light`): **20 scans**
+  - Navigation (`390 light`, `1440 dark`, `320 amoled`, `768 light`): **8 scans**
+  - Sync: **44 scans**
+  - Finance: **139 scans**
+  - Nav widths `320`/`360`/`390`/`412`/`768`/`1024`/`1440`/`1920`: all `aligned: true`, `axeRules: 0` at `390` and `1440`.
+- **Inspected screenshots**: `390-Appearance-dark.png`, `320-Appearance-light.png` (subgrid color picker pixel-aligned at both widths), `1440-Dashboard-amoled.png`, `390-Dashboard.png`, `390-Showcase.png`, and `320-BankSetup.png`.
+- **Visual observations / minor notes**:
+  - `390-Showcase.png`: `Progress` bar uses compositor-only `scaleX(0.6)`, which slightly flattens the leading rounded end cap compared with `inline-size`; harmless and smooth, easy to adjust if a round cap is preferred.
+  - Live `2026 Wrapped` browser screenshot awaits `#wrapped-2026` dev hook in `src/main.jsx` (component tests cover all 7 slides, redaction, keyboard, empty state).
+  - Live mouse/touch feel check for press/release spring timing and Firefox/WebKit/physical-device checks remain open.
 
 ### Checks run (Slice 6)
 
