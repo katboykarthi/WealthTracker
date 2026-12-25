@@ -162,7 +162,7 @@ export function renderAppRoute({
       return <AccountPage openStatement={openStatement} book={accountBook} save={saveEvent} incomes={incomes} expenses={expenses} cash={cash} />;
 
     case "insights":
-      return <InsightsPage cash={cash} />;
+      return <InsightsPage {...{ cash, wealth, goals, snapshots }} />;
 
     case "import":
       return (
