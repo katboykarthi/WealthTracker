@@ -1,5 +1,15 @@
 ﻿# Parallel development
 
+## Next parallel assignments
+
+Follow the [priority addendum](MASTER_PLAN.md#priority-addendum) and the open [acceptance checklist](PROGRESS.md#automatic-prices-and-account-imports).
+
+- **Codex** owns quote lookup and refresh, valuation, account IDs, statement parsing, Angel One report classification, AI consent and validation, reconciliation, persistence and tests. Publish UI contracts with synthetic fixtures before handing over mixed components.
+- **Antigravity** owns presentation for price freshness, manual overrides, account setup, upload previews, mapping corrections and reconciliation differences. Start with isolated components and synthetic states. Request shared files before editing. Verify keyboard use and narrow layouts.
+- **Integration** requires a full flow from a new account through a reviewed statement, a repeated upload and an imported stock valuation. Verify failure paths with mock services and document evidence before release.
+
+## Workspace ownership
+
 Read AGENTS.md, MASTER_PLAN.md section 41 and PROGRESS.md before selecting work.
 Use D:\Projects\WealthTracker as the common folder prefix.
 

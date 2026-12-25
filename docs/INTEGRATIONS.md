@@ -1,5 +1,17 @@
 # Optional integrations and local reports
 
+## Planned automatic stock prices
+
+Today the [stock quote dialog](#stock-quotes) requires a manual fetch and review. Extend the existing provider adapter. Evaluate coverage, permitted use, quote delay and rate limits before enabling any additional external API. Do not promise real-time coverage for every exchange.
+
+- **New stock.** Once the user chooses a unique listing, fetch by exchange, symbol and currency. Prefill the current price and show quantity × price. Keep purchase price, fees and trade date independent. Discard late responses after a listing change or manual edit.
+- **Existing portfolio.** With automatic quotes enabled, refresh eligible saved and imported holdings when the portfolio opens, when it returns to the foreground and every 15 minutes while visible during trading hours. Reuse fresh results across screens. Offer Refresh now and a per-holding manual override. Queue ambiguous or missing mappings for confirmation. Never guess between NSE and BSE.
+- **Valuation.** Use the existing decimal and currency helpers. Recompute market value, unrealized gain, allocation and net worth from the same price snapshot. Preserve units, cost basis and recorded trades. Keep currencies separate unless a documented FX rate is available.
+- **Trust and recovery.** Show source, exchange, quote time with time zone and freshness. Use the live label only when the feed confirms real-time data. Distinguish delayed prices, previous close and stale data. On missing coverage, invalid price, currency mismatch, quota or offline failure, retain the last valid value and its timestamp. Show unpriced holdings and incomplete totals when there is no fallback. Never substitute zero.
+- **Provider access.** Deduplicate requests, respect retry delays and cancel obsolete work. Only transmit the listing fields required by the provider. Preserve session-only key entry. Use a server-side credential for managed access across sessions. Keep secrets out of client builds, backups and logs. No paid subscriptions without approval.
+
+Acceptance tests use mocked quotes for a new listing, an existing manual holding, an Angel One import, duplicate symbols across exchanges, a late response, manual override, market close, offline startup and a partial rate-limited batch. Assert that one failed quote cannot erase a valid valuation or change trade history.
+
 ## Dividend returns and monthly income
 
 In **Money → Income**, edit an existing credit or add a payment once. Select **Dividend**, enter the net amount received and the actual payment date, then choose **Stock for returns (optional)**. The list shows stocks in the payment currency with a dated first purchase. A payment can arrive after you sell the shares. Choose **Unlinked** to remove the association. Changing the category to interest, a transfer or a refund also clears it.
