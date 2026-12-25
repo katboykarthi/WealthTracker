@@ -86,8 +86,8 @@
 .wt-track > span {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  inline-size: 24px;
+  block-size: 24px;
   border-radius: 50%;
   transform: scale(.67);
   background: var(--md-sys-color-outline);
@@ -101,6 +101,10 @@
   color: var(--md-sys-color-primary);
 }
 .wt-switch:dir(rtl) input:checked + .wt-track > span { transform: translateX(-20px); }
+@media (forced-colors: active) {
+  .wt-switch .wt-overlay { position: static; opacity: 1; margin-inline-start: auto; inline-size: 22px; block-size: 22px; flex: none; }
+  .wt-switch .wt-track { display: none; }
+}
 .wt-overlay:focus-visible + * { outline: 3px solid var(--md-sys-color-primary); outline-offset: 2px; }
 .wt-field { display: grid; gap: var(--space-1); min-width: 0; font: var(--type-label); }
 .wt-field input, .wt-field select {

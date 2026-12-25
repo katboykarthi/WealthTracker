@@ -10,7 +10,7 @@
 }
 .wt-tabs > button {
   flex: 1;
-  min-block-size: 44px;
+  min-block-size: var(--target);
   color: var(--md-sys-color-on-surface-variant);
   border: none;
   background: transparent;

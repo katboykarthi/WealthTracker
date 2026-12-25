@@ -68,7 +68,7 @@ export default function AppWorkspace({
 
       {toast && (
         <ToastStack>
-          <ToastChip role="status" $type={toast.type}>{toast.message}</ToastChip>
+          <ToastChip role={toast.type === "error" ? "alert" : "status"} $type={toast.type}>{toast.message}</ToastChip>
         </ToastStack>
       )}
     </AppShell>

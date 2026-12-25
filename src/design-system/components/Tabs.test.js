@@ -35,8 +35,8 @@ function renderTabs(props) {
   return container.querySelector('[role="tablist"]');
 }
 
-function keyDown(element, key) {
-  const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+function keyDown(element, key, extra = {}) {
+  const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...extra });
   act(() => {
     element.dispatchEvent(event);
   });
@@ -75,11 +75,13 @@ test("ignores navigation keys safely when tabs list is empty", () => {
   expect(onSelect).not.toHaveBeenCalled();
 });
 
-test("preserves roving tab stop, wrapping, Home/End and selection click", () => {
+test("preserves roving tab stop, wrapping, Home/End, IDs and selection click", () => {
   const onSelect = jest.fn();
   const list = renderTabs({ active: "holdings", onSelect });
   const buttons = [...list.querySelectorAll('[role="tab"]')];
 
+  expect(buttons.map(button => button.id)).toEqual(["sample-overview", "sample-holdings", "sample-cashflow"]);
+  expect(buttons.every(button => button.getAttribute("aria-controls") === "sample-panel")).toBe(true);
   expect(buttons.map(button => button.getAttribute("tabindex"))).toEqual(["-1", "0", "-1"]);
   expect(buttons.map(button => button.getAttribute("aria-selected"))).toEqual(["false", "true", "false"]);
 
@@ -88,16 +90,34 @@ test("preserves roving tab stop, wrapping, Home/End and selection click", () => 
   expect(document.activeElement).toBe(buttons[2]);
   expect(onSelect).toHaveBeenLastCalledWith("cashflow");
 
-  keyDown(buttons[1], "Home");
+  keyDown(buttons[2], "Home");
   expect(document.activeElement).toBe(buttons[0]);
   expect(onSelect).toHaveBeenLastCalledWith("overview");
 
-  keyDown(buttons[1], "End");
+  keyDown(buttons[0], "End");
   expect(document.activeElement).toBe(buttons[2]);
   expect(onSelect).toHaveBeenLastCalledWith("cashflow");
 
   act(() => buttons[0].click());
   expect(onSelect).toHaveBeenLastCalledWith("overview");
+});
+
+test("wraps LTR ArrowRight from last tab to first and ignores modifier/unrelated keys", () => {
+  const onSelect = jest.fn();
+  const list = renderTabs({ active: "cashflow", onSelect });
+  const buttons = [...list.querySelectorAll('[role="tab"]')];
+
+  buttons[2].focus();
+  expect(keyDown(buttons[2], "a").defaultPrevented).toBe(false);
+  expect(keyDown(buttons[2], "ArrowLeft", { altKey: true }).defaultPrevented).toBe(false);
+  expect(keyDown(buttons[2], "ArrowRight", { ctrlKey: true }).defaultPrevented).toBe(false);
+  expect(keyDown(buttons[2], "ArrowLeft", { metaKey: true }).defaultPrevented).toBe(false);
+  expect(onSelect).not.toHaveBeenCalled();
+
+  const right = keyDown(buttons[2], "ArrowRight");
+  expect(right.defaultPrevented).toBe(true);
+  expect(document.activeElement).toBe(buttons[0]);
+  expect(onSelect).toHaveBeenCalledWith("overview");
 });
 
 test("reverses arrow direction in RTL layout", () => {

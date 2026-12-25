@@ -143,7 +143,8 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowKey = row =
           </Button>
         )}
       </div>
-      <table className="wt-record-table" aria-label={label} data-editable={Boolean(onEdit)}>
+      <table className="wt-record-table" aria-label={label}
+        data-selectable={Boolean(onDelete)} data-editable={Boolean(onEdit)}>
         <thead>
           <tr>
             {onDelete && <th scope="col" className="wt-record-action">Select</th>}
