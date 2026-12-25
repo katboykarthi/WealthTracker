@@ -2,6 +2,7 @@ import { decimal, minor } from "./amounts";
 import { projectedDeposit } from "./deposits";
 import { localDay } from "./calendar";
 import { priceInfo } from "./prices";
+import { monthlyValuation } from "./monthlyPlans";
 
 const major = value => value == null ? null : value / 100;
 
@@ -16,13 +17,18 @@ function costBasis(record) {
 }
 
 // Never hand a projected value back to the editor, importer or sync queue.
-// Only complete fixed-deposit schedules can replace a saved value in a view.
+// Only actual payments contribute to a recurring plan's current value.
 function project(record, day, currency) {
-  const deposit = projectedDeposit(record, day);
-  const price = priceInfo(record, day);
-  const amount = minor(decimal(deposit?.value ?? record.value));
+  let plan;
+  if (record.monthlyPlan) {
+    try { plan = monthlyValuation(record, day); }
+    catch { plan = { value: null }; }
+  }
+  const deposit = plan ? null : projectedDeposit(record, day);
+  const price = plan && !record.monthlyPlan.payments?.length ? null : priceInfo(record, day);
+  const amount = minor(decimal(plan ? plan.value : deposit?.value ?? record.value));
   const cost = deposit?.state === "scheduled" || amount === null ? null : costBasis(record);
-  const note = deposit ? {
+  const note = plan ? [plan.note, price?.text].filter(Boolean).join(" · ") : deposit ? {
     scheduled: "Starts " + record.startDate + " · excluded until then",
     active: "Estimated · matures " + deposit.maturityDate,
     matured: "Estimated at maturity · " + deposit.maturityDate,
@@ -30,7 +36,7 @@ function project(record, day, currency) {
   return {
     ...record, record, currency: record.currency || currency, value: major(amount),
     cost: major(cost), gain: cost == null ? null : major(amount - cost),
-    amountMinor: amount, costMinor: cost, estimated: Boolean(deposit && deposit.state !== "scheduled"),
+    amountMinor: amount, costMinor: cost, estimated: Boolean(plan?.estimated || (deposit && deposit.state !== "scheduled")),
     review: Boolean(price?.review), note: amount === null ? "Check recorded value" : note,
   };
 }

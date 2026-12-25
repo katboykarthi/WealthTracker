@@ -45,6 +45,49 @@ async function checkFinance(context, out, errors, checks) {
 
   try {
     for (const [width, theme] of [[390, "light"], [1440, "dark"], [320, "amoled"]]) {
+      await load(width, "empty", theme);
+      await button("Wealth").click();
+      for (const sip of [false, true]) {
+        const name = sip ? "Monthly fund" : "Bank plan";
+        const currency = sip ? "USD" : "INR";
+        await button("Add asset").click();
+        await button(sip ? "Mutual fund SIP" : "Recurring deposit").click();
+        await field("Plan name").fill(name);
+        await dialog.getByRole("combobox", { name: "Plan currency" }).selectOption(currency);
+        await field("Monthly amount (" + currency + ")").fill("100");
+        await field("First instalment").fill("2024-01-31");
+        await field("Number of months").fill("3");
+        await field(sip ? "Assumed annual growth (%)" : "Annual interest (%)").fill("8");
+        await dialog.getByText("Estimate on 2024-04-30").waitFor();
+        await check(sip ? "sip-plan" : "rd-plan", true);
+        await shot(sip ? "SipPlan" : "DepositPlan");
+        await button("Save plan").click();
+        const open = button("Instalments for " + name);
+        await open.click();
+        const scheduled = dialog.getByRole("combobox", { name: "Scheduled instalment" });
+        assert.match(await scheduled.locator("option").nth(1).innerText(), /2024-02-29/);
+        await field("Payment date").fill("2024-02-02");
+        if (sip) {
+          await field("Units allotted").fill("2.5");
+          await field("Current NAV (USD)").fill("44");
+        }
+        await button("Record payment").click();
+        await table.getByText(/1\/3 paid · 2 missed/).waitFor();
+        await open.click();
+        await scheduled.selectOption("0");
+        assert.equal(await field("Payment date").inputValue(), "2024-02-02");
+        if (sip) await dialog.getByText("USD 110.00").waitFor();
+        await check(sip ? "sip-payment" : "rd-payment", true);
+        await shot(sip ? "SipPayment" : "DepositPayment");
+        await field("Paid (" + currency + ")").fill("99.75");
+        await button("Save correction").click();
+        await open.click();
+        await dialog.getByText(currency + " 99.75", { exact: true }).waitFor();
+        await scheduled.selectOption("0");
+        await button("Remove payment").click();
+        await button("Confirm removal").click();
+        await table.getByText(/0\/3 paid · 3 missed/).waitFor();
+      }
       await load(width, "cash", theme);
       await button("Money").click();
       await button("Edit Local interest").click();

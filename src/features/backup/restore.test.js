@@ -4,6 +4,7 @@ import { makeBackup } from "./archive";
 import { reviewRestore } from "./restore";
 import { recordPayment } from "../wealth/payments";
 import { recordAction, recordTrade } from "../wealth/trades";
+import { makePlan, setInstalment } from "../wealth/monthlyPlans";
 import { withTradeCash } from "../accounts/tradeCash";
 
 global.Blob = NodeBlob;
@@ -30,6 +31,14 @@ test.each([{ expenses: [row, row] }, { expenses: [{ ...row, date: "2024-02-30" }
   { assets: [{ id: "a", value: 100, name: "a".repeat(1050000) }] },
 ])("blocks unsafe input %#", async patch => { await expect(review(patch)).rejects.toThrow(); });
 test("rejects a different owner", async () => { await expect(review({}, "other")).rejects.toThrow(); });
+
+test.each(["fd", "mutual_funds"])("monthly %s history must reproduce saved values", async typeId => {
+  const plan = makePlan(null, { name: "Plan", typeId, currency: "INR", amount: "100", start: row.date, months: "12", rate: "8" });
+  const asset = setInstalment({ ...plan, id: "a" }, 0, { date: row.date, amount: "100", units: "2.5", nav: "44" });
+  expect((await review({ assets: [asset] })).patch.assets).toEqual([asset]);
+  await expect(review({ assets: [{ ...asset, invested: 110 }] })).rejects.toThrow();
+  await expect(review({ assets: [{ ...asset, monthlyPlan: { ...asset.monthlyPlan, payments: [] } }] })).rejects.toThrow();
+});
 
 test("stock trades replay to the saved balances before restoration", async () => {
   const stock = recordTrade(null, { id: "t1", name: "Example", currency: "INR", date: row.date,
