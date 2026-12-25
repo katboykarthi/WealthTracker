@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { TextField } from "../../design-system/components/Controls";
+import { ReconciliationSummary } from "./ReconciliationSummary";
 import { checkBalance } from "../accounts/reconcile";
 import { parsePaise } from "../../utils/amounts";
 
@@ -24,9 +25,15 @@ function result(opening, closing, credit, debit) {
   if (start === null || end === null) return "Enter amounts with up to two decimal places, without commas.";
   try {
     const { expected, difference, matches } = checkBalance(start, end, credit, debit);
-    return matches ? "Selected entries match the closing balance of " + rupees(end) + "."
+    const message = matches ? "Selected entries match the closing balance of " + rupees(end) + "."
       : "Calculated closing balance " + rupees(expected) + ". Statement is " + rupees(Math.abs(difference)) +
         (difference > 0 ? " higher." : " lower.");
+    return <>
+      <span>{message}</span>
+      <ReconciliationSummary state={matches ? "match" : "mismatch"} openingLabel={rupees(start)}
+        movementsLabel={rupees(credit - debit)} calculatedLabel={rupees(expected)}
+        statementLabel={rupees(end)} differenceLabel={rupees(difference)} />
+    </>;
   } catch {
     return "The selected amounts are too large to compare.";
   }

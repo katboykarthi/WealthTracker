@@ -1,0 +1,155 @@
+import { parseHoldingRows } from "../../services/angelOneImportService";
+import { parseStatementRows } from "../../services/hdfcImportService";
+import { parseBrokerRows } from "./broker";
+import { statementDay } from "./statement";
+
+const text = value => String(value ?? "").trim();
+export const words = value => text(value).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const heading = value => words(value).replace(/ (?:in )?(?:inr|rs|rupees)$/, "");
+const field = (id, label, names, required = false) => ({ id, label, required, aliases: names.split("|") });
+const date = field("date", "Date", "date|trade date|transaction date|txn date|posting date|voucher date|trans date", true);
+const currency = field("currency", "Currency", "currency|ccy|transaction currency|currency code|account currency|txn currency");
+const quantity = field("quantity", "Quantity", "quantity|shares|qty|trade qty|trade quantity|traded qty|traded quantity|executed qty|units|holding qty");
+const symbol = field("symbol", "Trading symbol", "symbol|trading symbol|tradingsymbol|scrip|scrip code|scrip symbol|stock|ticker");
+const name = field("name", "Security name", "scrip name|name|company name|security name|stock name");
+const direction = field("direction", "Direction", "dr cr|cr dr|debit credit|transaction type|direction");
+const cash = [
+  date, field("name", "Description", "description|narration|remarks|particulars|transaction details|details", true),
+  field("debit", "Debit", "debit|withdrawal|withdrawal amt|debit amount|debit amt|dr|dr amount"),
+  field("credit", "Credit", "credit|deposit|deposit amt|credit amount|credit amt|cr|cr amount"),
+  field("amount", "Amount", "amount|amt|transaction amount|txn amount|net amount"),
+  direction,
+  field("reference", "Reference", "ref no|reference|reference no|reference number|utr|voucher no|chq ref no"), currency,
+];
+export const reports = {
+  trade_book: [
+    field("reference", "Execution ID", "trade id|trade number|trade no|exchange trade number|exchange trade id|exchange trade no|execution id|fill id", true),
+    date, { ...symbol, required: true }, currency,
+    field("side", "Side", "side|buy sell|b s|buy sell indicator|trade type|buy or sell|transaction type", true),
+    { ...quantity, required: true }, field("price", "Price per share", "trade price|trade rate|traded price|price|rate|execution price|price per share", true),
+    field("fee", "Total fees", "fees|fee|total fees|charges|total charges|total taxes and charges"),
+  ],
+  holdings_snapshot: [name, field("value", "Current value", "current value|market value|value|present value", true),
+    symbol, quantity, field("average", "Average cost", "avg price|average price|avg cost|average cost|avg purchase price|buy avg"),
+    field("price", "Market price", "ltp|market price|cmp|current price|last traded price"),
+    field("isin", "ISIN", "isin|isin code"), field("exchange", "Exchange", "exchange|exch"),
+    field("type", "Asset type", "type|asset type|segment|product"), currency],
+  bank_statement: cash,
+  broker_ledger: cash,
+};
+
+export function layout(row, report) {
+  const headers = row.map((cell, i) => (i + 1) + " · " + (text(cell).slice(0, 80) || "Untitled"));
+  const mapping = {};
+  const suggestions = {};
+  const names = row.map(heading);
+  for (const { id, aliases } of reports[report]) {
+    const matches = headers.filter((_, i) => aliases.includes(names[i]));
+    if (matches.length === 1) mapping[id] = matches[0];
+    if (matches.length > 1) suggestions[id] = { ambiguous: true, reason: "Multiple matches. Choose one column." };
+  }
+  const convention = mapping.debit || mapping.credit ? "split" : mapping.direction ? "direction" : "signed";
+  return { headers, mapping, suggestions, convention };
+}
+
+export function detectReport(rows, bank) {
+  let best = { score: -1 };
+  const types = bank ? ["bank_statement"] : ["trade_book", "holdings_snapshot", "broker_ledger"];
+  rows.slice(0, 25).forEach((row, index) => {
+    if (!row.some(text) || row.length > 100) return;
+    for (const report of types) {
+      const { mapping, suggestions } = layout(row, report);
+      const score = Object.keys(mapping).length + Object.keys(suggestions).length;
+      if (score > best.score) best = { score, index, report };
+    }
+  });
+  if (best.score < 0) throw Error("No header");
+  return best;
+}
+
+function day(value, format, date1904) {
+  const raw = text(value);
+  const reversed = format === "mdy" ? raw.replace(/^(\d{1,2})[ /-](\d{1,2})[ /-](\d{2}|\d{4})$/, "$2/$1/$3") : raw;
+  return statementDay(reversed, date1904) || "";
+}
+
+const canonical = {
+  trade_book: ["Trade ID", "Date", "Stock", "Currency", "Side", "Shares", "Price", "Fees"],
+  holdings_snapshot: ["Name", "Current Value", "Symbol", "Quantity", "Avg Price", "LTP", "ISIN", "Exchange", "Type", "Currency"],
+  split: ["Date", "Narration", "Debit", "Credit", "Ref No", "Currency"],
+  signed: ["Date", "Narration", "Amount", "Ref No", "Currency"],
+  direction: ["Date", "Narration", "Amount", "Dr/Cr", "Ref No", "Currency"],
+};
+
+export function normalizeReport({ rows, date1904 }, { report, index, mapping, convention, format, zeroFees }) {
+  const header = rows[index];
+  const { headers } = layout(header, report);
+  const columns = {};
+  const used = new Set();
+  for (const { id, label, required } of reports[report]) {
+    const i = headers.indexOf(mapping[id]);
+    if (i < 0 && required) throw Error("Map " + label + " before review.");
+    if (i < 0) continue;
+    if (used.has(i)) throw Error("Use a different column for each field.");
+    columns[id] = i;
+    used.add(i);
+  }
+  const trades = report === "trade_book";
+  const holdings = report === "holdings_snapshot";
+  const split = convention === "split";
+  const directed = convention === "direction";
+  if (trades && columns.fee === undefined && (!zeroFees || header.some(h => /\b(fees?|charges|brokerage|taxes|gst|stt)\b/.test(words(h))))) {
+    throw Error("Map total fees, or confirm zero fees only for reports without charges.");
+  }
+  if (holdings && !mapping.name && !mapping.symbol) throw Error("Map a security name or symbol.");
+  if (!trades && !holdings) {
+    if (split ? !mapping.debit || !mapping.credit || mapping.amount || mapping.direction
+      : !mapping.amount || mapping.debit || mapping.credit || directed !== Boolean(mapping.direction)) {
+      throw Error("Match the amount columns to the chosen convention. Clear unused fields.");
+    }
+    if (convention === "signed" && header.some(h => direction.aliases.includes(heading(h)))) {
+      throw Error("Use Amount with direction for this report.");
+    }
+  }
+  const segments = header.flatMap((h, i) => ["segment", "instrument type", "exchange segment"].includes(heading(h)) ? [i] : []);
+  const currencies = header.flatMap((h, i) => currency.aliases.includes(heading(h)) ? [i] : []);
+  const foreign = [...used].some(i => /\b(usd|eur|gbp|aed|jpy|cad|aud|sgd)\b|[$€£]/i.test(header[i]));
+  if (columns.currency !== undefined) currencies.push(columns.currency);
+  const table = [canonical[trades || holdings ? report : convention]];
+  const lines = [];
+  for (let i = index + 1; i < rows.length; i++) {
+    const cells = rows[i];
+    if (!cells.some(text)) continue;
+    if (lines.length >= 2000) throw Error("Choose up to 2,000 report rows.");
+    if (cells.length !== header.length) throw Error("Check the column count on line " + (i + 1) + ".");
+    const get = key => cells[columns[key]] ?? "";
+    const unsupported = foreign || currencies.some(c => text(cells[c]) && !/^inr$/i.test(text(cells[c])));
+    const unit = unsupported ? "Unsupported" : "INR";
+    const date = day(get("date"), format, date1904);
+    let row;
+    if (trades) {
+      if (segments.some(c => text(cells[c]) && !/^(?:(?:nse|bse) ?)?(?:equity|eq|cm|cash|stock|stocks)$/.test(words(cells[c])))) {
+        throw Error("Only equity trades are supported. Check the segment on line " + (i + 1) + ".");
+      }
+      const side = text(get("side")).toLowerCase();
+      row = [get("reference"), date, get("symbol"), unit, side === "b" ? "buy" : side === "s" ? "sell" : side,
+        get("quantity"), get("price"), mapping.fee ? get("fee") : "0"];
+    } else if (holdings) {
+      row = [get("name") || get("symbol"), get("value"), get("symbol"), get("quantity"), get("average"),
+        get("price"), get("isin"), get("exchange"), get("type"), unit];
+    } else {
+      if (directed && !text(get("direction"))) throw Error("Missing direction on line " + (i + 1) + ".");
+      const amounts = split ? [get("debit"), get("credit")] : directed ? [get("amount"), get("direction")] : [get("amount")];
+      row = [date || "Invalid", get("name"), ...amounts, get("reference"), unit];
+    }
+    lines.push(i + 1);
+    table.push(row);
+  }
+  const result = trades ? parseBrokerRows(table) : holdings ? parseHoldingRows(table) : parseStatementRows(table);
+  if (!result.length) throw Error("No report entries found.");
+  return result.map(row => {
+    const unsupported = trades && row.currency !== "INR";
+    const entry = { ...row, line: lines[row.line - 2], report };
+    return unsupported ? { ...entry, error: "Only INR values are supported" } : entry;
+  });
+}

@@ -1,5 +1,48 @@
 # Baseline and verification
 
+## Account shortcut and PDF statements
+
+Lint, 803 tests in 66 suites, an external production build and the offline shell test passed. The shell cache includes the PDF worker. The existing main chunk size warning remains.
+
+The synthetic two-page fixture was generated with ReportLab and visually checked after rendering both pages. Chrome checked the selected INR account at 320px and 1440px. Neither entry was checked initially. Selecting a credit of 10 and a debit of 2.15 changed the preview from 250.25 to 258.10. Uploading the equivalent CSV detected two possible duplicates. Undo reversed both postings. The import suite at 320px, 390px and 1440px covered invalid PDF recovery, cancellation and clearing selections after changing the nickname.
+
+Unit tests covered reverse order, page boundaries, misaligned amounts, conflicting balances, missing headings, empty pages, wrapped text and unsupported currencies. No real account data was used. No profile format changed. The full visual and Firestore emulator suites were outside this targeted run.
+
+## Mapped reports
+
+The Codex branch incorporated Antigravity's import components through 52c5090. Lint passed, 791 tests passed in 65 suites, and the production build passed in a new temporary directory. The existing main chunk size warning remains. The targeted Chrome import checks and 42 sync scans passed.
+
+- Reviewed the mapping screen at 320px (black), 390px (light) and 1440px (dark). Synthetic CSV checks covered a preamble, a missing description mapping, correction, manual review and cancel. The bank review includes a closing-balance comparison.
+- A synthetic trade was mapped with an explicitly requested mock model suggestion. The suggestion was rejected, corrected manually and saved through the stock review. Reuploading blocked the duplicate. A matching holdings snapshot was blocked. Undo removed the new holding. Reviewing the cash ledger created no import history.
+- Tests also covered date order, the Excel 1904 epoch, missing fees, non-INR and non-equity data, repeated references, ambiguous columns, conflicting signs, consent, missing model availability, untrusted header text and invalid model output.
+
+No live statements or broker accounts were used. Real on-device inference, additional Angel One layouts and real provider coverage remain unverified. The mapping layer reuses the existing save and undo formats. This run targeted import and sync workflows and did not rerun the full visual or Firestore emulator suites.
+
+## Linked bank statements
+
+The full bank setup browser run at 9666e75 passed all eight widths. After adding account-linked uploads, the Codex checkout passed lint, 770 tests in 62 suites, an external build, 42 sync scans and the separate import suite. The main JavaScript chunk still exceeds the warning threshold.
+
+The synthetic INR account started at 250.25. A credit of 10 and debit of 2.15 produced a preview of 258.10. At 320px and 1440px the repeat upload left both rows unchecked. Undo removed the batch and appended two reversals. Checked the full masked destination in the 320px review.
+
+The demo Firestore test verified paired cash records and postings, identical retries, a competing submission, rejection of an incomplete patch and a confirmed balance of 250.25 after undo. No live bank or brokerage data was used.
+
+
+## Bank account setup
+
+The pricing integration at fbd2443 passed the entire Chrome suite at eight widths. The account changes then passed lint, 767 tests in 61 suites, the external build and 40 Chrome sync scans. Synthetic accounts were created, renamed and reconciled at 320px and 1440px. Tests covered two accounts at one bank, leading zeros, duplicate nicknames, invalid inputs, three-decimal amounts and mismatched statements.
+
+The full demo Firestore suite passed on isolated loopback port 8193 because 8189 was occupied. The new bank test checked replay after a lost response, second-device read and a backup round trip. No production data was used.
+
+
+## Automatic stock pricing
+
+The Codex checkout passed lint, 740 unit tests in 58 suites, the external-directory build, 139 Chrome finance scans and the demo Firestore suite. The production build still reports a large JavaScript chunk.
+
+At 320, 390 and 1440 pixels the mock quote changed 1.5 shares from USD 23.25 to USD 27. Pausing the listing or disabling the session restored USD 23.25. A new NSE listing filled 27.25 and accepted a manual edit. Tests cover missed or delayed responses, key isolation across owners, cancellation, duplicate listings, rate limits and a retained prior quote.
+
+No live key, broker account or paid feed was used. Provider entitlement, real-time status and network availability remain unverified.
+
+
 ## Dividend returns and monthly income
 
 25 December 2026. Chrome at 320, 390 and 1440 pixels rejected a payment before the purchase, saved a USD 1.25 dividend dated 29 February 2024 and reopened its stock link. The monthly report showed the payment once. Switching off dividends changed the stock XIRR and removed the payment date from the combined report’s FX details. Reviewed the narrow layouts. All 124 finance scans passed.

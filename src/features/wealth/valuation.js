@@ -1,3 +1,5 @@
+import { listingFor } from "./stockQuotes";
+import { updatePrice } from "./priceUpdates";
 import { decimal, minor } from "./amounts";
 import { projectedDeposit } from "./deposits";
 import { localDay } from "./calendar";
@@ -93,8 +95,31 @@ export function debtSummary(loans) {
   };
 }
 
-export function valueWealth(records, loans, currency, day = localDay()) {
-  const holdings = records.map(record => project(record, day, currency));
+// Automatic marks belong to the display. Editors and the sync queue must
+// still receive the original immutable record, including its saved price.
+function markStock(row, day, prices) {
+  const listing = listingFor(row);
+  const item = prices.quotes.get(listing);
+  if (!item) return row;
+  const fallback = reason => ({ ...row, review: true, note: [row.note, reason].filter(Boolean).join(" · ") });
+  if (!item.quote) return fallback("Refresh unavailable · saved value");
+  if (row.priceSource === "manual" && Date.parse(row.priceUpdatedAt) >= prices.started) return row;
+  try {
+    const next = updatePrice(row, item.quote);
+    const marked = project(next, day, row.currency);
+    const stamp = next.priceUpdatedAt.slice(11, 16) + " UTC";
+    return { ...marked, record: row.record, review: item.failed || marked.review,
+      note: marked.note + " · fetched " + stamp + (item.failed ? " · refresh failed" : " · may be delayed") };
+  } catch {
+    return fallback("Quote not applied · saved value");
+  }
+}
+
+export function valueWealth(records, loans, currency, day = localDay(), prices = null) {
+  const holdings = records.map(record => {
+    const row = project(record, day, currency);
+    return prices && row.typeId === "stocks" && decimal(row.shares)?.gt(0) ? markStock(row, day, prices) : row;
+  });
   const assets = holdings.filter(row => row.currency === currency);
   const liabilities = loans.filter(row => (row.currency || currency) === currency);
   const summary = assetSummary(assets);

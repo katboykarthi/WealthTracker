@@ -26,6 +26,8 @@ buildSync({
     cash: path.join(root, "src/features/money/cashFlow.js"),
     records: path.join(root, "src/features/money/records.js"),
     accounts: path.join(root, "src/features/accounts/book.js"),
+    bankSetup: path.join(root, "src/features/accounts/bankAccount.js"),
+    statementRows: path.join(root, "src/features/imports/statement.js"),
     archive: path.join(root, "src/features/backup/archive.js"),
     ledger: path.join(root, "src/services/database/ledger.js"),
     transfers: path.join(root, "src/features/accounts/transfers.js"),
@@ -92,6 +94,46 @@ async function run() {
   assert.equal(readBook(fromBackup.accountBook).accounts.get(opening.id).balance, 335);
   assert.equal(investmentIncome(fromBackup.incomes, "INR").interest, 2.35);
   console.log("Passed interest posting, retry and backup checks.");
+  const { bankEvent, bankDetails } = require(path.join(outdir, "bankSetup.cjs"));
+  const bankRef = ref(client("bank-owner"), "bank-owner");
+  await setDoc(bankRef, { phase: "app" });
+  const bankInput = { bankName: "Sample Bank", nickname: "Daily", lastFour: "0012", currency: "INR",
+    balanceDate: "2024-01-01", openingBalance: "250.25", accountType: "savings" };
+  const bankOpening = { id: "bank-one", ...bankEvent(bankInput, "2024-01-02").data };
+  const saveBank = () => saveBookEvent(bankRef.firestore, bankRef, emptyProfile, bankOpening, () => true);
+  assert.deepEqual(await saveBank(), await saveBank());
+  const bankProfile = (await getDocFromServer(ref(client("bank-owner"), "bank-owner"))).data();
+  const restoredBank = readBackup(await makeBackup("bank-owner", bankProfile).file.text(), "bank-owner");
+  assert.equal(restoredBank.accountBook.events.length, 1);
+  assert.deepEqual(bankDetails(readBook(restoredBank.accountBook).accounts.get("bank-one")), bankInput);
+  console.log("Passed bank opening, retry, second device and backup checks.");
+  const { statementBatch } = require(path.join(outdir, "statementRows.cjs"));
+  const bankBase = { ...readTracker(bankProfile), accountBook: bankProfile.accountBook };
+  const statementRows = [
+    { name: "Deposit", line: 2, reference: "credit", minor: 1000, date: "2024-01-02", occurrence: 1 },
+    { name: "Coffee", line: 3, reference: "debit", minor: -215, date: "2024-01-03", occurrence: 1 },
+  ];
+  const linkedBatch = id => importPatch(bankBase, { ...statementBatch(statementRows, "Daily", id),
+    batchId: id, reviewedBook: bankBase.accountBook, accountId: "bank-one" });
+  const bankChanges = linkedBatch("bank-file");
+  const postStatement = (baseline, patch) =>
+    writeChanges(bankRef.firestore, bankRef, baseline, patch, () => true, { importing: true });
+  await assert.rejects(postStatement(bankBase, { ...bankChanges, expenses: [] }));
+  await postStatement(bankBase, bankChanges);
+  await postStatement(bankBase, bankChanges);
+  await assert.rejects(postStatement(bankBase, linkedBatch("competing-file")), { code: "tracker-conflict" });
+  const getBank = async () => (await getDocFromServer(ref(client("bank-owner"), "bank-owner"))).data();
+  const postedStatement = await getBank();
+  assert.equal(readBook(postedStatement.accountBook).accounts.get("bank-one").balance, 25810);
+  assert.deepEqual(postedStatement.incomes, bankChanges.incomes);
+  assert.deepEqual(postedStatement.expenses, bankChanges.expenses);
+  const undoFile = importPatch(postedStatement, { undoStatement: "bank-file", reviewedBook: postedStatement.accountBook });
+  await postStatement(postedStatement, undoFile);
+  await postStatement(postedStatement, undoFile);
+  const undoneFile = await getBank();
+  assert.equal(readBook(undoneFile.accountBook).accounts.get("bank-one").balance, 25025);
+  assert.deepEqual([undoneFile.incomes, undoneFile.expenses], [[], []]);
+  console.log("Passed linked statement atomicity, exact retry, conflict and compensating undo.");
   const fxRef = ref(client("fx-owner"), "fx-owner");
   const fxBase = { accountBook: { version: 1, events: [
     { ...opening, name: "Daily", currency: "USD", value: 20000 },

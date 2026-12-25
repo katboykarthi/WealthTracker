@@ -353,6 +353,7 @@ async function checkFinance(context, out, errors, checks) {
       await button("Wealth").click();
       await button("Buy stock").click();
       await field("Stock name").fill("Sample Equity");
+      await dialog.getByRole("textbox", { name: /Quote listing/ }).fill("nasdaq:example");
       await dialog.getByRole("combobox", { name: "Trade currency" }).selectOption("USD");
       await field("Trade date").fill("2024-01-02");
       await field("Shares").fill("2.5");
@@ -461,6 +462,7 @@ async function checkFinance(context, out, errors, checks) {
       });
       await button("Update prices").click();
       await dialog.getByText("Fetch stock quotes").click();
+      assert.equal(await field("Listing for Sample Equity").inputValue(), "NASDAQ:EXAMPLE");
       await field("Listing for Sample Equity").fill("nasdaq:example");
       await field("Twelve Data API key").fill("fixture-only");
       await button("Fetch stock prices").click();
@@ -478,6 +480,41 @@ async function checkFinance(context, out, errors, checks) {
       assert.equal(await field("Listing for Sample Equity").inputValue(), "NASDAQ:EXAMPLE");
       await button("Cancel").click();
       await page.unroute(quoteUrl);
+      await page.route(quoteUrl, route => {
+        assert.equal(route.request().headers().authorization, "apikey quote-session-fixture");
+        return route.fulfill({ json: { exchange: "NASDAQ", symbol: "EXAMPLE", currency: "USD",
+          close: "18", datetime: quoteDay } });
+      });
+      const newStockUrl = "https://api.twelvedata.com/quote?symbol=DEMO&exchange=NSE";
+      await page.route(newStockUrl, route => route.fulfill({ json: {
+        exchange: "NSE", symbol: "DEMO", currency: "INR", close: "27.25", datetime: quoteDay,
+      } }));
+      await page.getByText(/Automatic stock prices/).click();
+      await page.getByLabel("Twelve Data session key").fill("quote-session-fixture");
+      await button("Enable automatic prices").click();
+      await summary.getByText("USD 27", { exact: true }).waitFor();
+      await page.getByText("Choose listings (1)").click();
+      const automatic = page.getByRole("checkbox", { name: "Refresh NASDAQ:EXAMPLE" });
+      await automatic.uncheck();
+      await summary.getByText("USD 23.25", { exact: true }).waitFor();
+      await automatic.check();
+      await summary.getByText("USD 27", { exact: true }).waitFor();
+      await check("automatic-quote", true);
+      await shot("AutomaticPrices");
+      await button("Add asset").click();
+      await button("Stocks & Equity").click();
+      await field("Symbol").fill("DEMO");
+      await dialog.getByText(/Twelve Data · NSE:DEMO/).waitFor();
+      assert.equal(await field("Current market price (₹)").inputValue(), "27.25");
+      await field("Shares").fill("2");
+      await field("Current market price (₹)").fill("20");
+      assert.equal(await field("Current market price (₹)").inputValue(), "20");
+      await button("Back").click();
+      await button("Close").click();
+      await button("Turn off automatic prices").click();
+      await summary.getByText("USD 23.25", { exact: true }).waitFor();
+      await page.unroute(quoteUrl);
+      await page.unroute(newStockUrl);
 
       await load(width, "empty", theme);
       await button("Wealth").click();

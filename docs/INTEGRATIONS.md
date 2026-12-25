@@ -1,16 +1,16 @@
 # Optional integrations and local reports
 
-## Planned automatic stock prices
+## Automatic stock prices
 
-Today the [stock quote dialog](#stock-quotes) requires a manual fetch and review. Extend the existing provider adapter. Evaluate coverage, permitted use, quote delay and rate limits before enabling any additional external API. Do not promise real-time coverage for every exchange.
+Open **Wealth → Assets → Automatic stock prices**, enter your own Twelve Data key and choose **Enable automatic prices**. This is optional. Enabling sends exchange and symbol pairs for eligible holdings across currencies, including imported stocks, and new stock lookups. The key stays in the current tab’s memory until you turn off automatic prices, reload or sign out. It is separate from the [manual price dialog](#stock-quotes).
 
-- **New stock.** Once the user chooses a unique listing, fetch by exchange, symbol and currency. Prefill the current price and show quantity × price. Keep purchase price, fees and trade date independent. Discard late responses after a listing change or manual edit.
-- **Existing portfolio.** With automatic quotes enabled, refresh eligible saved and imported holdings when the portfolio opens, when it returns to the foreground and every 15 minutes while visible during trading hours. Reuse fresh results across screens. Offer Refresh now and a per-holding manual override. Queue ambiguous or missing mappings for confirmation. Never guess between NSE and BSE.
-- **Valuation.** Use the existing decimal and currency helpers. Recompute market value, unrealized gain, allocation and net worth from the same price snapshot. Preserve units, cost basis and recorded trades. Keep currencies separate unless a documented FX rate is available.
-- **Trust and recovery.** Show source, exchange, quote time with time zone and freshness. Use the live label only when the feed confirms real-time data. Distinguish delayed prices, previous close and stale data. On missing coverage, invalid price, currency mismatch, quota or offline failure, retain the last valid value and its timestamp. Show unpriced holdings and incomplete totals when there is no fallback. Never substitute zero.
-- **Provider access.** Deduplicate requests, respect retry delays and cancel obsolete work. Only transmit the listing fields required by the provider. Preserve session-only key entry. Use a server-side credential for managed access across sessions. Keep secrets out of client builds, backups and logs. No paid subscriptions without approval.
+- **New holding.** Under Add asset → Stocks & Equity, choose a suggestion or enter a symbol and exchange. The current price fills after a short pause. Enter the actual units and cost separately. A manual entry wins over a late response. Saving the form records the selected price.
+- **Buy stock.** Provide an optional listing such as NSE:INFY or NASDAQ:AAPL. Record the actual execution price. The automatic quote applies to the displayed holding after saving and leaves the trade price unchanged.
+- **Existing holdings.** Lookup uses a saved listing or an explicit exchange and symbol. Names alone are insufficient. If a mapping is missing, confirm the listing using Update prices and save the reviewed quote. Choose listings pauses all positions for a listing. Refresh now requests fresh quotes subject to quota limits.
+- **Valuation.** Session prices feed market value, gain, allocation, net worth and snapshots taken during the session. Automatic refresh does not write holding records. Turning it off shows saved values again. A manual price saved during the session takes precedence for the remainder of that session. Use Update prices to persist a reviewed price.
+- **Freshness.** Read the provider date and UTC fetch time on the holding. The fetch time is not the trade time. A quote may reflect a delayed price or previous close. Failed lookups retain the last available quote or saved value. Missing prices are never replaced with zero.
 
-Acceptance tests use mocked quotes for a new listing, an existing manual holding, an Angel One import, duplicate symbols across exchanges, a late response, manual override, market close, offline startup and a partial rate-limited batch. Assert that one failed quote cannot erase a valid valuation or change trade history.
+The app checks on enable, on holding changes, when the tab becomes visible and when the connection returns. It reuses quotes for 15 minutes. A timer checks visible tabs every 15 minutes during approximate weekday windows of 09:15–15:30 in India and 09:30–16:00 in New York. See [BSE continuous trading](https://www.bseindia.com/markets/MarketInfo/DownloadAttach.aspx?attachedId=cb125690-a0f8-452a-ba6b-86cab98004bc&id=20230630-19) and [NYSE core hours](https://www.nyse.com/trade/trading-information). Holidays and special sessions are not modeled. Market coverage and delays depend on the provider plan. Managed credentials, streaming and explicit exchange timestamps remain open.
 
 ## Dividend returns and monthly income
 
@@ -36,7 +36,7 @@ Open **Wealth → Assets → Update prices → Fetch stock quotes**. Check the l
 
 Enter your own Twelve Data key in the app and choose **Fetch stock prices**. The app sends the symbol and exchange to the [quote endpoint](https://twelvedata.com/docs/market-data/quote) with the key in an [authorization header](https://twelvedata.com/docs/introduction/libraries). It sends no balances, portfolio files or share counts. The key stays in the price dialog until review or close. Keep it out of source files and backups.
 
-Each distinct listing with a blank price gets one request. Quotes stay in memory for up to 15 minutes while this dialog is open. A rate limit stops the batch. Review the returned date, listing, price and value before saving. Accepted quotes retain the listing for the next lookup, separate from the broker symbol. Changes to the underlying symbol or a replacement statement clear this mapping. The app does not run background refreshes.
+Each distinct listing with a blank price gets one request. Quotes stay in memory for up to 15 minutes while this dialog is open. A rate limit stops the batch. Review the returned date, listing, price and value before saving. Accepted quotes retain the listing for the next lookup, separate from the broker symbol. Changes to the underlying symbol or a replacement statement clear this mapping. This manual dialog does not schedule refreshes.
 
 ## Monthly totals
 

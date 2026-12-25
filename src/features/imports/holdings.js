@@ -17,6 +17,12 @@ export function reviewHoldings(rows, assets, account, mode) {
   const entries = rows.map(row => {
     if (row.error) return row;
     const related = available.filter(asset => asset.typeId === row.typeId);
+    if (row.typeId === "stocks" && related.some(asset => Array.isArray(asset.trades) &&
+      asset.trades.some(trade => trade?.broker && normalize(trade.broker.account) === normalize(account)) &&
+      ((row.isin && row.isin === asset.isin) || [row.symbol, row.name].some(value => value &&
+        [normalize(asset.name), normalize(asset.symbol)].includes(normalize(value)))))) {
+      return { ...row, error: "This position already has broker trades. Check the shares in Assets." };
+    }
     const exact = row.isin ? related.filter(asset => asset.isin === row.isin) : [];
     const candidates = exact.length ? exact : related.filter(asset => sameName(asset, row) &&
       !(asset.isin && row.isin));
