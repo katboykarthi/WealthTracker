@@ -142,3 +142,35 @@ For each slice record branch, implementation commit, changed files, reproduction
 - `npm test -- --watchAll=false src/design-system`: passed — 7 suites, 95 tests (including 3 new tests in `ChoiceMenu.test.js`, 1 new test in `Tabs.test.js`, and 10 new tests in `Finance.test.js`).
 - `npm run build` with external `BUILD_PATH` (`.../scratch/wt-build`): passed (Vite build + `postbuild` shell worker; existing chunk-size warning for `main` > 500 kB).
 - Browser/QA/Firestore suites: **not run** (component tests only). Live verification across narrow/desktop widths, `PageContainer`/`Dashboard` tab height, light/dark/AMOLED themes, forced colors, and screenshots remains open.
+
+## Slice 6 · Design-system test coverage, minor polish and shell audit
+
+- **Branch**: `dev/antigravity-ui` (local commit only — not pushed).
+- **Changed files**:
+  - `src/design-system/components/ChoiceMenu.jsx` & `ChoiceMenu.test.js`
+  - `src/design-system/components/Finance.jsx` & `Finance.test.js`
+  - `src/design-system/components/Checkbox.test.js`
+  - `src/design-system/components/Chips.test.js`
+  - `src/design-system/components/Modal.test.js`
+  - `src/design-system/components/FinancialRow.test.js`
+  - `docs/UI_PROGRESS.md`
+- **Local screenshots**: None generated (component tests only).
+- **Fixes & tests**:
+  - `ChoiceMenu.jsx`: moved `ctrlKey`/`metaKey`/`altKey` guard above arrow/`Home`/`End`/typeahead while keeping `Escape` handled; added modifier-chord and all-disabled open-menu assertions (pre-existing note: closed trigger `onKeyDown` still lacks a modifier guard).
+  - `Finance.jsx`: trimmed string inputs in `Meter` so `" 25 "` displays `"25%"`.
+  - Added component regression suites for `Checkbox`, `Chips`, `Modal` (with `try`/`finally` cleanup after review), and `FinancialRow`.
+- **Independent review**: Separate `research` subagent flagged `Modal.test.js` portal cleanup on assertion failure and minor `ChoiceMenu.test.js` assertions; both addressed before committing.
+
+### Application shell read-only audit (`src/components/layout/`, unfixed)
+
+1. **`TopNavbar.jsx`**: `Brand` uses physical `textAlign: "left"` instead of `"start"`, `Header` uses physical `borderBottom` instead of `borderBlockEnd`, and `TextAction` (Sign out) is `44px` instead of `var(--target)` (`48px`).
+2. **`Sidebar.jsx`**: `Toggle` button is `44×44` instead of `var(--target)` (`48px`); `Rail` uses physical `width` (while `borderInlineEnd` is logical).
+3. **`BottomTabbar.jsx`**: Active `Indicator` relies on background color + bold text without a forced-colors outline; `Item`/`Indicator` use physical `minHeight`/`minWidth`/`width`/`height`.
+4. **`AppShellStyles.jsx` & `AppWorkspace.jsx`**: `ToastStack` uses physical `bottom` instead of `insetBlockEnd`, `AppShell` uses `height: "100dvh"` instead of `blockSize`, and error toasts render with `role="status"` rather than `role="alert"`.
+5. **`PageContainer.jsx`**: `Scroll` uses physical `paddingBottom` instead of `paddingBlockEnd`; `ResizeObserver` is called without a feature guard; `section-content` `aria-labelledby` assumes `activeNav` always matches an item in `activeSectionItems`.
+
+### Checks run (Slice 6)
+
+- `npm run lint` (`eslint src`): passed (exit 0).
+- `npm test -- --watchAll=false src/design-system`: passed — 11 suites, 104 tests (re-ran `Modal.test.js` and `ChoiceMenu.test.js` after test-only patch: 2 suites, 6 tests passed).
+- `npm run build` with external `BUILD_PATH` (`.../scratch/wt-build`): passed (Vite build + `postbuild` shell worker; existing chunk-size warning for `main` > 500 kB).

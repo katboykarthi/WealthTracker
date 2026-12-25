@@ -126,3 +126,29 @@ test("navigates enabled options, supports typeahead, selects, and restores focus
   expect(container.querySelector('[role="menu"]')).toBeNull();
   expect(document.activeElement).toBe(trigger);
 });
+
+test("ignores modifier chords and safely handles an open menu whose options become all disabled", () => {
+  enablePopover();
+  const onChange = jest.fn();
+  renderMenu({ onChange });
+
+  const trigger = container.querySelector("button.wt-menu-button");
+  act(() => trigger.click());
+  const menu = container.querySelector('[role="menu"]');
+  const first = menu.querySelector("button:enabled");
+
+  expect(keyDown(first, "ArrowDown", { altKey: true }).defaultPrevented).toBe(false);
+  expect(keyDown(first, "Home", { ctrlKey: true }).defaultPrevented).toBe(false);
+  expect(keyDown(first, "End", { metaKey: true }).defaultPrevented).toBe(false);
+  expect(keyDown(first, "e", { ctrlKey: true }).defaultPrevented).toBe(false);
+  expect(document.activeElement).toBe(first);
+
+  renderMenu({
+    onChange,
+    options: [{ id: "only", label: "Unavailable", disabled: true }],
+  });
+  expect(container.querySelector('[role="menu"]')).not.toBeNull();
+  expect(keyDown(menu, "ArrowDown").defaultPrevented).toBe(false);
+  expect(keyDown(menu, "ArrowUp").defaultPrevented).toBe(false);
+  expect(onChange).not.toHaveBeenCalled();
+});

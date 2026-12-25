@@ -97,6 +97,7 @@ export function ChoiceMenu({ label, value, options, onChange, disabled }) {
       close();
       return;
     }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     const items = [...list.current.querySelectorAll("button:enabled")];
     if (!items.length) return;
     const index = items.indexOf(document.activeElement);
@@ -105,7 +106,7 @@ export function ChoiceMenu({ label, value, options, onChange, disabled }) {
     else if (key === "End") next = items.length - 1;
     else if (key === "ArrowDown") next = (index + 1) % items.length;
     else if (key === "ArrowUp") next = index < 0 ? items.length - 1 : (index + items.length - 1) % items.length;
-    else if (key.length === 1 && key !== " " && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    else if (key.length === 1 && key !== " ") {
       const last = prefix.current;
       const letter = key.toLowerCase();
       const text = event.timeStamp - last.time < 600 && last.text !== letter ? last.text + letter : letter;
