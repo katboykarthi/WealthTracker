@@ -250,6 +250,27 @@ For each slice record branch, implementation commit, changed files, reproduction
 - `npm test -- --watchAll=false src/design-system src/components/layout src/features/settings/appearance`: passed — 14 suites, 113 tests.
 - `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build`): passed after forced-colors CSS patch (Vite + `postbuild`; existing chunk-size warning for `main` > 500 kB).
 
+## Slice 10 · `RecordBrowser` and `EntryGate` component tests
+
+- **Branch**: `dev/antigravity-ui` (local commit only — not pushed).
+- **Changed files**:
+  - `src/design-system/components/RecordBrowser.test.js`
+  - `src/features/auth/EntryGate.test.js`
+  - `docs/UI_PROGRESS.md`
+- **Local screenshots**: None generated (component tests only).
+- **Tests**:
+  - `RecordBrowser.test.js` (2 tests): covers Enter term retention, quick filter + category intersection, status count announcement, `"No matches"` empty state, chip removal focus return, `Clear filters` focus return + reset, and IME composition `Enter` handling.
+  - `EntryGate.test.js` (1 test): verifies all 6 distinct auth/entry states (`authLoading`, `!isFirebaseConfigured`, sign-in busy/error, `cloudLoading`, failed read pausing onboarding, and hydrated onboarding callbacks).
+- **Audit notes**:
+  - `src/features/auth/EntryGate.jsx` & `EntryLayout.jsx`: clean; distinct status/alert roles, `aria-busy` on sign-in, decorative SVG marked `aria-hidden="true"`.
+  - `src/components/shared/ui.jsx`: legacy compatibility wrapper still uses physical `maxWidth`/`width`/`marginBottom` (minor; leave untouched while compatibility callers migrate).
+
+### Checks run (Slice 10)
+
+- `npm run lint` (`eslint src`): passed (exit 0).
+- `npm test -- --watchAll=false src/design-system src/components/layout src/features/settings/appearance src/features/auth`: passed — 16 suites, 116 tests.
+- Build not re-run (test- and doc-only slice; production bundle unchanged since `669e6d0`).
+
 ### Checks run (Slice 6)
 
 - `npm run lint` (`eslint src`): passed (exit 0).
