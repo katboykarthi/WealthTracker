@@ -191,6 +191,40 @@ For each slice record branch, implementation commit, changed files, reproduction
 - `npm test -- --watchAll=false src/design-system src/components/layout`: passed — 12 suites, 108 tests prior to polish patch; re-ran `Layout.test.js` after polish patch: 1 suite, 4 tests passed.
 - `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build`): passed (Vite + `postbuild`; existing chunk-size warning for `main` > 500 kB).
 
+## Slice 8 · Dashboard and appearance audit, CSS fixes and `ThemePicker` tests
+
+- **Branch**: `dev/antigravity-ui` (local commit only — not pushed).
+- **Changed files**:
+  - `src/features/settings/appearance/ThemePicker.jsx`
+  - `src/features/settings/appearance/appearance.css`
+  - `src/features/settings/appearance/ThemePicker.test.js`
+  - `src/pages/Dashboard/dashboard.css`
+  - `docs/UI_PROGRESS.md`
+- **Local screenshots**: None generated (component tests only).
+- **Fixes**:
+  - `ThemePicker.jsx` & `appearance.css`: portaled `.wt-storage-alert` to `document.body` so its `z-index: 500` escapes `PageContainer`'s pinned sticky header (`z-index: 140`) and clears `Sidebar`/`BottomTabbar`; switched to `max-inline-size` and added `@media (forced-colors: active) { border: 1px solid CanvasText; }`.
+  - `dashboard.css`: added `flex-wrap: wrap` with `flex: 0 1 auto` to `.wt-actions` (prevents narrow/zoom overflow across breakpoints) and switched `.wt-panel > .wt-button` to logical `inline-size: 100%`.
+- **Tests**: Added `ThemePicker.test.js` (2 tests) covering `aria-expanded`, dialog open/cancel, invalid hex validation disabling `Apply` with `role="alert"`, and portaled blocked-storage alert + dismissal.
+- **Independent review**: Separate `research` subagent caught the pinned-header stacking-context trap and `.wt-actions` `flex: none` wrapping caveat; both fixed before committing.
+
+### Dashboard read-only audit (`src/pages/Dashboard/Dashboard.jsx`, Codex-owned mixed screen)
+
+1. **Allocation `PieChart` (lines 173-179)**: Lacks `role="img"` / `aria-label` (or `aria-hidden="true"` since the adjacent legend lists all labels and values), unlike `TrendChart`.
+2. **Tabpanel `aria-labelledby` (line 143)**: Assumes `activeTab` always matches an item in `TAB_ITEMS`; consider guarding as in `PageContainer.jsx`.
+3. **Inline physical styles / font sizes (lines 34-35, 181-189, 212-233)**: `PanelTitle`/`PanelHint` use `margin`/`marginBottom` instead of `marginBlockEnd`; goal cards and allocation legend use inline physical margins and hardcoded `14`/`12`/`11` font sizes instead of `--type-label`/`--type-caption`.
+4. **Goal percentage display (line 218)**: `pct.toFixed(0)%` assumes `goalProgress` always returns a finite number (defensive note).
+5. **Verified good**: Reduced-motion guards on GSAP entrance and Recharts `Pie`; color-paired text labels for cash flow types and allocation slices.
+
+### Appearance minor notes (unfixed)
+
+- `appearance.css` color picker aligns to the label height via `margin-block-start: calc(1.4 * .875rem + var(--space-1))`; wrapping the label onto two lines at narrow widths or zoom shifts alignment slightly.
+
+### Checks run (Slice 8)
+
+- `npm run lint` (`eslint src`): passed (exit 0).
+- `npm test -- --watchAll=false src/design-system src/components/layout src/features/settings/appearance`: passed — 14 suites, 112 tests prior to portal patch; re-ran `ThemePicker.test.js` after portal patch: 1 suite, 2 tests passed.
+- `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build`): passed (Vite + `postbuild`; existing chunk-size warning for `main` > 500 kB).
+
 ### Checks run (Slice 6)
 
 - `npm run lint` (`eslint src`): passed (exit 0).

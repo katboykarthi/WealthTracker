@@ -65,12 +65,16 @@
 .wt-modal-panel:has(.wt-appearance) > footer > :first-child { margin-inline-end: auto; }
 .wt-storage-alert {
   position: fixed;
+  z-index: 500;
   inset-block-start: 80px;
   inset-inline-end: var(--gutter);
-  max-width: min(360px, 100vw - 2 * var(--gutter));
+  max-inline-size: min(360px, 100vw - 2 * var(--gutter));
   border-radius: var(--radius-lg);
   background: var(--md-sys-color-surface-container-high);
   padding: var(--space-4);
+}
+@media (forced-colors: active) {
+  .wt-storage-alert { border: 1px solid CanvasText; }
 }
 @media (max-width: 360px) {
   .wt-modal-panel:has(.wt-appearance) > footer > button { padding-inline: var(--space-2); }
