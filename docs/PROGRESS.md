@@ -267,3 +267,10 @@ Verified the unshipped fixture with the production build, integration tests and 
 The first [PR run](https://github.com/katboykarthi/WealthTracker/actions/runs/51632965951) used npm 10.9.9 and stopped at installation because the lockfile omitted the YAML 2 peer required by the nested PostCSS config loader. Regenerating that entry with the runner's npm version passed clean-install dry runs with npm 10.9.9 and 11.9.0. Pages now uses the same Node major and locked install, checks the source before building and only publishes main. Check the newest run on [PR #4](https://github.com/katboykarthi/WealthTracker/pull/4/checks) before release. The initial CLI check failed. A subsequent check confirmed owner-only access for legacy profiles. Separate ledger deployment remains pending.
 
 Phases 2–7 have partial implementations. Release verification is underway. The [Pages deployment](https://github.com/katboykarthi/WealthTracker/actions/runs/51636451396) published main at `21749e4`. The public files matched the deployment and the owner confirmed successful login on 24 December 2026.
+
+
+## Parallel work and monthly investments
+
+- [x] Establish [branch ownership](AGENT_COORDINATION.md) and [monthly investment interfaces](UI_CONTRACTS.md). See [UI review](UI_PROGRESS.md) for pending work.
+- [x] Add recurring deposit and SIP schedules, actual payment corrections, valuation and backup validation in 0c4e208.
+- [ ] Complete independent UI review. Phases 2 through 8 retain their existing open checks.

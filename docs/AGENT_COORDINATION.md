@@ -1,0 +1,24 @@
+﻿# Parallel development
+
+Read AGENTS.md, MASTER_PLAN.md section 41 and PROGRESS.md before selecting work.
+Use D:\Projects\WealthTracker as the common folder prefix.
+
+| Suffix | Branch | Owner and responsibility |
+| --- | --- | --- |
+| (none) | rebuild/wealthtracker-v2 | Codex, verified integration only |
+| -codex | dev/codex-core | Codex, finance, data, hooks, security, dependencies, QA and contracts |
+| -ui | dev/antigravity-ui | Antigravity, design system, CSS, presentational components and component tests |
+| -integration | dev/integration | Codex, merge and verify both branches |
+
+## Antigravity assignment
+
+Work only in the UI checkout. Use Helium for implementation and Hydrogen for independent review if available. Start with a read-only audit of the design system and Assets screen. Record reproducible findings in UI_PROGRESS.md. Address the first confirmed accessibility or responsive defect in src/design-system and add a regression test. Preserve workflows, use Material Symbols Rounded, logical CSS and reduced motion. Check keyboard focus, narrow and desktop widths and light, dark and black themes. Use synthetic data only. Record screenshots locally, test results, changed paths and outstanding requests. Commit locally on the UI branch. Do not push to rebuild, deploy, change dependencies or edit financial code.
+
+## Handoff
+
+1. Codex publishes contracts on dev/codex-core. Merge the agreed contract commit into the UI branch before dependent work. Never rely on uncommitted files in another checkout.
+2. One writer per file. Mixed components including Assets and monthly dialogs stay with Codex until split. Request additional paths in UI_PROGRESS.md. Codex records transfers here before edits.
+3. Codex merges core then UI into dev/integration. Run AGENTS.md checks, inspect affected screens and reconcile financial fixtures. Record results in VERIFICATION.md and update PROGRESS.md. Fast-forward rebuild only after checks pass. Sync clean feature branches from that baseline.
+4. Follow section 41 in reviewable slices. Audit foundation and shell first, then dashboard, investments, personal finance, integrations and quality. Skip already verified work. Require explicit approval for release or main.
+
+Install with npm ci and npm ci --prefix qa in each fresh checkout. Use an external unique BUILD_PATH. Run browser and emulator suites serially to avoid port conflicts. Never copy live credentials to another checkout.
