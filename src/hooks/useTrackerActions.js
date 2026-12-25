@@ -4,6 +4,7 @@ import { linkCandidates } from "../features/goals/progress";
 import { ASSET_TYPES } from "../constants";
 
 export function useTrackerActions({
+  prices,
   assets,
   liabilities,
   currency = "INR",
@@ -17,7 +18,7 @@ export function useTrackerActions({
   setAssetComposerRequest,
   pushToast,
 }) {
-  const wealth = useWealth(assets, liabilities, currency);
+  const wealth = useWealth(assets, liabilities, currency, prices);
   const addAsset = useCallback((asset) => {
     setAssets((prev) => [...prev, asset]);
   }, [setAssets]);

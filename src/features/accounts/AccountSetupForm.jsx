@@ -57,7 +57,7 @@ export function AccountSetupForm({
           disabled={busy} error={fieldErrors.nickname}
           hint="Shown in imports and balances."
           onChange={event => setNickname(event.target.value)} />
-        <SelectField label="Currency" value={currency} disabled={busy}
+        <SelectField label="Currency" value={currency} disabled={busy || editing}
           onChange={event => setCurrency(event.target.value)}>
           {currencyOptions.map(code => <option key={code} value={code}>{code}</option>)}
         </SelectField>
@@ -66,10 +66,10 @@ export function AccountSetupForm({
           hint="Only the last four digits."
           onChange={event => setLastFour(event.target.value)} />
         <TextField label={"Opening balance (" + currency + ")"} value={openingBalance} inputMode="decimal"
-          autoComplete="off" disabled={busy} error={fieldErrors.openingBalance}
+          autoComplete="off" disabled={busy || editing} error={fieldErrors.openingBalance}
           onChange={event => setOpeningBalance(event.target.value)} />
         <TextField label="Balance date" type="date" value={balanceDate}
-          disabled={busy} error={fieldErrors.balanceDate}
+          disabled={busy || editing} error={fieldErrors.balanceDate}
           onChange={event => setBalanceDate(event.target.value)} />
       </div>
       {error && <p className="wt-account-setup-error" role="alert">{error}</p>}

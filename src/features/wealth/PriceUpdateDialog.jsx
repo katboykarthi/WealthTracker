@@ -147,7 +147,7 @@ export default function PriceUpdateDialog({ rows, save, close }) {
             setQuotes(next);
             setError("");
           }} />
-        <span className="wt-caption">{fundCode(row) && "Scheme #" + fundCode(row) + " · "}Saved {row.cmp ?? "—"} · {row.note}</span>
+        <span className="wt-caption">{fundCode(row) && "Scheme #" + fundCode(row) + " · "}Saved {row.record.cmp ?? "—"} · {row.note}</span>
         {quotes[i]?.observation && <span className="wt-caption">
           {row.typeId === "stocks" ? quotes[i].code : "Fetched NAV"} · {quotes[i].observation.priceAsOf}</span>}
       </div>)}

@@ -1,3 +1,4 @@
+import { checkStatementPatch } from "../../features/imports/statementPosting";
 import { runTransaction, serverTimestamp } from "firebase/firestore";
 import { equal } from "./equal";
 import { validTargets } from "../../features/allocation/targets";
@@ -31,7 +32,8 @@ export async function writeChanges(db, ref, baseline, changes, active, { importi
     const tracker = readTracker(raw);
     const current = { ...tracker, allocationTargets: raw.allocationTargets };
     const settling = importing && changes.assets && Object.hasOwn(changes, "accountBook");
-    if (settling) current.accountBook = raw.accountBook;
+    const posting = importing && !changes.assets && Object.hasOwn(changes, "accountBook");
+    if (settling || posting) current.accountBook = raw.accountBook;
     function conflict(key) {
       throw Object.assign(Error("The saved data changed"), {
         code: "tracker-conflict", field: key, latest: current[key],
@@ -40,6 +42,12 @@ export async function writeChanges(db, ref, baseline, changes, active, { importi
       });
     }
     const patch = {};
+    if (posting) {
+      const fields = ["accountBook", "incomes", "expenses"];
+      if (fields.every(field => equal(current[field], changes[field]))) return;
+      for (const field of fields) if (!equal(current[field], baseline[field])) conflict(field);
+      checkStatementPatch(current, changes);
+    }
     if (settling) {
       // Accept an exact retry or the full reviewed baseline. Never complete
       // one side of a mixed result from an unrelated write.
