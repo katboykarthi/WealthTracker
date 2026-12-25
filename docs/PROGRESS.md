@@ -276,3 +276,5 @@ Phases 2–7 have partial implementations. Release verification is underway. The
 - [ ] Complete independent UI review. Phases 2 through 8 retain their existing open checks.
 
 - [x] Show the full recorded amount outside the instalment selector on narrow screens. Protect paid slots when editing a plan.
+
+- [x] Integrate Codex monthly payment changes and Antigravity work through 0820422. See [combined verification](VERIFICATION.md#parallel-integration-7b033c5). Keep independent visual review and remaining feature work open.
