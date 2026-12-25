@@ -20,6 +20,8 @@ import AccountPage from "./features/accounts/AccountPage";
 export function renderAppRoute({
   activeNav,
   dashboardTab,
+  statementAccountId,
+  openStatement,
   assets,
   wealth,
   cash,
@@ -157,14 +159,14 @@ export function renderAppRoute({
       );
 
     case "accounts":
-      return <AccountPage book={accountBook} save={saveEvent} incomes={incomes} expenses={expenses} cash={cash} />;
+      return <AccountPage openStatement={openStatement} book={accountBook} save={saveEvent} incomes={incomes} expenses={expenses} cash={cash} />;
 
     case "insights":
       return <InsightsPage cash={cash} />;
 
     case "import":
       return (
-        <ImportPage
+        <ImportPage initialAccountId={statementAccountId}
           book={accountBook}
           assets={assets}
           goals={goals}

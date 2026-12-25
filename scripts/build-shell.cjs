@@ -6,7 +6,7 @@ const assets = JSON.parse(fs.readFileSync(path.join(root, "asset-manifest.json")
 const files = ["index.html", "manifest.webmanifest", "wallet-192.png", "wallet-512.png", "wallet-maskable.png"];
 for (const url of Object.values(assets.files)) {
   const file = url.slice(url.indexOf("static/"));
-  if (/^static\/(css|js|media)\/[\w.-]+\.(js|css|svg|png|woff2)$/.test(file)) files.push(file);
+  if (/^static\/(css|js|media)\/[\w.-]+\.(js|mjs|css|svg|png|woff2)$/.test(file)) files.push(file);
 }
 const worker = fs.readFileSync(path.join(__dirname, "shell-worker.js"), "utf8");
 const version = createHash("sha256").update(worker);

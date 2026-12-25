@@ -10,7 +10,7 @@ export function useTrackerState() {
   const [portfolioRate, setPortfolioRate] = useState(null);
   const [goals, setGoals] = useState([]);
   const [snapshots, setSnapshots] = useState([]);
-  const [{ activeNav, dashboardTab }, setRoute] = useState({ activeNav: "dashboard", dashboardTab: "overview" });
+  const [{ activeNav, dashboardTab, statementAccountId }, setRoute] = useState({ activeNav: "dashboard", dashboardTab: "overview" });
   const setActiveNav = useCallback((activeNav, dashboardTab = "overview") => {
     setRoute(previous => previous.activeNav === activeNav && previous.dashboardTab === dashboardTab
       ? previous : { activeNav, dashboardTab });
@@ -56,6 +56,8 @@ export function useTrackerState() {
     setSnapshots,
     activeNav,
     dashboardTab,
+    statementAccountId,
+    openStatement: id => setRoute({ activeNav: "import", dashboardTab: "overview", statementAccountId: id }),
     setActiveNav,
     sectionSelection,
     setSectionSelection,

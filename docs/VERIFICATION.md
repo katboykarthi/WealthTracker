@@ -1,5 +1,13 @@
 # Baseline and verification
 
+## Account shortcut and PDF statements
+
+Lint, 803 tests in 66 suites, an external production build and the offline shell test passed. The shell cache includes the PDF worker. The existing main chunk size warning remains.
+
+The synthetic two-page fixture was generated with ReportLab and visually checked after rendering both pages. Chrome checked the selected INR account at 320px and 1440px. Neither entry was checked initially. Selecting a credit of 10 and a debit of 2.15 changed the preview from 250.25 to 258.10. Uploading the equivalent CSV detected two possible duplicates. Undo reversed both postings. The import suite at 320px, 390px and 1440px covered invalid PDF recovery, cancellation and clearing selections after changing the nickname.
+
+Unit tests covered reverse order, page boundaries, misaligned amounts, conflicting balances, missing headings, empty pages, wrapped text and unsupported currencies. No real account data was used. No profile format changed. The full visual and Firestore emulator suites were outside this targeted run.
+
 ## Mapped reports
 
 The Codex branch incorporated Antigravity's import components through 52c5090. Lint passed, 791 tests passed in 65 suites, and the production build passed in a new temporary directory. The existing main chunk size warning remains. The targeted Chrome import checks and 42 sync scans passed.

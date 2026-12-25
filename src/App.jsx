@@ -27,6 +27,8 @@ export default function App() {
     snapshots,
     activeNav,
     dashboardTab,
+    statementAccountId,
+    openStatement,
     setActiveNav,
     assetComposerRequest,
     setAssetComposerRequest,
@@ -86,6 +88,8 @@ export default function App() {
   const renderedPage = renderAppRoute({
     activeNav,
     dashboardTab,
+    statementAccountId,
+    openStatement,
     assets,
     liabilities,
     incomes,

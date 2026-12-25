@@ -3,7 +3,8 @@ import { Button, ChoiceGroup, SelectField } from "../../design-system/components
 import { EmptyState, FinancePage } from "../../design-system/components/Finance";
 import { Modal } from "../../design-system/components/Modal";
 import { Records } from "../../design-system/components/Records";
-import { activeStatementLinks } from "../../features/imports/statementPosting";
+import { readBook } from "../../features/accounts/book";
+import { activeStatementLinks, canReceive } from "../../features/imports/statementPosting";
 import { importHistory } from "../../features/imports/history";
 import HoldingsReview from "../../features/imports/HoldingsReview";
 import BrokerReview from "../../features/imports/BrokerReview";
@@ -20,7 +21,7 @@ import ReportMapping from "../../features/imports/ReportMapping";
 import LedgerReview from "../../features/imports/LedgerReview";
 import "./import.css";
 
-function FilePicker({ busy, choose }) {
+function FilePicker({ busy, choose, bank }) {
   const input = useRef(null);
   const [dragging, setDragging] = useState(false);
   return (
@@ -28,10 +29,10 @@ function FilePicker({ busy, choose }) {
       onDragOver={event => { event.preventDefault(); setDragging(true); }}
       onDragLeave={() => setDragging(false)}
       onDrop={event => { event.preventDefault(); setDragging(false); choose(event.dataTransfer.files); }}>
-      <input type="file" accept=".csv,.xls,.xlsx" hidden ref={input} aria-label="Import file"
+      <input type="file" accept={bank ? ".csv,.xls,.xlsx,.pdf" : ".csv,.xls,.xlsx"} hidden ref={input} aria-label="Import file"
         onChange={event => { choose(event.target.files); event.target.value = ""; }} />
       <Button icon="upload" disabled={busy} onClick={() => input.current.click()}>Choose file</Button>
-      <span className="wt-caption">Or drop a CSV, XLS or XLSX file here · up to 10 MB</span>
+      <span className="wt-caption">Or drop a CSV, XLS or XLSX file{bank && " or a text-based PDF"} here · up to 10 MB</span>
     </div>
   );
 }
@@ -100,9 +101,17 @@ function History({ batches, incomes, expenses, onUndo, assets, goals, book, onIm
   );
 }
 
-export default function ImportPage({ assets, goals, incomes, expenses, book, onImport, onUndoStatement, prepareBackup }) {
-  const [kind, setKind] = useState("wealth");
-  const [sources, setSources] = useState({ wealth: "broker", money: "bank" });
+export default function ImportPage({ initialAccountId, assets, goals, incomes, expenses, book, onImport, onUndoStatement, prepareBackup }) {
+  const [kind, setKind] = useState(initialAccountId ? "money" : "wealth");
+  const [targetId, setTargetId] = useState(initialAccountId || "");
+  const target = useMemo(() => {
+    if (!targetId) return null;
+    try {
+      const account = readBook(book).accounts.get(targetId);
+      return canReceive(account) ? account : null;
+    } catch { return null; }
+  }, [book, targetId]);
+  const [sources, setSources] = useState({ wealth: "broker", money: initialAccountId ? "mapped" : "bank" });
   const [mode, setMode] = useState("update");
   const [upload, setUpload] = useState(null);
   const mapped = sources[kind] === "mapped";
@@ -122,10 +131,18 @@ export default function ImportPage({ assets, goals, incomes, expenses, book, onI
     setStatus("");
     if (files.length !== 1) return setError("Choose one file at a time.");
     const file = files[0];
+    const pdf = !wealth && /\.pdf$/i.test(file.name);
+    if (pdf && file.size > 10 * 1024 * 1024) return setError("Choose a PDF up to 10 MB.");
     const id = ++request.current;
     setError("");
     setBusy(true);
     try {
+      if (pdf) {
+        const { readStatementPdf } = await import("../../features/imports/readStatementPdf");
+        const rows = await readStatementPdf(file);
+        if (id === request.current) setReview({ rows, wealth: false, standard: true });
+        return;
+      }
       if (mapped) {
         const data = await readImportFile(file);
         if (id !== request.current) return;
@@ -139,7 +156,11 @@ export default function ImportPage({ assets, goals, incomes, expenses, book, onI
       if (rows.length) setReview({ rows, wealth, standard, mode, trades });
       else setError("No entries found in this file.");
     } catch (err) {
-      if (id === request.current) setError(err.code === "broker-header" ? err.message : err.name === "ChunkLoadError"
+      if (pdf && id === request.current) {
+        setError(err.code === "pdf-statement" ? err.message : err.name === "PasswordException"
+          ? "Locked PDF. Use an unlocked export or a spreadsheet."
+          : "Cannot read this PDF. Use a text-based INR statement or export CSV or Excel.");
+      } else if (id === request.current) setError(err.code === "broker-header" ? err.message : err.name === "ChunkLoadError"
         ? "Spreadsheet tools unavailable. Reconnect and try again."
         : "Check the file type, size and headers." + (trades ? " Choose up to 2,000 trades."
           : wealth ? " Choose up to 2,000 holdings." : ""));
@@ -151,6 +172,7 @@ export default function ImportPage({ assets, goals, incomes, expenses, book, onI
   async function finish(batch, count) {
     await onImport(batch);
     setReview(null);
+    setTargetId("");
     setStatus("Saved " + count + (count === 1 ? " record." : " records."));
   }
 
@@ -158,7 +180,7 @@ export default function ImportPage({ assets, goals, incomes, expenses, book, onI
     <FinancePage title="Import">
       <div className="wt-import-options">
         <Button variant={wealth ? "filled" : "tonal"} aria-pressed={wealth} disabled={busy} icon="wallet"
-          onClick={() => { setKind("wealth"); setError(""); }}>Assets</Button>
+          onClick={() => { setKind("wealth"); setTargetId(""); setError(""); }}>Assets</Button>
         <Button variant={wealth ? "tonal" : "filled"} aria-pressed={!wealth} disabled={busy} icon="money"
           onClick={() => { setKind("money"); setError(""); }}>Income &amp; Expenses</Button>
       </div>
@@ -194,7 +216,13 @@ export default function ImportPage({ assets, goals, incomes, expenses, book, onI
         {standard && <span className="wt-caption">{wealth
           ? "Use Name and Value in INR. Optional columns include Type, ISIN, Quantity and Avg Price. Missing types go to Other."
           : "Use Date, Narration and Amount in INR. Enter expenses as negative amounts. Use YYYY-MM-DD dates."}</span>}
-        <FilePicker busy={busy} choose={choose} />
+        {!wealth && targetId && <div className="wt-finance-preview">
+          {target ? <div>Destination <strong>{target.name} · {target.group || target.type} · INR</strong></div>
+            : <span role="alert">The selected account is unavailable. Choose another in review.</span>}
+          <Button variant="text" disabled={busy} onClick={() => setTargetId("")}>Clear destination</Button>
+        </div>}
+        {!wealth && <span className="wt-caption">PDFs use fixed columns and day-first or ISO dates. Each page needs a text table with headings. Use CSV or Excel for manual mapping.</span>}
+        <FilePicker busy={busy} choose={choose} bank={!wealth} />
         <span className="wt-caption">The file stays on this device. Selected entries and account nicknames sync with your tracker.</span>
         {(busy || status) && <div role="status">{busy ? "Reading file…" : status}</div>}
         {error && <div role="alert">{error}</div>}
@@ -209,7 +237,7 @@ export default function ImportPage({ assets, goals, incomes, expenses, book, onI
       {review?.wealth && !review.ledger && !review.trades && <HoldingsReview rows={review.rows} mode={review.mode} standard={review.standard}
         assets={assets} onDismiss={() => setReview(null)}
         onConfirm={finish} />}
-      {review && !review.wealth && <StatementReview book={book} rows={review.rows} standard={review.standard}
+      {review && !review.wealth && <StatementReview initialAccountId={targetId} book={book} rows={review.rows} standard={review.standard}
         incomes={incomes} expenses={expenses} onDismiss={() => setReview(null)}
         onConfirm={finish} />}
     </FinancePage>

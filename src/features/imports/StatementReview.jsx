@@ -10,9 +10,10 @@ import { BalanceCheck } from "./BalanceCheck";
 
 const format = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
 
-export default function StatementReview({ rows, incomes, expenses, book, standard, onDismiss, onConfirm }) {
+export default function StatementReview({ initialAccountId, rows, incomes, expenses, book, standard, onDismiss, onConfirm }) {
+  const pdf = Boolean(rows[0]?.page);
   const [account, setAccount] = useState(standard ? "Bank" : "HDFC");
-  const [accountId, setAccountId] = useState("");
+  const [accountId, setAccountId] = useState(initialAccountId || "");
   const ledger = useMemo(() => {
     try { return readBook(book); } catch { return null; }
   }, [book]);
@@ -34,7 +35,7 @@ export default function StatementReview({ rows, incomes, expenses, book, standar
   const review = useImportReview(entries, (selectedRows, id) => {
     const batch = statementBatch(selectedRows, nickname, id);
     return accountId ? { ...batch, accountId, batchId: id, reviewedBook: book } : batch;
-  }, onConfirm);
+  }, onConfirm, { autoSelect: !pdf });
   const { selected } = review;
   const duplicates = entries.filter(row => row.duplicate).length;
   const rejected = entries.filter(row => row.error).length;
@@ -45,6 +46,8 @@ export default function StatementReview({ rows, incomes, expenses, book, standar
 
   return (
     <ImportReview title="Review statement" onDismiss={onDismiss} review={review} invalid={invalid || unsafe}>
+      {pdf && <span className="wt-caption">PDF review · Check the date, direction and amount against each page.
+        Select the entries to import. Dates use day first or ISO.</span>}
       {(options.length > 0 || accountId) && <SelectField label="Post to account" value={accountId}
         onChange={e => { setAccountId(e.target.value); review.reset(); }}>
         <option value="">Income and expenses only</option>
@@ -72,6 +75,7 @@ export default function StatementReview({ rows, incomes, expenses, book, standar
       <BalanceCheck key={accountId ? "bank-" + accountId : "cash-" + nickname} credit={credit} debit={debit} omitted={entries.length - selected.length} />
       <ReviewRows review={review}>{row => <>
         <span>
+          {pdf && <span className="wt-caption">PDF page {row.page}</span>}
           <strong>{row.name || "Row " + row.line}</strong>
           <span className="wt-caption">{[row.date, row.reference && "Ref " + row.reference].filter(Boolean).join(" · ")}</span>
           {row.duplicate && <span className="wt-caption">{row.openingDay ? "Check opening balance before selecting" : "Possible duplicate"}</span>}

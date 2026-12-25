@@ -12,6 +12,17 @@ async function checkStatement(page, width, out, errors, checks) {
   const upload = () => page.locator('input[type="file"]').setInputFiles(file);
   const dialog = page.getByRole("dialog", { name: "Review statement" });
   const button = name => page.getByRole("button", { name, exact: true });
+  const picker = page.locator('input[type="file"]');
+  await picker.setInputFiles({ name: "invalid.pdf", mimeType: "application/pdf", buffer: Buffer.from("not a statement") });
+  await page.getByRole("alert").filter({ hasText: /Cannot read this PDF/ }).waitFor();
+  await picker.setInputFiles(path.join(__dirname, "synthetic-bank.pdf"));
+  await dialog.getByText("PDF page 2").waitFor();
+  assert(await button("Import 0").isDisabled());
+  await dialog.getByRole("checkbox").first().check();
+  await dialog.getByRole("textbox", { name: /Account nickname/ }).fill("Second account");
+  assert(await button("Import 0").isDisabled());
+  await button("Cancel").click();
+  await page.getByText("No imports yet").waitFor();
   const source = page.getByRole("combobox", { name: "Source" });
   const mapDialog = page.getByRole("dialog", { name: "Map report" });
   async function mapFile(csv) {
