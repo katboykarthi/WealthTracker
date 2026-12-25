@@ -130,10 +130,15 @@ export function createWorkspaceHistory() {
     win.history.scrollRestoration = "manual";
     win.addEventListener("popstate", pop);
     win.addEventListener("beforeunload", warnBeforeLeaving);
+    // A navigation action can replace the page before the next scroll event.
+    win.addEventListener("click", rememberScroll, true);
+    win.addEventListener("keydown", rememberScroll, true);
     scroll.addEventListener("scroll", rememberScroll);
     return () => {
       win.removeEventListener("popstate", pop);
       win.removeEventListener("beforeunload", warnBeforeLeaving);
+      win.removeEventListener("click", rememberScroll, true);
+      win.removeEventListener("keydown", rememberScroll, true);
       scroll.removeEventListener("scroll", rememberScroll);
       win.history.scrollRestoration = previous;
       visits.clear();
