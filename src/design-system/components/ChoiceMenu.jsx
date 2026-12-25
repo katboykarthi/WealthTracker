@@ -98,12 +98,13 @@ export function ChoiceMenu({ label, value, options, onChange, disabled }) {
       return;
     }
     const items = [...list.current.querySelectorAll("button:enabled")];
+    if (!items.length) return;
     const index = items.indexOf(document.activeElement);
     let next;
     if (key === "Home") next = 0;
     else if (key === "End") next = items.length - 1;
     else if (key === "ArrowDown") next = (index + 1) % items.length;
-    else if (key === "ArrowUp") next = (index + items.length - 1) % items.length;
+    else if (key === "ArrowUp") next = index < 0 ? items.length - 1 : (index + items.length - 1) % items.length;
     else if (key.length === 1 && key !== " " && !event.ctrlKey && !event.metaKey && !event.altKey) {
       const last = prefix.current;
       const letter = key.toLowerCase();
