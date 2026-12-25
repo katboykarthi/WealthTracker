@@ -3,7 +3,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const { chromium } = require("playwright");
-const { audit } = require("./appearance.cjs");
+const { audit, waitForDialogEntry } = require("./appearance.cjs");
 
 // Use Chromium's own page zoom in a fresh, disposable profile. No CSS zoom,
 // emulated device scale or existing Chrome preferences are involved.
@@ -121,6 +121,7 @@ async function checkSelection(context, isolate, out, errors, checks, touch) {
       await page.locator('input[type="file"]').setInputFiles({ name: "selection.csv", mimeType: "text/csv",
         buffer: Buffer.from("Date,Narration,Amount,Ref No\n" + rows.join("\n")) });
       const dialog = page.getByRole("dialog");
+      await waitForDialogEntry(dialog);
       const boxes = dialog.getByRole("checkbox");
       await boxes.first().press("Space");
       await focused(boxes.first());

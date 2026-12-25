@@ -74,7 +74,11 @@ async function checkNavigation(context, out, errors, checks) {
       assert.equal(await key(), assets);
       // Focus before scrolling so Playwright cannot scroll the target back into view.
       await tab("Assets").focus();
-      await surface.evaluate(el => { el.scrollTop = 180; });
+      // Setting scrollTop is synchronous, but the history listener runs on the scroll event.
+      await surface.evaluate(el => new Promise(resolve => {
+        el.addEventListener("scroll", () => resolve(), { once: true });
+        el.scrollTop = 180;
+      }));
       await page.waitForFunction(() => document.getElementById("section-view").scrollTop === 180);
       await page.keyboard.press("ArrowRight");
       await selected("Liabilities");
