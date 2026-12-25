@@ -1,3 +1,5 @@
+import AccountSetupForm from "./AccountSetupForm";
+import { bankDetails, bankEvent } from "./bankAccount";
 import { useMemo, useRef, useState } from "react";
 import { CURRENCIES } from "../../constants";
 import { Button, SelectField, TextField } from "../../design-system/components/Controls";
@@ -56,6 +58,7 @@ function Editor({ action, account, targets, choices, save, close, month, unit })
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const attempt = useRef(null);
+  const [fieldErrors, setFieldErrors] = useState({});
   const today = localDay();
   const planning = ["budget", "template", "repeat"].includes(kind);
   const first = month + "-01";
@@ -86,19 +89,39 @@ function Editor({ action, account, targets, choices, save, close, month, unit })
             input.rateSource, input.rateDate, data.date);
         }
       }
+      await persist(data);
+    } catch (failure) { failed(failure); }
+  }
+  async function persist(data) {
+    try {
       if (JSON.stringify(attempt.current?.data) !== JSON.stringify(data)) {
         attempt.current = { data, id: crypto.randomUUID() };
       }
       setBusy(true);
       await save({ ...data, id: attempt.current.id });
-      close(kind === "open" ? attempt.current.id : null);
-    } catch (failure) {
+      close(data.kind === "open" ? attempt.current.id : null);
+    } catch (failure) { failed(failure); }
+  }
+  function failed(failure) {
       setError(failure.code === "book-invalid" ? failure.message : failure.code === "book-stale"
         ? "Another device changed your records. Reload to review the latest values."
         : failure.code === "tracker-capacity" ? "This change would exceed profile storage."
         : "Save could not be confirmed. Check sync and retry the same change.");
       setBusy(false);
-    }
+  }
+  const bank = kind === "edit" && bankDetails(account);
+  if (kind === "bank" || bank) {
+    return <Modal title={bank ? "Edit bank account" : "Add bank account"} onDismiss={busy ? undefined : () => close()}>
+      <AccountSetupForm initial={bank || { currency: unit, balanceDate: today }} editing={Boolean(bank)}
+        currencies={Object.keys(scales)} busy={busy} error={error} fieldErrors={fieldErrors}
+        onCancel={() => close()} onSubmit={input => {
+          if (busy) return;
+          const result = bankEvent(input, localDay(), bank ? account : null);
+          setFieldErrors(result.errors);
+          setError(result.error || "");
+          if (result.data) persist(result.data);
+        }} />
+    </Modal>;
   }
   const amountLabel = { open: "Opening balance", adjust: "Signed adjustment", check: "Statement closing balance",
     transfer: "Amount sent", budget: "Monthly spending limit", template: "Amount" }[kind];
@@ -216,7 +239,10 @@ export default function AccountPage({ book, save, incomes, expenses, cash }) {
     setSearch("");
     setAction(null);
   };
-  return <FinancePage title="Accounts" action={<Button icon="add" onClick={() => open("open")}>Add account</Button>}>
+  return <FinancePage title="Accounts" action={<div className="wt-form-actions">
+    <Button variant="tonal" onClick={() => open("bank")}>Add bank account</Button>
+    <Button icon="add" onClick={() => open("open")}>Add account</Button>
+  </div>}>
     <span className="wt-caption">These balances are tracked separately from net worth. Link existing income and expenses to
       reflect them here. Choose a cash account when recording or importing stock trades to post the net amounts here.</span>
     {totals.length > 1 && <section className="wt-finance-panel">

@@ -26,6 +26,7 @@ buildSync({
     cash: path.join(root, "src/features/money/cashFlow.js"),
     records: path.join(root, "src/features/money/records.js"),
     accounts: path.join(root, "src/features/accounts/book.js"),
+    bankSetup: path.join(root, "src/features/accounts/bankAccount.js"),
     archive: path.join(root, "src/features/backup/archive.js"),
     ledger: path.join(root, "src/services/database/ledger.js"),
     transfers: path.join(root, "src/features/accounts/transfers.js"),
@@ -92,6 +93,19 @@ async function run() {
   assert.equal(readBook(fromBackup.accountBook).accounts.get(opening.id).balance, 335);
   assert.equal(investmentIncome(fromBackup.incomes, "INR").interest, 2.35);
   console.log("Passed interest posting, retry and backup checks.");
+  const { bankEvent, bankDetails } = require(path.join(outdir, "bankSetup.cjs"));
+  const bankRef = ref(client("bank-owner"), "bank-owner");
+  await setDoc(bankRef, { phase: "app" });
+  const bankInput = { bankName: "Sample Bank", nickname: "Daily", lastFour: "0012", currency: "INR",
+    balanceDate: "2024-01-01", openingBalance: "250.25", accountType: "savings" };
+  const bankOpening = { id: "bank-one", ...bankEvent(bankInput, "2024-01-02").data };
+  const saveBank = () => saveBookEvent(bankRef.firestore, bankRef, emptyProfile, bankOpening, () => true);
+  assert.deepEqual(await saveBank(), await saveBank());
+  const bankProfile = (await getDocFromServer(ref(client("bank-owner"), "bank-owner"))).data();
+  const restoredBank = readBackup(await makeBackup("bank-owner", bankProfile).file.text(), "bank-owner");
+  assert.equal(restoredBank.accountBook.events.length, 1);
+  assert.deepEqual(bankDetails(readBook(restoredBank.accountBook).accounts.get("bank-one")), bankInput);
+  console.log("Passed bank opening, retry, second device and backup checks.");
   const fxRef = ref(client("fx-owner"), "fx-owner");
   const fxBase = { accountBook: { version: 1, events: [
     { ...opening, name: "Daily", currency: "USD", value: 20000 },
