@@ -10,10 +10,10 @@ html:has(.wt-workspace), body:has(.wt-workspace) { overflow: hidden; overscroll-
 html, body, #root { margin: 0; padding: 0; }
 body { font-family: var(--font-family); font-optical-sizing: auto; }
 button, input, select, textarea { font: inherit; }
-button { -webkit-tap-highlight-color: transparent; }
+button { -webkit-tap-highlight-color: transparent; transition: transform var(--motion-fast); }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--md-sys-color-primary); outline-offset: 2px; }
 button:not(:disabled) { cursor: pointer; }
-button:active:not(:disabled) { transform: scale(.97); }
+button:active:not(:disabled) { transform: scale(.97); transition-duration: 120ms; transition-timing-function: var(--motion-emphasized); }
 input:focus, select:focus, textarea:focus { border-color: var(--md-sys-color-primary) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--md-sys-color-primary) 22%, transparent) !important; }
 input::placeholder { color: var(--md-sys-color-on-surface-variant); opacity: 1; }
 option { color: var(--md-sys-color-on-surface); background: var(--md-sys-color-surface-container); }
