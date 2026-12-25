@@ -1,5 +1,4 @@
 import styled from "@emotion/styled";
-import { serifFontFamily } from "../../styles";
 
 // Remaining compatibility components for Allocation and Import.
 const TOAST_EVENT_NAME = "wealthtracker:toast";
@@ -34,7 +33,7 @@ export const PageHeader = styled.div(({ $isMobile }) => ({
 export function PageTitle({ title, subtitle }) {
   return (
     <div>
-      <h2 style={{ font: "var(--type-headline)", fontFamily: serifFontFamily, color: "var(--md-sys-color-on-surface)", margin: 0, letterSpacing: "-.025em" }}>
+      <h2 style={{ font: "var(--type-headline)", color: "var(--md-sys-color-on-surface)", margin: 0, letterSpacing: "-.025em" }}>
         {title}
       </h2>
       {subtitle && (
