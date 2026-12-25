@@ -1,5 +1,25 @@
 # Import review and recovery
 
+## Planned account-linked imports
+
+Current uploads handle defined CSV, XLS and XLSX layouts including HDFC statements and Angel One holdings. Existing accounts support opening balances and statement checks. The following extensions are pending.
+
+1. **Add account.** Capture bank name, account nickname, savings or current type, currency, opening balance, balance date and optional last four digits. Use a stable internal account ID. Allow multiple accounts at one bank. Keep existing IDs and ask before linking older nickname-only imports. Never request internet banking passwords, PINs or OTPs. Direct bank connectivity is a separate project.
+2. **Upload.** Offer Import statement from the account and a destination account picker in Tools. Show the selected bank or brokerage, file type, worksheet, detected report type and date range. Extend the existing 10 MiB limit and row safeguards to new layouts. Support text-based PDF statements in a later parser step. Explain encrypted or scanned PDF limitations and offer a spreadsheet alternative.
+3. **Bank statement.** Map transaction date, optional value date, narration, reference, debit or credit, amount, currency and running balance. Show source rows beside the proposed entries. Flag overlapping opening balances, inconsistent signs, duplicates, refunds and possible transfers. Compare opening balance plus net movements with the statement closing balance. Display the difference without creating an automatic adjustment.
+4. **Angel One.** Distinguish a holdings snapshot from a trade book and a broker cash ledger. Map ISIN, exchange, symbol, units, average cost, report price and as-of date for holdings. Map execution ID, date, side, quantity, price and charges for trades. Review ledger deposits, withdrawals and fees separately. Prevent counting a position twice when holdings and trades overlap. Preserve report prices separately from refreshed quotes.
+5. **Confirm.** Present accepted, skipped, duplicate and unresolved counts with per-row reasons. Save only explicitly selected valid rows. Scope duplicate detection to the account and source identity. Reimport and retry must be idempotent. Cancel leaves balances unchanged. Record a batch ID for review and undo without removing later unrelated edits.
+
+## Planned AI-assisted normalization
+
+Start with deterministic local parsers. For unfamiliar layouts, offer manual mapping and optional AI suggestions for headers, date formats, debit/credit conventions and categories. Show a preview of the exact redacted sample and provider before each external request. Default to local processing. Exclude raw files, account identifiers, personal details and credentials from external requests. Treat file contents as untrusted data.
+
+Require structured output tied to source rows. Validate dates, currency, decimal precision, signs, totals and references locally. Highlight ambiguous interpretations and let the user correct or reject suggestions. AI cannot invent missing amounts, choose an account, authorize a transaction or write to the ledger. Provider failure or declined consent must leave manual review available.
+
+Test with synthetic fixtures for two accounts at one bank, repeated uploads, mixed date formats, mismatched balances, duplicate trades, overlapping holdings, unavailable AI, malformed output and embedded instructions. Verify no external request before consent, no writes before confirmation and safe retry after interruption.
+
+## Current upload workflow
+
 All imports start in Tools. The app reads a single file locally and shows a selection before changing records. The filename, file contents and client code column are not added to the profile. Selected record fields, including descriptions, references and account nicknames, sync through the existing tracker. Use a nickname without an account number. Reuse it for the same account. An account nickname is a user-supplied label and cannot establish account ownership.
 
 ## Saving and retrying

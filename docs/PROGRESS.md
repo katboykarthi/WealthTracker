@@ -1,5 +1,15 @@
 # WealthTracker V2 progress
 
+## Automatic prices and account imports
+
+Requested 25 December 2026. Checked against the existing quote dialog, account form and upload paths. These items remain open.
+
+- [ ] Prefill stock prices and refresh existing holdings with [quote freshness and fallback checks](INTEGRATIONS.md#planned-automatic-stock-prices).
+- [ ] Extend bank account details and link statement imports to [saved account IDs](IMPORTS.md#planned-account-linked-imports).
+- [ ] Extend Angel One holdings support to trade books and broker ledgers with overlap checks.
+- [ ] Add [optional AI mapping](IMPORTS.md#planned-ai-assisted-normalization), manual correction and consent tests.
+- [ ] Verify synthetic fixtures end to end and record results in VERIFICATION.md before marking these complete.
+
 Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §41. The summary roadmap groups phases 3 and 4 together. Keep this file updated in each implementation session.
 
 ## Dividend returns and monthly income · 25 December 2026
