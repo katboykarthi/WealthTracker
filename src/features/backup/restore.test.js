@@ -92,12 +92,17 @@ test("loan activity must reconcile with the liability in both directions", async
 
 test("validates nested holding recovery and goal history before restoring either", async () => {
   const holdingImport = { account: "Broker", batchId: "x", importedAt: "2024-02-29T00:00:00.000Z" };
+  holdingImport.report = { currency: "INR", valueMinor: 3000, price: "4.1250", asOf: "2024-02-29" };
   const expected = { id: "x/1", name: "Fund", typeId: "mutual_funds", currency: "INR", value: 30, holdingImport };
   const asset = { ...expected, holdingImport: { ...holdingImport, undo: { version: 1, expected, previous: null } } };
   const savings = { id: "g", date: row.date, currency: "INR", balanceMinor: 100, amountMinor: 20 };
   const goal = { id: "goal", target: 2, savingsEvents: [savings] };
   expect((await review({ assets: [asset], goals: [goal] })).patch.assets).toEqual([asset]);
   await expect(review({ goals: [{ ...goal, savingsEvents: [savings, savings] }] })).rejects.toThrow();
+  for (const bad of [{ price: "0" }, { valueMinor: 1.2 }, { asOf: "2024-02-30" }, { currency: "USD" }, { extra: 1 }]) {
+    const invalid = { ...asset, holdingImport: { ...asset.holdingImport, report: { ...holdingImport.report, ...bad } } };
+    await expect(review({ assets: [invalid] })).rejects.toThrow();
+  }
   asset.holdingImport.undo.previous = { ...expected, value: -1 };
   await expect(review({ assets: [asset] })).rejects.toThrow();
 });

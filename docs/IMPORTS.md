@@ -70,9 +70,15 @@ Local heading matching runs first. For additional help, inspect the provider and
 
 The response can suggest a numbered column for an unmapped field. Known mappings and manual edits stay in place. Reject or change any suggestion before continuing. A missing model, invalid answer or declined consent leaves manual mapping available. AI cannot select an account, generate values or post entries. Date format, sign convention and categories remain manual or rule-based.
 
+## Original holding prices
+
+For new Angel One and standard INR stock or mutual fund imports, **Wealth → Assets → Original report** shows the reported position value, unit price and date alongside the current unit price. Use **Report date** in the holdings mapper for a per-row valuation date. Dates in a report title are ignored. Check the selected date order. An invalid or future date makes that row unavailable.
+
+A missing unit price stays marked as missing even if the app can calculate a working price from value and quantity. A missing date stays unknown. Refreshing a quote leaves the original report intact. An older observation cannot replace a newer dated import. Updating the holding with another report replaces the original figures and keeps the usual single undo step. Earlier imports without this information are unchanged.
+
 ## Remaining account import work
 
-Verify additional bank and broker layouts. Retain the original report price and observation date separately from automatic refreshes. Scanned statements and automatic broker cash posting remain outside this flow.
+Verify additional bank and broker layouts. Scanned statements and automatic broker cash posting remain outside this flow.
 
 
 ## Current upload workflow

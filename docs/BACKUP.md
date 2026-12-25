@@ -3,7 +3,7 @@
 ## Save a copy
 
 1. Finish saving edits and allocation targets. Resolve any sync notice. Open **Tools → Prepare backup** while connected.
-2. Review the privacy warning. **Download JSON** becomes available after acknowledgement. Keep the unencrypted file in a private, access-controlled location. It can include your profile details, account nicknames, references, notes and recovery copies of earlier holdings.
+2. Review the privacy warning. **Download JSON** becomes available after acknowledgement. Keep the unencrypted file in a private, access-controlled location. It can include your profile details, account nicknames, references, notes, [original holding prices and dates](IMPORTS.md#original-holding-prices) and recovery copies of earlier holdings.
 3. Use **Compare JSON** to reopen your copy. It stays on this device. Check both the overall result and the six record groups. A count can stay the same when a value or record order changes. Other profile fields, including targets and timestamps, affect the overall result.
 4. Close and prepare a new backup to compare against a later cloud state. The open dialog compares against the snapshot taken when you prepared it. No profile data is changed by these steps.
 

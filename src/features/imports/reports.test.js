@@ -13,6 +13,13 @@ function normalize(rows, bank = false, options = {}) {
   return normalizeReport({ rows }, { report, index, ...layout(rows[index], report), ...options });
 }
 
+test("mapped valuations respect date order and reject invalid dates", () => {
+  const rows = normalize([[...holding, "Valuation Date"], ["Demo", "ABC", 30, 2, 15, "02/29/24"],
+    ["Fund", "F", 6, 3, 2, "02/31/24"]], false, { format: "mdy" });
+  expect(rows[0]).toMatchObject({ asOf: "2024-02-29", cmp: "15", error: "" });
+  expect(rows[1].error).toMatch(/report date/);
+});
+
 test("trade book keeps original lines, references and decimal precision through replay", () => {
   const rows = normalize([["Report"], trades, [], buy, ["S1", "02-Mar-2024", "DEMO", "S", 1, 12, 0]]);
   expect(rows[0]).toMatchObject({ report: "trade_book", date: "2024-03-01", line: 4, reference: "000123",
