@@ -4,6 +4,16 @@ const { audit } = require("./appearance.cjs");
 
 async function checkFinance(context, out, errors, checks) {
   const page = await context.newPage();
+  let ratesOffline = false;
+  await page.route("https://api.frankfurter.dev/**", route => {
+    const request = route.request();
+    assert.equal(request.headers().referer, undefined);
+    if (ratesOffline) return route.fulfill({ status: 503, json: {} });
+    const rate = (date, rate) => ({ date, rate, base: "USD", quote: "INR" });
+    const today = rate(new Date().toLocaleDateString("sv-SE"), 84);
+    return route.fulfill({ json: request.url().endsWith("/rate/usd/inr") ? today :
+      [rate("2024-01-02", 80), rate("2024-01-03", 81), today] });
+  });
   page.on("pageerror", error => { errors.push(error.message); console.error(error.message); });
   page.setDefaultTimeout(6000);
   const button = name => page.getByRole("button", { name, exact: true });
@@ -223,7 +233,16 @@ async function checkFinance(context, out, errors, checks) {
       await check("valued-history", true);
       const portfolio = page.getByRole("region", { name: "INR and USD net worth" });
       await portfolio.getByText("USD 939.00").waitFor();
-      await button("Set exchange rate").click();
+      await portfolio.getByText("INR 89701.00", { exact: true }).waitFor();
+      await portfolio.getByText(/ECB via Frankfurter/).waitFor();
+      await portfolio.getByText(/1 of 3 assets with known cost/).waitFor();
+      ratesOffline = true;
+      await button("Refresh rate").click();
+      await portfolio.getByText(/Keeping the displayed rate/).waitFor();
+      await portfolio.getByText("INR 89701.00", { exact: true }).waitFor();
+      ratesOffline = false;
+      await button("Edit exchange rate").click();
+      assert.equal(await field("Rate source").inputValue(), "");
       await field("INR per USD").fill("0");
       await field("Rate date").fill("2024-01-01");
       await field("Rate source").fill("Sample bank");
@@ -342,6 +361,17 @@ async function checkFinance(context, out, errors, checks) {
       assert.equal(await dialog.locator(".wt-finance-preview").getByText(/CAGR/).count(), 0);
       await check("performance", true);
       await shot("Performance");
+      await button("Close").click();
+      ratesOffline = true;
+      await button("Combined stock returns").click();
+      await dialog.getByText(/Rate history unavailable/).waitFor();
+      ratesOffline = false;
+      await button("Retry rates").click();
+      await dialog.getByText("Annualized XIRR").waitFor();
+      await dialog.getByText("ECB rates via Frankfurter (3)").click();
+      await dialog.getByText("81 INR/USD").waitFor();
+      await check("combined-returns", true);
+      await shot("CombinedReturns");
       await button("Close").click();
       const quoteUrl = "https://api.twelvedata.com/quote?symbol=EXAMPLE&exchange=NASDAQ";
       const quoteDay = await page.evaluate(() => new Date().toLocaleDateString("sv-SE"));

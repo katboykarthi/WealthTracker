@@ -1,4 +1,4 @@
-import { annualReturns, stockPerformance } from "./performance";
+import { annualReturns, combinedStockPerformance, stockPerformance } from "./performance";
 import { recordAction, recordTrade } from "./trades";
 import { valueWealth } from "./valuation";
 import { updatePrice } from "./priceUpdates";
@@ -10,6 +10,31 @@ const buy = { currency: "USD", kind: "buy", date: start, price: "10", quantity: 
 const stock = recordTrade(null, buy);
 const project = (records, day = end) => valueWealth(records, [], "USD", day).holdings;
 const update = (record, price) => updatePrice(project([record])[0], { price }, new Date(2023, 0, 1));
+
+test("combined returns revalue USD flows on their own dates and count eligible INR and USD stocks", () => {
+  const rupees = recordTrade(null, { ...buy, currency: "INR" });
+  const assets = project([update(stock, "10.10"), update(rupees, "11.11"), stock]);
+  const rates = new Map([["2021-12-31", "80"], [end, "88"]]);
+  const result = combinedStockPerformance(assets, rates, end);
+  expect(result.included).toBe(2);
+  expect(result.rows).toHaveLength(3);
+  expect(result.quotes[0]).toEqual({ date: start, asOf: "2021-12-31", rate: "80" });
+  expect(result.xirr).toBeCloseTo(0.1, 9);
+  expect(result.cagr).toBeCloseTo(0.1, 9);
+  rates.delete("2021-12-31");
+  expect(combinedStockPerformance(assets, rates, end)).toMatchObject({
+    xirr: null, cagr: null, reason: expect.stringContaining(start),
+  });
+});
+
+test("USD purchases round once per day and unsafe conversions block the combined return", () => {
+  const cent = recordTrade(null, { ...buy, quantity: "1", price: "0.01", fee: "0" });
+  const assets = project([update(cent, "0.02"), update(cent, "0.02")]);
+  const rates = new Map([[start, "82.5"], [end, "82.5"]]);
+  expect(combinedStockPerformance(assets, rates, end).xirr).toBeCloseTo(1, 9);
+  rates.set(start, "999999999999");
+  expect(combinedStockPerformance(project([update(stock, "11")]), rates, end).xirr).toBeNull();
+});
 
 test("XIRR matches Microsoft's irregular cash flow example across leap day", () => {
   const result = flows([["2008-01-01", -1000000], ["2008-03-01", 275000], ["2008-10-30", 425000],

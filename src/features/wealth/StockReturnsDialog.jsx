@@ -1,4 +1,8 @@
 import { Modal } from "../../design-system/components/Modal";
+import { Button } from "../../design-system/components/Controls";
+import { localDay } from "./calendar";
+import { combinedStockPerformance } from "./performance";
+import { useReferenceRates } from "./useReferenceRates";
 
 function percent(rate) {
   if (rate == null) return "—";
@@ -16,6 +20,38 @@ function Returns({ result, title }) {
     </>}
     {result.priceDay && <span className="wt-caption">Price dated {result.priceDay}</span>}
   </div>;
+}
+
+export function CombinedReturnsDialog({ holdings, close }) {
+  const day = localDay();
+  const rates = useReferenceRates(day, true, true);
+  const report = rates.value && combinedStockPerformance(holdings, rates.value, day);
+  return <Modal title="Combined stock returns" onDismiss={close}>
+    <div className="wt-form">
+      <span>Each day’s net USD cash flow is converted to INR at the ECB rate for that date or up to seven days earlier.
+        Manual net worth rates do not apply.</span>
+      {rates.loading && <span role="status">Loading USD/INR history from Frankfurter…</span>}
+      {rates.failed && <div role="alert">Rate history unavailable. Single-currency performance is still available.</div>}
+      {report && <>
+        <strong>{report.included} of {report.rows.length} INR and USD stocks included</strong>
+        <Returns title="Stock returns in INR" result={report} />
+        {report.rows.filter(row => !row.flows).map((row, index) =>
+          <span className="wt-caption" key={index}>{row.name} · {row.reason}</span>)}
+        <span className="wt-caption">Includes purchases and sales after fees and today’s value of open shares.
+          Excludes dividends and interest. CAGR requires two net cash flow dates. Short periods can exaggerate returns.</span>
+        {report.quotes?.length > 0 && <details>
+          <summary>ECB rates via Frankfurter ({report.quotes.length})</summary>
+          <div className="wt-finance-preview">
+            {report.quotes.map(q => <div key={q.date}>
+              <span>{q.date}{q.date !== q.asOf && " (rate from " + q.asOf + ")"}</span>
+              <strong>{q.rate} INR/USD</strong>
+            </div>)}
+          </div>
+        </details>}
+      </>}
+      {(rates.failed || report?.reason) && <Button variant="tonal" onClick={rates.refresh}>Retry rates</Button>}
+    </div>
+  </Modal>;
 }
 
 export default function StockReturnsDialog({ report, close }) {
