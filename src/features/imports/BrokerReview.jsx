@@ -23,7 +23,7 @@ function Preview({ batch }) {
 }
 
 export default function BrokerReview({ rows, assets, book, onConfirm, onDismiss }) {
-  const [nickname, setNickname] = useState("Broker");
+  const [nickname, setNickname] = useState(rows[0]?.report === "trade_book" ? "Angel One" : "Broker");
   const [choices, setChoices] = useState({});
   const accounts = useTradeAccounts(book);
   const account = nickname.trim();

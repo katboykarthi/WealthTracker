@@ -65,6 +65,10 @@ function parseLine(cells, col, line, date1904, today, width) {
 
 export async function parseBrokerFile(file, today = localDay()) {
   const { rows, date1904 } = await readImportFile(file);
+  return parseBrokerRows(rows, date1904, today);
+}
+
+export function parseBrokerRows(rows, date1904 = false, today = localDay()) {
   const start = rows.findIndex(row => row.some(cell => clean(cell)));
   if (start < 0) return [];
   const col = columns(rows[start]);
@@ -116,6 +120,9 @@ export function reviewBroker(rows, assets, account) {
     const stock = matches[0];
     if (matches.length > 1 || (stock && !unique.has(stock.id))) {
       return { ...row, error: "Ambiguous holding. Check the account and stock identity." };
+    }
+    if (row.report === "trade_book" && stock?.holdingImport) {
+      return { ...row, error: "Overlaps a holdings snapshot. Check the position before adding later trades manually." };
     }
     const prior = saved.get(brokerKey(account, row.reference));
     if (prior) {

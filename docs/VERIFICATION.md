@@ -1,5 +1,15 @@
 # Baseline and verification
 
+## Mapped reports
+
+The Codex branch incorporated Antigravity's import components through 52c5090. Lint passed, 791 tests passed in 65 suites, and the production build passed in a new temporary directory. The existing main chunk size warning remains. The targeted Chrome import checks and 42 sync scans passed.
+
+- Reviewed the mapping screen at 320px (black), 390px (light) and 1440px (dark). Synthetic CSV checks covered a preamble, a missing description mapping, correction, manual review and cancel. The bank review includes a closing-balance comparison.
+- A synthetic trade was mapped with an explicitly requested mock model suggestion. The suggestion was rejected, corrected manually and saved through the stock review. Reuploading blocked the duplicate. A matching holdings snapshot was blocked. Undo removed the new holding. Reviewing the cash ledger created no import history.
+- Tests also covered date order, the Excel 1904 epoch, missing fees, non-INR and non-equity data, repeated references, ambiguous columns, conflicting signs, consent, missing model availability, untrusted header text and invalid model output.
+
+No live statements or broker accounts were used. Real on-device inference, additional Angel One layouts and real provider coverage remain unverified. The mapping layer reuses the existing save and undo formats. This run targeted import and sync workflows and did not rerun the full visual or Firestore emulator suites.
+
 ## Linked bank statements
 
 The full bank setup browser run at 9666e75 passed all eight widths. After adding account-linked uploads, the Codex checkout passed lint, 770 tests in 62 suites, an external build, 42 sync scans and the separate import suite. The main JavaScript chunk still exceeds the warning threshold.

@@ -13,6 +13,11 @@ import TradeUndo from "../../features/imports/TradeUndo";
 import StatementReview from "../../features/imports/StatementReview";
 import { BackupPanel } from "../../features/backup/BackupPanel";
 import { parseHdfcStatementFile } from "../../services/hdfcImportService";
+import { parseAngelOneHoldingsFile } from "../../services/angelOneImportService";
+import { readImportFile } from "../../services/importFile";
+import { detectReport } from "../../features/imports/reports";
+import ReportMapping from "../../features/imports/ReportMapping";
+import LedgerReview from "../../features/imports/LedgerReview";
 import "./import.css";
 
 function FilePicker({ busy, choose }) {
@@ -99,6 +104,8 @@ export default function ImportPage({ assets, goals, incomes, expenses, book, onI
   const [kind, setKind] = useState("wealth");
   const [sources, setSources] = useState({ wealth: "broker", money: "bank" });
   const [mode, setMode] = useState("update");
+  const [upload, setUpload] = useState(null);
+  const mapped = sources[kind] === "mapped";
   const [review, setReview] = useState(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
@@ -119,8 +126,14 @@ export default function ImportPage({ assets, goals, incomes, expenses, book, onI
     setError("");
     setBusy(true);
     try {
+      if (mapped) {
+        const data = await readImportFile(file);
+        if (id !== request.current) return;
+        setUpload({ ...data, ...detectReport(data.rows, !wealth), bank: !wealth, type: file.name.split(".").pop().toUpperCase() });
+        return;
+      }
       const rows = trades ? await parseBrokerFile(file) : wealth
-        ? await (await import("../../services/angelOneImportService")).parseAngelOneHoldingsFile(file, standard)
+        ? await parseAngelOneHoldingsFile(file, standard)
         : await parseHdfcStatementFile(file);
       if (id !== request.current) return;
       if (rows.length) setReview({ rows, wealth, standard, mode, trades });
@@ -150,7 +163,7 @@ export default function ImportPage({ assets, goals, incomes, expenses, book, onI
           onClick={() => { setKind("money"); setError(""); }}>Income &amp; Expenses</Button>
       </div>
       <section className="wt-finance-panel">
-        <h2>{trades ? "Broker trades" : wealth ? "Holdings report" : "Bank statement"}</h2>
+        <h2>{mapped ? (wealth ? "Angel One reports" : "Map bank statement") : trades ? "Broker trades" : wealth ? "Holdings report" : "Bank statement"}</h2>
         <div className="wt-form-row">
           <SelectField label="Source" disabled={busy} value={sources[kind]} onChange={event => {
             setSources({ ...sources, [kind]: event.target.value });
@@ -158,13 +171,16 @@ export default function ImportPage({ assets, goals, incomes, expenses, book, onI
           }}>
             {wealth ? <option value="broker">Angel One</option> : <option value="bank">HDFC Bank</option>}
             {wealth && <option value="trades">Stock trades</option>}
+            <option value="mapped">{wealth ? "Angel One reports" : "Map bank statement"}</option>
             <option value="standard">Standard import</option>
           </SelectField>
-          {wealth && !trades && <ChoiceGroup label="Import mode" value={mode} disabled={busy} onChange={setMode}
+          {wealth && !trades && !mapped && <ChoiceGroup label="Import mode" value={mode} disabled={busy} onChange={setMode}
             options={[{ id: "update", label: "Update matches" }, { id: "append", label: "Append" }]} />}
         </div>
         <span className="wt-caption">
-          {trades ? "Use Trade ID, Date, Stock, Currency, Side, Shares, Price and Fees. Use one account per file and one unique ID per execution."
+          {mapped ? (wealth ? "Map an INR equity trade book, update a holdings snapshot or inspect a cash ledger. Use one brokerage account per file."
+            : "Map INR statement columns and review the date format and debit convention before selecting entries.")
+            : trades ? "Use Trade ID, Date, Stock, Currency, Side, Shares, Price and Fees. Use one account per file and one unique ID per execution."
             : wealth
             ? mode === "update"
               ? "Review matches by ISIN or name before updating. Ambiguous matches are blocked."
@@ -186,8 +202,11 @@ export default function ImportPage({ assets, goals, incomes, expenses, book, onI
       <History batches={batches} incomes={incomes} expenses={expenses} onUndo={onUndoStatement} assets={assets} goals={goals} book={book}
         busy={busy} onImport={onImport} setStatus={setStatus} />
       {prepareBackup && <BackupPanel prepare={prepareBackup} />}
+      {upload && <ReportMapping file={upload} onDismiss={() => setUpload(null)}
+        onReview={next => { setUpload(null); setReview(next); }} />}
+      {review?.ledger && <LedgerReview rows={review.rows} onDismiss={() => setReview(null)} />}
       {review?.trades && <BrokerReview rows={review.rows} assets={assets} book={book} onDismiss={() => setReview(null)} onConfirm={finish} />}
-      {review?.wealth && !review.trades && <HoldingsReview rows={review.rows} mode={review.mode} standard={review.standard}
+      {review?.wealth && !review.ledger && !review.trades && <HoldingsReview rows={review.rows} mode={review.mode} standard={review.standard}
         assets={assets} onDismiss={() => setReview(null)}
         onConfirm={finish} />}
       {review && !review.wealth && <StatementReview book={book} rows={review.rows} standard={review.standard}
