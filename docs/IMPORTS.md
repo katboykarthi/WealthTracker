@@ -53,10 +53,16 @@ For text exports use UTF-8 with a comma, semicolon or tab separator. The CSV rea
 | --- | --- |
 | Bank statement | Map date, description and cash movements. Check the selected entries against opening and closing balances. Choose the destination in [statement review](#post-a-statement-to-a-saved-account). |
 | Holdings snapshot | Map current value and either name or symbol. Include ISIN, trading symbol, quantity, average cost, exchange and market price when available. This path uses **Update matches**. |
-| Trade book | Use equity executions only. Map a unique trade ID, trade date, symbol, side (B/S or Buy/Sell), quantity, price and total fees. Store long IDs as text. Supply consolidated fees when split across columns. For a report that omits charges, you must explicitly confirm zero fees. This can understate costs. |
-| Broker cash ledger | Inspect signed movements, estimated labels and totals. Enter balances to check the difference. Repeated lines count toward these totals. Closing the preview discards it. Settlements, deposits, withdrawals and fees never post automatically. |
+| Trade book | Use equity executions only. Map a unique trade ID, trade date, symbol, side (B/S or Buy/Sell), quantity, price and total fees. Store long IDs as text. Use a single consolidated fee or confirm the [itemized charges](#itemized-trade-charges). For a report that omits charges, you must explicitly confirm zero fees. This can understate costs. |
+| Broker cash ledger | Inspect signed movements, estimated labels and totals. Map the running balance to check the file, or enter opening and closing balances manually. Repeated lines count toward these totals. Closing the preview discards it. Settlements, deposits, withdrawals and fees never post automatically. |
 
 The mapped trade review blocks matching imported snapshots in the same account. The holdings review also checks existing broker trades by nickname and available identifiers. Different nicknames, missing symbols and variant spellings can hide overlap. Compare the resulting positions before confirming. Use the existing **Import history** actions to undo saved batches.
+
+### Itemized trade charges
+
+In **Assets → Angel One reports → Trade book**, a mapped **Total fees** column takes precedence. Check that it includes all charges for the execution. If there is no total, the mapper lists the recognized charge columns. Check the list against the report before choosing **Add these per-trade fees in INR**. Review the resulting fee beside each execution.
+
+Recognized columns include brokerage, exchange charges, STT, stamp duty, SEBI fees, GST or its components, DP charges, IPFT and other charges. Each cell must contain a nonnegative INR amount with at most two decimal places. Use an explicit zero when appropriate. Blank or malformed components make that execution unavailable. If two columns describe the same charge, GST overlaps its components, or the report includes unfamiliar taxes or charges, provide one verified total per trade. Never spread a daily or contract-level charge across individual executions without checking the allocation.
 
 ## Optional on-device suggestions
 
@@ -66,7 +72,7 @@ The response can suggest a numbered column for an unmapped field. Known mappings
 
 ## Remaining account import work
 
-Add spreadsheet running-balance checks and additional broker layouts. Retain the original report price and observation date separately from automatic refreshes. Scanned statements and automatic broker cash posting remain outside this flow.
+Verify additional bank and broker layouts. Retain the original report price and observation date separately from automatic refreshes. Scanned statements and automatic broker cash posting remain outside this flow.
 
 
 ## Current upload workflow
@@ -86,6 +92,14 @@ Confirming an import checks the latest cloud profile. Wait for the saved count b
 Select Income & Expenses → HDFC Bank. For Standard import, provide Date, Narration and Amount in INR with negative expenses. Standard mode uses the same date and amount conventions. Choose a CSV, TSV, XLS or XLSX file up to 10 MiB. The file is parsed locally. Give each account a distinct nickname and reuse it across uploads. A full account number is unnecessary. Check dates, signed values, transfers and duplicate warnings. Invalid rows are excluded and possible duplicates start unchecked. Confirm the selected count or cancel without changing the ledger.
 
 **Undo in Import history** removes the remaining entries with the matching statement batch ID after confirmation. This includes later edits. The list is rebuilt from income and expense records and survives navigation. Saved batches reappear after sign-in. Older batches without an import timestamp show “Date unavailable”. Manual entries and other batches remain. An earlier import that already overwrote a row cannot be reconstructed. A local action may still be waiting for cloud sync. Resolve any sync alert before leaving.
+
+### Automatic running balances
+
+For CSV, TSV, XLS and XLSX bank statements and mapped broker ledgers, use a balance column that records the balance **after each transaction**. Common headings include Balance, Running Balance, Closing Balance and Ledger Balance. Use **Map bank statement** to correct the choice. Where multiple columns match, choose one in the mapper. An undated row with **Opening Balance** or **Closing Balance** in the description and an amount in the balance column supplies an endpoint.
+
+The app compares each movement with the change between consecutive balances in integer paise. It preserves file order and accepts oldest-first or newest-first data. The earliest movement needs an opening balance to verify. Inconsistent dates, ambiguous same-day ordering or missing values leave the check incomplete. With no running balance column, use the manual check below.
+
+A mismatch identifies the first inconsistent row or closing balance, with expected and reported values. A mismatch or incomplete check leaves bank entries unchecked. Check the source before selecting rows. No adjustment is posted automatically. The file check covers the original rows even if you exclude entries during review. Opening and closing fields are prefilled when available for the separate selection check. File balances stay in the review and do not replace any saved account balance.
 
 ### Check statement balances
 

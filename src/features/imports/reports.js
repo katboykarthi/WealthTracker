@@ -1,5 +1,6 @@
 import { parseHoldingRows } from "../../services/angelOneImportService";
 import { parseStatementRows } from "../../services/hdfcImportService";
+import { feeComponents, sumCharges } from "./tradeCharges";
 import { parseBrokerRows } from "./broker";
 import { statementDay } from "./statement";
 
@@ -7,26 +8,27 @@ const text = value => String(value ?? "").trim();
 export const words = value => text(value).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const heading = value => words(value).replace(/ (?:in )?(?:inr|rs|rupees)$/, "");
 const field = (id, label, names, required = false) => ({ id, label, required, aliases: names.split("|") });
-const date = field("date", "Date", "date|trade date|transaction date|txn date|txn dt|transaction dt|posting date|voucher date|trans date", true);
+const date = field("date", "Date", "date|trade date|traded date|transaction date|txn date|txn dt|transaction dt|posting date|voucher date|vch date|trans date", true);
 const currency = field("currency", "Currency", "currency|ccy|transaction currency|currency code|account currency|txn currency");
 const quantity = field("quantity", "Quantity", "quantity|shares|qty|trade qty|trade quantity|traded qty|traded quantity|executed qty|units|holding qty");
-const symbol = field("symbol", "Trading symbol", "symbol|trading symbol|tradingsymbol|scrip|scrip code|scrip symbol|stock|ticker");
+const symbol = field("symbol", "Trading symbol", "symbol|trading symbol|tradingsymbol|scrip|scrip code|scrip name symbol|scrip symbol|stock|ticker");
 const name = field("name", "Security name", "scrip name|name|company name|security name|stock name");
 const direction = field("direction", "Direction", "dr cr|cr dr|debit credit|transaction type|direction");
 const cash = [
-  date, field("name", "Description", "description|narration|remarks|particulars|transaction particulars|transaction details|details", true),
-  field("debit", "Debit", "debit|withdrawal|withdrawal amt|debit amount|debit amt|dr|dr amount"),
-  field("credit", "Credit", "credit|deposit|deposit amt|credit amount|credit amt|cr|cr amount"),
+  date, field("name", "Description", "description|narration|remarks|particular|particulars|transaction particulars|transaction details|details", true),
+  field("debit", "Debit", "debit|withdrawal|withdrawal amt|debit amount|debit amt|dr|dr amount|dr amt"),
+  field("credit", "Credit", "credit|deposit|deposit amt|credit amount|credit amt|cr|cr amount|cr amt"),
   field("amount", "Amount", "amount|amt|transaction amount|txn amount|net amount"),
   direction,
-  field("reference", "Reference", "ref no|transaction id|txn id|reference|reference no|reference number|utr|voucher no|chq ref no"), currency,
+  field("balance", "Running balance", "balance|bal|running balance|running bal|closing balance|closing bal|ledger balance|account balance"),
+  field("reference", "Reference", "ref no|transaction id|txn id|reference|reference no|reference number|utr|voucher no|vch no|voucher number|chq ref no"), currency,
 ];
 export const reports = {
   trade_book: [
-    field("reference", "Execution ID", "trade id|trade number|trade no|exchange trade number|exchange trade id|exchange trade no|execution id|fill id", true),
+    field("reference", "Execution ID", "trade id|trade number|trade no|trade num|exchange trade number|exchange trade id|exchange trade no|execution id|fill id", true),
     date, { ...symbol, required: true }, currency,
-    field("side", "Side", "side|buy sell|b s|buy sell indicator|trade type|buy or sell|transaction type", true),
-    { ...quantity, required: true }, field("price", "Price per share", "trade price|trade rate|traded price|price|rate|execution price|price per share", true),
+    field("side", "Side", "side|buy sell|b s|buy sell indicator|buy sell type|trade type|buy or sell|transaction type", true),
+    { ...quantity, required: true }, field("price", "Price per share", "trade price|trade rate|traded price|traded rate|price|rate|execution price|price per share", true),
     field("fee", "Total fees", "fees|fee|total fees|charges|total charges|total taxes and charges"),
   ],
   holdings_snapshot: [name, field("value", "Current value", "current value|market value|value|present value", true),
@@ -81,9 +83,9 @@ const canonical = {
   direction: ["Date", "Narration", "Amount", "Dr/Cr", "Ref No", "Currency"],
 };
 
-export function normalizeReport({ rows, date1904 }, { report, index, mapping, convention, format, zeroFees }) {
+export function normalizeReport({ rows, date1904 }, { report, index, mapping, convention, format, zeroFees, combineFees }) {
   const header = rows[index];
-  const { headers } = layout(header, report);
+  const { headers, suggestions } = layout(header, report);
   const columns = {};
   const used = new Set();
   for (const { id, label, required } of reports[report]) {
@@ -98,11 +100,22 @@ export function normalizeReport({ rows, date1904 }, { report, index, mapping, co
   const holdings = report === "holdings_snapshot";
   const split = convention === "split";
   const directed = convention === "direction";
-  if (trades && columns.fee === undefined && (!zeroFees || header.some(h => /\b(fees?|charges|brokerage|taxes|gst|stt)\b/.test(words(h))))) {
-    throw Error("Map total fees, or confirm zero fees only for reports without charges.");
+  const fees = trades && feeComponents(header);
+  if (trades && fees.parts.some(part => used.has(part.index))) {
+    throw Error("An itemized charge cannot be used as a trade field or total fees.");
+  }
+  if (trades && columns.fee === undefined) {
+    if (fees.ambiguous) throw Error("Check overlapping or unrecognized charges and provide a total fees column.");
+    const confirmed = fees.parts.length ? combineFees && !zeroFees : zeroFees && !combineFees;
+    if (!confirmed) {
+      throw Error("Confirm the itemized fees or map total fees. Only confirm zero for reports without charges.");
+    }
   }
   if (holdings && !mapping.name && !mapping.symbol) throw Error("Map a security name or symbol.");
   if (!trades && !holdings) {
+    if (!mapping.balance && suggestions.balance) {
+      throw Error("Choose one running balance column from the possible matches.");
+    }
     if (split ? !mapping.debit || !mapping.credit || mapping.amount || mapping.direction
       : !mapping.amount || mapping.debit || mapping.credit || directed !== Boolean(mapping.direction)) {
       throw Error("Match the amount columns to the chosen convention. Clear unused fields.");
@@ -116,6 +129,7 @@ export function normalizeReport({ rows, date1904 }, { report, index, mapping, co
   const foreign = [...used].some(i => /\b(usd|eur|gbp|aed|jpy|cad|aud|sgd)\b|[$€£]/i.test(header[i]));
   if (columns.currency !== undefined) currencies.push(columns.currency);
   const table = [canonical[trades || holdings ? report : convention]];
+  if (!trades && !holdings && mapping.balance) table[0] = [...table[0], "Balance"];
   const lines = [];
   for (let i = index + 1; i < rows.length; i++) {
     const cells = rows[i];
@@ -133,14 +147,16 @@ export function normalizeReport({ rows, date1904 }, { report, index, mapping, co
       }
       const side = text(get("side")).toLowerCase();
       row = [get("reference"), date, get("symbol"), unit, side === "b" ? "buy" : side === "s" ? "sell" : side,
-        get("quantity"), get("price"), mapping.fee ? get("fee") : "0"];
+        get("quantity"), get("price"), mapping.fee ? get("fee") : combineFees ? sumCharges(cells, fees.parts) : "0"];
     } else if (holdings) {
       row = [get("name") || get("symbol"), get("value"), get("symbol"), get("quantity"), get("average"),
         get("price"), get("isin"), get("exchange"), get("type"), unit];
     } else {
-      if (directed && !text(get("direction"))) throw Error("Missing direction on line " + (i + 1) + ".");
+      const summary = !text(get("date")) && /^(?:opening balance|closing balance|balance brought forward|brought forward|carried forward|b\/f|c\/f|total|statement summary)\s*:?$/i.test(text(get("name")));
+      if (!summary && directed && !text(get("direction"))) throw Error("Missing direction on line " + (i + 1) + ".");
       const amounts = split ? [get("debit"), get("credit")] : directed ? [get("amount"), get("direction")] : [get("amount")];
-      row = [date || "Invalid", get("name"), ...amounts, get("reference"), unit];
+      row = [summary ? "" : date || "Invalid", get("name"), ...amounts, get("reference"), unit];
+      if (mapping.balance) row.push(get("balance"));
     }
     lines.push(i + 1);
     table.push(row);
@@ -150,6 +166,9 @@ export function normalizeReport({ rows, date1904 }, { report, index, mapping, co
   return result.map(row => {
     const unsupported = trades && row.currency !== "INR";
     const entry = { ...row, line: lines[row.line - 2], report };
+    if (trades && combineFees && !mapping.fee && table[row.line - 1].at(-1) === null) {
+      return { ...entry, error: "Check itemized fees. Use nonnegative amounts to two places, including zero." };
+    }
     return unsupported ? { ...entry, error: "Only INR values are supported" } : entry;
   });
 }

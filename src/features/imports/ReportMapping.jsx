@@ -5,6 +5,7 @@ import { Modal } from "../../design-system/components/Modal";
 import ColumnMappingReview from "./ColumnMappingReview";
 import UploadPreview from "./UploadPreview";
 import { layout, normalizeReport, reports } from "./reports";
+import { feeComponents } from "./tradeCharges";
 import { mappingSample, suggestColumns } from "./mappingAi";
 
 const dates = [{ id: "dmy", label: "Day first or ISO" }, { id: "mdy", label: "Month first or ISO" }];
@@ -40,6 +41,8 @@ function MappingForm({ file, index, report, children, onDismiss, onReview }) {
   const [format, setFormat] = useState("dmy");
   const [convention, setConvention] = useState(initial.convention);
   const [zeroFees, setZeroFees] = useState(false);
+  const [combineFees, setCombineFees] = useState(false);
+  const fees = report === "trade_book" && feeComponents(header);
   const [error, setError] = useState("");
   const [ai, setAi] = useState(() => ({
     provider: "your browser’s on-device model", redactedSample: mappingSample(header, report), consented: false,
@@ -57,7 +60,10 @@ function MappingForm({ file, index, report, children, onDismiss, onReview }) {
     setError("");
     setMapping(current => ({ ...current, [id]: value }));
     setSuggestions(current => ({ ...current, [id]: null }));
-    if (id === "fee") setZeroFees(false);
+    if (id === "fee") {
+      setZeroFees(false);
+      setCombineFees(false);
+    }
   }
 
   async function request() {
@@ -90,7 +96,7 @@ function MappingForm({ file, index, report, children, onDismiss, onReview }) {
 
   function review() {
     try {
-      const rows = normalizeReport(file, { report, index, format, convention, mapping, zeroFees });
+      const rows = normalizeReport(file, { report, index, format, convention, mapping, zeroFees, combineFees });
       onReview({ rows, wealth: !file.bank, standard: file.bank, trades: report === "trade_book",
         ledger: report === "broker_ledger", mode: "update" });
     } catch (problem) { setError(problem.message); }
@@ -107,9 +113,16 @@ function MappingForm({ file, index, report, children, onDismiss, onReview }) {
         notice={report === "broker_ledger" ? "Review only. No ledger movements will be posted." :
           "Confirm the layout and use one INR account per file. No changes until you confirm the selected rows."} />
       {children}
-      {report === "trade_book" && !mapping.fee && <Checkbox checked={zeroFees} onChange={setZeroFees}>
-        This report excludes fees. Use zero fees for these trades.
-      </Checkbox>}
+      {fees && !mapping.fee && (fees.ambiguous
+        ? <p className="wt-mapping-note">Check for overlapping or unfamiliar charges. Map the complete total fees column.</p>
+        : fees.parts.length ? <Checkbox checked={combineFees} onChange={value => { setCombineFees(value); setError(""); }}>
+          Add these per-trade fees in INR · {fees.parts.map(part => headers[part.index]).join(", ")}.
+          Each charge must have a value, including zero.
+        </Checkbox> : <Checkbox checked={zeroFees} onChange={value => { setZeroFees(value); setError(""); }}>
+          This report excludes fees. Use zero fees for these trades.
+        </Checkbox>)}
+      {fees && mapping.fee && fees.parts.length > 0 &&
+        <p className="wt-mapping-note">Only the mapped total fees will be used. Check that it includes all charges.</p>}
       <ColumnMappingReview {...{ headers, mapping, suggestions }} fields={reports[report]}
         onChangeMapping={change} onRejectSuggestion={id => change(id, "")}
         dateFormat={format} dateFormats={report === "holdings_snapshot" ? [] : dates} onChangeDateFormat={setFormat}

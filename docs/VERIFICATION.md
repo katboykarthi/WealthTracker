@@ -1,5 +1,13 @@
 # Baseline and verification
 
+## Running balances and itemized trade charges
+
+Integrated Antigravity controls through aa0dad0. Lint, 828 unit tests in 69 suites, 20 control scans, 46 sync scans, the temporary production build and offline shell checks passed. The existing main chunk size warning remains.
+
+Synthetic XLS and XLSX checks covered overdrafts, zero balances, opening and closing labels, reverse order, missing data, ambiguous same-day order and discrepancies as small as one paise. Separate tests covered total-fee precedence, explicit component confirmation, duplicate charge aliases, GST overlap and unavailable fee values. No profile fields changed. The full visual and Firestore emulator suites were outside this targeted run.
+
+In Chrome at 320px, 390px and 1440px, changing the selection affected the closing balance calculation while the file check stayed unchanged. An expected ₹8.95 against a reported ₹8.96 identified row 3 and left the selection empty. A synthetic trade required confirmation before combining ₹1.01 brokerage, ₹0.20 STT and ₹0.04 GST into ₹1.25. A broker cash ledger was checked without posting any movement. No live statements or provider data were used.
+
 ## Historical statement links and file formats
 
 Lint, 811 unit tests in 68 suites, the external production build, offline shell checks and 46 Chrome account and sync scans passed. The existing large JavaScript chunk warning remains. The separate import suite covers 320px, 390px and 1440px.

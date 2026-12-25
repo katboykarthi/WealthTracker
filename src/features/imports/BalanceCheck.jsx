@@ -39,9 +39,32 @@ function result(opening, closing, credit, debit) {
   }
 }
 
-export function BalanceCheck({ credit, debit, omitted }) {
-  const [opening, setOpening] = useState("");
-  const [closing, setClosing] = useState("");
+function decimal(minor) {
+  if (!Number.isSafeInteger(minor)) return "";
+  const digits = String(Math.abs(minor)).padStart(3, "0");
+  return (minor < 0 ? "-" : "") + digits.slice(0, -2) + "." + digits.slice(-2);
+}
+
+export function RunningBalanceNotice({ check }) {
+  if (!check) return null;
+  if (check.state === "incomplete") return <span className="wt-mapping-note" role="status">
+    Running balance check incomplete. {check.reason}</span>;
+  const first = check.differences[0];
+  if (first) return <div className="wt-mapping-note" role="alert">
+    Running balance mismatch · {check.differences.length} {check.differences.length === 1 ? "difference" : "differences"}.
+    {" "}{first.line === "closing" ? "Closing balance" : "Row " + first.line} expected {rupees(first.expected)},
+    file shows {rupees(first.actual)}. Check the source and debit direction.
+  </div>;
+  return <div className="wt-mapping-note" role="status">
+    Running balances agree · {check.checked} {check.checked === 1 ? "movement checked" : "movements checked"} across the file
+    {" "}({check.newestFirst ? "newest first" : "oldest first"}).
+    {check.openingMinor === undefined && " The first chronological movement needs an opening balance to verify."}
+  </div>;
+}
+
+export function BalanceCheck({ credit, debit, omitted, check }) {
+  const [opening, setOpening] = useState(() => decimal(check?.openingMinor));
+  const [closing, setClosing] = useState(() => decimal(check?.closingMinor));
   return (
     <details className="wt-balance-check">
       <summary>Check statement balances</summary>

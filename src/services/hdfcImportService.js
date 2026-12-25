@@ -1,3 +1,4 @@
+import { reportedBalance } from "../features/imports/runningBalances";
 import { csvRows, readImportFile } from "./importFile";
 import { sanitizeInput } from "../utils/security";
 import { statementAmount, statementDay } from "../features/imports/statement";
@@ -16,6 +17,8 @@ function columns(row) {
     debit: find(/^(withdrawal|debit|dr)(?:\s+(?:amount|amt))?(?:\s*\(.*\))?$/),
     credit: find(/^(deposit|credit|cr)(?:\s+(?:amount|amt))?(?:\s*\(.*\))?$/),
     amount: find(/^(?:transaction |txn )?(?:amount|amt)(?:\s*\(.*\))?$/),
+    balances: names.flatMap((name, index) =>
+      /^(?:(?:running|closing|ledger|account) )?bal(?:ance)?(?:\s*\(.*\)| inr| rs)?$/.test(name) ? [index] : []),
     currencies: names.flatMap((name, index) =>
       /^(?:transaction |account |txn )?(?:currency(?: code)?|ccy)$/.test(name) ? [index] : []),
     direction: find(/^(?:dr[ /-]*cr|cr[ /-]*dr|debit[ /-]*credit|type|transaction type)$/),
@@ -53,14 +56,24 @@ export function parseStatementRows(rows, date1904 = false) {
     return suffix && !rupees(suffix[1]);
   });
   const entries = [];
+  const boundaries = {};
+  const [balance] = col.balances;
+  const unit = header(rows[index][balance]).match(/\((.+)\)$/);
+  const validColumn = col.balances.length === 1 && (!unit || rupees(unit[1]));
   for (let i = index + 1; i < rows.length; i++) {
     const row = rows[i];
     const narration = clean(row[col.name]);
     const rawDate = clean(row[col.date]);
     if (!row.some(cell => clean(cell))) continue;
+    const foreign = unsupportedUnit || col.currencies.some(column => clean(row[column]) && !rupees(row[column]));
+    const balanceMinor = validColumn && !foreign ? reportedBalance(row[balance]) : null;
+    if (col.balances.length && !rawDate && /^(?:opening balance|closing balance|balance brought forward|brought forward|carried forward|b\/f|c\/f)\s*:?$/i.test(narration)) {
+      const key = /^(?:closing|carried|c\/f)/i.test(narration) ? "closingMinor" : "openingMinor";
+      boundaries[key] = Object.hasOwn(boundaries, key) ? null : balanceMinor;
+      continue;
+    }
     if (!rawDate && /^(?:total|opening balance|closing balance|statement summary|balance brought forward|brought forward|carried forward|b\/f|c\/f)\b/i.test(narration)) continue;
     const date = statementDay(rawDate, date1904);
-    const foreign = unsupportedUnit || col.currencies.some(column => clean(row[column]) && !rupees(row[column]));
     const minor = foreign ? null : signedAmount(row, col);
     if (!rawDate && !narration && minor === 0) continue;
     const name = sanitizeInput(narration);
@@ -71,8 +84,10 @@ export function parseStatementRows(rows, date1904 = false) {
     else if (!date) error = "Missing or invalid date";
     else if (!minor) error = "Check amount and direction";
     else if (!name) error = "Missing description";
-    entries.push({ line: i + 1, name, date, minor, reference, error });
+    entries.push({ line: i + 1, name, date, minor, reference, error,
+      ...(col.balances.length ? { balanceMinor } : {}) });
   }
+  if (entries.length) Object.assign(entries[0], boundaries);
   return entries;
 }
 

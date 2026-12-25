@@ -6,12 +6,16 @@ import { SelectField, TextField } from "../../design-system/components/Controls"
 import { ImportReview, ReviewRows, useImportReview } from "./ImportReview";
 import { reviewStatement, statementBatch } from "./statement";
 import { invalidNickname } from "./history";
-import { BalanceCheck } from "./BalanceCheck";
+import { runningBalances } from "./runningBalances";
+import { BalanceCheck, RunningBalanceNotice } from "./BalanceCheck";
 
 const format = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
 
 export default function StatementReview({ initialAccountId, rows, incomes, expenses, book, standard, onDismiss, onConfirm }) {
   const pdf = Boolean(rows[0]?.page);
+  const check = useMemo(() => pdf ? null : runningBalances(rows), [pdf, rows]);
+  const needsReview = check && check.state !== "match";
+  const differences = useMemo(() => new Map(check?.differences?.map(item => [item.line, item.expected])), [check]);
   const [account, setAccount] = useState(standard ? "Bank" : "HDFC");
   const [accountId, setAccountId] = useState(initialAccountId || "");
   const ledger = useMemo(() => {
@@ -35,7 +39,7 @@ export default function StatementReview({ initialAccountId, rows, incomes, expen
   const review = useImportReview(entries, (selectedRows, id) => {
     const batch = statementBatch(selectedRows, nickname, id);
     return accountId ? { ...batch, accountId, batchId: id, reviewedBook: book } : batch;
-  }, onConfirm, { autoSelect: !pdf });
+  }, onConfirm, { autoSelect: !pdf && !needsReview });
   const { selected } = review;
   const duplicates = entries.filter(row => row.duplicate).length;
   const rejected = entries.filter(row => row.error).length;
@@ -72,12 +76,18 @@ export default function StatementReview({ initialAccountId, rows, incomes, expen
           <span>Expenses <strong>{format.format(debit / 100)}</strong></span>
         </>}
       </div>
-      <BalanceCheck key={accountId ? "bank-" + accountId : "cash-" + nickname} credit={credit} debit={debit} omitted={entries.length - selected.length} />
+      <RunningBalanceNotice check={check} />
+      {needsReview && <span className="wt-caption">Rows start unchecked. Compare the file before selecting entries.</span>}
+      <BalanceCheck check={check} key={accountId ? "bank-" + accountId : "cash-" + nickname} credit={credit} debit={debit} omitted={entries.length - selected.length} />
       <ReviewRows review={review}>{row => <>
         <span>
           {pdf && <span className="wt-caption">PDF page {row.page}</span>}
           <strong>{row.name || "Row " + row.line}</strong>
           <span className="wt-caption">{[row.date, row.reference && "Ref " + row.reference].filter(Boolean).join(" · ")}</span>
+          {check && Number.isSafeInteger(row.balanceMinor) && <span className="wt-caption">
+            Row {row.line} · Balance {format.format(row.balanceMinor / 100)}
+            {differences.has(row.line) && <strong>Expected {format.format(differences.get(row.line) / 100)}</strong>}
+          </span>}
           {row.duplicate && <span className="wt-caption">{row.openingDay ? "Check opening balance before selecting" : "Possible duplicate"}</span>}
           {row.error && <span className="wt-caption">Row {row.line} · {row.error}</span>}
         </span>
