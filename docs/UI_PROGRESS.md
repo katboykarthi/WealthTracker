@@ -293,6 +293,26 @@ For each slice record branch, implementation commit, changed files, reproduction
 - `npm test -- --watchAll=false src/features/wealth/QuoteFreshness.test.js`: passed — 1 suite, 15 tests.
 - `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build`): passed (Vite + `postbuild`; existing chunk-size warning for `main` > 500 kB).
 
+## Slice 12 · Isolated `AccountSetupForm` presentation
+
+- **Branch**: `dev/antigravity-ui` (local commit only — not pushed).
+- **Changed files**:
+  - `src/features/accounts/account-setup.css`
+  - `src/features/accounts/AccountSetupForm.jsx`
+  - `src/features/accounts/AccountSetupForm.test.js`
+  - `docs/UI_PROGRESS.md`
+- **Local screenshots**: None generated (component tests only).
+- **Proposed UI contract for Codex (`dev/codex-core`)**:
+  - `AccountSetupForm({ initial, currencies, editing, busy, error, fieldErrors, onSubmit, onCancel })` — captures `bankName`, `nickname`, `accountType` (`"savings" | "current"`), `currency`, `openingBalance`, `balanceDate`, and optional `lastFour`. Pure presentation: emits trimmed string values to `onSubmit(draft)` so Codex owns account IDs, minor-unit parsing, duplicate checks, legacy nickname linking confirmation, and persistence. Never renders password/PIN/OTP inputs. Pass a `key` when switching between create/edit or different accounts. Note: `fieldErrors.currency` is unwired while shared `SelectField` has no `error` prop, and `lastFour` uses `maxLength={4}` (padded paste trims to 3 chars before submit).
+- **No Codex-owned files touched**: `AccountPage.jsx`, `book.js`, `identity.js`, `mapping.js`, `reconcile.js` remain untouched.
+- **Independent review**: **APPROVE** (separate `research` subagent); integration and test-hardening notes recorded above.
+
+### Checks run (Slice 12)
+
+- `npm run lint` (`eslint src`): passed (exit 0).
+- `npm test -- --watchAll=false src/features/accounts/AccountSetupForm.test.js`: passed — 1 suite, 2 tests.
+- `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build`): passed (Vite + `postbuild`; existing chunk-size warning for `main` > 500 kB).
+
 ### Checks run (Slice 6)
 
 - `npm run lint` (`eslint src`): passed (exit 0).
