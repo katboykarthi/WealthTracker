@@ -53,7 +53,7 @@ describe("Progress", () => {
     expect(bar.getAttribute("aria-valuemin")).toBe("0");
     expect(bar.getAttribute("aria-valuemax")).toBe("100");
     expect(bar.getAttribute("aria-valuenow")).toBe(String(expected));
-    expect(bar.firstElementChild.style.inlineSize).toBe(expected + "%");
+    expect(bar.firstElementChild.style.transform).toBe("scaleX(" + expected / 100 + ")");
   });
 });
 

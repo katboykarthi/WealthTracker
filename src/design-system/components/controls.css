@@ -7,11 +7,11 @@
   min-inline-size: var(--target);
   padding-inline: var(--space-5);
   border: none;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-group);
   font: var(--type-label);
   background: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);
-  transition: transform var(--motion-fast), border-radius var(--motion-fast), background var(--motion-effect);
+  transition: transform var(--motion-press-curve, var(--motion-fast)), border-radius var(--motion-press-curve, var(--motion-fast)), background var(--motion-effect), box-shadow var(--motion-effect);
 }
 .wt-button[data-variant="tonal"], .wt-leading {
   background: var(--md-sys-color-secondary-container);
@@ -31,14 +31,14 @@
   background: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface);
 }
-.wt-button:active:not(:disabled) { border-radius: var(--radius-sm); }
+.wt-button:active:not(:disabled) { --motion-press-curve: var(--motion-press); transform: scale(.97); border-radius: var(--radius-sm); }
 .wt-button:hover:not(:disabled) { box-shadow: inset 0 0 0 100px color-mix(in srgb, currentColor 8%, transparent); }
 .wt-button:disabled, .wt-switch:has(:disabled) { opacity: .55; cursor: default; }
 .wt-group { display: grid; gap: var(--gap-join); }
 .wt-group > * {
   border-radius: var(--radius-join);
   background: var(--md-sys-color-surface-container-high);
-  transition: border-radius var(--motion-fast), background var(--motion-effect);
+  transition: transform var(--motion-press-curve, var(--motion-fast)), border-radius var(--motion-fast), background var(--motion-effect);
 }
 .wt-group > :first-child { border-start-start-radius: var(--radius-group); border-start-end-radius: var(--radius-group); }
 .wt-group > :last-child { border-end-start-radius: var(--radius-group); border-end-end-radius: var(--radius-group); }
@@ -162,16 +162,24 @@
   color: var(--md-sys-color-on-secondary-container);
 }
 .wt-progress {
-  height: 8px;
+  block-size: 8px;
+  overflow: hidden;
   background: var(--md-sys-color-surface-container-highest);
   border-radius: var(--radius-full);
 }
 .wt-progress > span {
   display: block;
-  height: 100%;
+  inline-size: 100%;
+  block-size: 100%;
   border-radius: inherit;
   background: var(--md-sys-color-primary);
-  transition: inline-size var(--motion-effect);
+  transform-origin: left center;
+  transition: transform var(--motion-effect);
+}
+.wt-progress:dir(rtl) > span { transform-origin: right center; }
+@media (forced-colors: active) {
+  .wt-progress { border: 1px solid CanvasText; }
+  .wt-progress > span { forced-color-adjust: none; background: Highlight; }
 }
 @media (max-width: 19.5rem) {
   .wt-choices > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
