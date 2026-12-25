@@ -493,3 +493,9 @@ Lint passed. Jest passed 662 tests in 43 suites including month ends, actual pay
 ## Monthly instalment display
 
 The core finance suite passed 136 scans. Checked the corrected 320px SIP screenshot. The selector shows date and status with the full recorded payment below. All 17 monthly plan tests passed, including edits after two missed instalments.
+
+## Parallel integration 7b033c5
+
+Chrome completed with zero report errors across eight widths from 320 to 1920. The run covered 42 account, 18 selection, 20 control, 8 navigation, 38 sync and 136 finance scans. Confirmed the 320px deposit screenshot shows the complete recorded amount. History checks wait for the scroll event before keyboard navigation. Dialog measurements wait for the opening animation. The 180px restoration and viewport bounds assertions remain in place.
+
+Lint and 725 tests in 56 suites passed. The production build passed with the existing chunk size warning. The build and browser run used the same app code as 7b033c5. The last merge added tests and documentation only. Independent forced-colors review remains open.
