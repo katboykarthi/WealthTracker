@@ -313,6 +313,28 @@ For each slice record branch, implementation commit, changed files, reproduction
 - `npm test -- --watchAll=false src/features/accounts/AccountSetupForm.test.js`: passed — 1 suite, 2 tests.
 - `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build`): passed (Vite + `postbuild`; existing chunk-size warning for `main` > 500 kB).
 
+## Slice 13 · Isolated `UploadPreview` and `ReconciliationSummary` presentation
+
+- **Branch**: `dev/antigravity-ui` (local commit only — not pushed).
+- **Changed files**:
+  - `src/features/imports/upload-preview.css`
+  - `src/features/imports/UploadPreview.jsx`
+  - `src/features/imports/ReconciliationSummary.jsx`
+  - `src/features/imports/UploadPreview.test.js`
+  - `docs/UI_PROGRESS.md`
+- **Local screenshots**: None generated (component tests only).
+- **Proposed UI contracts for Codex (`dev/codex-core`)**:
+  - `UploadPreview({ accountLabel, institution, fileType, worksheet, worksheets, onSelectWorksheet, reportType, dateRange, counts, status, notice, error })` — `reportType`: `"bank_statement" | "holdings_snapshot" | "trade_book" | "broker_ledger" | "unrecognized"`; `counts`: `{ accepted, skipped, duplicate, unresolved }` (hidden during `loading`/`error`); `status`: `"ready" | "loading" | "empty" | "error"`. Falls back to read-only worksheet display whenever `onSelectWorksheet` is absent.
+  - `ReconciliationSummary({ title, state, openingLabel, movementsLabel, calculatedLabel, statementLabel, differenceLabel, warnings })` — `state`: `"match" | "mismatch" | "incomplete"`; displays preformatted balances (`dir="ltr"`), announces state via `role="status"`, and explicitly states no automatic adjustment is created on mismatch.
+- **No Codex-owned files touched**: `ImportReview.jsx`, `StatementReview.jsx`, `HoldingsReview.jsx`, `BrokerReview.jsx`, `BalanceCheck.jsx`, `statement.js`, `broker.js`, `holdings.js` remain untouched.
+- **Independent review**: Separate `research` subagent caught the dropped read-only worksheet fallback and `status="error"` / stale `counts` ambiguity; both fixed along with `aria-labelledby` and `dir="ltr"` polish before committing.
+
+### Checks run (Slice 13)
+
+- `npm run lint` (`eslint src`): passed (exit 0).
+- `npm test -- --watchAll=false src/features/imports/UploadPreview.test.js`: passed — 1 suite, 3 tests.
+- `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build`): passed (Vite + `postbuild`; existing chunk-size warning for `main` > 500 kB).
+
 ### Checks run (Slice 6)
 
 - `npm run lint` (`eslint src`): passed (exit 0).
