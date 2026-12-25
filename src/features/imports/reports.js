@@ -7,19 +7,19 @@ const text = value => String(value ?? "").trim();
 export const words = value => text(value).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const heading = value => words(value).replace(/ (?:in )?(?:inr|rs|rupees)$/, "");
 const field = (id, label, names, required = false) => ({ id, label, required, aliases: names.split("|") });
-const date = field("date", "Date", "date|trade date|transaction date|txn date|posting date|voucher date|trans date", true);
+const date = field("date", "Date", "date|trade date|transaction date|txn date|txn dt|transaction dt|posting date|voucher date|trans date", true);
 const currency = field("currency", "Currency", "currency|ccy|transaction currency|currency code|account currency|txn currency");
 const quantity = field("quantity", "Quantity", "quantity|shares|qty|trade qty|trade quantity|traded qty|traded quantity|executed qty|units|holding qty");
 const symbol = field("symbol", "Trading symbol", "symbol|trading symbol|tradingsymbol|scrip|scrip code|scrip symbol|stock|ticker");
 const name = field("name", "Security name", "scrip name|name|company name|security name|stock name");
 const direction = field("direction", "Direction", "dr cr|cr dr|debit credit|transaction type|direction");
 const cash = [
-  date, field("name", "Description", "description|narration|remarks|particulars|transaction details|details", true),
+  date, field("name", "Description", "description|narration|remarks|particulars|transaction particulars|transaction details|details", true),
   field("debit", "Debit", "debit|withdrawal|withdrawal amt|debit amount|debit amt|dr|dr amount"),
   field("credit", "Credit", "credit|deposit|deposit amt|credit amount|credit amt|cr|cr amount"),
   field("amount", "Amount", "amount|amt|transaction amount|txn amount|net amount"),
   direction,
-  field("reference", "Reference", "ref no|reference|reference no|reference number|utr|voucher no|chq ref no"), currency,
+  field("reference", "Reference", "ref no|transaction id|txn id|reference|reference no|reference number|utr|voucher no|chq ref no"), currency,
 ];
 export const reports = {
   trade_book: [

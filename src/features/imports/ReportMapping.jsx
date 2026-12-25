@@ -103,7 +103,7 @@ function MappingForm({ file, index, report, children, onDismiss, onReview }) {
   </>}>
     <div className="wt-form">
       <UploadPreview institution={file.bank ? "" : "Angel One"} fileType={file.type} reportType={report}
-        worksheet={file.type === "CSV" ? "" : "First worksheet"}
+        worksheet={["CSV", "TSV"].includes(file.type) ? "" : "First worksheet"}
         notice={report === "broker_ledger" ? "Review only. No ledger movements will be posted." :
           "Confirm the layout and use one INR account per file. No changes until you confirm the selected rows."} />
       {children}

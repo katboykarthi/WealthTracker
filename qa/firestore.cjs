@@ -134,6 +134,29 @@ async function run() {
   assert.equal(readBook(undoneFile.accountBook).accounts.get("bank-one").balance, 25025);
   assert.deepEqual([undoneFile.incomes, undoneFile.expenses], [[], []]);
   console.log("Passed linked statement atomicity, exact retry, conflict and compensating undo.");
+  const earlier = importPatch(undoneFile, statementBatch(statementRows, "Old nickname", "earlier"));
+  await postStatement(undoneFile, earlier);
+  const historical = await getBank();
+  const linkEarlier = (data, reverse, operationId) => importPatch(data, {
+    reviewedBook: data.accountBook, reviewedIncomes: data.incomes, reviewedExpenses: data.expenses,
+    linkStatement: { batchId: "earlier", accountId: "bank-one", reverse, operationId,
+      keys: [JSON.stringify(["incomes", "earlier/2"]), JSON.stringify(["expenses", "earlier/3"])] },
+  });
+  const linkedEarlier = linkEarlier(historical, false, "post");
+  await assert.rejects(postStatement(historical, { ...linkedEarlier, incomes: [] }));
+  await postStatement(historical, linkedEarlier);
+  await postStatement(historical, linkedEarlier);
+  await assert.rejects(postStatement(historical, linkEarlier(historical, false, "race")), { code: "tracker-conflict" });
+  const checkedEarlier = await getBank();
+  assert.equal(readBook(checkedEarlier.accountBook).accounts.get("bank-one").balance, 25810);
+  const reversedEarlier = linkEarlier(checkedEarlier, true, "reverse");
+  await postStatement(checkedEarlier, reversedEarlier);
+  await postStatement(checkedEarlier, reversedEarlier);
+  const unlinked = await getBank();
+  assert.deepEqual(unlinked.incomes, historical.incomes);
+  assert.deepEqual(unlinked.expenses, historical.expenses);
+  assert.equal(readBook(unlinked.accountBook).accounts.get("bank-one").balance, 25025);
+  console.log("Passed bulk statement linking, exact retries, competing save and link-only reversal.");
   const fxRef = ref(client("fx-owner"), "fx-owner");
   const fxBase = { accountBook: { version: 1, events: [
     { ...opening, name: "Daily", currency: "USD", value: 20000 },

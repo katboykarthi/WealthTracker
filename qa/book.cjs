@@ -138,6 +138,44 @@ module.exports = async function checkBook(context, out, errors, checks) {
       const afterUndo = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
       assert.deepEqual(afterUndo.accountBook.events.slice(-4).map(event => event.kind), ["link", "link", "undo", "undo"]);
       assert.equal(afterUndo.expenses.length, saved.expenses.length);
+      await page.locator('input[type="file"]').setInputFiles({
+        name: "older.tsv", mimeType: "text/tab-separated-values",
+        buffer: Buffer.from("Txn Dt\tTransaction Particulars\tAmount\tTxn ID\n02/01/24\tDeposit\t10.00\tONE\n03/01/24\tCoffee\t-2.15\tTWO"),
+      });
+      await button("Review rows").click();
+      await bank.getByRole("textbox", { name: /Account nickname/ }).fill("Old nickname");
+      await button("Import 2").click();
+      await page.getByText("Saved 2 records.").waitFor();
+      const oldRows = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
+      const manage = async () => {
+        await button("Manage links").click();
+        const picker = bank.getByRole("combobox", { name: "Bank account" });
+        assert.equal(await picker.inputValue(), "");
+        assert(await button("Link 0").isDisabled());
+        await picker.selectOption(bankId);
+      };
+      await manage();
+      await button("Select eligible on page").click();
+      await bank.getByText("INR 258.10", { exact: true }).waitFor();
+      await audit(page, width + "-bulk-links", errors, checks);
+      await page.screenshot({ path: path.join(out, width + "-BulkLinks.png") });
+      await button("Cancel").click();
+      await manage();
+      assert(await button("Link 0").isDisabled());
+      await button("Select eligible on page").click();
+      await button("Link 2").click();
+      await page.getByText("Linked 2 account postings.").waitFor();
+      await manage();
+      assert.equal(await bank.getByText("Already linked.").count(), 2);
+      await bank.getByRole("combobox", { name: "Posting action" }).selectOption("reverse");
+      await button("Select eligible on page").click();
+      await bank.getByText("INR 250.25", { exact: true }).waitFor();
+      await button("Reverse 2").click();
+      await page.getByText("Reversed 2 account postings.").waitFor();
+      const reversedLinks = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
+      assert.deepEqual(reversedLinks.incomes, oldRows.incomes);
+      assert.deepEqual(reversedLinks.expenses, oldRows.expenses);
+      assert.deepEqual(reversedLinks.accountBook.events.slice(-4).map(event => event.kind), ["link", "link", "undo", "undo"]);
       await page.goto("https://fixture.test/?book-fx");
       await button("Wealth").click();
       await button("Buy stock").click();
