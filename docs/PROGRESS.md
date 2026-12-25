@@ -6,7 +6,9 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 
 - [x] Show [stock XIRR and CAGR](VERIFICATION.md#stock-returns-and-price-updates) with date and coverage checks. Keep INR and USD separate and distinguish realized sales from open positions.
 - [x] Review and save a batch of manual stock prices and fund NAVs. Fetch dated NAVs for eligible INR funds on demand using only scheme codes.
-- [ ] Automated equity feeds remain open. The return calculation excludes unlinked income and positions without complete trade dates.
+- [x] Fetch [stock quotes](INTEGRATIONS.md#stock-quotes) on demand for mapped INR and USD listings, then review before saving. Provider coverage depends on the key. No scheduled refresh runs.
+- [x] [Preview rebalancing](VERIFICATION.md#stock-quotes-and-rebalancing) using new contributions alone or full adjustments in one currency at a time.
+- [x] Verify public demo quotes through the price dialog for NSE, BSE and Nasdaq. NYSE and personal plan entitlements remain unverified. The return calculation excludes unlinked income and positions without complete trade dates.
 
 ## Portfolio and local integration · 25 December 2026
 

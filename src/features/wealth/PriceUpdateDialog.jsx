@@ -5,6 +5,7 @@ import { formatBalance } from "../../utils/formatting";
 import { fundCode, latestFund, updatePrice } from "./priceUpdates";
 import { priceInfo } from "./prices";
 import { localDay } from "./calendar";
+import { listingFor, stockProvider, validListing } from "./stockQuotes";
 
 export default function PriceUpdateDialog({ rows, save, close }) {
   const [quotes, setQuotes] = useState([]);
@@ -14,11 +15,27 @@ export default function PriceUpdateDialog({ rows, save, close }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const request = useRef(null);
+  const keyInput = useRef(null);
+  const [stockQuote] = useState(() => stockProvider((url, options) => fetch(url, options)));
+  const [listings, setListings] = useState(() => rows.map(row => row.typeId === "stocks" ? listingFor(row) : ""));
   useEffect(() => () => request.current?.abort(), []);
-  const codes = [...new Set(rows.map((row, i) => !quotes[i]?.price && fundCode(row)).filter(Boolean))];
+  const blankCodes = keys => [...new Set(keys.filter((key, i) => key && !quotes[i]?.price))];
+  const funds = rows.map(fundCode);
   const currency = rows[0].currency;
   const money = value => formatBalance(value, currency);
-  async function fetchFunds() {
+  function changeListing(index, value) {
+    setListings(listings.map((listing, i) => i === index ? value.toUpperCase().trim() : listing));
+    if (quotes[index]?.observation) setQuotes(quotes.map((quote, i) => i === index ? undefined : quote));
+    setMessage("");
+  }
+  async function loadQuotes(stocks) {
+    const keys = stocks ? listings : funds;
+    const codes = blankCodes(keys);
+    const key = stocks ? keyInput.current.value.trim() : "";
+    if (stocks && !key) return setMessage("Enter your Twelve Data API key.");
+    if (stocks && codes.some(code => !validListing(code, currency))) {
+      return setMessage("Check each exchange and symbol, or clear the listing to skip it.");
+    }
     const controller = new AbortController();
     request.current = controller;
     setFetching(true);
@@ -27,23 +44,23 @@ export default function PriceUpdateDialog({ rows, save, close }) {
     let note = "";
     for (const code of codes) {
       if (controller.signal.aborted) return;
-      setMessage("Fetching NAV " + (results.size + 1) + " of " + codes.length + "…");
+      setMessage("Fetching " + (results.size + 1) + " of " + codes.length + "…");
       try {
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
-        results.set(code, await latestFund(code, signal));
+        results.set(code, stocks ? await stockQuote(code, currency, key, signal) : await latestFund(code, signal));
       } catch (reason) {
         if (controller.signal.aborted) return;
-        if (reason.limited) { note = reason.message; break; }
+        if (reason.limited || reason.stop) { note = reason.message; break; }
         results.set(code, null);
       }
     }
     if (controller.signal.aborted) return;
     let count = 0, older = 0;
     const next = rows.map((row, i) => {
-      const result = results.get(fundCode(row));
+      const result = results.get(keys[i]);
       if (quotes[i]?.price || !result) return quotes[i];
       const prior = priceInfo(row.record, localDay())?.day;
-      if (prior && result.observation.priceAsOf < prior) {
+      if ((prior && result.observation.priceAsOf < prior) || row.trades?.at(-1)?.date > result.observation.priceAsOf) {
         older++;
         return quotes[i];
       }
@@ -51,7 +68,9 @@ export default function PriceUpdateDialog({ rows, save, close }) {
       return result;
     });
     setQuotes(next);
+    const failed = [...results].filter(([, result]) => !result).map(([code]) => code);
     setMessage("Updated " + count + (count === 1 ? " field. " : " fields. ") +
+      (failed.length ? "Unavailable for " + failed.join(", ") + ". Check access and symbols. " : "") +
       (older ? "Skipped " + older + " older quotes. " : "") + note);
     setFetching(false);
   }
@@ -95,13 +114,30 @@ export default function PriceUpdateDialog({ rows, save, close }) {
     <Button variant="text" onClick={close}>Cancel</Button>
     <Button type="submit" form="prices" disabled={fetching}>Review prices</Button>
   </>}>
-    <form id="prices" className="wt-form" onSubmit={preview}>
+    <div className="wt-form">
       <span className="wt-caption">Enter today’s prices per share or unit. Leave a field blank to keep its saved price.</span>
+      {rows.some(row => row.typeId === "stocks") && <details>
+        <summary className="wt-history-toggle">Fetch stock quotes</summary>
+        <div className="wt-form">
+          <span className="wt-caption">Use {currency === "USD" ? "NASDAQ:AAPL or NYSE:IBM" : "NSE:SBIN or BSE:SBIN"}.
+            Clear a listing to skip it. Twelve Data receives the listings and your key. Quotes may be delayed
+            and depend on your plan. Only the reviewed listing and price are saved.</span>
+          {rows.map((row, i) => row.typeId === "stocks" && <TextField key={i} label={"Listing for " + row.name}
+            disabled={fetching} value={listings[i]} autoComplete="off" spellCheck={false} maxLength={38}
+            onChange={event => changeListing(i, event.target.value)} />)}
+          <label className="wt-field"><span>Twelve Data API key</span>
+            <input type="password" ref={keyInput} autoComplete="off" disabled={fetching} />
+          </label>
+          <Button variant="tonal" disabled={fetching || !blankCodes(listings).length}
+            onClick={() => loadQuotes(true)}>Fetch stock prices</Button>
+        </div>
+      </details>}
       {rows.some(fundCode) && <>
-        <Button variant="tonal" disabled={fetching || !codes.length} onClick={fetchFunds}>Fetch fund NAVs</Button>
+        <Button variant="tonal" disabled={fetching || !blankCodes(funds).length} onClick={() => loadQuotes(false)}>Fetch fund NAVs</Button>
         <span className="wt-caption">Sends scheme codes to MFapi.in to fill blank fields. NAVs can be delayed.</span>
-        <span role="status">{message}</span>
       </>}
+      {message && <span role="status">{message}</span>}
+      <form id="prices" className="wt-form" onSubmit={preview}>
       {rows.map((row, i) => <div key={i}>
         <TextField label={row.name} inputMode="decimal" value={quotes[i]?.price ?? ""}
           disabled={fetching} placeholder={String(row.cmp ?? "")}
@@ -112,9 +148,11 @@ export default function PriceUpdateDialog({ rows, save, close }) {
             setError("");
           }} />
         <span className="wt-caption">{fundCode(row) && "Scheme #" + fundCode(row) + " · "}Saved {row.cmp ?? "—"} · {row.note}</span>
-        {quotes[i]?.observation && <span className="wt-caption">Fetched NAV · {quotes[i].observation.priceAsOf}</span>}
+        {quotes[i]?.observation && <span className="wt-caption">
+          {row.typeId === "stocks" ? quotes[i].code : "Fetched NAV"} · {quotes[i].observation.priceAsOf}</span>}
       </div>)}
       {error && <span role="alert">{error}</span>}
-    </form>
+      </form>
+    </div>
   </Modal>;
 }

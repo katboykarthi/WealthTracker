@@ -1,15 +1,20 @@
+import { useState } from "react";
+import { Button } from "../../design-system/components/Controls";
 import { FinancePage, EmptyState } from "../../design-system/components/Finance";
 import { useCurrencyView } from "../../features/wealth/CurrencyView";
 import { assetSummary } from "../../features/wealth/valuation";
 import { valuationNotes } from "../../features/wealth/ValuationNotes";
 import TargetAllocation from "./TargetAllocation";
 import CurrentAllocation from "./CurrentAllocation";
+import RebalanceDialog from "./RebalanceDialog";
 import "./allocation.css";
 
 export default function AssetAllocation({ assets, currency, allocation }) {
   const { rows: portfolio, currency: unit, picker } = useCurrencyView(assets, currency);
   const summary = assetSummary(portfolio);
   const notes = valuationNotes(summary);
+  const [preview, setPreview] = useState(false);
+  const canPlan = allocation.draft && ["INR", "USD"].includes(unit) && summary.totalMinor > 0;
 
   return (
     <FinancePage title="Allocation" action={picker}>
@@ -20,6 +25,12 @@ export default function AssetAllocation({ assets, currency, allocation }) {
         : allocation.draft ? <TargetAllocation allocation={allocation} />
           : <div role="status">Loading targets…</div>}
       {notes && <span className="wt-caption">{notes}</span>}
+      {canPlan && <div className="wt-form-actions">
+        <Button variant="tonal" icon="target" disabled={Boolean(allocation.conflict || Object.keys(allocation.invalidInputs ?? {}).length)}
+          onClick={() => setPreview(true)}>Preview rebalancing</Button>
+      </div>}
+      {canPlan && preview && <RebalanceDialog key={unit} assets={portfolio} currency={unit}
+        allocation={allocation} notes={notes} close={() => setPreview(false)} />}
       {summary.totalMinor === null
         ? <div role="alert">Check missing, negative or invalid values in Assets to see allocation.</div>
         : summary.totalMinor > 0

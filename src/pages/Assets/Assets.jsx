@@ -72,7 +72,9 @@ export default function AssetsPage({
     if (editor.record) {
       const fields = { ...asset };
       delete fields.id;
-      onUpdate({ ...editor.record, ...fields }, editor.record);
+      const next = { ...editor.record, ...fields };
+      if (next.symbol !== editor.record.symbol || next.exchange !== editor.record.exchange) delete next.quoteListing;
+      onUpdate(next, editor.record);
     } else onAdd(asset);
     if (!addAnother) close();
   }

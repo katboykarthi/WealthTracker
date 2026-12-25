@@ -1,5 +1,15 @@
 # Baseline and verification
 
+## Stock quotes and rebalancing
+
+25 December 2026. **Plan → Allocation → Preview rebalancing** applies the current targets to the selected currency’s holdings plus any new cash. The full preview calculates each exact gap, including differences inside the comparison table’s half-point tolerance. **Add new cash only** divides the contribution in proportion to positive gaps without reducing any position. Both stages distribute rounding remainders in whole paise or cents, breaking ties in category order. The calculator does not model taxes, fees, trading restrictions or whole-share constraints. It writes no records.
+
+Chrome used [Twelve Data trial access](https://support.twelvedata.com/en/articles/5335783-trial) with synthetic holdings in the actual price dialog. The public [NSE](https://twelvedata.com/exchanges/XNSE) and [BSE](https://twelvedata.com/exchanges/XBOM) INFY examples and Nasdaq AAPL returned observations dated 24 December. Each saved object retained 1.5 shares and its original cost, with no key. No personal data or credentials were used. NYSE access and broader provider coverage remain unverified. See [stock quote setup](INTEGRATIONS.md#stock-quotes).
+
+The isolated Firestore suite saved an exchange-qualified quote, checked a USD 29 value and confirmed unchanged cash and trades. Unit cases cover rate limits, mismatched quotes, invalid listings, backup validation, signed category changes and rounding through the safe integer limit.
+
+Lint, 624 tests in both Asia/Kolkata and America/Los_Angeles, the demo Firestore suite, production build and offline update checks passed. Vite retained its chunk-size warning. An additional 5,000 synthetic plans matched the contribution and target totals. Chrome verified quote lookup at 320, 390 and 1440 pixels. The finance run stopped at the USD allocation check when a text selector matched two rows. After narrowing the selector, the focused rerun passed all 21 allocation scans, including both currencies.
+
 ## Stock returns and price updates
 
 25 December 2026. **Wealth → Assets → Performance** shows dated stock positions for the selected currency. Purchases include fees and sales use proceeds after fees. Splits and bonuses add no cash flows. Open positions contribute their saved value today if the price is dated, no more than seven days old and at least as recent as the latest activity. Closed positions use the sale proceeds. Undated opening lots, broken histories and stale open positions are excluded from combined cash flows. Dividends and interest have no verified stock link and are excluded.

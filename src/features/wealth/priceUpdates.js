@@ -2,6 +2,7 @@ import { decimal, minor, moneyFields, storedDecimal } from "./amounts";
 import { calendarDay, localDay } from "./calendar";
 import { navObservation, priceInfo } from "./prices";
 import { repriceStock } from "./trades";
+import { validListing } from "./stockQuotes";
 
 export function priceCandidates(assets) {
   return assets.filter(row => ["INR", "USD"].includes(row.currency) &&
@@ -51,9 +52,17 @@ export function updatePrice(row, quote, now = new Date()) {
   const today = localDay(now);
   const price = decimal(quote.price);
   if (!price?.gt(0)) throw Error("Enter a positive price.");
-  const observation = quote.observation ?? { priceSource: "manual", priceAsOf: today, priceUpdatedAt: now.toISOString() };
+  const observation = quote.observation ? { priceSource: quote.observation.priceSource,
+    priceAsOf: quote.observation.priceAsOf, priceUpdatedAt: quote.observation.priceUpdatedAt }
+    : { priceSource: "manual", priceAsOf: today, priceUpdatedAt: now.toISOString() };
   const day = observation.priceAsOf;
-  if (quote.observation && (!quote.code || quote.code !== fundCode(row) || observation.priceSource !== "mfapi")) {
+  if (observation.priceSource === "twelvedata") {
+    if (row.typeId !== "stocks" || quote.currency !== row.currency || !validListing(quote.code, row.currency)) {
+      throw Error("Check the stock and currency.");
+    }
+    if (record.trades?.at(-1)?.date > day) throw Error("Quote predates the latest stock activity.");
+    observation.quoteListing = quote.code;
+  } else if (quote.observation && (!quote.code || quote.code !== fundCode(row) || observation.priceSource !== "mfapi")) {
     throw Error("Check the scheme and currency.");
   }
   const previous = priceInfo(record, today)?.day;

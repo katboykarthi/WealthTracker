@@ -9,6 +9,7 @@ import { validTargets } from "../allocation/targets";
 import { decimal } from "../wealth/amounts";
 import { validatePaymentHistory } from "../wealth/payments";
 import { stockHistory } from "../wealth/trades";
+import { validListing } from "../wealth/stockQuotes";
 import { brokerKey } from "../imports/brokerIdentity";
 import { checkTradeLinks } from "../accounts/tradeCash";
 
@@ -33,7 +34,8 @@ function validateRow(group, row, nested = false) {
   check(typeof unit === "string" && Object.hasOwn(scales, unit));
   for (const [key, value] of Object.entries(row)) {
     if (key === "id" || key === "currency") continue;
-    if (textFields.has(key)) check(typeof value === "string");
+    if (group === "assets" && key === "quoteListing") check(row.typeId === "stocks" && validListing(value, unit));
+    else if (textFields.has(key)) check(typeof value === "string");
     else if (amounts.has(key)) {
       if (value === null && ["invested", "principal", "maturityAmount"].includes(key)) continue;
       check((typeof value === "number" || typeof value === "string") &&

@@ -34,6 +34,7 @@ buildSync({
     balances: path.join(root, "src/features/accounts/reconcile.js"),
     valuation: path.join(root, "src/features/wealth/valuation.js"),
     updates: path.join(root, "src/features/wealth/priceUpdates.js"),
+    quotes: path.join(root, "src/features/wealth/stockQuotes.js"),
     trades: path.join(root, "src/features/wealth/trades.js"),
     tradeCash: path.join(root, "src/features/accounts/tradeCash.js"),
     broker: path.join(root, "src/features/imports/broker.js"),
@@ -275,6 +276,20 @@ async function run() {
   assert.deepEqual(afterPrices.assets[0].trades, adjusted.trades);
   assert.equal(afterPrices.assets[0].value, 26);
   assert.equal(stockHistory(afterPrices.assets[0]).realized, 555);
+  const { stockProvider } = require(path.join(outdir, "quotes.cjs"));
+  const market = stockProvider(async () => ({ ok: true, json: async () => ({
+    symbol: "EXAMPLE", exchange: "NASDAQ", currency: "USD", close: "7.25", datetime: revalued.priceAsOf,
+  }) }));
+  const quote = await market("NASDAQ:EXAMPLE", "USD", "fixture-only");
+  const marked = updatePrice(project(afterPrices.assets, [], "USD").assets[0], quote);
+  await settle(afterPrices, { assets: [marked] });
+  const savedQuote = await readCash();
+  assert.equal(savedQuote.assets[0].quoteListing, "NASDAQ:EXAMPLE");
+  assert.equal(savedQuote.assets[0].value, 29);
+  assert.deepEqual(savedQuote.accountBook, afterPrices.accountBook);
+  assert.deepEqual(savedQuote.assets[0].trades, adjusted.trades);
+  assert(!JSON.stringify(savedQuote).includes("fixture-only"));
+  console.log("Passed stock quote persistence without key or account changes.");
   console.log("Passed reviewed price update, retry and unchanged trade history.");
   await denied(updateDoc(ref(bob, "trade-owner"), { accountBook: cashBook, assets: [] }));
   console.log("Passed atomic trade cash posting, replay, competing balance and owner isolation checks.");

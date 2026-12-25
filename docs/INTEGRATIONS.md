@@ -1,4 +1,14 @@
-# Optional local reports
+# Optional integrations and local reports
+
+## Stock quotes
+
+Open **Wealth → Assets → Update prices → Fetch stock quotes**. Check the listing for each holding, including the exchange. Use `NSE:INFY` or `BSE:INFY` for INR and `NASDAQ:AAPL` or `NYSE:IBM` for USD. These examples illustrate the format. Coverage, delays and request limits depend on the provider plan. Clear a listing to skip it. You can always enter a price manually.
+
+Enter your own Twelve Data key in the app and choose **Fetch stock prices**. The app sends the symbol and exchange to the [quote endpoint](https://twelvedata.com/docs/market-data/quote) with the key in an [authorization header](https://twelvedata.com/docs/introduction/libraries). It sends no balances, portfolio files or share counts. The key stays in the price dialog until review or close. Keep it out of source files and backups.
+
+Each distinct listing with a blank price gets one request. Quotes stay in memory for up to 15 minutes while this dialog is open. A rate limit stops the batch. Review the returned date, listing, price and value before saving. Accepted quotes retain the listing for the next lookup, separate from the broker symbol. Changes to the underlying symbol or a replacement statement clear this mapping. The app does not run background refreshes.
+
+## Monthly totals
 
 Financial tracking works without these tools. **Money → Accounts → Monthly plan** lets you select a month and currency. Choose **Review report export** to see the exact totals. Check the consent box and download the JSON to a private directory outside this repository. Keep it separate from full profile backups.
 

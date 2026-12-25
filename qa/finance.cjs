@@ -343,6 +343,32 @@ async function checkFinance(context, out, errors, checks) {
       await check("performance", true);
       await shot("Performance");
       await button("Close").click();
+      const quoteUrl = "https://api.twelvedata.com/quote?symbol=EXAMPLE&exchange=NASDAQ";
+      const quoteDay = await page.evaluate(() => new Date().toLocaleDateString("sv-SE"));
+      await page.route(quoteUrl, route => {
+        assert.equal(route.request().headers().authorization, "apikey fixture-only");
+        return route.fulfill({ json: { exchange: "NASDAQ", symbol: "EXAMPLE", currency: "USD",
+          close: "15.50", datetime: quoteDay } });
+      });
+      await button("Update prices").click();
+      await dialog.getByText("Fetch stock quotes").click();
+      await field("Listing for Sample Equity").fill("nasdaq:example");
+      await field("Twelve Data API key").fill("fixture-only");
+      await button("Fetch stock prices").click();
+      await dialog.getByText("Updated 1 field.").waitFor();
+      await check("stock-lookup", true);
+      await button("Review prices").click();
+      await dialog.getByText("USD 21 → USD 23.25").waitFor();
+      await shot("StockQuote");
+      await button("Save prices").click();
+      await summary.getByText("USD 23.25", { exact: true }).waitFor();
+      await table.getByText(/Twelve Data · NASDAQ:EXAMPLE/).waitFor();
+      await button("Update prices").click();
+      await dialog.getByText("Fetch stock quotes").click();
+      assert.equal(await field("Twelve Data API key").inputValue(), "");
+      assert.equal(await field("Listing for Sample Equity").inputValue(), "NASDAQ:EXAMPLE");
+      await button("Cancel").click();
+      await page.unroute(quoteUrl);
 
       await load(width, "empty", theme);
       await button("Wealth").click();
@@ -644,6 +670,16 @@ async function checkFinance(context, out, errors, checks) {
       await load(width, "many", mode);
       await allocation();
       await check("allocation-" + mode, true);
+      await button("Preview rebalancing").press("Enter");
+      await field("New cash (INR)").fill("12.345");
+      await dialog.getByRole("alert").waitFor();
+      await field("New cash (INR)").fill("123.45");
+      await dialog.getByRole("combobox", { name: "Rebalance method" }).selectOption("cash");
+      await dialog.getByText("INR 123.45", { exact: true }).first().waitFor();
+      assert.equal(await dialog.getByText(/^Reduce /).count(), 0);
+      await check("rebalance-" + mode, true);
+      await shot("Rebalance");
+      await button("Done").click();
       const category = page.getByRole("button", { name: /^Cash & Savings/ });
       assert(await category.locator(".wt-mix-dot").isVisible());
       await page.locator(".wt-portfolio-ring").getByText("12", { exact: true }).waitFor();
@@ -690,11 +726,18 @@ async function checkFinance(context, out, errors, checks) {
     await allocation();
     await page.getByText("No holdings to compare").waitFor();
     await check("empty-targets", true);
+    // Isolate the default 45% stock / 5% cash plan from the saved 60% mix above.
+    await page.evaluate(() => sessionStorage.removeItem("fixture.targets"));
     await load(390, "mixed", "dark");
     await allocation();
     await page.getByText("₹200", { exact: true }).first().waitFor();
     await page.getByLabel("Portfolio currency").selectOption("USD");
     await page.getByText("USD 999", { exact: true }).first().waitFor();
+    await button("Preview rebalancing").click();
+    await field("New cash (USD)").fill("1");
+    await dialog.getByText("Reduce USD 949.00", { exact: true }).waitFor();
+    await dialog.getByText("Add USD 450.00", { exact: true }).waitFor();
+    await button("Done").click();
     await page.evaluate(() => sessionStorage.setItem("fixture.targets", "{}"));
     await page.reload();
     await allocation();
