@@ -70,6 +70,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await bank.getByRole("textbox", { name: /Account nickname/ }).fill("Salary");
       await bank.getByRole("textbox", { name: /Last four digits/ }).fill("0012");
       await bank.getByRole("textbox", { name: /Opening balance/ }).fill("250.25");
+      await bank.getByLabel("Balance date").fill("2024-01-01");
       await audit(page, width + "-bank-open", errors, checks);
       await page.screenshot({ path: path.join(out, width + "-BankSetup.png") });
       await bank.getByRole("button", { name: "Add account", exact: true }).click();
@@ -91,6 +92,32 @@ module.exports = async function checkBook(context, out, errors, checks) {
       const events = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")).accountBook.events);
       assert.deepEqual(events.slice(-3).map(event => event.kind), ["open", "edit", "check"]);
       assert.equal(events.at(-1).account, bankId);
+      await button("Tools").click();
+      await button("Income & Expenses").click();
+      const uploadBank = async () => {
+        await page.locator('input[type="file"]').setInputFiles({
+          name: "demo.csv", mimeType: "text/csv",
+          buffer: Buffer.from("Date,Narration,Amount,Ref No\n02/01/24,Deposit,10.00,ONE\n03/01/24,Coffee,-2.15,TWO"),
+        });
+        await bank.getByRole("combobox", { name: "Post to account" }).selectOption(bankId);
+      };
+      await uploadBank();
+      await bank.getByText(/Account balance after import: ₹258.10/).waitFor();
+      await audit(page, width + "-linked-statement", errors, checks);
+      await page.screenshot({ path: path.join(out, width + "-LinkedStatement.png") });
+      await button("Import 2").click();
+      await page.getByText("Saved 2 records.").waitFor();
+      await uploadBank();
+      await bank.getByText(/2 possible duplicates/).waitFor();
+      assert(await button("Import 0").isDisabled());
+      await button("Cancel").click();
+      await button("Undo").click();
+      await bank.getByText(/reverses 2 active account postings/).waitFor();
+      await button("Undo import").click();
+      await page.getByText("No imports yet").waitFor();
+      const afterUndo = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
+      assert.deepEqual(afterUndo.accountBook.events.slice(-4).map(event => event.kind), ["link", "link", "undo", "undo"]);
+      assert.equal(afterUndo.expenses.length, saved.expenses.length);
       await page.goto("https://fixture.test/?book-fx");
       await button("Wealth").click();
       await button("Buy stock").click();

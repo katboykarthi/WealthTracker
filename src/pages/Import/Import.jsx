@@ -3,6 +3,7 @@ import { Button, ChoiceGroup, SelectField } from "../../design-system/components
 import { EmptyState, FinancePage } from "../../design-system/components/Finance";
 import { Modal } from "../../design-system/components/Modal";
 import { Records } from "../../design-system/components/Records";
+import { activeStatementLinks } from "../../features/imports/statementPosting";
 import { importHistory } from "../../features/imports/history";
 import HoldingsReview from "../../features/imports/HoldingsReview";
 import BrokerReview from "../../features/imports/BrokerReview";
@@ -30,8 +31,15 @@ function FilePicker({ busy, choose }) {
   );
 }
 
-function History({ batches, onUndo, assets, goals, book, onImport, setStatus, busy }) {
+function History({ batches, incomes, expenses, onUndo, assets, goals, book, onImport, setStatus, busy }) {
   const [undo, setUndo] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState("");
+  const links = useMemo(() => {
+    if (undo?.kind !== "statement") return [];
+    try { return activeStatementLinks({ accountBook: book, incomes, expenses }, undo.id); }
+    catch { return null; }
+  }, [book, incomes, expenses, undo]);
   const current = undo && batches.find(batch => batch.kind === "statement" && batch.id === undo.id);
   return (
     <section className="wt-finance-section">
@@ -44,7 +52,7 @@ function History({ batches, onUndo, assets, goals, book, onImport, setStatus, bu
           { label: "Imported", render: row => row.importedAt ? new Date(row.importedAt).toLocaleString() : "Date unavailable" },
           { label: "Records", numeric: true, render: row => row.count },
           { label: "Action", render: row => row.kind !== "holdings" || row.hasRecovery ?
-            <Button variant="tonal" disabled={busy} onClick={() => { setStatus(""); setUndo(row); }}>
+            <Button variant="tonal" disabled={busy} onClick={() => { setStatus(""); setProblem(""); setUndo(row); }}>
               {row.kind === "statement" ? "Undo" : "Review undo"}
             </Button> : "No undo" },
         ]} />
@@ -61,15 +69,24 @@ function History({ batches, onUndo, assets, goals, book, onImport, setStatus, bu
           setUndo(null);
           setStatus("Undid " + count + (count === 1 ? " holding change." : " holding changes."));
         }} />}
-      {undo?.kind === "statement" && <Modal title="Undo statement import?" onDismiss={() => setUndo(null)} actions={
+      {undo?.kind === "statement" && <Modal title="Undo statement import?" onDismiss={saving ? undefined : () => setUndo(null)} actions={
         <>
-          <Button variant="text" onClick={() => setUndo(null)}>Cancel</Button>
-          <Button variant="danger" disabled={current !== undo} onClick={() => {
-            onUndo(undo.id);
-            setUndo(null);
+          <Button variant="text" disabled={saving} onClick={() => setUndo(null)}>Cancel</Button>
+          <Button variant="danger" disabled={saving || !links || current !== undo} onClick={async () => {
+            setSaving(true);
+            try {
+              if (links.length) await onImport({ undoStatement: undo.id, reviewedBook: book });
+              else onUndo(undo.id);
+              setUndo(null);
+            } catch {
+              setProblem("Undo was not confirmed. Check for archived accounts or changes on another device.");
+            } finally { setSaving(false); }
           }}>Undo import</Button>
         </>
       }>
+        {!links && <p role="alert">Cannot verify account links.</p>}
+        {links?.length > 0 && <p>This also reverses {links.length} active account postings today.</p>}
+        {problem && <p role="alert">{problem}</p>}
         {current !== undo ? "These entries changed. Close and review the current batch." :
           "Remove all " + undo.count + " remaining entries from this " + undo.account +
           " import, including any you edited? Other batches and manual entries will stay unchanged."}
@@ -166,14 +183,14 @@ export default function ImportPage({ assets, goals, incomes, expenses, book, onI
         {(busy || status) && <div role="status">{busy ? "Reading file…" : status}</div>}
         {error && <div role="alert">{error}</div>}
       </section>
-      <History batches={batches} onUndo={onUndoStatement} assets={assets} goals={goals} book={book}
+      <History batches={batches} incomes={incomes} expenses={expenses} onUndo={onUndoStatement} assets={assets} goals={goals} book={book}
         busy={busy} onImport={onImport} setStatus={setStatus} />
       {prepareBackup && <BackupPanel prepare={prepareBackup} />}
       {review?.trades && <BrokerReview rows={review.rows} assets={assets} book={book} onDismiss={() => setReview(null)} onConfirm={finish} />}
       {review?.wealth && !review.trades && <HoldingsReview rows={review.rows} mode={review.mode} standard={review.standard}
         assets={assets} onDismiss={() => setReview(null)}
         onConfirm={finish} />}
-      {review && !review.wealth && <StatementReview rows={review.rows} standard={review.standard}
+      {review && !review.wealth && <StatementReview book={book} rows={review.rows} standard={review.standard}
         incomes={incomes} expenses={expenses} onDismiss={() => setReview(null)}
         onConfirm={finish} />}
     </FinancePage>

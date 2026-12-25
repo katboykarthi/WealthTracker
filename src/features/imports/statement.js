@@ -57,7 +57,7 @@ function legacyDate(value) {
   return Number.isFinite(local.getTime()) ? calendarDay(local.getFullYear(), local.getMonth() + 1, local.getDate()) : null;
 }
 
-export function reviewStatement(rows, incomes, expenses, account) {
+export function reviewStatement(rows, incomes, expenses, account, destination, links) {
   const counts = new Map();
   function count(map, key) {
     const n = (map.get(key) || 0) + 1;
@@ -67,10 +67,12 @@ export function reviewStatement(rows, incomes, expenses, account) {
   for (const [items, sign] of [[incomes, 1], [expenses, -1]]) {
     for (const item of items) {
       if (cashUnit(item) !== "INR") continue;
+      const link = destination && links.get(JSON.stringify([sign === 1 ? "incomes" : "expenses", item.id]));
+      if (link && link.account !== destination.id) continue;
       const minor = statementAmount(item.amount);
       const date = legacyDate(item.date);
       if (!minor || !date) continue;
-      count(counts, identity(item.statement?.account, date, sign * minor, item.statement?.reference, item.name));
+      count(counts, identity(link ? account : item.statement?.account, date, sign * minor, item.statement?.reference, item.name));
     }
   }
   function consume(key) {

@@ -7,7 +7,8 @@ Requested 25 December 2026. Checked against the existing quote dialog, account f
 - [x] Prefill new stock prices and revalue saved and imported holdings with [session quotes](INTEGRATIONS.md#automatic-stock-prices).
 - [ ] Verify real provider coverage with an authorized provider account. Managed credentials and exchange-level timestamps remain open.
 - [x] Add [bank account setup](IMPORTS.md#bank-account-setup), masked endings and edit protection for opening balances.
-- [ ] Link statement imports to [saved account IDs](IMPORTS.md#planned-account-linked-imports).
+- [x] Link selected INR statement rows to [saved savings or current accounts](IMPORTS.md#post-a-statement-to-a-saved-account) with balance preview, retry and compensating undo.
+- [ ] Add an account-page import shortcut and bulk review for historical nickname-only uploads.
 - [ ] Extend Angel One holdings support to trade books and broker ledgers with overlap checks.
 - [ ] Add [optional AI mapping](IMPORTS.md#planned-ai-assisted-normalization), manual correction and consent tests.
 - [ ] Verify synthetic fixtures end to end and record results in VERIFICATION.md before marking these complete.

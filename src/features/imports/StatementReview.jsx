@@ -1,5 +1,8 @@
 import { useMemo, useState } from "react";
-import { TextField } from "../../design-system/components/Controls";
+import { readBook } from "../accounts/book";
+import { localDay } from "../wealth/calendar";
+import { canReceive } from "./statementPosting";
+import { SelectField, TextField } from "../../design-system/components/Controls";
 import { ImportReview, ReviewRows, useImportReview } from "./ImportReview";
 import { reviewStatement, statementBatch } from "./statement";
 import { invalidNickname } from "./history";
@@ -7,25 +10,56 @@ import { BalanceCheck } from "./BalanceCheck";
 
 const format = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
 
-export default function StatementReview({ rows, incomes, expenses, standard, onDismiss, onConfirm }) {
+export default function StatementReview({ rows, incomes, expenses, book, standard, onDismiss, onConfirm }) {
   const [account, setAccount] = useState(standard ? "Bank" : "HDFC");
-  const nickname = account.trim();
-  const invalid = invalidNickname(nickname);
-  const entries = useMemo(() => reviewStatement(rows, incomes, expenses, nickname), [rows, incomes, expenses, nickname]);
-  const review = useImportReview(entries, (rows, id) => statementBatch(rows, nickname, id), onConfirm);
+  const [accountId, setAccountId] = useState("");
+  const ledger = useMemo(() => {
+    try { return readBook(book); } catch { return null; }
+  }, [book]);
+  const options = ledger ? [...ledger.accounts.values()].filter(canReceive) : [];
+  const destination = options.find(row => row.id === accountId);
+  const nickname = destination?.name ?? account.trim();
+  const invalid = accountId ? !destination : invalidNickname(nickname);
+  const today = localDay();
+  const entries = useMemo(() => {
+    const reviewed = reviewStatement(rows, incomes, expenses, nickname, destination, ledger?.linked);
+    if (!destination) return reviewed;
+    return reviewed.map(row => {
+      if (row.error) return row;
+      if (row.date < destination.date || row.date > today) return { ...row, error: "Outside account dates" };
+      if (row.date === destination.date) return { ...row, duplicate: true, openingDay: true };
+      return row;
+    });
+  }, [rows, incomes, expenses, nickname, destination, ledger, today]);
+  const review = useImportReview(entries, (selectedRows, id) => {
+    const batch = statementBatch(selectedRows, nickname, id);
+    return accountId ? { ...batch, accountId, batchId: id, reviewedBook: book } : batch;
+  }, onConfirm);
   const { selected } = review;
   const duplicates = entries.filter(row => row.duplicate).length;
   const rejected = entries.filter(row => row.error).length;
   const credit = selected.reduce((n, row) => n + Math.max(row.minor, 0), 0);
   const debit = selected.reduce((n, row) => n + Math.max(-row.minor, 0), 0);
-  const unsafe = !Number.isSafeInteger(credit) || !Number.isSafeInteger(debit);
+  const projected = (destination?.balance ?? 0) + (credit - debit);
+  const unsafe = !Number.isSafeInteger(projected) || !Number.isSafeInteger(credit) || !Number.isSafeInteger(debit);
 
   return (
     <ImportReview title="Review statement" onDismiss={onDismiss} review={review} invalid={invalid || unsafe}>
-      <TextField label="Account nickname" value={account} maxLength={40}
+      {(options.length > 0 || accountId) && <SelectField label="Post to account" value={accountId}
+        onChange={e => { setAccountId(e.target.value); review.reset(); }}>
+        <option value="">Income and expenses only</option>
+        {options.map(row => <option key={row.id} value={row.id}>{row.name} · {row.group || row.type} · INR</option>)}
+      </SelectField>}
+      {accountId && !destination && <span role="alert">Choose an available account again.</span>}
+      {destination && !unsafe && <div className="wt-caption" role="status">
+        <strong>{destination.name}{destination.group && " · " + destination.group}</strong>
+        <div>Account balance after import: {format.format(projected / 100)}</div>
+        Selected rows also update this account. Exclude transfers already posted.
+      </div>}
+      {!accountId && <TextField label="Account nickname" value={account} maxLength={40}
         hint="Reuse this nickname for the same account. Changing it resets the selection."
         error={invalid ? "Use a nickname without an account number or special markup." : ""}
-        onChange={e => { setAccount(e.target.value); review.reset(); }} />
+        onChange={e => { setAccount(e.target.value); review.reset(); }} />}
       <div role="status" className="wt-caption">
         {duplicates} possible {duplicates === 1 ? "duplicate" : "duplicates"} · {rejected} invalid {rejected === 1 ? "row" : "rows"}. Duplicates start unchecked. Credits start as income and debits as expenses. Edit them in Money after importing to mark transfers or refunds.
       </div>
@@ -35,12 +69,12 @@ export default function StatementReview({ rows, incomes, expenses, standard, onD
           <span>Expenses <strong>{format.format(debit / 100)}</strong></span>
         </>}
       </div>
-      <BalanceCheck key={nickname} credit={credit} debit={debit} omitted={entries.length - selected.length} />
+      <BalanceCheck key={accountId ? "bank-" + accountId : "cash-" + nickname} credit={credit} debit={debit} omitted={entries.length - selected.length} />
       <ReviewRows review={review}>{row => <>
         <span>
           <strong>{row.name || "Row " + row.line}</strong>
           <span className="wt-caption">{[row.date, row.reference && "Ref " + row.reference].filter(Boolean).join(" · ")}</span>
-          {row.duplicate && <span className="wt-caption">Possible duplicate</span>}
+          {row.duplicate && <span className="wt-caption">{row.openingDay ? "Check opening balance before selecting" : "Possible duplicate"}</span>}
           {row.error && <span className="wt-caption">Row {row.line} · {row.error}</span>}
         </span>
         {Boolean(row.minor) && <span className="money">{format.format(row.minor / 100)}</span>}
