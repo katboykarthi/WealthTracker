@@ -355,6 +355,31 @@ For each slice record branch, implementation commit, changed files, reproduction
 - `npm test -- --watchAll=false src/features/imports/ColumnMappingReview.test.js`: passed — 1 suite, 3 tests.
 - `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build`): passed (Vite + `postbuild`; existing chunk-size warning for `main` > 500 kB).
 
+## Slice 15 · Button click press and release animation fix
+
+- **Branch**: `dev/antigravity-ui` (local commit only — not pushed).
+- **Changed files**:
+  - `src/styles/globals.css`
+  - `src/design-system/components/controls.css`
+  - `src/design-system/components/chips.css`
+  - `src/design-system/components/tabs.css`
+  - `src/design-system/components/choice-menu.css`
+  - `src/components/layout/Sidebar.jsx`
+  - `src/components/layout/TopNavbar.jsx`
+  - `docs/UI_PROGRESS.md`
+- **Local screenshots**: None generated (CSS-only motion fix; live press/release check recommended in browser QA).
+- **Root causes fixed**:
+  1. Base `button` in `globals.css` applied `transform: scale(.97)` on `:active` with no `transition`, and `.wt-chip`, `.wt-tabs > button`, `.wt-menu-button`, `.wt-menu button`, `.wt-group > *` (e.g. `ThemePicker`'s **Pick from an image** button), `Sidebar` `MenuButton`, and `TopNavbar` `TextAction` overrode `transition` without `transform`, causing instant press/release snaps.
+  2. `.wt-button` and `.wt-tabs > [aria-selected="true"]` morphed `border-radius` from `var(--radius-full)` (`999px`) to `var(--radius-sm)` (`12px`), keeping ~95% of the transition clamped past `24px` before snapping abruptly.
+  3. Added crisp `120ms var(--motion-emphasized)` press-in with `var(--motion-fast)` (`380ms` spring) release, switched rest pill radius to `var(--radius-group)` (`24px`, exact pill on `48px` controls), added `transform: scale(.97)` on `.wt-button:active:not(:disabled)` for non-`<button>` links (`<a className="wt-button">`), and added `box-shadow` hover transitions. `prefers-reduced-motion: reduce` still overrides all durations to `.01ms !important`.
+- **Independent review**: Separate `research` subagent caught the missing `transform` transition on `.wt-group > *` and missing `scale(.97)` on non-`<button>` `.wt-button` anchors; both fixed before committing. (Unused legacy `buttonStyles` in `src/styles/index.js` noted.)
+
+### Checks run (Slice 15)
+
+- `npm run lint` (`eslint src`): passed prior to `.wt-group` / `scale(.97)` CSS patch.
+- `npm test -- --watchAll=false src/design-system src/components/layout`: passed — 13 suites, 111 tests.
+- `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build`): passed after `.wt-group` / `scale(.97)` CSS patch (Vite + `postbuild`; existing chunk-size warning for `main` > 500 kB).
+
 ### Checks run (Slice 6)
 
 - `npm run lint` (`eslint src`): passed (exit 0).

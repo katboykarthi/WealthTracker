@@ -18,14 +18,14 @@
   white-space: nowrap;
   padding-inline: var(--space-3);
   border-radius: var(--radius-sm);
-  transition: background var(--motion-effect), color var(--motion-effect), border-radius var(--motion-fast);
+  transition: transform var(--motion-press-curve, var(--motion-fast)), background var(--motion-effect), color var(--motion-effect), border-radius var(--motion-fast);
 }
 .wt-tabs > button:hover { background: var(--md-sys-color-surface-container-highest); }
 .wt-tabs > [aria-selected="true"] {
   font-weight: 720;
   color: var(--md-sys-color-on-secondary-container);
   background: var(--md-sys-color-secondary-container);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-group);
 }
 .wt-tabs > button:focus-visible { outline-offset: -3px; }
 @media (max-width: 360px) {
