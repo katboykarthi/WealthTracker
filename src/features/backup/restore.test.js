@@ -3,7 +3,7 @@ import { Blob as NodeBlob } from "buffer";
 import { makeBackup } from "./archive";
 import { reviewRestore } from "./restore";
 import { recordPayment } from "../wealth/payments";
-import { recordTrade } from "../wealth/trades";
+import { recordAction, recordTrade } from "../wealth/trades";
 import { withTradeCash } from "../accounts/tradeCash";
 
 global.Blob = NodeBlob;
@@ -56,6 +56,14 @@ test("restore requires active cash postings to match the original stock executio
   const uploaded = { ...base, assets: [stock], accountBook: batch.accountBook };
   const restore = async data => reviewRestore(await makeBackup("owner", data).file.text(), current);
   expect((await restore(uploaded)).details[1].accounts).toEqual(["Daily INR 79.95"]);
+  const split = recordAction(stock, { id: "split", kind: "split", count: "2", per: "1", currency: "INR",
+    date: row.date, market: "5" });
+  const bonus = recordAction(split, { id: "bonus", kind: "bonus", count: "1", per: "2", currency: "INR",
+    date: row.date, market: "4" });
+  const restoreActions = assets => restore({ ...uploaded, assets });
+  expect((await restoreActions([bonus])).patch.assets).toEqual([bonus]);
+  const corrupt = bonus.trades.map(t => t.kind === "bonus" ? { ...t, count: "2" } : t);
+  await expect(restoreActions([{ ...bonus, trades: corrupt }])).rejects.toThrow();
   await expect(restore({ ...uploaded, assets: [] })).rejects.toThrow();
   const events = [...accountBook.events, { ...uploaded.accountBook.events.at(-1), feeMinor: 6, value: -2006 }];
   await expect(restore({ ...uploaded, accountBook: { version: 1, events } })).rejects.toThrow();

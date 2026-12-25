@@ -2,6 +2,11 @@
 
 Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §41. The summary roadmap groups phases 3 and 4 together. Keep this file updated in each implementation session.
 
+## Portfolio and local integration · 25 December 2026
+
+- [x] Record and correct [stock splits and bonus shares](IMPORTS.md#splits-and-bonus-shares) in INR and USD, keeping cash unchanged. [Verification](VERIFICATION.md#stock-actions-and-portfolio-reports) includes partial sales, corrections and restore.
+- [x] Export a [portfolio snapshot](INTEGRATIONS.md#portfolio-totals) for one currency with a separate read-only MCP scope.
+
 ## Investment income · 25 December 2026
 
 - [x] Record [dividends and interest](VERIFICATION.md#dividends-and-interest) with the payment date. Review INR and USD separately by period and source, filter the list by payment type and classify existing statement credits in place.
@@ -12,7 +17,7 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 - [x] Import [standard broker executions](IMPORTS.md#stock-trades) from CSV, XLS and XLSX. Link matching manual trades, reject conflicting references and preview FIFO results. [Verification](VERIFICATION.md#broker-trade-imports) covers two currencies, offline retry and replay from another client.
 - [x] [Post stock trade cash](VERIFICATION.md#stock-trade-cash-postings) to a selected INR or USD account. Save holdings and cash together, reconcile active links during restore and support cash-only reversals.
 - [x] [Correct manual trades and undo broker imports](VERIFICATION.md#trade-corrections-and-import-undo). Keep matched manual trades, recalculate FIFO gains and reverse linked cash once.
-- [ ] Confirm older clients can read the new account event before release. Broker-specific formats and corporate actions remain open. Holdings reports supply opening balances only.
+- [ ] Confirm older clients can read trade postings and stock actions before release. Broker-specific formats, automatic actions and fractional cash settlements remain open. Holdings reports supply opening balances only.
 
 ## Account currencies and exchange rates · 25 December 2026
 
@@ -46,7 +51,7 @@ Repeatable migration runs and a trusted migration review service are deferred at
 - [ ] 3. Application shell (implemented in synthetic sessions). Chrome covers Back, Forward, dialog handling and zoom. Firefox covers selection interactions. The owner confirmed existing-account sign-in on Pages. Device accessibility and broader engine checks remain open.
 - [ ] 4. Existing screens. Shared controls cover the ten original routes and the new Accounts route. Physical devices and assistive technology still need verification.
 - [ ] 5. Financial expansion. Saved accounts, paired transfers, cash links, history, budgets, recurring templates, actual loan activity and [reviewed restore](BACKUP.md#restore-reviewed-records) are implemented. Production rules, separate ledger migration, [remaining portfolio and cash features](AUDIT.md#separate-financial-work-still-open), automation and sharing remain open.
-- [ ] 6. Advanced integrations. A scoped offline shell, monthly export, read-only MCP server and local model adapter have isolated verification. See [local setup](INTEGRATIONS.md). Live provider and device checks remain open.
+- [ ] 6. Advanced integrations. A scoped offline shell, monthly and portfolio exports, read-only MCP server and local model adapter have isolated verification. See [local setup](INTEGRATIONS.md). Live provider and device checks remain open.
 - [ ] 7. Quality. Cleanup, security, accessibility, visual coverage and performance.
 - [ ] 8. Release. [PR #4](https://github.com/katboykarthi/WealthTracker/pull/4) merged and deployed. Existing-account login confirmed by the owner. Verify live persistence and release rollback before closing this phase.
 

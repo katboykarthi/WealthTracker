@@ -1,5 +1,5 @@
-import { recordTrade, repriceStock, stockHistory } from "./trades";
-import { valueWealth } from "./valuation";
+import { correctTrade, recordAction, recordTrade, repriceStock, stockHistory } from "./trades";
+import { portfolioReport, valueWealth } from "./valuation";
 
 const day = "2024-03-10";
 const first = { id: "b1", date: "2024-03-01", kind: "buy", quantity: "2.5", price: "10", fee: "0.50",
@@ -7,6 +7,58 @@ const first = { id: "b1", date: "2024-03-01", kind: "buy", quantity: "2.5", pric
 const trade = (stock, fields) => recordTrade(stock, { ...first, ...fields }, day);
 const bought = trade(null, {});
 const sale = { id: "s1", date: "2024-03-03", kind: "sell", quantity: "1", price: "15", fee: "0.25" };
+
+const split = { id: "sp", kind: "split", currency: "USD", date: "2024-03-04", count: "2", per: "1", market: "5" };
+const bonus = { ...split, id: "bn", kind: "bonus", count: "1", per: "2", market: "4" };
+
+test("a split after a partial sale scales each open lot and preserves its exact unused cost", () => {
+  const sold = trade(bought, sale);
+  const added = trade(sold, { id: "b2", date: sale.date, quantity: "1", price: "20", fee: "0" });
+  const adjusted = recordAction(added, split);
+  expect(adjusted).toMatchObject({ shares: 5, invested: 35.3, realizedMinor: 455, value: 25, priceSource: "manual" });
+  const later = trade(adjusted, { ...sale, date: day, id: "s2", quantity: "4" });
+  expect(stockHistory(later).activity.at(-1)).toMatchObject({ basis: 2530, gain: 3445 });
+  expect(later).toMatchObject({ shares: 1, invested: 10, realizedMinor: 3900 });
+  expect(recordAction(adjusted, split)).toBe(adjusted);
+  expect(recordAction(adjusted, { ...split, id: "reverse", date: day, count: "1", per: "2" }).shares).toBe(2.5);
+  expect(() => recordAction(later, { ...split, id: "correction", count: "1", per: "2" }, "sp")).toThrow(/sell/);
+  expect(() => correctTrade(later, "sp", { ...first, id: "replacement" })).toThrow();
+});
+
+test("bonus shares are a separate zero-cost lot and a correction replays later sales", () => {
+  const credited = recordAction(bought, bonus);
+  expect(credited).toMatchObject({ shares: 3.75, invested: 25.5, realizedMinor: 0, value: 15 });
+  const sold = trade(credited, { ...sale, date: day, quantity: "2.5" });
+  expect(sold).toMatchObject({ shares: 1.25, invested: 0, realizedMinor: 1175 });
+  const corrected = recordAction(sold, { ...bonus, id: "fix", per: "1" }, bonus.id);
+  expect(corrected).toMatchObject({ shares: 2.5, invested: 0, realizedMinor: 1175 });
+  const closed = trade(corrected, { ...sale, id: "s2", date: day, quantity: "2.5" });
+  expect(closed).toMatchObject({ shares: 0, invested: 0, realizedMinor: 4900 });
+  expect(() => recordAction(closed, { ...split, date: day })).toThrow(/open position/);
+});
+
+test("portfolio export keeps known cost coverage, realized totals and currency separate", () => {
+  const adjusted = recordAction(trade(bought, sale), split);
+  const other = { name: "Private", value: 10, currency: "USD", typeId: "cash" };
+  const { holdings, assets } = valueWealth([adjusted, other, { ...other, currency: "INR" }], [], "USD");
+  expect(portfolioReport(holdings, "USD")).toBeNull();
+  expect(portfolioReport(assets, "USD", day)).toEqual({ format: "wealthtracker-portfolio-v1",
+    day, scale: 2, currency: "USD", holdings: 2, totalMinor: 2500, covered: 1, coveredMinor: 1500,
+    costMinor: 1530, gainMinor: -30, trackedStocks: 1, realizedMinor: 455, reviewCount: 0, estimatedCount: 0 });
+  expect(portfolioReport([{ ...assets[0], amountMinor: null }], "USD")).toBeNull();
+});
+
+test.each([{ count: "0" }, { per: "0" }, { count: "1" }, { per: "3" }, { count: "2.5" },
+  { market: "0" }, { date: "2024-02-29" }, { date: "2024-03-11" }, { currency: "INR" }, { id: "b1" }])(
+  "invalid ratio, day, price, identity or currency is blocked %j", changes => {
+    expect(() => recordAction(bought, { ...split, ...changes }, null, day)).toThrow();
+  });
+
+test("another action with a different ID cannot repeat a split on the same day", () => {
+  const adjusted = recordAction(bought, split);
+  expect(() => recordAction(adjusted, { ...split, id: "repeat" })).toThrow(/already recorded/);
+  expect(() => recordAction(adjusted, { ...split, count: "5" })).toThrow(/different details/);
+});
 
 test("buys include fees and partial sales consume oldest lots before newer shares", () => {
   const added = trade(bought, { id: "b2", quantity: "2", price: "20", fee: "1" });

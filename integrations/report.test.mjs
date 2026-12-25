@@ -12,7 +12,7 @@ import { allowRequests, readReport } from "./report.mjs";
 const sample = { format: "wealthtracker-month-v1", month: "2024-02", scale: 2, currency: "INR",
   incomeMinor: 3000, expenseMinor: 200, netMinor: 2800, budgetMinor: null };
 
-test("one authorized immutable monthly scope over MCP stdio", async t => {
+test("monthly and portfolio snapshots have separate immutable read scopes over MCP stdio", async t => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "wt-month-"));
   const file = path.join(dir, "month.json");
   const write = data => writeFileSync(file, JSON.stringify(data));
@@ -43,6 +43,24 @@ test("one authorized immutable monthly scope over MCP stdio", async t => {
   assert.deepEqual(JSON.parse(result.content[0].text), sample);
   for (let i = 1; i < 12; i++) assert.equal((await call({})).isError, false);
   assert.equal((await call({})).isError, true);
+  await assert.rejects(connect("portfolio:read"));
+  const snapshot = { format: "wealthtracker-portfolio-v1", day: "2024-02-29", currency: "USD", scale: 2,
+    holdings: 2, totalMinor: 3000, covered: 1, coveredMinor: 2000, costMinor: 2050, gainMinor: -50,
+    trackedStocks: 1, realizedMinor: 0, reviewCount: 0, estimatedCount: 0 };
+  for (const fields of [{ name: "Private" }, { day: "2023-02-29" }, { currency: "EUR" }, { covered: 3 },
+    { covered: 0 }, { gainMinor: 0 }, { trackedStocks: 0, realizedMinor: 1 }, { totalMinor: 1000 }]) {
+    write({ ...snapshot, ...fields });
+    assert.throws(() => readReport(file, "portfolio:read"));
+  }
+  write(snapshot);
+  assert.throws(() => readReport(file));
+  await assert.rejects(connect("monthly:read"));
+  const portfolio = await connect("portfolio:read");
+  assert.deepEqual((await portfolio.listTools()).tools.map(item => item.name), ["get_portfolio_totals"]);
+  write(sample);
+  const totals = await portfolio.callTool({ name: "get_portfolio_totals", arguments: {} });
+  assert.deepEqual(JSON.parse(totals.content[0].text), snapshot);
+  assert.equal((await portfolio.callTool({ name: "get_monthly_totals", arguments: {} })).isError, true);
 });
 
 test("limits expire and the model adapter refuses cloud, missing models, redirects and rate limits", async () => {

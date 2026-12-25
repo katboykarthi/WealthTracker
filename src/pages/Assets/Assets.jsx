@@ -6,7 +6,8 @@ import { EmptyState, FinancePage, Meter, Summary } from "../../design-system/com
 import { BottomSheet, Modal } from "../../design-system/components/Modal";
 import { RecordBrowser, recordSorts } from "../../design-system/components/Records";
 import { formatBalance } from "../../utils/formatting";
-import { assetSummary } from "../../features/wealth/valuation";
+import { assetSummary, portfolioReport } from "../../features/wealth/valuation";
+import PortfolioExport from "../../features/wealth/PortfolioExport";
 import { holdingFilters } from "../../features/wealth/holdingFilters";
 import { useCurrencyView } from "../../features/wealth/CurrencyView";
 import { linkCandidates } from "../../features/goals/progress";
@@ -51,6 +52,7 @@ export default function AssetsPage({
   const posted = new Set(accounts ? [...accounts.tradeLinks.values()].map(event => event.assetId) : []);
   const { rows: assets, currency, picker, setCurrency } = useCurrencyView(holdings, primary);
   const { totalAssets: total, cost, gain, covered } = assetSummary(assets);
+  const report = portfolioReport(assets, currency);
   const close = () => setEditor(null);
 
   useEffect(() => {
@@ -94,6 +96,7 @@ export default function AssetsPage({
 
   return (
     <FinancePage title="Assets" action={<div className="wt-form-actions">
+      {report && <Button variant="text" onClick={() => setEditor({ report })}>Export portfolio</Button>}
       <Button variant="tonal" onClick={() => setEditor({ trade: true })}>Buy stock</Button>
       <Button icon="add" onClick={() => setEditor({})}>Add asset</Button>
     </div>}>
@@ -135,7 +138,8 @@ export default function AssetsPage({
           close();
         }}
         save={asset => { save(asset); setCurrency(asset.currency); }} />}
-      {editor && !editor.typeId && !editor.trade && (
+      {editor?.report && <PortfolioExport report={editor.report} close={close} />}
+      {editor && !editor.typeId && !editor.trade && !editor.report && (
         <BottomSheet title="Choose asset type" wide onDismiss={close}>
           <div className="wt-asset-types">
             {ASSET_TYPES.map(t => (

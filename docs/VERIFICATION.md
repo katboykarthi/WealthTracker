@@ -1,5 +1,13 @@
 # Baseline and verification
 
+## Stock actions and portfolio reports
+
+25 December 2026. Chrome at 320 and 1440 pixels split 2 shares into 4, applied a 1 for 2 bonus and then corrected that bonus to 1 for 4. The account book stayed unchanged. The reviewed export contained 5 shares’ aggregate value of USD 17.50, cost of USD 20.50 and unrealized loss of USD 3.00. The downloaded JSON omitted names, quantities and trades.
+
+The demo Firestore suite retried a split and bonus after a partial sale. Reloading showed 4 shares, USD 15.30 remaining cost and USD 5.55 realized gain with identical account entries. Backup review accepted the matching INR history and rejected a changed ratio. Local MCP client tests checked scope isolation, immutable snapshots, wrong-file rejection, extra fields, totals and counts.
+
+Lint, 601 tests in both Asia/Kolkata and America/Los_Angeles, 38 sync scans, the demo Firestore suite, integration tests, production build and offline update checks passed. Vite retained the warning about chunks over 500 kB.
+
 ## Dividends and interest
 
 25 December 2026. In **Money → Income**, enter the amount received and choose Dividend or Interest. If a statement already contains the payment, edit that entry to set the type. Use **Accounts → Link record** if the payment should also update an account balance.

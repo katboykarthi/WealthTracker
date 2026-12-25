@@ -12,11 +12,26 @@ const schema = z.strictObject({
   budgetMinor: integer.positive().nullable(),
 }).refine(row => row.netMinor === row.incomeMinor - row.expenseMinor);
 
-export function readReport(path) {
+const count = integer.nonnegative();
+const portfolio = z.strictObject({
+  format: z.literal("wealthtracker-portfolio-v1"), day: z.iso.date(), currency: z.enum(["INR", "USD"]),
+  scale: z.literal(2), holdings: integer.positive(), totalMinor: count, covered: count, coveredMinor: count,
+  costMinor: count, gainMinor: integer, trackedStocks: count, realizedMinor: integer,
+  reviewCount: count, estimatedCount: count,
+}).refine(row => row.covered <= row.holdings && row.trackedStocks <= row.holdings &&
+  row.reviewCount <= row.holdings && row.estimatedCount <= row.holdings &&
+  row.coveredMinor <= row.totalMinor && row.gainMinor === row.coveredMinor - row.costMinor &&
+  (row.covered !== row.holdings || row.coveredMinor === row.totalMinor) &&
+  (row.covered > 0 || (row.coveredMinor === 0 && row.costMinor === 0)) &&
+  (row.trackedStocks > 0 || row.realizedMinor === 0));
+
+export function readReport(path, scope = "monthly:read") {
+  if (scope !== "monthly:read" && scope !== "portfolio:read") throw Error("Invalid scope");
   if (!path || !isAbsolute(path)) throw Error("Select an absolute path");
   const stat = lstatSync(path);
   if (!stat.isFile() || stat.size > 4096) throw Error("Invalid report");
-  return Object.freeze(schema.parse(JSON.parse(readFileSync(path, "utf8"))));
+  const validator = scope === "portfolio:read" ? portfolio : schema;
+  return Object.freeze(validator.parse(JSON.parse(readFileSync(path, "utf8"))));
 }
 
 export function allowRequests(now = Date.now) {
