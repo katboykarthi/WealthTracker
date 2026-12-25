@@ -1,5 +1,12 @@
 # Baseline and verification
 
+## Bank account setup
+
+The pricing integration at fbd2443 passed the entire Chrome suite at eight widths. The account changes then passed lint, 767 tests in 61 suites, the external build and 40 Chrome sync scans. Synthetic accounts were created, renamed and reconciled at 320px and 1440px. Tests covered two accounts at one bank, leading zeros, duplicate nicknames, invalid inputs, three-decimal amounts and mismatched statements.
+
+The full demo Firestore suite passed on isolated loopback port 8193 because 8189 was occupied. The new bank test checked replay after a lost response, second-device read and a backup round trip. No production data was used.
+
+
 ## Automatic stock pricing
 
 The Codex checkout passed lint, 740 unit tests in 58 suites, the external-directory build, 139 Chrome finance scans and the demo Firestore suite. The production build still reports a large JavaScript chunk.

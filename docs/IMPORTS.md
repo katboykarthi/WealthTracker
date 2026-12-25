@@ -1,10 +1,20 @@
 # Import review and recovery
 
+## Bank account setup
+
+Go to **Money → Accounts → Add bank account**. Choose Savings or Current, enter the bank name, select a currency and record the opening balance and its date. A nickname and exactly four trailing digits are optional. Use a distinct nickname for each account at the same bank. Without one, the bank name and optional masked ending become the display name.
+
+The app stores this as a normal tracker account with a stable ID. The bank name and masked ending share the existing 80-character group label, for example **Bank · Sample Bank · •••• 0012**. The group is for display only. Never use it as proof of identity, or enter a full account number, password, OTP or PIN. No bank login or direct bank sync is involved.
+
+Use **Edit account** to change the nickname, bank details or account type. The original balance, currency and opening date stay fixed. Use **Adjustment** to record a correction and **Reconcile** to compare a statement balance on a specific date. A mismatch does not post an adjustment. Account balances remain separate from net worth.
+
+Today statement uploads still use a nickname. After reviewing the import, use **Link record** on the account to post eligible income or expense entries individually. Check the opening balance first to avoid adding a movement twice.
+
 ## Planned account-linked imports
 
 Current uploads handle defined CSV, XLS and XLSX layouts including HDFC statements and Angel One holdings. Existing accounts support opening balances and statement checks. The following extensions are pending.
 
-1. **Add account.** Capture bank name, account nickname, savings or current type, currency, opening balance, balance date and optional last four digits. Use a stable internal account ID. Allow multiple accounts at one bank. Keep existing IDs and ask before linking older nickname-only imports. Never request internet banking passwords, PINs or OTPs. Direct bank connectivity is a separate project.
+1. **Choose account.** Use the stable account ID. Ask before linking older nickname-only imports. Never match by bank name or masked digits alone.
 2. **Upload.** Offer Import statement from the account and a destination account picker in Tools. Show the selected bank or brokerage, file type, worksheet, detected report type and date range. Extend the existing 10 MiB limit and row safeguards to new layouts. Support text-based PDF statements in a later parser step. Explain encrypted or scanned PDF limitations and offer a spreadsheet alternative.
 3. **Bank statement.** Map transaction date, optional value date, narration, reference, debit or credit, amount, currency and running balance. Show source rows beside the proposed entries. Flag overlapping opening balances, inconsistent signs, duplicates, refunds and possible transfers. Compare opening balance plus net movements with the statement closing balance. Display the difference without creating an automatic adjustment.
 4. **Angel One.** Distinguish a holdings snapshot from a trade book and a broker cash ledger. Map ISIN, exchange, symbol, units, average cost, report price and as-of date for holdings. Map execution ID, date, side, quantity, price and charges for trades. Review ledger deposits, withdrawals and fees separately. Prevent counting a position twice when holdings and trades overlap. Preserve report prices separately from refreshed quotes.

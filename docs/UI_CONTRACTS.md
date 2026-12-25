@@ -1,5 +1,9 @@
 # UI contracts
 
+## Bank accounts
+
+AccountSetupForm submits trimmed strings to AccountPage. bankEvent validates and converts the amount using the currency scale. New open events receive a stable ID on save. Edit events target that ID and omit opening balance, date and currency changes. The masked group label is presentation only. Future statement imports must use the selected account ID and the reviewed account book.
+
 ## Automatic stock prices
 
 - The signed-in workspace supplies QuoteContext. Its session is null until opt-in. The key is private to the lookup closure. Never log the provider, request headers or account records.
