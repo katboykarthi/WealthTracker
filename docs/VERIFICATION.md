@@ -489,3 +489,7 @@ Firebase changes in this phase cover application code, tests and isolated emulat
 ## Monthly investments (0c4e208)
 
 Lint passed. Jest passed 662 tests in 43 suites including month ends, actual payment dates, corrections, NAV history and restore validation. The external-directory production build completed with a chunk size warning. The demo Firestore emulator suite exited successfully. No production migration or release.
+
+## Monthly instalment display
+
+The core finance suite passed 136 scans. Checked the corrected 320px SIP screenshot. The selector shows date and status with the full recorded payment below. All 17 monthly plan tests passed, including edits after two missed instalments.

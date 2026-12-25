@@ -100,9 +100,10 @@ export function InstalmentsDialog({ asset, save, close }) {
         setIndex(Number(event.target.value)); setRemove(false); setError("");
       }}>
         {rows.map(row => <option value={row.index} key={row.index}>
-          {row.due} · {row.status}{row.payment && " · " + money(row.payment.amountMinor)}
+          {row.due} · {row.status}
         </option>)}
       </SelectField>
+      {payment && <span>Recorded payment · {money(payment.amountMinor)}</span>}
       <form id="instalment" key={index} className="wt-form" onSubmit={submit}>
         {remove ? <span role="alert">Remove the {money(payment.amountMinor)} payment dated {payment.date} from this plan?</span> : <>
           <div className="wt-form-row">

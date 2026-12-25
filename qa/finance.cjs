@@ -76,6 +76,7 @@ async function checkFinance(context, out, errors, checks) {
         await open.click();
         await scheduled.selectOption("0");
         assert.equal(await field("Payment date").inputValue(), "2024-02-02");
+        await dialog.getByText("Recorded payment · " + currency + " 100.00", { exact: true }).waitFor();
         if (sip) await dialog.getByText("USD 110.00").waitFor();
         await check(sip ? "sip-payment" : "rd-payment", true);
         await shot(sip ? "SipPayment" : "DepositPayment");
