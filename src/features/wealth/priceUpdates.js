@@ -56,6 +56,9 @@ export function updatePrice(row, quote, now = new Date()) {
     priceAsOf: quote.observation.priceAsOf, priceUpdatedAt: quote.observation.priceUpdatedAt }
     : { priceSource: "manual", priceAsOf: today, priceUpdatedAt: now.toISOString() };
   const day = observation.priceAsOf;
+  if (record.monthlyPlan?.payments.some(payment => payment.date > day)) {
+    throw Error("NAV predates the latest SIP payment.");
+  }
   if (observation.priceSource === "twelvedata") {
     if (row.typeId !== "stocks" || quote.currency !== row.currency || !validListing(quote.code, row.currency)) {
       throw Error("Check the stock and currency.");

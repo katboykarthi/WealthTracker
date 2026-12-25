@@ -9,6 +9,7 @@ import { validTargets } from "../allocation/targets";
 import { decimal } from "../wealth/amounts";
 import { validatePaymentHistory } from "../wealth/payments";
 import { stockHistory } from "../wealth/trades";
+import { validateMonthlyPlan } from "../wealth/monthlyPlans";
 import { validListing } from "../wealth/stockQuotes";
 import { brokerKey } from "../imports/brokerIdentity";
 import { checkTradeLinks } from "../accounts/tradeCash";
@@ -67,6 +68,8 @@ function validateRow(group, row, nested = false) {
           check(item.id === row.id && item.typeId === row.typeId && validateRow(group, item, true) === unit);
         }
       }
+    } else if (group === "assets" && key === "monthlyPlan") {
+      check(validateMonthlyPlan(row));
     } else if (group === "assets" && key === "realizedMinor") {
       check(Array.isArray(row.trades) && Number.isSafeInteger(value));
     } else if (group === "assets" && key === "trades") {

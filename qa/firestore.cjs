@@ -34,6 +34,7 @@ buildSync({
     balances: path.join(root, "src/features/accounts/reconcile.js"),
     valuation: path.join(root, "src/features/wealth/valuation.js"),
     performance: path.join(root, "src/features/wealth/performance.js"),
+    plans: path.join(root, "src/features/wealth/monthlyPlans.js"),
     updates: path.join(root, "src/features/wealth/priceUpdates.js"),
     quotes: path.join(root, "src/features/wealth/stockQuotes.js"),
     trades: path.join(root, "src/features/wealth/trades.js"),
@@ -305,6 +306,18 @@ async function run() {
   assert.equal(performance.dividends, 1);
   assert.equal(performance.rows[0].flows.find(flow => flow.dividend).amount, 125);
   console.log("Passed dividend link persistence, backup and unchanged trades and cash.");
+  const { makePlan, setInstalment, validateMonthlyPlan } = require(path.join(outdir, "plans.cjs"));
+  const planRows = ["fd", "mutual_funds"].map(typeId => {
+    const plan = makePlan(null, { name: "Series", typeId, currency: typeId === "fd" ? "INR" : "USD",
+      amount: "100", rate: "8", start: "2024-01-31", months: "3" });
+    return setInstalment({ ...plan, id: typeId }, 1, { date: "2024-02-29", amount: "99.75", units: "2.5", nav: "44" });
+  });
+  await writeChanges(settlementDb, cashDoc, withIncome, { assets: [...withIncome.assets, ...planRows] }, () => true);
+  const withPlans = await readCash();
+  assert.deepEqual(withPlans.accountBook, withIncome.accountBook);
+  assert.deepEqual(withPlans.assets.slice(-2), planRows);
+  for (const plan of withPlans.assets.slice(-2)) assert.equal(validateMonthlyPlan(plan), true);
+  console.log("Passed recurring deposit and SIP persistence with unchanged cash.");
   console.log("Passed reviewed price update, retry and unchanged trade history.");
   await denied(updateDoc(ref(bob, "trade-owner"), { accountBook: cashBook, assets: [] }));
   console.log("Passed atomic trade cash posting, replay, competing balance and owner isolation checks.");
