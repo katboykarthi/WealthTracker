@@ -12,7 +12,8 @@ Requested 25 December 2026. Checked against the existing quote dialog, account f
 - [x] Read [text-based INR bank PDFs](IMPORTS.md#text-pdf-bank-statements) locally. Check page layout and running balances, then require row selection. See [verification](VERIFICATION.md#account-shortcut-and-pdf-statements).
 - [x] [Link older statement batches](IMPORTS.md#link-an-earlier-statement) to an explicitly selected INR bank account. Review balances and reverse postings while keeping income and expense records.
 - [x] Support semicolon CSV and tab-separated uploads plus additional PDF headings. See [synthetic browser, emulator and unit checks](VERIFICATION.md#historical-statement-links-and-file-formats).
-- [ ] Compare spreadsheet running balances with extracted transactions before import.
+- [x] [Compare running balances](IMPORTS.md#automatic-running-balances) with bank and broker ledger movements before import. Distinguish the file from the selected subset.
+- [x] Sum [itemized trade charges](IMPORTS.md#itemized-trade-charges) after confirmation and guard against duplicate fees. See [verification](VERIFICATION.md#running-balances-and-itemized-trade-charges).
 - [x] Add [mapped Angel One reports](IMPORTS.md#map-bank-and-angel-one-reports) for INR equity executions, holdings updates and read-only cash ledgers. Check matching snapshots and broker trades for overlap.
 - [x] Add manual INR bank statement mapping, [optional on-device suggestions](IMPORTS.md#optional-on-device-suggestions), consent and rejection tests.
 - [x] Exercise synthetic imports, repeat uploads, overlap protection, cancellation and undo in [browser checks](VERIFICATION.md#mapped-reports).

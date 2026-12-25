@@ -42,7 +42,27 @@ async function checkStatement(page, width, out, errors, checks) {
   await dialog.waitFor();
   assert(await button("Import 2").isEnabled());
   await button("Cancel").click();
+  await mapFile("Date,Narration,Amount,Running Balance\n,Opening Balance,,10\n01/03/26,Cafe,-2.55,7.45\n02/03/26,Refund,1.50,8.95\n,Closing Balance,,8.95");
+  await button("Review rows").click();
+  await dialog.getByText(/Running balances agree/).waitFor();
+  await dialog.getByText("Check statement balances").click();
+  assert.equal(await dialog.getByLabel("Opening balance (INR)").inputValue(), "10.00");
+  assert.equal(await dialog.getByLabel("Closing balance (INR)").inputValue(), "8.95");
+  await dialog.getByText(/Selected entries match/).waitFor();
+  await dialog.getByRole("checkbox").first().uncheck();
+  await dialog.getByText(/Calculated closing balance/).first().waitFor();
+  await dialog.getByText(/Running balances agree/).waitFor();
+  await button("Cancel").click();
   await source.selectOption("bank");
+  await picker.setInputFiles({ ...file, buffer: Buffer.from("Date,Narration,Amount,Balance\n01/03/26,Cafe,-2.55,7.45\n02/03/26,Refund,1.50,8.96") });
+  const discrepancy = dialog.getByRole("alert").filter({ hasText: /Running balance mismatch/ });
+  await discrepancy.waitFor();
+  assert.match(await discrepancy.innerText(), /Row 3 expected ₹8.95/);
+  assert(await button("Import 0").isDisabled());
+  await discrepancy.scrollIntoViewIfNeeded();
+  await audit(page, "running balances", errors, checks);
+  await page.screenshot({ path: path.join(out, width + "-RunningBalance.png") });
+  await button("Cancel").click();
   await button("Assets").click();
   await page.evaluate(() => {
     Object.defineProperty(window, "LanguageModel", { configurable: true, value: {
@@ -80,10 +100,18 @@ async function checkStatement(page, width, out, errors, checks) {
   await button("Review undo").click();
   await button("Undo stock import").click();
   await page.getByText("No imports yet").waitFor();
-  await mapFile("Voucher Date,Particulars,Debit,Credit\n01/03/26,Brokerage,1,\n01/03/26,Deposit,,21");
+  await mapFile("Trade No,Trade Date,Trading Symbol,B/S,Trade Qty,Trade Rate,Brokerage,STT,GST\nT2,01/03/26,DEMO,B,2,11,1.01,0.20,0.04");
+  await button("Review rows").click();
+  await mapDialog.getByRole("alert").filter({ hasText: /Confirm the itemized fees/ }).waitFor();
+  await mapDialog.getByRole("checkbox", { name: /Add these per-trade fees/ }).check();
+  await button("Review rows").click();
+  await page.getByText(/Fees INR 1.25/).waitFor();
+  await button("Cancel").click();
+  await mapFile("Voucher Date,Particulars,Debit,Credit,Balance\n01/03/26,Brokerage,1,,9\n02/03/26,Deposit,,21,30");
   await button("Review rows").click();
   const ledger = page.getByRole("dialog", { name: "Review broker ledger" });
   await ledger.getByText(/Credits INR 21.00/).waitFor();
+  await ledger.getByText(/Running balances agree/).waitFor();
   await audit(page, "broker ledger", errors, checks);
   await button("Done").click();
   await page.getByText("No imports yet").waitFor();
