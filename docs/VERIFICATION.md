@@ -1,5 +1,17 @@
 # Baseline and verification
 
+## Stock returns and price updates
+
+25 December 2026. **Wealth → Assets → Performance** shows dated stock positions for the selected currency. Purchases include fees and sales use proceeds after fees. Splits and bonuses add no cash flows. Open positions contribute their saved value today if the price is dated, no more than seven days old and at least as recent as the latest activity. Closed positions use the sale proceeds. Undated opening lots, broken histories and stale open positions are excluded from combined cash flows. Dividends and interest have no verified stock link and are excluded.
+
+Combine cash flows by calendar day in integer hundredths. [XIRR](https://support.microsoft.com/en-us/excel/functions/xirr-function) uses actual days divided by 365. Solve for zero discounted value by bisection in log(1 + rate) from −25 to 25. A result requires negative flows followed by positive flows. Suppress ambiguous sign patterns, unsafe totals and out-of-range results. For two nonzero net dates, [CAGR](https://support.microsoft.com/en-gb/excel/calculate-a-compound-annual-growth-rate-cagr-in-excel) is the ratio of ending proceeds to initial outlay raised to 365 divided by elapsed days, less one. Combined rates use pooled cash flows. Short periods are labeled.
+
+**Update prices** accepts current manual prices for open INR and USD stocks and mutual funds. **Fetch fund NAVs** sends eligible INR scheme codes to [MFapi.in](https://www.mfapi.in/docs/) on request. It checks the scheme, positive NAV and observation date. Each distinct blank scheme is requested once per batch with an eight-second timeout, a 15-minute in-memory cache and cooldown on HTTP 429. Review prices and values before saving. Blank fields preserve existing prices.
+
+The irregular XIRR example matched 0.373362535 to eight decimal places. Chrome at 320, 390 and 1440 pixels retried a manual price update after an offline failure. The remaining 1.5 shares reached USD 21 with realized gain unchanged at USD 4.55. The 320-pixel fund check used a synthetic NAV. A separate Chrome check verified duplicate scheme handling, skipping an older observation and a one-year 10% return. Chrome also retrieved a dated NAV using the provider’s public example scheme 125497. No personal holdings were sent.
+
+Lint, 609 tests in Asia/Kolkata and America/Los_Angeles, 111 browser finance scans, the demo Firestore suite, production build and offline update checks passed. Vite retained the warning about chunks over 500 kB.
+
 ## Stock actions and portfolio reports
 
 25 December 2026. Chrome at 320 and 1440 pixels split 2 shares into 4, applied a 1 for 2 bonus and then corrected that bonus to 1 for 4. The account book stayed unchanged. The reviewed export contained 5 shares’ aggregate value of USD 17.50, cost of USD 20.50 and unrealized loss of USD 3.00. The downloaded JSON omitted names, quantities and trades.

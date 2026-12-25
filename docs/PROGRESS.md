@@ -2,6 +2,12 @@
 
 Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §41. The summary roadmap groups phases 3 and 4 together. Keep this file updated in each implementation session.
 
+## Performance and price updates · 25 December 2026
+
+- [x] Show [stock XIRR and CAGR](VERIFICATION.md#stock-returns-and-price-updates) with date and coverage checks. Keep INR and USD separate and distinguish realized sales from open positions.
+- [x] Review and save a batch of manual stock prices and fund NAVs. Fetch dated NAVs for eligible INR funds on demand using only scheme codes.
+- [ ] Automated equity feeds remain open. The return calculation excludes unlinked income and positions without complete trade dates.
+
 ## Portfolio and local integration · 25 December 2026
 
 - [x] Record and correct [stock splits and bonus shares](IMPORTS.md#splits-and-bonus-shares) in INR and USD, keeping cash unchanged. [Verification](VERIFICATION.md#stock-actions-and-portfolio-reports) includes partial sales, corrections and restore.

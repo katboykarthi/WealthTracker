@@ -33,6 +33,7 @@ buildSync({
     migration: path.join(root, "src/features/accounts/migration.js"),
     balances: path.join(root, "src/features/accounts/reconcile.js"),
     valuation: path.join(root, "src/features/wealth/valuation.js"),
+    updates: path.join(root, "src/features/wealth/priceUpdates.js"),
     trades: path.join(root, "src/features/wealth/trades.js"),
     tradeCash: path.join(root, "src/features/accounts/tradeCash.js"),
     broker: path.join(root, "src/features/imports/broker.js"),
@@ -262,6 +263,19 @@ async function run() {
   const replayed = stockHistory(afterActions.assets[0]);
   assert.deepEqual([replayed.shares.toFixed(), replayed.cost, replayed.realized], ["4", 1530, 555]);
   console.log("Passed split and bonus replay with unchanged cash postings.");
+  const { updatePrice } = require(path.join(outdir, "updates.cjs"));
+  const { valueWealth: project } = require(path.join(outdir, "valuation.cjs"));
+  const [holding] = project(afterActions.assets, [], "USD").assets;
+  const revalued = updatePrice(holding, { price: "6.50" });
+  const prices = importPatch(afterActions, { changes: new Map([[holding.record, revalued]]), additions: [] });
+  await settle(afterActions, prices);
+  await settle(afterActions, prices);
+  const afterPrices = await readCash();
+  assert.deepEqual(afterPrices.accountBook, afterActions.accountBook);
+  assert.deepEqual(afterPrices.assets[0].trades, adjusted.trades);
+  assert.equal(afterPrices.assets[0].value, 26);
+  assert.equal(stockHistory(afterPrices.assets[0]).realized, 555);
+  console.log("Passed reviewed price update, retry and unchanged trade history.");
   await denied(updateDoc(ref(bob, "trade-owner"), { accountBook: cashBook, assets: [] }));
   console.log("Passed atomic trade cash posting, replay, competing balance and owner isolation checks.");
   console.log("Passed cross-device stock trade replay and stale edit checks.");
