@@ -8,6 +8,10 @@ import { RecordBrowser, recordSorts } from "../../design-system/components/Recor
 import { formatBalance } from "../../utils/formatting";
 import { assetSummary, portfolioReport } from "../../features/wealth/valuation";
 import PortfolioExport from "../../features/wealth/PortfolioExport";
+import StockReturnsDialog from "../../features/wealth/StockReturnsDialog";
+import { stockPerformance } from "../../features/wealth/performance";
+import PriceUpdateDialog from "../../features/wealth/PriceUpdateDialog";
+import { priceCandidates } from "../../features/wealth/priceUpdates";
 import { holdingFilters } from "../../features/wealth/holdingFilters";
 import { useCurrencyView } from "../../features/wealth/CurrencyView";
 import { linkCandidates } from "../../features/goals/progress";
@@ -53,6 +57,7 @@ export default function AssetsPage({
   const { rows: assets, currency, picker, setCurrency } = useCurrencyView(holdings, primary);
   const { totalAssets: total, cost, gain, covered } = assetSummary(assets);
   const report = portfolioReport(assets, currency);
+  const prices = priceCandidates(assets);
   const close = () => setEditor(null);
 
   useEffect(() => {
@@ -96,7 +101,6 @@ export default function AssetsPage({
 
   return (
     <FinancePage title="Assets" action={<div className="wt-form-actions">
-      {report && <Button variant="text" onClick={() => setEditor({ report })}>Export portfolio</Button>}
       <Button variant="tonal" onClick={() => setEditor({ trade: true })}>Buy stock</Button>
       <Button icon="add" onClick={() => setEditor({})}>Add asset</Button>
     </div>}>
@@ -113,6 +117,12 @@ export default function AssetsPage({
                 tone: gain == null ? "primary" : gain >= 0 ? "success" : "error",
                 value: formatBalance(gain, currency, true), detail: returnLabel(gain, cost) },
             ]} />
+            {(report || prices.length > 0) && <div className="wt-form-actions">
+              {assets.some(row => row.typeId === "stocks" && row.trades?.length) &&
+                <Button variant="tonal" onClick={() => setEditor({ performance: stockPerformance(assets, currency) })}>Performance</Button>}
+              {prices.length > 0 && <Button variant="tonal" onClick={() => setEditor({ prices })}>Update prices</Button>}
+              {report && <Button variant="text" onClick={() => setEditor({ report })}>Export portfolio</Button>}
+            </div>}
             {total === null && <span role="alert">Check missing, invalid or out-of-range asset values.</span>}
             {covered < assets.length && <span className="wt-caption">Gain and return include only assets with a known cost.</span>}
             <RecordBrowser key={currency} label="assets" records={assets} sorts={sorts} columns={columns}
@@ -139,7 +149,9 @@ export default function AssetsPage({
         }}
         save={asset => { save(asset); setCurrency(asset.currency); }} />}
       {editor?.report && <PortfolioExport report={editor.report} close={close} />}
-      {editor && !editor.typeId && !editor.trade && !editor.report && (
+      {editor?.performance && <StockReturnsDialog report={editor.performance} close={close} />}
+      {editor?.prices && <PriceUpdateDialog rows={editor.prices} save={saveTrades} close={close} />}
+      {editor && Object.keys(editor).length === 0 && (
         <BottomSheet title="Choose asset type" wide onDismiss={close}>
           <div className="wt-asset-types">
             {ASSET_TYPES.map(t => (

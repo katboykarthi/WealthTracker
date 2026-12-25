@@ -326,6 +326,23 @@ async function checkFinance(context, out, errors, checks) {
       await dialog.getByText(/2024-01-03/).waitFor();
       await check("trade-history", true);
       await button("Close").click();
+      await button("Update prices").click();
+      await field("Sample Equity").fill("14");
+      await button("Review prices").click();
+      await dialog.getByText("USD 18 → USD 21").waitFor();
+      await check("stock-price", true);
+      await page.evaluate(() => sessionStorage.setItem("fixture.import", "offline"));
+      await button("Save prices").click();
+      await dialog.getByText(/Prices unconfirmed/).waitFor();
+      await button("Save prices").click();
+      await summary.getByText("USD 21", { exact: true }).waitFor();
+      await table.getByText("Realized USD 4.55", { exact: true }).waitFor();
+      await button("Performance").click();
+      await dialog.getByText("Annualized XIRR").waitFor();
+      assert.equal(await dialog.locator(".wt-finance-preview").getByText(/CAGR/).count(), 0);
+      await check("performance", true);
+      await shot("Performance");
+      await button("Close").click();
 
       await load(width, "empty", theme);
       await button("Wealth").click();
@@ -586,6 +603,20 @@ async function checkFinance(context, out, errors, checks) {
     await dialog.getByRole("textbox", { name: /Fund name/ }).fill("New");
     assert.equal(await field("Current NAV (₹)").inputValue(), "");
     await button("Cancel").click();
+    await search.fill("");
+    await page.route("https://api.mfapi.in/mf/800/latest", route => route.fulfill({
+      json: { meta: { scheme_code: 800 }, data: [{ nav: "24", date: "01-03-2024" }] },
+    }));
+    await button("Update prices").click();
+    await button("Fetch fund NAVs").click();
+    await dialog.getByText("Fetched NAV · 2024-03-01").waitFor();
+    await button("Review prices").click();
+    await dialog.getByText("₹0.1 → ₹0.12").waitFor();
+    await check("fund-refresh", true);
+    await shot("FundRefresh");
+    await button("Save prices").click();
+    await search.fill("Synthetic");
+    await table.getByText("₹0.12", { exact: true }).waitFor();
     await search.fill("");
     await page.evaluate(() => { document.body.style.zoom = 2; });
     await page.setViewportSize({ width: 780, height: 1200 });
