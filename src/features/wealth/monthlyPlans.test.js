@@ -88,3 +88,14 @@ test("rejects invalid payments, duplicate slots and mismatched derived balances"
   expect(() => validateMonthlyPlan({ ...paid, monthlyPlan: { ...paid.monthlyPlan, payments: [entry, entry] } })).toThrow();
   expect(valueWealth([{ ...paid, invested: 0 }], [], "INR", end).netWorth).toBeNull();
 });
+
+test("editing a plan preserves paid slots even when earlier instalments were missed", () => {
+  const paid = setInstalment(rd, 2, { date: "2024-03-31", amount: "99.75" });
+  const edit = changes => makePlan(paid, { ...input, ...changes }, end);
+  expect(() => edit({ start: "2024-02-01" })).toThrow(/original start date/);
+  expect(() => edit({ months: "2" })).toThrow(/cover every recorded payment/);
+  expect(() => edit({ currency: "USD" })).toThrow();
+  const extended = edit({ months: "6", amount: "200" });
+  expect(extended.monthlyPlan.payments).toEqual([{ index: 2, date: "2024-03-31", amountMinor: 9975 }]);
+  expect(extended.monthlyPlan.amountMinor).toBe(20000);
+});

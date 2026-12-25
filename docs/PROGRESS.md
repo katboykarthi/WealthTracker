@@ -274,3 +274,5 @@ Phases 2–7 have partial implementations. Release verification is underway. The
 - [x] Establish [branch ownership](AGENT_COORDINATION.md) and [monthly investment interfaces](UI_CONTRACTS.md). See [UI review](UI_PROGRESS.md) for pending work.
 - [x] Add recurring deposit and SIP schedules, actual payment corrections, valuation and backup validation in 0c4e208.
 - [ ] Complete independent UI review. Phases 2 through 8 retain their existing open checks.
+
+- [x] Show the full recorded amount outside the instalment selector on narrow screens. Protect paid slots when editing a plan.
