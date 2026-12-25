@@ -136,6 +136,7 @@ export function ChoiceMenu({ label, value, options, onChange, disabled }) {
         onPointerDown={event => { if (open) event.preventDefault(); }}
         onClick={() => open ? close() : setInitial(Math.max(0, enabled.indexOf(selected)))}
         onKeyDown={event => {
+          if (event.ctrlKey || event.metaKey || event.altKey) return;
           if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
           event.preventDefault();
           setInitial(event.key === "ArrowDown" ? 0 : enabled.length - 1);

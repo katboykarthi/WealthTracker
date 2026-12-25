@@ -225,6 +225,31 @@ For each slice record branch, implementation commit, changed files, reproduction
 - `npm test -- --watchAll=false src/design-system src/components/layout src/features/settings/appearance`: passed — 14 suites, 112 tests prior to portal patch; re-ran `ThemePicker.test.js` after portal patch: 1 suite, 2 tests passed.
 - `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build`): passed (Vite + `postbuild`; existing chunk-size warning for `main` > 500 kB).
 
+## Slice 9 · Closed-trigger modifier guard and remaining CSS sweep
+
+- **Branch**: `dev/antigravity-ui` (local commit only — not pushed).
+- **Changed files**:
+  - `src/design-system/components/ChoiceMenu.jsx` & `ChoiceMenu.test.js`
+  - `src/features/auth/entry.css`
+  - `src/features/sync/sync.css`
+  - `docs/UI_PROGRESS.md`
+- **Local screenshots**: None generated (component tests only).
+- **Fixes**:
+  - `ChoiceMenu.jsx`: ignored `ctrlKey`/`metaKey`/`altKey` chords on the closed trigger's `onKeyDown` so `Alt+ArrowDown`/`Ctrl+ArrowUp` aren't hijacked; added regression test in `ChoiceMenu.test.js`.
+  - `entry.css`: switched `.wt-wallet` and `.wt-loading` to logical `inline-size`/`block-size`/`max-block-size`, and added `@media (forced-colors: active)` border on `.wt-entry-error`/`.wt-loading` plus `forced-color-adjust: none; background: Highlight;` on `.wt-loading::before` (per review).
+  - `sync.css`: added `min-block-size: var(--target)` (`48px`) on `.wt-sync-review summary` (matching `.wt-balance-check summary` in `statement.css`).
+- **Remaining CSS sweep notes (read-only, clean)**:
+  - `allocation.css`: already uses logical CSS and `var(--target)` on legend buttons; `.wt-mix-bar` uses background-only segments (`aria-hidden`, accompanied by text summary).
+  - `src/pages/Import/import.css`, `src/features/imports/statement.css`, `src/features/accounts/account-preview.css`: already use logical properties and `var(--target)` on interactive summaries.
+  - `TargetAllocation.jsx` & `CurrentAllocation.jsx` (read-only): `CurrentAllocation` properly wraps its decorative `PieChart` in `inert aria-hidden="true"`; `TargetAllocation` exposes `role="status"`, `aria-expanded`/`aria-controls`, `aria-invalid`/`aria-describedby`, and `role="alert"` on inline percentage errors.
+  - `appearance.css`: color-picker label-wrap alignment note retained (defer layout tweak until live browser check).
+
+### Checks run (Slice 9)
+
+- `npm run lint` (`eslint src`): passed (exit 0).
+- `npm test -- --watchAll=false src/design-system src/components/layout src/features/settings/appearance`: passed — 14 suites, 113 tests.
+- `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build`): passed after forced-colors CSS patch (Vite + `postbuild`; existing chunk-size warning for `main` > 500 kB).
+
 ### Checks run (Slice 6)
 
 - `npm run lint` (`eslint src`): passed (exit 0).

@@ -152,3 +152,15 @@ test("ignores modifier chords and safely handles an open menu whose options beco
   expect(keyDown(menu, "ArrowUp").defaultPrevented).toBe(false);
   expect(onChange).not.toHaveBeenCalled();
 });
+
+test("closed trigger ignores modified ArrowDown and ArrowUp chords", () => {
+  enablePopover();
+  renderMenu({});
+  const trigger = container.querySelector("button.wt-menu-button");
+  trigger.focus();
+
+  expect(keyDown(trigger, "ArrowDown", { altKey: true }).defaultPrevented).toBe(false);
+  expect(keyDown(trigger, "ArrowUp", { ctrlKey: true }).defaultPrevented).toBe(false);
+  expect(keyDown(trigger, "ArrowDown", { metaKey: true }).defaultPrevented).toBe(false);
+  expect(container.querySelector('[role="menu"]')).toBeNull();
+});
