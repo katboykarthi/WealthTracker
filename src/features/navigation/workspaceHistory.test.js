@@ -151,3 +151,17 @@ test("if the browser rejects a history write the in-app page still opens and clo
   expect(history.back).not.toHaveBeenCalled();
   stop();
 });
+
+test.each(["click", "keydown"])("captures scroll before %s replaces the outgoing page", type => {
+  const { browser, node, show, pop, stop } = workspace();
+  const assets = show("assets");
+  node.scrollTop = 180;
+  browser.addEventListener(type, () => {
+    node.scrollTop = 0;
+    show("liabilities");
+  }, { once: true });
+  browser.dispatchEvent(new Event(type));
+  pop(assets);
+  expect(node.scrollTop).toBe(180);
+  stop();
+});
