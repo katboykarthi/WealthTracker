@@ -70,6 +70,9 @@ function holding(row, account, source, batchId, importedAt) {
   if (typeId === "fd") item.valuationMode = "recorded";
   const fund = typeId === "mutual_funds";
   if (fund || typeId === "stocks") {
+    // Only explicit report fields belong here. The working price below may be derived or refreshed.
+    item.holdingImport.report = { currency: "INR", valueMinor: row.minor,
+      ...(row.cmp ? { price: String(row.cmp) } : {}), ...(row.asOf ? { asOf: row.asOf } : {}) };
     const units = fund ? "units" : "shares";
     const price = fund ? "avgNav" : "avgPrice";
     const changedUnits = row.quantity && !sameNumber(row.quantity, item[units]);

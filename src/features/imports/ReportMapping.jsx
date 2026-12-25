@@ -125,7 +125,7 @@ function MappingForm({ file, index, report, children, onDismiss, onReview }) {
         <p className="wt-mapping-note">Only the mapped total fees will be used. Check that it includes all charges.</p>}
       <ColumnMappingReview {...{ headers, mapping, suggestions }} fields={reports[report]}
         onChangeMapping={change} onRejectSuggestion={id => change(id, "")}
-        dateFormat={format} dateFormats={report === "holdings_snapshot" ? [] : dates} onChangeDateFormat={setFormat}
+        dateFormat={format} dateFormats={report === "holdings_snapshot" && !mapping.asOf ? [] : dates} onChangeDateFormat={setFormat}
         signConvention={convention} signConventions={cash ? signs : []}
         onChangeSignConvention={value => { setConvention(value); setError(""); }}
         aiConsent={ai} onChangeConsent={consented => setAi({ ...ai, consented })}

@@ -48,6 +48,17 @@ function returnLabel(gain, cost) {
   return cost > 0 ? (gain > 0 ? "+" : "") + (gain / cost * 100).toFixed(2) + "%" : "No cost basis";
 }
 
+function ReportDetails({ report, current }) {
+  if (report.currency !== "INR" || !Number.isSafeInteger(report.valueMinor)) return null;
+  return <details className="wt-caption">
+    <summary>Original report</summary>
+    <div>As of {report.asOf || "unknown date"}</div>
+    <div>Unit price {report.price ? "INR " + report.price : "not provided"}</div>
+    <div>Reported value {display(report.valueMinor, "INR")}</div>
+    {current != null && <div>Current unit price INR {current}</div>}
+  </details>;
+}
+
 export default function AssetsPage({
   book, saveTrades, incomes,
   holdings, goals, currency: primary, onAdd, onUpdate, onDelete, openAssetComposerRequest, onConsumeAssetComposerRequest,
@@ -83,6 +94,7 @@ export default function AssetsPage({
   const columns = [
     { label: "Asset", render: a => <>{a.name}<span className="wt-caption">{typeOf(a).label}</span>
       {a.note && <span className="wt-caption">{a.note}</span>}
+      {a.record.holdingImport?.report && <ReportDetails report={a.record.holdingImport.report} current={a.cmp} />}
       {a.monthlyPlan && a.amountMinor != null && <div><Button variant="text" aria-label={"Instalments for " + a.name}
         onClick={() => setEditor({ instalments: true, record: a.record })}>Instalments</Button></div>}
       {a.trades && Number.isSafeInteger(a.realizedMinor) && ["INR", "USD"].includes(currency) &&
@@ -111,7 +123,7 @@ export default function AssetsPage({
     </div>}>
       {picker}
       <AutomaticPrices holdings={holdings} currency={primary} />
-      {currency !== primary && <span className="wt-caption">{currency} holdings are excluded from {primary} snapshots.</span>}
+      {currency !== primary && <span className="wt-caption" role="status">{currency} holdings are excluded from {primary} snapshots.</span>}
       {assets.length === 0
         ? <EmptyState icon="wallet" title="No assets yet">Add savings, investments or property to track your wealth.</EmptyState>
         : <>
@@ -138,7 +150,7 @@ export default function AssetsPage({
               quickFilters={holdingFilters}
               rowKey={row => assets.indexOf(row)} selectionKey={row => row.record}
               describe={a => <>
-                {a.name} · {typeOf(a).label} · {formatBalance(a.value, currency)}
+                {a.name} · {typeOf(a).label} · {formatBalance(a.value, a.currency || currency)}
                 {a.monthlyPlan && <span className="wt-caption">This also deletes the plan’s payment history.</span>}
                 {posted.has(a.id) ? <span role="alert">Reverse the linked cash entries in Accounts before deleting this stock.</span>
                   : a.record.trades && <span className="wt-caption">This also deletes the stock’s entire trade history.</span>}

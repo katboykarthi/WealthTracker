@@ -210,8 +210,8 @@ async function checkStatement(page, width, out, errors, checks) {
   async function broker(value) {
     const book = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([
-      ["Name", "Current Value (Rs.)", "Qty", "Avg Price", "ISIN", "Client Code"],
-      ["Sample equity", value, 8, 80, "INE123456789", "Unneeded client code"],
+      ["Name", "Current Value (Rs.)", "Qty", "Avg Price", "ISIN", "Client Code", "LTP", "Price Date"],
+      ["Sample equity", value, 8, 80, "INE123456789", "Unneeded client code", value / 8, "2024-02-29"],
       ["Check quantity", 30, -2, 40, "", ""], ["Grand Total", 850, "", "", "", ""],
     ]));
     const buffer = XLSX.write(book, { type: "buffer", bookType: "xlsx" });
@@ -256,6 +256,12 @@ async function checkStatement(page, width, out, errors, checks) {
   await assets.getByText("₹888.25", { exact: true }).waitFor();
   await assets.getByRole("rowheader", { name: /^Mint/ }).waitFor();
   assert.equal(await assets.getByRole("rowheader", { name: /^Sample equity/ }).count(), 1);
+  await assets.getByText("Original report").click();
+  await assets.getByText("Unit price INR 111.03125", { exact: true }).waitFor();
+  await assets.getByText("As of 2024-02-29").waitFor();
+  await assets.getByText("Current unit price INR 111.03125", { exact: true }).waitFor();
+  await page.screenshot({ path: path.join(out, width + "-Report.png") });
+  await audit(page, "original report", errors, checks);
   await button("Tools").click();
   const undo = page.getByRole("dialog", { name: "Undo holdings import" });
   const reviewUndo = account => page.getByRole("row").filter({ hasText: account }).getByRole("button", { name: "Review undo" });

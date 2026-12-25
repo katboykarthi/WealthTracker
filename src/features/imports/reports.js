@@ -33,9 +33,10 @@ export const reports = {
   ],
   holdings_snapshot: [name, field("value", "Current value", "current value|market value|value|present value", true),
     symbol, quantity, field("average", "Average cost", "avg price|average price|avg cost|average cost|avg purchase price|buy avg"),
-    field("price", "Market price", "ltp|market price|cmp|current price|last traded price"),
+    field("price", "Market price", "ltp|market price|cmp|current price|last traded price|nav"),
     field("isin", "ISIN", "isin|isin code"), field("exchange", "Exchange", "exchange|exch"),
-    field("type", "Asset type", "type|asset type|segment|product"), currency],
+    field("type", "Asset type", "type|asset type|segment|product"), currency,
+    field("asOf", "Report date", "as of|as on|as on date|as of date|price date|valuation date|nav date|report date")],
   bank_statement: cash,
   broker_ledger: cash,
 };
@@ -77,7 +78,7 @@ function day(value, format, date1904) {
 
 const canonical = {
   trade_book: ["Trade ID", "Date", "Stock", "Currency", "Side", "Shares", "Price", "Fees"],
-  holdings_snapshot: ["Name", "Current Value", "Symbol", "Quantity", "Avg Price", "LTP", "ISIN", "Exchange", "Type", "Currency"],
+  holdings_snapshot: ["Name", "Current Value", "Symbol", "Quantity", "Avg Price", "LTP", "ISIN", "Exchange", "Type", "Currency", "As of"],
   split: ["Date", "Narration", "Debit", "Credit", "Ref No", "Currency"],
   signed: ["Date", "Narration", "Amount", "Ref No", "Currency"],
   direction: ["Date", "Narration", "Amount", "Dr/Cr", "Ref No", "Currency"],
@@ -150,7 +151,8 @@ export function normalizeReport({ rows, date1904 }, { report, index, mapping, co
         get("quantity"), get("price"), mapping.fee ? get("fee") : combineFees ? sumCharges(cells, fees.parts) : "0"];
     } else if (holdings) {
       row = [get("name") || get("symbol"), get("value"), get("symbol"), get("quantity"), get("average"),
-        get("price"), get("isin"), get("exchange"), get("type"), unit];
+        get("price"), get("isin"), get("exchange"), get("type"), unit,
+        text(get("asOf")) ? day(get("asOf"), format, date1904) || "Invalid" : ""];
     } else {
       const summary = !text(get("date")) && /^(?:opening balance|closing balance|balance brought forward|brought forward|carried forward|b\/f|c\/f|total|statement summary)\s*:?$/i.test(text(get("name")));
       if (!summary && directed && !text(get("direction"))) throw Error("Missing direction on line " + (i + 1) + ".");

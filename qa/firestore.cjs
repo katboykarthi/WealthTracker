@@ -449,12 +449,14 @@ async function run() {
   await updateDoc(demo, { assets: [original], goals: [goal] });
   const prior = (await getDocFromServer(demo)).data();
   const holdings = holdingsBatch([
-    { line: 2, existing: prior.assets[0], name: "Revalued", typeId: "stocks", minor: 825 },
+    { line: 2, existing: prior.assets[0], name: "Revalued", typeId: "stocks", minor: 825, cmp: "4.125", asOf: "2024-01-02" },
     { line: 3, name: "New holding", typeId: "cash", minor: 475 },
   ], "Broker", "standard", "example");
   const commit = (base, patch) => writeChanges(bob, demo, base, patch, () => true, { importing: true });
   await commit(prior, importPatch(prior, holdings));
   const imported = (await getDocFromServer(alternate)).data();
+  assert.deepEqual(imported.assets.find(row => row.name === "Revalued").holdingImport.report,
+    { currency: "INR", valueMinor: 825, price: "4.125", asOf: "2024-01-02" });
   const undo = state => importPatch(state,
     { undoHoldings: "example", selected: state.assets, reviewedGoals: state.goals });
   const late = { ...goal, id: 8, linkedAssetId: "example/3", manualCurrent: 2 };

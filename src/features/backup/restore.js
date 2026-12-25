@@ -59,7 +59,15 @@ function validateRow(group, row, nested = false) {
     } else if (group === "assets" && key === "holdingImport") {
       check(value && typeof value.account === "string" && typeof value.batchId === "string" &&
         value.batchId && stamp(value.importedAt) && Object.keys(value).every(field =>
-          ["batchId", "account", "importedAt", "undo"].includes(field)));
+          ["batchId", "account", "importedAt", "undo", "report"].includes(field)));
+      const report = value.report;
+      if (report !== undefined) {
+        check(report && report.currency === "INR" && Number.isSafeInteger(report.valueMinor) && report.valueMinor > 0 &&
+          Object.keys(report).every(key => ["currency", "valueMinor", "price", "asOf"].includes(key)));
+        if (report.price !== undefined) check(typeof report.price === "string" &&
+          /^\d{1,12}(?:\.\d{1,12})?$/.test(report.price) && decimal(report.price)?.gt(0) && decimal(report.price).lte(999999999999));
+        if (report.asOf !== undefined) check(calendarDay(report.asOf));
+      }
       if (value.undo !== undefined) {
         const undo = value.undo;
         check(!nested && undo && undo.version === 1 && Object.keys(undo).length === 3 &&
