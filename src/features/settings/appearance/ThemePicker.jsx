@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { BottomSheet } from "../../../design-system/components/Modal";
 import { Button, ChoiceGroup, ConnectedGroup, IconButton, Switch, TextField } from "../../../design-system/components/Controls";
 import Icon from "../../../design-system/Icon";
@@ -142,10 +143,13 @@ export default function ThemePicker() {
       <IconButton icon="palette" label="Open theme settings" aria-haspopup="dialog"
         aria-expanded={open} onClick={() => setOpen(true)} />
       {open && <Appearance close={close} />}
-      {temporary && !open && <div className="wt-storage-alert" role="alert">
-        Device storage unavailable. This theme lasts for this session.
-        <Button variant="text" onClick={() => setTemporary(false)}>Dismiss</Button>
-      </div>}
+      {temporary && !open && createPortal(
+        <div className="wt-storage-alert" role="alert">
+          Device storage unavailable. This theme lasts for this session.
+          <Button variant="text" onClick={() => setTemporary(false)}>Dismiss</Button>
+        </div>,
+        document.body
+      )}
     </>
   );
 }

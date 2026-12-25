@@ -65,6 +65,9 @@ html:has(.wt-modal[open]) { overflow: hidden; }
   .wt-modal-panel { max-block-size: calc(100dvh - 16px); }
   .wt-modal-content { overflow: visible; flex: none; }
 }
+@media (forced-colors: active) {
+  .wt-modal { border: 1px solid CanvasText; }
+}
 @keyframes wt-scrim-in { from { opacity: 0; } }
 @keyframes wt-dialog-in { from { transform: translateY(16px) scale(.94); } }
 @keyframes wt-sheet-in { from { transform: translateY(100%); } }

@@ -1,0 +1,116 @@
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { Records } from "./Records";
+
+jest.mock("./records.css", () => ({}));
+jest.mock("./checkbox.css", () => ({}));
+jest.mock("./controls.css", () => ({}));
+jest.mock("./chips.css", () => ({}));
+jest.mock("./choice-menu.css", () => ({}));
+jest.mock("./finance.css", () => ({}));
+jest.mock("./financial-row.css", () => ({}));
+jest.mock("./modal.css", () => ({}));
+jest.mock("../Icon", () => () => null);
+
+const columns = [
+  { label: "Asset", render: row => row.name },
+  { label: "Value", numeric: true, render: row => String(row.value) },
+];
+
+const rows = Array.from({ length: 12 }, (_, index) => ({
+  id: index + 1,
+  name: "Holding " + (index + 1),
+  value: (index + 1) * 100,
+}));
+
+let container, root, showModal, closeModal, scrollIntoView;
+
+beforeEach(() => {
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  showModal = HTMLDialogElement.prototype.showModal;
+  closeModal = HTMLDialogElement.prototype.close;
+  scrollIntoView = Element.prototype.scrollIntoView;
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
+  Element.prototype.scrollIntoView = jest.fn();
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  HTMLDialogElement.prototype.showModal = showModal;
+  HTMLDialogElement.prototype.close = closeModal;
+  Element.prototype.scrollIntoView = scrollIntoView;
+  container = null;
+  root = null;
+});
+
+function renderRecords(props) {
+  act(() => {
+    root.render(<Records rows={rows.slice(0, 2)} label="assets" columns={columns} {...props} />);
+  });
+  return container.querySelector("table.wt-record-table");
+}
+
+test.each([
+  [false, false, 0],
+  [true, false, 1],
+  [false, true, 1],
+  [true, true, 2],
+])("marks table data-selectable=%p data-editable=%p with %p action cells per row", (selectable, editable, actionCount) => {
+  const table = renderRecords({
+    onDelete: selectable ? jest.fn() : undefined,
+    onEdit: editable ? jest.fn() : undefined,
+  });
+  expect(table.getAttribute("data-selectable")).toBe(String(selectable));
+  expect(table.getAttribute("data-editable")).toBe(String(editable));
+  for (const tr of table.querySelectorAll("tbody tr")) {
+    expect(tr.querySelectorAll("td.wt-record-action")).toHaveLength(actionCount);
+  }
+});
+
+test("tracks indeterminate page selection and deletes confirmed records", () => {
+  const onDelete = jest.fn();
+  renderRecords({ onDelete });
+
+  const selectPage = container.querySelector(".wt-record-status input[type='checkbox']");
+  const rowBoxes = [...container.querySelectorAll("tbody input[type='checkbox']")];
+  expect(selectPage.checked).toBe(false);
+  expect(selectPage.indeterminate).toBe(false);
+
+  act(() => rowBoxes[0].click());
+  expect(selectPage.checked).toBe(false);
+  expect(selectPage.indeterminate).toBe(true);
+  expect(container.querySelector("tbody tr").getAttribute("data-selected")).toBe("true");
+
+  const deleteButton = [...container.querySelectorAll("button")].find(button => button.textContent === "Delete (1)");
+  act(() => deleteButton.click());
+  const dialog = document.body.querySelector("dialog");
+  expect(dialog.open).toBe(true);
+  expect(dialog.textContent).toContain("Delete this record?");
+
+  const confirm = [...dialog.querySelectorAll("button")].find(button => button.textContent === "Delete permanently");
+  act(() => confirm.click());
+  expect(onDelete).toHaveBeenCalledTimes(1);
+  expect(onDelete).toHaveBeenCalledWith(1);
+  expect(document.body.querySelector("dialog")).toBeNull();
+});
+
+test("paginates 10 records per page and updates status range", () => {
+  renderRecords({ rows });
+  const status = () => container.querySelector('.wt-record-status [role="status"]').textContent;
+  const button = text => [...container.querySelectorAll(".wt-pager button")].find(item => item.textContent === text);
+
+  expect(status()).toBe("1–10 of 12");
+  expect(container.querySelectorAll("tbody tr")).toHaveLength(10);
+
+  act(() => button("Next").click());
+  expect(status()).toBe("11–12 of 12");
+  expect(container.querySelectorAll("tbody tr")).toHaveLength(2);
+
+  act(() => button("First").click());
+  expect(status()).toBe("1–10 of 12");
+});

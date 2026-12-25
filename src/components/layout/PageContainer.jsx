@@ -4,11 +4,11 @@ import { TabList } from "../../design-system/components/Tabs";
 import SyncNotice from "../../features/sync/SyncNotice";
 
 const Surface = styled.main({
-  flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column",
+  flex: 1, minInlineSize: 0, minBlockSize: 0, display: "flex", flexDirection: "column",
   background: "var(--md-sys-color-background)",
 });
 const Scroll = styled.div(({ $isMobile }) => ({
-  flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", paddingBottom: $isMobile ? 12 : 24,
+  flex: 1, minBlockSize: 0, overflowY: "auto", overflowX: "hidden", paddingBlockEnd: $isMobile ? 12 : 24,
   scrollPaddingBlock: "calc(var(--pinned, 0px) + 12px) 12px",
   "&:focus-visible, & > [role=tabpanel]:focus-visible": { outlineOffset: -3 },
 }));
@@ -22,22 +22,25 @@ const SectionTabs = styled.div({
 
 export default function PageContainer({ isMobile, topBar, syncMessage, activeSectionItems, activeNav, onTabSelect, onScroll, bottomBar, children, scroll }) {
   const hasTabs = activeSectionItems.length > 1;
+  const activeTabMatches = hasTabs && activeSectionItems.some(item => item.id === activeNav);
   const heading = useRef(null);
   // A tall notice or enlarged tabs can leave no room for records. Let the
   // heading scroll away then, without remounting an open review or editor.
   useLayoutEffect(() => {
     const region = scroll.current;
     const top = heading.current;
+    if (!region || !top) return undefined;
     const measure = () => {
       const height = top.offsetHeight;
       const pin = height <= region.clientHeight / 2;
       top.toggleAttribute("data-pinned", pin);
       region.style.setProperty("--pinned", (pin ? height : 0) + "px");
     };
+    measure();
+    if (typeof ResizeObserver === "undefined") return undefined;
     const observer = new ResizeObserver(measure);
     observer.observe(region);
     observer.observe(top);
-    measure();
     return () => observer.disconnect();
   }, [scroll]);
   return (
@@ -54,7 +57,7 @@ export default function PageContainer({ isMobile, topBar, syncMessage, activeSec
           )}
         </Heading>
         <div id="section-content" role={hasTabs ? "tabpanel" : undefined} tabIndex={hasTabs ? 0 : undefined}
-          aria-labelledby={hasTabs ? "section-view-" + activeNav : undefined}>
+          aria-labelledby={activeTabMatches ? "section-view-" + activeNav : undefined}>
           {children}
         </div>
       </Scroll>
