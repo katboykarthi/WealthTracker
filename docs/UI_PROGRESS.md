@@ -335,6 +335,26 @@ For each slice record branch, implementation commit, changed files, reproduction
 - `npm test -- --watchAll=false src/features/imports/UploadPreview.test.js`: passed — 1 suite, 3 tests.
 - `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build`): passed (Vite + `postbuild`; existing chunk-size warning for `main` > 500 kB).
 
+## Slice 14 · Isolated `ColumnMappingReview` and AI consent presentation
+
+- **Branch**: `dev/antigravity-ui` (local commit only — not pushed).
+- **Changed files**:
+  - `src/features/imports/mapping-review.css`
+  - `src/features/imports/ColumnMappingReview.jsx`
+  - `src/features/imports/ColumnMappingReview.test.js`
+  - `docs/UI_PROGRESS.md`
+- **Local screenshots**: None generated (component tests only).
+- **Proposed UI contract for Codex (`dev/codex-core`)**:
+  - `ColumnMappingReview({ headers, fields, mapping, suggestions, dateFormat, dateFormats, onChangeDateFormat, signConvention, signConventions, onChangeSignConvention, onChangeMapping, onRejectSuggestion, aiConsent, onChangeConsent, onRequestSuggestions, onDeclineAi })` — pure presentation; highlights ambiguous suggestions with explicit text + linked `aria-describedby` reason + reject action, renders `aiConsent.redactedSample` strictly as plain text inside a focusable `role="region"`, defaults to unconsented local processing, gates consent + `Request suggestions` behind non-empty `provider` and `redactedSample`, handles duplicate/blank headers safely, and leaves manual mapping enabled on declined consent or provider failure.
+- **No Codex-owned files touched**: `ImportReview.jsx`, `StatementReview.jsx`, `HoldingsReview.jsx`, `BrokerReview.jsx`, `statement.js`, `broker.js`, `holdings.js` remain untouched.
+- **Independent review**: Separate `research` subagent caught scrollable sample keyboard access, missing sample/provider gating, ambiguous row select/button contrast & forced-colors border, duplicate/blank header keys, and `busy`/missing-preview tests; all fixed before committing.
+
+### Checks run (Slice 14)
+
+- `npm run lint` (`eslint src`): passed (exit 0).
+- `npm test -- --watchAll=false src/features/imports/ColumnMappingReview.test.js`: passed — 1 suite, 3 tests.
+- `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build`): passed (Vite + `postbuild`; existing chunk-size warning for `main` > 500 kB).
+
 ### Checks run (Slice 6)
 
 - `npm run lint` (`eslint src`): passed (exit 0).
