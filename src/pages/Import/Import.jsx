@@ -11,6 +11,7 @@ import BrokerReview from "../../features/imports/BrokerReview";
 import { brokerTemplate, parseBrokerFile } from "../../features/imports/broker";
 import HoldingsUndo from "../../features/imports/HoldingsUndo";
 import TradeUndo from "../../features/imports/TradeUndo";
+import StatementLinkReview from "../../features/imports/StatementLinkReview";
 import StatementReview from "../../features/imports/StatementReview";
 import { BackupPanel } from "../../features/backup/BackupPanel";
 import { parseHdfcStatementFile } from "../../services/hdfcImportService";
@@ -29,15 +30,16 @@ function FilePicker({ busy, choose, bank }) {
       onDragOver={event => { event.preventDefault(); setDragging(true); }}
       onDragLeave={() => setDragging(false)}
       onDrop={event => { event.preventDefault(); setDragging(false); choose(event.dataTransfer.files); }}>
-      <input type="file" accept={bank ? ".csv,.xls,.xlsx,.pdf" : ".csv,.xls,.xlsx"} hidden ref={input} aria-label="Import file"
+      <input type="file" accept={bank ? ".csv,.tsv,.xls,.xlsx,.pdf" : ".csv,.tsv,.xls,.xlsx"} hidden ref={input} aria-label="Import file"
         onChange={event => { choose(event.target.files); event.target.value = ""; }} />
       <Button icon="upload" disabled={busy} onClick={() => input.current.click()}>Choose file</Button>
-      <span className="wt-caption">Or drop a CSV, XLS or XLSX file{bank && " or a text-based PDF"} here · up to 10 MB</span>
+      <span className="wt-caption">Or drop a CSV, TSV, XLS or XLSX file{bank && " or a text-based PDF"} here · up to 10 MB</span>
     </div>
   );
 }
 
 function History({ batches, incomes, expenses, onUndo, assets, goals, book, onImport, setStatus, busy }) {
+  const [linkBatch, setLinkBatch] = useState(null);
   const [undo, setUndo] = useState(null);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState("");
@@ -57,12 +59,23 @@ function History({ batches, incomes, expenses, onUndo, assets, goals, book, onIm
           { label: "Import", render: row => row.kind === "statement" ? "Statement" : row.kind === "trades" ? "Stock trades" : "Holdings" },
           { label: "Imported", render: row => row.importedAt ? new Date(row.importedAt).toLocaleString() : "Date unavailable" },
           { label: "Records", numeric: true, render: row => row.count },
-          { label: "Action", render: row => row.kind !== "holdings" || row.hasRecovery ?
+          { label: "Action", render: row => <div className="wt-form-actions">
+            {row.kind === "statement" && <Button variant="tonal" disabled={busy}
+              onClick={() => { setStatus(""); setLinkBatch(row); }}>Manage links</Button>}
+            {row.kind !== "holdings" || row.hasRecovery ?
             <Button variant="tonal" disabled={busy} onClick={() => { setStatus(""); setProblem(""); setUndo(row); }}>
               {row.kind === "statement" ? "Undo" : "Review undo"}
-            </Button> : "No undo" },
+            </Button> : "No undo"}
+          </div> },
         ]} />
       </> : <EmptyState icon="history" title="No imports yet">Reviewed entries will appear here.</EmptyState>}
+      {linkBatch && <StatementLinkReview batch={linkBatch} incomes={incomes} expenses={expenses} book={book}
+        onDismiss={() => setLinkBatch(null)} onConfirm={async (request, count) => {
+          await onImport(request);
+          setLinkBatch(null);
+          setStatus((request.linkStatement.reverse ? "Reversed " : "Linked ") + count +
+            (count === 1 ? " account posting." : " account postings."));
+        }} />}
       {undo?.kind === "trades" && <TradeUndo batch={undo} assets={assets} goals={goals} book={book}
         close={() => setUndo(null)} confirm={async batch => {
           await onImport(batch);

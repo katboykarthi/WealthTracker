@@ -1,9 +1,11 @@
+import { linkStatementPatch } from "./statementLinks";
 import { statementPatch } from "./statementPosting";
 import { undoHoldingsPatch } from "./holdingUndo";
 
 // Prepare replacements without changing the visible records before acknowledgement.
 export function importPatch(state, batch) {
   if (Object.hasOwn(batch, "undoHoldings")) return undoHoldingsPatch(state, batch);
+  if (batch.linkStatement) return linkStatementPatch(state, batch);
   if (batch.accountId || batch.undoStatement) return statementPatch(state, batch);
   const { assets, incomes, expenses } = state;
   if (batch.changes instanceof Map) {

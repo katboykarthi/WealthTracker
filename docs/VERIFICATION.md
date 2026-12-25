@@ -1,5 +1,13 @@
 # Baseline and verification
 
+## Historical statement links and file formats
+
+Lint, 811 unit tests in 68 suites, the external production build, offline shell checks and 46 Chrome account and sync scans passed. The existing large JavaScript chunk warning remains. The separate import suite covers 320px, 390px and 1440px.
+
+The browser checks imported a synthetic TSV under a nickname. At 320px and 1440px, the account and records started unselected. Cancel discarded the review. Selecting two eligible entries moved the projected INR balance from 250.25 to 258.10. The saved entries could not be posted again. Reversing both links restored the balance without modifying either cash collection. The mobile and desktop screenshots were inspected.
+
+The isolated demo Firestore suite passed, including exact retries, competing writes, a rejected cash-list change and link-only reversals verified from a second client. Unit tests covered typed IDs, opening dates, repeated transactions, account eligibility, mixed destinations, modified postings, signed amounts, semicolon and tab separators, escaped quotes, multiline fields and additional PDF headings. Only synthetic records were used. The full visual suite was outside this targeted run.
+
 ## Account shortcut and PDF statements
 
 Lint, 803 tests in 66 suites, an external production build and the offline shell test passed. The shell cache includes the PDF worker. The existing main chunk size warning remains.

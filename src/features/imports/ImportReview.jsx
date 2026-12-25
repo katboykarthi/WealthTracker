@@ -30,7 +30,7 @@ function failureMessage(error, undo) {
 
 // A retry reuses the batch ID, timestamp and exact rows. If the server committed
 // but the acknowledgement was lost, the repository can recognize the replay.
-export function useImportReview(entries, buildBatch, onConfirm, { undo = false, autoSelect = true } = {}) {
+export function useImportReview(entries, buildBatch, onConfirm, { undo = false, autoSelect = true, bulkLabel } = {}) {
   const [choices, setChoices] = useState(new Map());
   const [automatic, setAutomatic] = useState(autoSelect);
   const [page, setPage] = useState(0);
@@ -75,7 +75,7 @@ export function useImportReview(entries, buildBatch, onConfirm, { undo = false, 
     }
   }
 
-  const bulk = (entries.length > 25 || error?.code === "tracker-capacity") && (
+  const bulk = ((bulkLabel && entries.some(row => !row.error && !row.duplicate)) || entries.length > 25 || error?.code === "tracker-capacity") && (
     <div className="wt-review-pages">
       <Button variant="text" disabled={pending || !selected.length} onClick={() => change(new Map(), false)}>
         Clear selection
@@ -84,7 +84,7 @@ export function useImportReview(entries, buildBatch, onConfirm, { undo = false, 
         const next = new Map(choices);
         for (const row of visible) if (!row.error && !row.duplicate) next.set(row.line, true);
         change(next);
-      }}>{undo ? "Select unlinked on page" : "Select new on page"}</Button>
+      }}>{bulkLabel || (undo ? "Select unlinked on page" : "Select new on page")}</Button>
     </div>
   );
   const pages = Math.ceil(entries.length / 25);
@@ -126,7 +126,7 @@ export function ReviewRows({ review, children }) {
   </>;
 }
 
-export function ImportReview({ title, review, invalid, onDismiss, children }) {
+export function ImportReview({ title, review, invalid, onDismiss, children, action }) {
   const { selected, pending, error, apply, undo } = review;
   const dismiss = pending ? undefined : onDismiss;
   return (
@@ -136,7 +136,7 @@ export function ImportReview({ title, review, invalid, onDismiss, children }) {
       <Button variant="text" disabled={pending} onClick={dismiss}>Cancel</Button>
       <Button variant={undo ? "danger" : "filled"}
         disabled={pending || !selected.length || invalid || error?.code === "tracker-capacity"} onClick={apply}>
-        {undo ? "Undo" : "Import"} {selected.length}
+        {action || (undo ? "Undo" : "Import")} {selected.length}
       </Button>
     </>}>
       <div className="wt-review" inert={pending}>{children}</div>

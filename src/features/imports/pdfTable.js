@@ -2,15 +2,15 @@ import { parseStatementRows } from "../../services/hdfcImportService";
 import { statementAmount, statementDay } from "./statement";
 
 const fields = {
-  date: /^(?:(?:transaction|txn|posting|trans) )?date$/,
-  name: /^(?:narration|description|particulars|transaction details|details|remarks)$/,
-  reference: /^(?:chq ref no|ref no|reference(?: no)?|utr|cheque no)$/,
+  date: /^(?:(?:transaction|txn|posting|trans) )?(?:date|dt)$/,
+  name: /^(?:narration|description|particulars|transaction particulars|transaction details|details|remarks)$/,
+  reference: /^(?:chq ref no|ref no|txn id|transaction id|reference(?: no)?|utr|cheque no)$/,
   valueDate: /^value (?:dt|date)$/,
   debit: /^(?:debit|withdrawal|dr)(?: amt| amount)?$/,
   credit: /^(?:credit|deposit|cr)(?: amt| amount)?$/,
   amount: /^(?:(?:txn|transaction) )?amount$/,
   direction: /^(?:dr cr|cr dr|debit credit)$/,
-  balance: /^(?:(?:running|closing|available) )?balance$/,
+  balance: /^(?:(?:running|closing|available) )?(?:balance|bal)$/,
   currency: /^(?:currency|ccy)$/,
 };
 
@@ -91,7 +91,7 @@ export function parsePdfPages(pages) {
         requireTable(!statementDay(line[0].text), "Missing headings above a transaction.");
         continue;
       }
-      if (/^page \d+(?:(?: of |\/)\d+)?$/i.test(raw)) continue;
+      if (/^page \d+(?:(?: of |\s*\/\s*)\d+)?$/i.test(raw)) continue;
       if (/^(?:opening balance|closing balance|total)\b/i.test(raw) && line.length <= 4 &&
         line.slice(1).every(token => statementAmount(token.text) !== null)) continue;
       requireTable(records.length < 2000, "The PDF exceeds 2,000 entries.");

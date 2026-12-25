@@ -1,5 +1,6 @@
 import { availableCash, readBook } from "../accounts/book";
 import { equal } from "../../services/database/equal";
+import { canReceive, checkLinkPatch } from "./statementLinks";
 import { localDay } from "../wealth/calendar";
 
 const groups = ["incomes", "expenses"];
@@ -8,10 +9,7 @@ function check(condition, message = "Check the selected statement and account.")
   if (!condition) throw Object.assign(Error(message), { code: "book-invalid" });
 }
 
-export function canReceive(account) {
-  return account && !account.archived && account.currency === "INR" &&
-    ["Savings", "Current"].includes(account.type);
-}
+export { canReceive };
 
 export function activeStatementLinks(state, batchId) {
   const { linked } = readBook(state.accountBook);
@@ -72,6 +70,7 @@ export function checkStatementPatch(before, after) {
   const start = before.accountBook.events.length;
   const first = after.accountBook.events[start];
   check(first && Object.keys(after).sort().join() === "accountBook,expenses,incomes");
+  if (first.id?.startsWith("links-")) return checkLinkPatch(before, after);
   let expected;
   if (first.kind === "link") {
     const batchId = first.sourceId.split("/")[0];
