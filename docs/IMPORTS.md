@@ -18,23 +18,33 @@ Use **Edit account** to change the nickname, bank details or account type. The o
 
 For earlier nickname-only uploads, use **Link record** to post eligible entries individually after checking the opening balance.
 
-## Planned account-linked imports
+## Map bank and Angel One reports
 
-Current uploads handle defined CSV, XLS and XLSX layouts including HDFC statements and Angel One holdings. Existing accounts support opening balances and statement checks. The following extensions are pending.
+In **Tools → Import**, choose **Income & Expenses → Map bank statement** or **Assets → Angel One reports**. Use a single INR account per file. Supported files are CSV, XLS and XLSX up to 10 MiB. The mapper reads the first worksheet, looks for up to 100 columns within the first 25 rows and accepts up to 2,000 nonblank lines after the header. Keep the same number of columns on each line. Remove separate footers or unrelated tables from a working copy.
 
-1. **Choose account.** Offer a reviewed bulk link for older nickname-only imports. Never match by bank name or masked digits alone.
-2. **Upload.** Offer an Import statement shortcut from Accounts. Show the selected bank or brokerage, file type, worksheet, detected report type and date range. Extend the existing 10 MiB limit and row safeguards to new layouts. Support text-based PDF statements in a later parser step. Explain encrypted or scanned PDF limitations and offer a spreadsheet alternative.
-3. **Bank statement.** Map transaction date, optional value date, narration, reference, debit or credit, amount, currency and running balance. Show source rows beside the proposed entries. Flag overlapping opening balances, inconsistent signs, duplicates, refunds and possible transfers. Compare opening balance plus net movements with the statement closing balance. Display the difference without creating an automatic adjustment.
-4. **Angel One.** Distinguish a holdings snapshot from a trade book and a broker cash ledger. Map ISIN, exchange, symbol, units, average cost, report price and as-of date for holdings. Map execution ID, date, side, quantity, price and charges for trades. Review ledger deposits, withdrawals and fees separately. Prevent counting a position twice when holdings and trades overlap. Preserve report prices separately from refreshed quotes.
-5. **Confirm.** Present accepted, skipped, duplicate and unresolved counts with per-row reasons. Save only explicitly selected valid rows. Scope duplicate detection to the account and source identity. Reimport and retry must be idempotent. Cancel leaves balances unchanged. Record a batch ID for review and undo without removing later unrelated edits.
+1. Check the proposed report type and header row. Choose another row or type if needed. Numbered column names distinguish repeated headings. Correct any ambiguous suggestions.
+2. Check the date order. Day first is the default. ISO dates and Excel dates are supported. For statements and cash ledgers, select separate debit and credit columns, signed amounts with negative debits, or amounts with a direction column. Clear unused amount fields. A missing currency column assumes INR.
+3. Select **Review rows**. Review the amounts and account nickname. Reuse a consistent nickname across reports for the same account. Cancel to discard the review. Reopen the file to start a new mapping.
 
-## Planned AI-assisted normalization
+| Report | What to check |
+| --- | --- |
+| Bank statement | Map date, description and cash movements. Check the selected entries against opening and closing balances. Choose the destination in [statement review](#post-a-statement-to-a-saved-account). |
+| Holdings snapshot | Map current value and either name or symbol. Include ISIN, trading symbol, quantity, average cost, exchange and market price when available. This path uses **Update matches**. |
+| Trade book | Use equity executions only. Map a unique trade ID, trade date, symbol, side (B/S or Buy/Sell), quantity, price and total fees. Store long IDs as text. Supply consolidated fees when split across columns. For a report that omits charges, you must explicitly confirm zero fees. This can understate costs. |
+| Broker cash ledger | Inspect signed movements, estimated labels and totals. Enter balances to check the difference. Repeated lines count toward these totals. Closing the preview discards it. Settlements, deposits, withdrawals and fees never post automatically. |
 
-Start with deterministic local parsers. For unfamiliar layouts, offer manual mapping and optional AI suggestions for headers, date formats, debit/credit conventions and categories. Show a preview of the exact redacted sample and provider before each external request. Default to local processing. Exclude raw files, account identifiers, personal details and credentials from external requests. Treat file contents as untrusted data.
+The mapped trade review blocks matching imported snapshots in the same account. The holdings review also checks existing broker trades by nickname and available identifiers. Different nicknames, missing symbols and variant spellings can hide overlap. Compare the resulting positions before confirming. Use the existing **Import history** actions to undo saved batches.
 
-Require structured output tied to source rows. Validate dates, currency, decimal precision, signs, totals and references locally. Highlight ambiguous interpretations and let the user correct or reject suggestions. AI cannot invent missing amounts, choose an account, authorize a transaction or write to the ledger. Provider failure or declined consent must leave manual review available.
+## Optional on-device suggestions
 
-Test with synthetic fixtures for two accounts at one bank, repeated uploads, mixed date formats, mismatched balances, duplicate trades, overlapping holdings, unavailable AI, malformed output and embedded instructions. Verify no external request before consent, no writes before confirmation and safe retry after interruption.
+Local heading matching runs first. For additional help, inspect the provider and sample under **Optional AI suggestions**, check the consent box and choose **Request suggestions**. The browser receives only the report type, supported field IDs, column numbers and approved heading words. No data rows, filename or raw heading text go to the model. The app uses the [browser Prompt API](https://developer.chrome.com/docs/ai/prompt-api) only when an on-device model is already available. It starts no model download or external inference request.
+
+The response can suggest a numbered column for an unmapped field. Known mappings and manual edits stay in place. Reject or change any suggestion before continuing. A missing model, invalid answer or declined consent leaves manual mapping available. AI cannot select an account, generate values or post entries. Date format, sign convention and categories remain manual or rule-based.
+
+## Remaining account import work
+
+Add an Accounts shortcut, bulk linking for older nickname-only imports, running-balance extraction and additional broker layouts. Retain the original report price and observation date separately from automatic refreshes. PDF statements and automatic broker cash posting remain outside this flow.
+
 
 ## Current upload workflow
 
@@ -120,4 +130,4 @@ New imports keep [one recovery step per holding](architecture/0001-backend.md#ho
 
 ## Remaining limits
 
-These are fixed formats tested with synthetic files. Custom column mapping, broker-specific variants, bulk linking for historical imports, transfer pairing, worker isolation and user-facing restore remain open. Exclude transfers at review time or mark each imported side as a transfer in Money. Mark an incoming refund on its credit record. The [mixed profile checks](VERIFICATION.md#import-recovery-and-cash-flow) cover an estimate. File size and row count alone cannot predict whether a save will succeed. [Profile backups](BACKUP.md) are independent of import undo.
+The fixed and mapped formats were tested with synthetic files. Additional broker-specific variants, bulk linking for historical imports, transfer pairing, worker isolation and user-facing restore remain open. Exclude transfers at review time or mark each imported side as a transfer in Money. Mark an incoming refund on its credit record. The [mixed profile checks](VERIFICATION.md#import-recovery-and-cash-flow) cover an estimate. File size and row count alone cannot predict whether a save will succeed. [Profile backups](BACKUP.md) are independent of import undo.

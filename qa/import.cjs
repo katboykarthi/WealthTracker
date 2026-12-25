@@ -12,6 +12,72 @@ async function checkStatement(page, width, out, errors, checks) {
   const upload = () => page.locator('input[type="file"]').setInputFiles(file);
   const dialog = page.getByRole("dialog", { name: "Review statement" });
   const button = name => page.getByRole("button", { name, exact: true });
+  const source = page.getByRole("combobox", { name: "Source" });
+  const mapDialog = page.getByRole("dialog", { name: "Map report" });
+  async function mapFile(csv) {
+    await source.selectOption("mapped");
+    await page.locator('input[type="file"]').setInputFiles({ ...file, buffer: Buffer.from(csv) });
+    await mapDialog.waitFor();
+  }
+  await mapFile("Sample\nTxn date,Custom text,Dr,Cr\n01/03/26,Cafe,2.55,\n02/03/26,Refund,,1.50");
+  assert(await button("Request suggestions").isDisabled());
+  await button("Review rows").click();
+  await mapDialog.getByRole("alert").filter({ hasText: /Map Description/ }).waitFor();
+  await mapDialog.getByRole("combobox", { name: /Description/ }).selectOption({ index: 2 });
+  await audit(page, "map columns", errors, checks);
+  await page.screenshot({ path: path.join(out, width + "-Mapping.png") });
+  await button("Keep local only").click();
+  await button("Review rows").click();
+  await dialog.waitFor();
+  assert(await button("Import 2").isEnabled());
+  await button("Cancel").click();
+  await source.selectOption("bank");
+  await button("Assets").click();
+  await page.evaluate(() => {
+    Object.defineProperty(window, "LanguageModel", { configurable: true, value: {
+      availability: async () => "available",
+      create: async () => ({
+        prompt: async prompt => { window.mappingPrompt = prompt; return '{"symbol":3}'; },
+        destroy() {},
+      }),
+    } });
+  });
+  const mappedTrade = "Trade No,Trade Date,Instrument,B/S,Trade Qty,Trade Rate,Total Charges\nT1,01/03/26,DEMO,B,2,11,1";
+  await mapFile(mappedTrade);
+  assert.equal(await page.evaluate(() => window.mappingPrompt), undefined);
+  await mapDialog.getByRole("checkbox", { name: /redacted sample/ }).check();
+  await button("Request suggestions").click();
+  await mapDialog.getByText(/On-device AI suggestion/).waitFor();
+  assert(!(await page.evaluate(() => window.mappingPrompt)).includes("DEMO"));
+  assert(await button("Request suggestions").isDisabled());
+  await button("Reject suggestion for Trading symbol").click();
+  await mapDialog.getByRole("combobox", { name: /Trading symbol/ }).selectOption({ index: 3 });
+  await button("Review rows").click();
+  await page.getByRole("dialog", { name: "Review stock trades" }).waitFor();
+  await button("Import 1").click();
+  await page.getByText("Saved 1 record.").waitFor();
+  await mapFile(mappedTrade.replace("Instrument", "Trading Symbol"));
+  await button("Review rows").click();
+  await page.getByText(/Already imported/).waitFor();
+  assert(await button("Import 0").isDisabled());
+  await button("Cancel").click();
+  await mapFile("Company Name,Symbol,Qty,Current Value\nDemo Ltd,DEMO,2,22");
+  await button("Review rows").click();
+  await page.getByText(/already has broker trades/).waitFor();
+  assert(await button("Import 0").isDisabled());
+  await button("Cancel").click();
+  await button("Review undo").click();
+  await button("Undo stock import").click();
+  await page.getByText("No imports yet").waitFor();
+  await mapFile("Voucher Date,Particulars,Debit,Credit\n01/03/26,Brokerage,1,\n01/03/26,Deposit,,21");
+  await button("Review rows").click();
+  const ledger = page.getByRole("dialog", { name: "Review broker ledger" });
+  await ledger.getByText(/Credits INR 21.00/).waitFor();
+  await audit(page, "broker ledger", errors, checks);
+  await button("Done").click();
+  await page.getByText("No imports yet").waitFor();
+  await source.selectOption("broker");
+  await button("Income & Expenses").click();
   await upload();
   await dialog.waitFor();
   assert.equal(await dialog.locator("input:checked").count(), 3);

@@ -9,9 +9,10 @@ Requested 25 December 2026. Checked against the existing quote dialog, account f
 - [x] Add [bank account setup](IMPORTS.md#bank-account-setup), masked endings and edit protection for opening balances.
 - [x] Link selected INR statement rows to [saved savings or current accounts](IMPORTS.md#post-a-statement-to-a-saved-account) with balance preview, retry and compensating undo.
 - [ ] Add an account-page import shortcut and bulk review for historical nickname-only uploads.
-- [ ] Extend Angel One holdings support to trade books and broker ledgers with overlap checks.
-- [ ] Add [optional AI mapping](IMPORTS.md#planned-ai-assisted-normalization), manual correction and consent tests.
-- [ ] Verify synthetic fixtures end to end and record results in VERIFICATION.md before marking these complete.
+- [x] Add [mapped Angel One reports](IMPORTS.md#map-bank-and-angel-one-reports) for INR equity executions, holdings updates and read-only cash ledgers. Check matching snapshots and broker trades for overlap.
+- [x] Add manual INR bank statement mapping, [optional on-device suggestions](IMPORTS.md#optional-on-device-suggestions), consent and rejection tests.
+- [x] Exercise synthetic imports, repeat uploads, overlap protection, cancellation and undo in [browser checks](VERIFICATION.md#mapped-reports).
+- [ ] Verify additional brokerage exports and real on-device inference. Retain separate report-price provenance after market refresh.
 
 Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §41. The summary roadmap groups phases 3 and 4 together. Keep this file updated in each implementation session.
 
