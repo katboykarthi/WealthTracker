@@ -1,3 +1,4 @@
+import { QuoteContext } from "./features/wealth/useStockSession";
 import { isFirebaseConfigured } from "./firebase";
 import { useTrackerRuntime } from "./hooks/useTrackerRuntime";
 import EntryGate from "./features/auth/EntryGate";
@@ -6,6 +7,7 @@ import { renderAppRoute } from "./routes";
 
 export default function App() {
   const {
+    stockSession,
     isMobile,
     currency,
     cash,
@@ -124,6 +126,7 @@ export default function App() {
   });
 
   return (
+    <QuoteContext.Provider value={stockSession}>
     <AppWorkspace
       key={authUser.uid}
       isMobile={isMobile}
@@ -141,5 +144,6 @@ export default function App() {
       renderedPage={renderedPage}
       toast={toast}
     />
+    </QuoteContext.Provider>
   );
 }

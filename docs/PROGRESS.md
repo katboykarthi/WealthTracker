@@ -2,9 +2,10 @@
 
 ## Automatic prices and account imports
 
-Requested 25 December 2026. Checked against the existing quote dialog, account form and upload paths. These items remain open.
+Requested 25 December 2026. Checked against the existing quote dialog, account form and upload paths. See the individual checkboxes for delivery status.
 
-- [ ] Prefill stock prices and refresh existing holdings with [quote freshness and fallback checks](INTEGRATIONS.md#planned-automatic-stock-prices).
+- [x] Prefill new stock prices and revalue saved and imported holdings with [session quotes](INTEGRATIONS.md#automatic-stock-prices).
+- [ ] Verify real provider coverage with an authorized provider account. Managed credentials and exchange-level timestamps remain open.
 - [ ] Extend bank account details and link statement imports to [saved account IDs](IMPORTS.md#planned-account-linked-imports).
 - [ ] Extend Angel One holdings support to trade books and broker ledgers with overlap checks.
 - [ ] Add [optional AI mapping](IMPORTS.md#planned-ai-assisted-normalization), manual correction and consent tests.

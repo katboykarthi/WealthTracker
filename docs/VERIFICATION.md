@@ -1,5 +1,14 @@
 # Baseline and verification
 
+## Automatic stock pricing
+
+The Codex checkout passed lint, 740 unit tests in 58 suites, the external-directory build, 139 Chrome finance scans and the demo Firestore suite. The production build still reports a large JavaScript chunk.
+
+At 320, 390 and 1440 pixels the mock quote changed 1.5 shares from USD 23.25 to USD 27. Pausing the listing or disabling the session restored USD 23.25. A new NSE listing filled 27.25 and accepted a manual edit. Tests cover missed or delayed responses, key isolation across owners, cancellation, duplicate listings, rate limits and a retained prior quote.
+
+No live key, broker account or paid feed was used. Provider entitlement, real-time status and network availability remain unverified.
+
+
 ## Dividend returns and monthly income
 
 25 December 2026. Chrome at 320, 390 and 1440 pixels rejected a payment before the purchase, saved a USD 1.25 dividend dated 29 February 2024 and reopened its stock link. The monthly report showed the payment once. Switching off dividends changed the stock XIRR and removed the payment date from the combined report’s FX details. Reviewed the narrow layouts. All 124 finance scans passed.

@@ -1,3 +1,4 @@
+import { useStockPrefill } from "../../features/wealth/AutomaticPrices";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, SelectField, TextField } from "../../design-system/components/Controls";
 import BasicAssetForm from "../../features/wealth/BasicAssetForm";
@@ -37,13 +38,14 @@ function StocksForm({ onSave, onCancel, editData }) {
   const [cmp, setCmp, observation] = useQuote(editData?.cmp);
   const [notes, setNotes] = useState(editData?.notes || "");
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const prefill = useStockPrefill(editData ? "" : exchange + ":" + symbol.trim(), editData?.currency || "INR", setCmp);
   const query = stockName.trim().toLowerCase();
   const suggestions = query.length < 2 ? [] : NSE_STOCKS.filter(stock =>
     stock.name.toLowerCase().includes(query) || stock.symbol.toLowerCase().includes(query)
   ).slice(0, 8);
 
   const selectStock = (stock) => {
-    if (symbol && (symbol !== stock.symbol || exchange !== stock.exchange)) setCmp("");
+    if (symbol !== stock.symbol || exchange !== stock.exchange) setCmp("");
     setStockName(stock.name);
     setSymbol(stock.symbol);
     setExchange(stock.exchange);
@@ -90,7 +92,7 @@ function StocksForm({ onSave, onCancel, editData }) {
       </div>
       <div className="wt-form-row">
         <TextField label="Symbol" value={symbol} onChange={e => {
-          if (symbol && cmp) setCmp("");
+          if (cmp) setCmp("");
           setSymbol(e.target.value.toUpperCase());
         }} />
         <SelectField label="Exchange" value={exchange} onChange={e => { setExchange(e.target.value); setCmp(""); }}>
@@ -101,8 +103,9 @@ function StocksForm({ onSave, onCancel, editData }) {
         <NumericField label="Shares" value={shares} set={setShares} required />
         <NumericField label={"Average price (" + unit + ")"} value={avgPrice} set={setAvgPrice} />
       </div>
-      <NumericField label={"Current market price (" + unit + ")"} value={cmp} set={setCmp} required />
-      {unit === "₹" && <PriceLookup key={symbol + exchange} symbol={symbol} exchange={exchange} set={setCmp} />}
+      <NumericField label={"Current market price (" + unit + ")"} value={cmp} set={prefill.change} required />
+      {prefill.status && <span className="wt-caption" role="status">{prefill.status}</span>}
+      {unit === "₹" && <PriceLookup key={symbol + exchange} symbol={symbol} exchange={exchange} set={prefill.change} />}
       <PnlPreview position={position} currency={editData?.currency} />
       <Notes value={notes} set={setNotes} />
     </InvestmentForm>
