@@ -681,3 +681,26 @@ All components are exported from `src/workflow-ui/index.js`. Zero Codex-owned fi
   - **Not run in this UI-only pass** (per faster-agent-workflow UI-only scope): unfiltered `npm run lint`, full-suite `npm test`, `npm run build`, and `npm --prefix qa run check`.
 - **UI-only handoff patch**: `artifacts/v2/phase5-ui/phase5-ui-only.patch` (includes tracked diffs with `--ignore-cr-at-eol` for `debt-history-goals.css`, `portfolio-review.css`, `src/workflow-ui/index.js`, and `docs/UI_PROGRESS.md`, plus 6 new files under `src/workflow-ui/specialist-assets/`; excludes `Phase2PreviewGallery.jsx` whitespace diffs and CRLF-only files).
 - **Remaining integration gaps**: Core adapters for long-term savings valuation dates, metals/property unit bases, preferences/hide-amounts persistence, and `ShellStatus` install/update callbacks. Every personal-use UI component across Phases 1–5 (excluding deferred rows `37`, `38`, `40`) now exists under `src/workflow-ui/`. Post-integration browser QA, Firestore emulator, Firefox/WebKit, screen reader, RTL, live forced-colors, and physical device checks remain open.
+
+*(Phase 5 above was committed locally on `dev/antigravity-ui` at `fa71d29`.)*
+
+## Phase 6 UI — Repository-Wide CSS/JSX Audit, `Icon` Fallback & Full Build Gate · UNCOMMITTED HANDOFF
+
+- **Branch**: `dev/antigravity-ui` (baseline `fa71d29`; left uncommitted for Codex integration).
+- **Changed / added files**:
+  - `src/design-system/Icon.jsx` — falls back cleanly to `help` when given an unknown or missing icon name instead of throwing `TypeError: Cannot read properties of undefined (reading 'replace')`.
+  - `src/design-system/Icon.test.js` — new unit test verifying valid symbol rendering and safe `help` fallback for unknown/`undefined` names (dynamically mocks `Icon.jsx`'s SVG specifiers without modifying `package.json`).
+  - `docs/UI_PROGRESS.md` — this audit and full-gate verification record.
+- **Recursive static audit (all 44 `src/**/*.css` files & `src/workflow-ui/**/*.jsx`)**:
+  - **Physical CSS properties** (`margin/padding/border-left/right`, `text-align: left/right`): **0 found**.
+  - **Hardcoded colors** outside `src/styles/variables.css`, `src/background.css` fallbacks, and `modal.css` scrim: **0 found**.
+  - **`<Checkbox aria-label=...>` prop misuse**: **0 found**.
+  - **`<TabList>` consumers**: all 4 (`CategoryManagerPanel`, `BatchActivityReviewPanel`, `GeographyExposurePanel`, `ScenarioEstimatePanel`) wire `role="tabpanel"` / `aria-labelledby`.
+  - **Low-opacity text checks**: only muted labels on high-contrast containers (`.88`), disabled states (`.55`–`.6`), and progress segments (`.72`).
+- **Full repository-wide verification**:
+  - `npm run lint` (`eslint src`): **0 errors, 0 warnings**.
+  - `npm test -- --watchAll=false`: **101/101 suites passed, 1,018/1,018 tests passed** (`10.641s`).
+  - `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build-p6`): **passed** (`vite build` + `postbuild` shell worker; existing chunk-size warning for `main` > 500 kB; tracked `build/` untouched).
+  - Browser QA (`npm --prefix qa run check`) and Firestore emulator were not re-run in this audit/fallback pass.
+- **UI-only handoff patch**: `artifacts/v2/phase6-ui/phase6-ui-only.patch` (3 files; excludes `Phase2PreviewGallery.jsx` whitespace diffs and CRLF-only files).
+- **Remaining open checks (release gate)**: integrated browser QA (`npm --prefix qa run check`), Firestore emulator suite, Firefox/WebKit, real screen reader, RTL live pass, live forced-colors check, physical mobile checks, and live provider verification.

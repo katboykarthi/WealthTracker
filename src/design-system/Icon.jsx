@@ -96,7 +96,7 @@ const filledSymbols = {
 
 // Icons inherit color. The surrounding control supplies the accessible name.
 export default function Icon({ name, filled = false, size = 24 }) {
-  const src = (filled && filledSymbols[name]) || symbols[name];
+  const src = (filled && filledSymbols[name]) || symbols[name] || help;
   const mask = `url("${src.replace(/"/g, "%22")}") center / contain no-repeat`;
   return (
     <span
