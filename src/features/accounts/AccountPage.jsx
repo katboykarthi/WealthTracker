@@ -311,6 +311,9 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
         {monthly && <div className="wt-finance-preview" role="status">
           {monthly.opening === null ? "Review amounts" : <>
             <div>Opening balance<strong>{display(monthly.opening, current.currency)}</strong></div>
+            <div>Credits<strong>{display(monthly.credits, current.currency)}</strong></div>
+            <div>Debits<strong>{display(monthly.debits, current.currency)}</strong></div>
+            <div>Net movement<strong>{display(monthly.net, current.currency)}</strong></div>
             <div>Closing balance<strong>{display(monthly.closing, current.currency)}</strong></div>
           </>}
           <span className="wt-caption">{monthly.entries.length ? "Search only filters the entries below." : "No entries this month."}</span>

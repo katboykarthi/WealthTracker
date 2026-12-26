@@ -55,7 +55,15 @@ export function historyMonth(account, month) {
   try {
     const opening = account.date.startsWith(month + "-")
       ? account.history[0].delta : balanceOn(account, month + "-00");
-    return { entries, opening, closing: balanceOn(account, planMonthEnd(month)) };
+    let credits = 0;
+    let debits = 0;
+    for (const { event, delta } of entries) {
+      if (event.kind === "open") continue;
+      if (delta > 0) credits = amount(credits + delta);
+      if (delta < 0) debits = amount(debits - delta);
+    }
+    const net = credits - debits;
+    return { entries, opening, credits, debits, net, closing: amount(opening + net) };
   } catch {
     return { entries, opening: null, closing: null };
   }

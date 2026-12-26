@@ -14,6 +14,9 @@ test("two transfer legs, precise conversions and a single compensation", () => {
   const balances = (...events) => [...state(a, b, move, ...events).accounts.values()].map(row => row.balance);
   expect(balances()).toEqual([2, -4]);
   expect(balances(undo)).toEqual([12, -5]);
+  expect(historyMonth(state(a, b, move, undo).accounts.get("a"), "2024-02")).toMatchObject({
+    opening: 12, credits: 10, debits: 10, net: 0, closing: 12,
+  });
   expect(() => balances(undo, { ...undo, id: "twice" })).toThrow();
   expect(() => state(a, { ...b, currency: "INR" }, move)).toThrow();
   expect(() => state(a, b, { ...move, to: "a" })).toThrow();
@@ -22,9 +25,9 @@ test("two transfer legs, precise conversions and a single compensation", () => {
 
 test("history uses posting dates for opening, inactive and credit months", () => {
   const account = state(a, b, { ...move, creditDate: "2024-04-01" }).accounts.get("b");
-  expect(historyMonth(account, "2024-02")).toMatchObject({ opening: -5, closing: -5 });
-  expect(historyMonth(account, "2024-03")).toEqual({ entries: [], opening: -5, closing: -5 });
-  expect(historyMonth(account, "2024-04")).toMatchObject({ opening: -5, closing: -4,
+  expect(historyMonth(account, "2024-02")).toMatchObject({ opening: -5, debits: 0, net: 0, closing: -5 });
+  expect(historyMonth(account, "2024-03")).toEqual({ entries: [], opening: -5, credits: 0, debits: 0, net: 0, closing: -5 });
+  expect(historyMonth(account, "2024-04")).toMatchObject({ opening: -5, credits: 1, net: 1, closing: -4,
     entries: [{ postingDate: "2024-04-01" }] });
 });
 

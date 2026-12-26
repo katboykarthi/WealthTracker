@@ -83,7 +83,7 @@ Verify additional bank and broker layouts. Scanned statements and automatic brok
 
 ## Current upload workflow
 
-In **Accounts > Account history**, choose **History month** to see the opening and closing balances for that month. The first month starts with the saved opening balance. Each side of a transfer uses its own posting date. Search filters the entries without changing either balance. **All months** clears the month filter.
+In **Accounts > Account history**, choose **History month** to see opening and closing balances, credits, debits and net movement. The saved opening balance is excluded from credits and debits. Credits minus debits gives the net movement. A reversal counts as a separate posting on its own date. Each side of a transfer uses its own posting date. Search filters the entries without changing the monthly totals. **All months** clears the month filter.
 
 You can search by transaction name, bank reference or posted amount (for example, `-2.15`). Names and references come from the matching income or expense. Reversed postings keep their reversal label. If the source is missing, ambiguous or no longer matches the posting, use the original record ID.
 

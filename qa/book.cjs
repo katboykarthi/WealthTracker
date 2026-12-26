@@ -321,6 +321,9 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await period.fill("2024-03");
       await page.getByText("No entries this month.").waitFor();
       await period.fill("2024-04");
+      await page.getByText("CreditsINR 20.02").waitFor();
+      await page.getByText("DebitsINR 0.00").waitFor();
+      await page.getByText("Net movementINR 20.02").waitFor();
       await page.getByText("Closing balanceINR 220.02").waitFor();
       assert.equal(await button("Reverse entry").count(), 0);
       await button("All months").click();
