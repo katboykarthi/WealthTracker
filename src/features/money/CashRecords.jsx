@@ -12,6 +12,11 @@ import { cashAmount, cashLabel, investmentIncome, payoutType } from "./cashFlow"
 import { localDay } from "../wealth/calendar";
 import { calendarDay } from "../accounts/identity";
 
+function statementLabel({ statement }) {
+  if (!statement) return "";
+  return [statement.account, statement.reference && "Ref " + statement.reference].filter(Boolean).join(" / ");
+}
+
 const payoutFilter = {
   label: "Payment type", value: payoutType,
   options: [{ id: "dividend", label: "Dividends" }, { id: "interest", label: "Interest" }],
@@ -178,7 +183,7 @@ export default function CashRecords({ income = false, cash, onAdd, onUpdate, onD
       {payoutType(row) === "dividend" && row.linkedAssetId != null && <span className="wt-caption">
         {matchesDividend(row, stocks.get(row.linkedAssetId)) ? "Linked to " + stocks.get(row.linkedAssetId).name : "Check stock link"}
       </span>}
-      {row.statement?.account && <span className="wt-caption">{row.statement.account}</span>}</> },
+      {row.statement && <span className="wt-caption">{statementLabel(row)}</span>}</> },
     { label: "Amount", numeric: true, render: row => <span className={row.cashTreatment ? undefined : income ? "wt-gain" : "wt-loss"}>
       {cashAmount(row) === null ? "Check amount" : formatBalance(cashAmount(row), currency)}</span> },
     { label: "Period", render: row => {
@@ -198,7 +203,7 @@ export default function CashRecords({ income = false, cash, onAdd, onUpdate, onD
         : <RecordBrowser key={currency + "/" + data.period + "/" + Boolean(payouts)} records={entries}
             label={title.toLowerCase()} sorts={sorts} filter={payouts ? payoutFilter : undefined}
             quickFilters={quickFilters}
-            describe={row => [row.name, row.cashTreatment && cashLabel(row, income), row.date || row.month, formatBalance(cashAmount(row), currency)]
+            describe={row => [row.name, statementLabel(row), row.cashTreatment && cashLabel(row, income), row.date || row.month, formatBalance(cashAmount(row), currency)]
               .filter(Boolean).join(" · ")}
             rowKey={row => entries.indexOf(row)} selectionKey={row => row}
             columns={columns} onEdit={record => setEditor({ record })} onDelete={onDelete} />}
