@@ -42,6 +42,15 @@ function importedTrade(rows, assets = []) {
   return brokerBatch(reviewBroker(rows, assets, "Angel One"), "Angel One", assets.length ? "second" : "sample");
 }
 
+test("fill-based exports map individual fills without using the order quantity", () => {
+  const rows = normalize([
+    ["Fill ID", "Fill Date", "Symbol", "Side", "Order Qty", "Fill Qty", "Fill Price", "Fees"],
+    ["F1", "01/03/24", "DEMO", "BUY", 10, 3, 12, 0],
+  ]);
+  expect(rows[0]).toMatchObject({ reference: "F1", date: "2024-03-01", trade: { quantity: "3" } });
+  expect(importedTrade(rows).additions[0]).toMatchObject({ shares: 3, cmp: 12 });
+});
+
 test("a reverse-order trade book uses execution time, keeps source IDs and enables quotes", () => {
   const rows = normalize([[...trades, "Exchange"],
     ["S", "01/03/24 3:01 PM", "DEMO", "S", 1, 15, 0, "nse"],

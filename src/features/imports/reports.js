@@ -31,10 +31,11 @@ const cash = [
 export const reports = {
   trade_book: [
     field("reference", "Execution ID", "trade id|trade number|trade no|trade num|exchange trade number|exchange trade id|exchange trade no|exchange trade num|execution id|fill id", true),
-    date, field("time", "Execution time", "time|trade time|execution time|fill time|traded time"),
+    { ...date, aliases: [...date.aliases, "fill date", "fill date time"] }, field("time", "Execution time", "time|trade time|execution time|fill time|traded time"),
     { ...symbol, required: true }, field("exchange", "Exchange", "exchange|exch|exchange name"), currency,
     field("side", "Side", "side|buy sell|b s|buy sell indicator|buy sell type|trade type|buy or sell|transaction type", true),
-    { ...quantity, required: true }, field("price", "Price per share", "trade price|trade rate|traded price|traded rate|price|rate|execution price|executed price|price per share", true),
+    { ...quantity, required: true, aliases: [...quantity.aliases, "fill qty", "fill quantity", "filled qty", "filled quantity"] },
+    field("price", "Price per share", "fill price|trade price|trade rate|traded price|traded rate|price|rate|execution price|executed price|price per share", true),
     field("fee", "Total fees", "fees|fee|total fees|charges|total charges|total taxes and charges"),
   ],
   holdings_snapshot: [name, field("value", "Current value", "current value|market value|value|present value", true),
