@@ -2,6 +2,25 @@
 
 Public research from 23 December 2026 covered the help center, plan comparison, product overview, release notes and beta API documentation. The initial review used no private account or trial. Evidence labels identify the source type at that time. Unspecified means the public material did not establish a tier.
 
+## Browser reference before expansion
+
+26 December 2026. The public text reader exposed demo navigation but stayed on a loading screen. No signed-in screens were inspected at this checkpoint. Six public illustrations are stored separately under the local ignored artifact folder.
+
+### Live capture checklist
+
+All items remain open. These starting points come from the public guides. Confirm the full navigation in the browser and add any other pages, submenus and dialogs encountered.
+
+- [ ] Capture the four demo pages above, including filters and chart details.
+- [ ] Accounts - capture the type picker, bank and broker forms, account detail and balance adjustment.
+- [ ] Entries - capture Add, income, expense, transfer, repeated and bulk entry, transaction editing and selection actions.
+- [ ] Bank imports - capture file guidance, column selection and preview using a synthetic statement.
+- [ ] Holdings - check Angel One availability, import mode, preview notes, symbol and price refresh, holding history, buy, sell, dividend and bulk trade forms.
+- [ ] Inventory remaining navigation, including loans, goals, recurring items, reports and settings. Record unavailable or paid screens separately.
+
+Keep live captures in the ignored `artifacts/v2/*/live/` folder. Name each file by page, action and state. Capture empty states before adding data. Use the prefix `WT-DEMO-1226` for synthetic records and list saved items locally for later removal.
+
+## Capability comparison
+
 The tier counts below describe the reference product. They do not apply to WealthTracker. “Open” means the feature is absent from the current WealthTracker UI. “Partial” means the baseline has a relevant workflow with gaps. Use these comparisons as optional ideas for the [personal tracker](MASTER_PLAN.md#personal-use-takes-priority). See [Progress](PROGRESS.md) for current delivery status.
 
 - In the tier column, two counts are Free / Pro. An asterisk means subject to fair use.
