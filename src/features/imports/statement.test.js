@@ -11,12 +11,29 @@ test.each([
   ["2026-03-01 09:15:30", "2026-03-01"], ["2026-03-01, 9:15 AM", "2026-03-01"],
   ["01/03/26 14:30:00", "2026-03-01"], ["01-03-2026 02:30:45 p.m.", "2026-03-01"],
   ["1 April 2026, 09:00", "2026-04-01"], ["29 Feb 2024 23:59:59", "2024-02-29"],
+  ["29-Feb-24 11:59:59 PM", "2024-02-29"], ["1/3/26 00:01", "2026-03-01"],
+  ["1/3/26 11:22 Z", null], ["46023 01:00", null], ["1/3/26 10:02:61", null],
   ["2026-03-01T9:30:00", null], ["2026-03-01 24:00:00", null], ["01/03/26 13:00 PM", null],
   ["01/03/26 00:30 AM", null], ["01/03/26 02:30 PMZ", null], ["01/03/26 14:30+25:00", null],
   ["01/03/26 14:60", null], ["01/03/26 extra", null], ["29 Feb 2025 14:30", null],
   ["31/04/2026", null], ["29 Feb 2025", null], ["2026-15-02", null], ["", null], ["no date", null],
 ])("statement day %s", (input, expected) => {
   expect(statementDay(input)).toBe(expected);
+});
+
+test("annotated split columns, directions and balances agree or require correction", () => {
+  const splitHeader = ["Txn Date & Time", "Remarks", "Withdrawal (Dr.)", "Deposit (Cr.)", "Closing Balance (INR)", "UTR No."];
+  const date = "1/3/26 11:59 PM";
+  const parsed = parseStatementRows([splitHeader, [date, "Fee", "1.25 (Dr.)", "", "0.25 Dr.", "001"],
+    [date, "Cash", "", "4.00 Cr.", "3.75 (Cr)", "002"],
+    [date, "Conflicting", "1 (Cr)", "", "2.75", ""], [date, "Reversed", "", "1 Dr.", "", ""]]);
+  expect(parsed[0]).toMatchObject({ date: "2026-03-01", minor: -125, balanceMinor: -25, reference: "001", error: "" });
+  expect(parsed[1]).toMatchObject({ minor: 400, balanceMinor: 375, error: "" });
+  expect(parsed.slice(2).every(row => row.error)).toBe(true);
+  expect(statementAmount("4 Cr. Dr.")).toBeNull();
+  expect(statementAmount("-4 (Cr)")).toBeNull();
+  expect(statementAmount("+4 Dr.")).toBeNull();
+  expect(statementAmount("4 (Dr")).toBeNull();
 });
 
 test("reports use the actual statement day when a month is also present", () => {

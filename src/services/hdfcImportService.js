@@ -7,8 +7,12 @@ const clean = value => String(value ?? "").trim();
 const header = value => clean(value).toLowerCase().replace(/\./g, "").replace(/\s+/g, " ");
 const rupees = value => /^(?:in )?(?:rs|inr|₹|rupees?)$/.test(header(value));
 
+const columnName = cell => header(cell)
+  .replace(/^withdrawal(?:s| \(dr\))$/, "withdrawal")
+  .replace(/^deposit(?:s| \(cr\))$/, "deposit");
+
 function columns(row) {
-  const names = row.map(header);
+  const names = row.map(columnName);
   const find = pattern => names.findIndex(cell => pattern.test(cell));
   const date = find(/^(?:(?:transaction|txn|posting|trans) )?(?:date|dt)(?:(?:\s*(?:&|\/)\s*|\s+and\s+|\s+)?time)?$/);
   return {
@@ -21,8 +25,8 @@ function columns(row) {
       /^(?:(?:running|closing|ledger|account) )?bal(?:ance)?(?:\s*\(.*\)| inr| rs)?$/.test(name) ? [index] : []),
     currencies: names.flatMap((name, index) =>
       /^(?:transaction |account |txn )?(?:currency(?: code)?|ccy)$/.test(name) ? [index] : []),
-    direction: find(/^(?:dr[ /-]*cr|cr[ /-]*dr|debit[ /-]*credit|type|transaction type)$/),
-    reference: find(/ref(?:erence)?\s*(?:no|number|id)|^reference$|cheque|^utr$/),
+    direction: find(/^(?:dr[ /-]*cr|cr[ /-]*dr|debit[ /-]*credit|credit[ /-]*debit|dr[ /-]*cr indicator|debit[ /-]*credit indicator|type|transaction type|direction)$/),
+    reference: find(/ref(?:erence)?\s*(?:no|number|id)|^reference$|cheque|^utr(?: no)?$/),
   };
 }
 
@@ -53,7 +57,7 @@ export function parseStatementRows(rows, date1904 = false) {
   if (index < 0) throw Error("No HDFC header");
   const col = columns(rows[index]);
   const unsupportedUnit = [col.debit, col.credit, col.amount].some(column => {
-    const suffix = header(rows[index][column]).match(/\((.+)\)$/);
+    const suffix = columnName(rows[index][column]).match(/\((.+)\)$/);
     return suffix && !rupees(suffix[1]);
   });
   const entries = [];

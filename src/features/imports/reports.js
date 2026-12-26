@@ -8,32 +8,32 @@ const text = value => String(value ?? "").trim();
 export const words = value => text(value).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const heading = value => words(value).replace(/ (?:in )?(?:inr|rs|rupees)$/, "");
 const field = (id, label, names, required = false) => ({ id, label, required, aliases: names.split("|") });
-const dateBases = "date|trade date|traded date|transaction date|txn date|txn dt|transaction dt|posting date|voucher date|vch date|trans date".split("|");
+const dateBases = "date|trade date|traded date|transaction date|txn date|txn dt|transaction dt|posting date|voucher date|vch date|trans date|execution date".split("|");
 const date = field("date", "Date", [
   ...dateBases,
   "datetime",
   ...dateBases.flatMap(name => [name + " time", name + " and time"]),
 ].join("|"), true);
 const currency = field("currency", "Currency", "currency|ccy|transaction currency|currency code|account currency|txn currency");
-const quantity = field("quantity", "Quantity", "quantity|shares|qty|trade qty|trade quantity|traded qty|traded quantity|executed qty|units|holding qty");
+const quantity = field("quantity", "Quantity", "quantity|shares|qty|trade qty|trade quantity|traded qty|traded quantity|executed qty|executed quantity|units|holding qty");
 const symbol = field("symbol", "Trading symbol", "symbol|trading symbol|tradingsymbol|scrip|scrip code|scrip name symbol|scrip symbol|stock|ticker");
 const name = field("name", "Security name", "scrip name|name|company name|security name|stock name");
-const direction = field("direction", "Direction", "dr cr|cr dr|debit credit|transaction type|direction");
+const direction = field("direction", "Direction", "dr cr|cr dr|debit credit|credit debit|debit credit indicator|dr cr indicator|transaction type|direction");
 const cash = [
   date, field("name", "Description", "description|narration|remarks|particular|particulars|transaction particulars|transaction details|details", true),
-  field("debit", "Debit", "debit|withdrawal|withdrawal amt|debit amount|debit amt|dr|dr amount|dr amt"),
-  field("credit", "Credit", "credit|deposit|deposit amt|credit amount|credit amt|cr|cr amount|cr amt"),
+  field("debit", "Debit", "debit|withdrawal|withdrawal amt|withdrawal amount|withdrawal dr|withdrawals|debit amount|debit amt|dr|dr amount|dr amt"),
+  field("credit", "Credit", "credit|deposit|deposit amt|deposit amount|deposit cr|deposits|credit amount|credit amt|cr|cr amount|cr amt"),
   field("amount", "Amount", "amount|amt|transaction amount|txn amount|net amount"),
   direction,
   field("balance", "Running balance", "balance|bal|running balance|running bal|closing balance|closing bal|ledger balance|account balance"),
-  field("reference", "Reference", "ref no|transaction id|txn id|reference|reference no|reference number|utr|voucher no|vch no|voucher number|chq ref no"), currency,
+  field("reference", "Reference", "ref no|transaction id|txn id|reference|reference no|reference number|utr|voucher no|vch no|voucher number|chq ref no|chq ref number|cheque reference no|utr no|txn ref no"), currency,
 ];
 export const reports = {
   trade_book: [
-    field("reference", "Execution ID", "trade id|trade number|trade no|trade num|exchange trade number|exchange trade id|exchange trade no|execution id|fill id", true),
+    field("reference", "Execution ID", "trade id|trade number|trade no|trade num|exchange trade number|exchange trade id|exchange trade no|exchange trade num|execution id|fill id", true),
     date, { ...symbol, required: true }, currency,
     field("side", "Side", "side|buy sell|b s|buy sell indicator|buy sell type|trade type|buy or sell|transaction type", true),
-    { ...quantity, required: true }, field("price", "Price per share", "trade price|trade rate|traded price|traded rate|price|rate|execution price|price per share", true),
+    { ...quantity, required: true }, field("price", "Price per share", "trade price|trade rate|traded price|traded rate|price|rate|execution price|executed price|price per share", true),
     field("fee", "Total fees", "fees|fee|total fees|charges|total charges|total taxes and charges"),
   ],
   holdings_snapshot: [name, field("value", "Current value", "current value|market value|value|present value", true),
@@ -76,11 +76,7 @@ export function detectReport(rows, bank) {
 }
 
 function day(value, format, date1904) {
-  const raw = text(value);
-  const reversed = format === "mdy"
-    ? raw.replace(/^(\d{1,2})[ /-](\d{1,2})[ /-](\d{2}|\d{4})(?=$|,|\s)/, "$2/$1/$3")
-    : raw;
-  return statementDay(reversed, date1904) || "";
+  return statementDay(value, date1904, format) || "";
 }
 
 const canonical = {

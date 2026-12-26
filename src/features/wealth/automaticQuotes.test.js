@@ -1,4 +1,4 @@
-import { createQuoteSession, refreshListings, regularHours, stockListing } from "./automaticQuotes";
+import { createQuoteSession, refreshListings, refreshWindow, stockListing } from "./automaticQuotes";
 import { valueWealth } from "./valuation";
 
 const stock = Object.freeze({ id: "a", typeId: "stocks", source: "angelone", currency: "INR",
@@ -63,11 +63,25 @@ test("quota stops the batch and cancellation drops late responses", async () => 
   expect(publish).not.toHaveBeenCalled();
 });
 
+test("the session limits Indian timer checks independently without blocking manual refresh", async () => {
+  const session = createQuoteSession("fixture", jest.fn());
+  session.lookup = jest.fn().mockResolvedValue(quote);
+  const run = (time, mode = "timer") => refreshListings(session, new Map([[listing, "INR"]]),
+    () => false, jest.fn(), mode, new Date("2025-01-02T" + time + "Z"));
+  await run("09:59");
+  await run("10:00");
+  await run("10:15");
+  await run("10:30", "force");
+  await run("11:00");
+  expect(session.lookup.mock.calls.map(call => call[2])).toEqual([false, true, false]);
+});
+
 test.each([
-  ["INR", "2025-01-02T03:44Z", false], ["INR", "2025-01-02T03:45Z", true],
-  ["INR", "2025-01-02T10:00Z", false], ["INR", "2025-01-04T06:00Z", false],
+  ["INR", "2025-01-02T03:44Z", false], ["INR", "2025-01-02T03:45Z", false],
+  ["INR", "2025-01-02T10:00Z", true], ["INR", "2025-01-04T10:00Z", false],
+  ["INR", "2025-01-02T13:00Z", false],
   ["USD", "2025-01-02T13:30Z", false], ["USD", "2025-07-02T13:30Z", true],
   ["USD", "2025-07-02T20:00Z", false],
 ])("market window %s at %s", (currency, now, expected) => {
-  expect(regularHours(currency, new Date(now))).toBe(expected);
+  expect(refreshWindow(currency, new Date(now))).toBe(expected);
 });

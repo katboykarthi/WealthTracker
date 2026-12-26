@@ -1,4 +1,4 @@
-import { listingFor } from "./stockQuotes";
+import { listingFor, quoteTiming } from "./stockQuotes";
 import { updatePrice } from "./priceUpdates";
 import { decimal, minor } from "./amounts";
 import { projectedDeposit } from "./deposits";
@@ -106,10 +106,11 @@ function markStock(row, day, prices) {
   if (row.priceSource === "manual" && Date.parse(row.priceUpdatedAt) >= prices.started) return row;
   try {
     const next = updatePrice(row, item.quote);
-    const marked = project(next, day, row.currency);
+    const quoteDay = next.priceAsOf > day ? next.priceAsOf : day;
+    const marked = project(next, quoteDay, row.currency);
     const stamp = next.priceUpdatedAt.slice(11, 16) + " UTC";
     return { ...marked, record: row.record, review: item.failed || marked.review,
-      note: marked.note + " · fetched " + stamp + (item.failed ? " · refresh failed" : " · may be delayed") };
+      note: marked.note + " · " + quoteTiming(item.quote) + " · fetched " + stamp + (item.failed ? " · refresh failed" : "") };
   } catch {
     return fallback("Quote not applied · saved value");
   }
