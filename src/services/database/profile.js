@@ -1,3 +1,5 @@
+import { loanMatches } from "../../features/wealth/loanExpenseReview";
+import { validPastSnapshot } from "../../features/wealth/historyPreview";
 import { readPlan, checkAssignments } from "../../features/money/plan";
 import { checkStatementPatch } from "../../features/imports/statementPosting";
 import { runTransaction, serverTimestamp } from "firebase/firestore";
@@ -16,6 +18,10 @@ export function readTracker(data) {
     if (data[key] !== undefined && !Array.isArray(data[key])) throw Error("Unexpected collection format");
     state[key] = data[key] ?? [];
   }
+  if (state.snapshots.some(row => row && Object.hasOwn(row, "historical") && !validPastSnapshot(row))) {
+    throw Error("Invalid historical snapshot");
+  }
+  loanMatches(state);
   return state;
 }
 
@@ -70,6 +76,15 @@ export async function writeChanges(db, ref, baseline, changes, active, { importi
     if (patch.goals && !changes.assets &&
         patch.goals.some(goal => linkChanged(goal, baseline.assets, current.assets))) conflict("assets");
     if (!Object.keys(patch).length) return;
+    if (patch.expenses || patch.liabilities) {
+      const before = loanMatches(current);
+      try {
+        const after = loanMatches({ ...current, ...patch });
+        if (before.size !== after.size || [...before].some(([key, match]) => !equal(match, after.get(key)))) {
+          throw Error("Loan links require explicit review");
+        }
+      } catch { conflict(patch.expenses ? "expenses" : "liabilities"); }
+    }
     for (const group of ["incomes", "expenses"]) {
       if (!patch[group]?.some(row => row?.categoryId !== undefined)) continue;
       try { checkAssignments(readPlan(raw.moneyPlan), group, patch[group], current[group]); }

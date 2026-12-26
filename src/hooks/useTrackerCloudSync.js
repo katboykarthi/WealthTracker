@@ -10,6 +10,8 @@ import { buildReview, resolveReview } from "../features/sync/reconcile";
 import { useAllocation } from "../features/allocation/useAllocation";
 import { makeBackup } from "../features/backup/archive";
 import { emptyBook } from "../features/accounts/book";
+import { validPastSnapshot } from "../features/wealth/historyPreview";
+import { saveLoanMatch } from "../services/database/loanMatch";
 import { saveMoneyPlan } from "../services/database/moneyPlan";
 import { readPlan, emptyPlan } from "../features/money/plan";
 import { saveBookEvent } from "../services/database/book";
@@ -265,6 +267,48 @@ export function useTrackerCloudSync({
     return { ...prepared, restore };
   }
 
+  async function matchPayment(reviewed, action) {
+    const session = sessionRef.current;
+    if (!cloudHydrated || !session?.saved || session.uid !== authUser?.uid || session.importing) {
+      throw Error("Loan review unavailable");
+    }
+    session.importing = true;
+    try {
+      await session.pending;
+      const active = () => sessionRef.current === session && !session.unsaved &&
+        session.saved.liabilities === reviewed.liabilities && session.saved.expenses === reviewed.expenses &&
+        session.book === reviewed.accountBook;
+      if (!active()) throw Object.assign(Error("Review changed"), { code: "match-stale" });
+      const next = await saveLoanMatch(db, session.ref, reviewed, action, active);
+      if (!active()) throw Error("Session changed");
+      session.saved = { ...session.saved, liabilities: next };
+      setLiabilities(next);
+    } finally {
+      session.importing = false;
+    }
+  }
+
+  async function savePastSnapshot(row, reviewed) {
+    const session = sessionRef.current;
+    if (!cloudHydrated || !session?.saved || session.uid !== authUser?.uid || session.importing ||
+        !validPastSnapshot(row) || reviewed !== snapshots || snapshots.some(item => item.id === row.id)) {
+      throw Error("Snapshot review unavailable");
+    }
+    session.importing = true;
+    try {
+      await session.pending;
+      const active = () => sessionRef.current === session && !session.unsaved && session.saved.snapshots === reviewed;
+      if (!active()) throw Error("Review changed");
+      const next = [...reviewed, row];
+      await writeChanges(db, session.ref, session.saved, { snapshots: next }, active, { reviewing: true });
+      if (!active()) throw Error("Session changed");
+      session.saved = { ...session.saved, snapshots: next };
+      setSnapshots(next);
+    } finally {
+      session.importing = false;
+    }
+  }
+
   async function savePlan(action) {
     const session = sessionRef.current;
     if (!cloudHydrated || !session?.saved || session.uid !== authUser?.uid || session.importing ||
@@ -362,6 +406,8 @@ export function useTrackerCloudSync({
     allocation,
     accountBook,
     moneyPlan,
+    matchPayment,
+    savePastSnapshot,
     savePlan,
     saveEvent,
     prepareBackup,

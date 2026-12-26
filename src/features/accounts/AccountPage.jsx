@@ -1,4 +1,5 @@
 import { CategoryLimits } from "../money/CategoryLimits";
+import { CashComparison } from "./CashComparison";
 import { AccountListPanel } from "../../workflow-ui/accounts/AccountListPanel";
 import { TransferHistoryList } from "../../workflow-ui/transfers/TransferHistoryList";
 import { canReceive } from "../imports/statementPosting";
@@ -282,7 +283,8 @@ function Planning({ state, events, incomes, expenses, month, setMonth, unit, cas
   </section>;
 }
 
-export default function AccountPage({ book, save, incomes, expenses, cash, openStatement }) {
+export default function AccountPage({ book, save, incomes, expenses, cash, openStatement, holdings = [] }) {
+  const [compare, setCompare] = useState(false);
   const [overview, setOverview] = useState("");
   const [selected, setSelected] = useState("");
   const [action, setAction] = useState(cash.returnToActivity ? { kind: "transfer" } : null);
@@ -390,6 +392,7 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
         <div className="wt-form-row">
           {openStatement && canReceive(current) &&
             <Button variant="tonal" icon="upload" onClick={() => openStatement(current.id)}>Import statement</Button>}
+          {!current.archived && <Button variant="tonal" onClick={() => setCompare(true)}>Compare cash assets</Button>}
           {(current.archived ? ["reopen"] : ["link", "transfer", "adjust", "check", "edit", "archive"]).map(kind =>
             <Button variant="tonal" key={kind} disabled={(kind === "transfer" && !targets.length) || (kind === "link" && !choices.length)}
               onClick={() => open(kind)}>{titles[kind]}</Button>)}
@@ -447,6 +450,7 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
       </section>)}
     <Planning events={book.events} {...{ state, incomes, expenses, month, setMonth, unit, cash, open }} />
     {statement && <StatementExport report={statement} close={() => setStatement(null)} />}
+    {compare && current && <CashComparison account={current} holdings={holdings} close={() => setCompare(false)} />}
     {action && <Editor key={current?.id} onChangeSource={cash.returnToActivity ? setSelected : undefined} {...{ action, account: current, targets, choices, labels, save, close, month, unit }} />}
   </FinancePage>;
 }

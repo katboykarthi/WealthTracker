@@ -54,7 +54,7 @@ function sum(rows, get) {
 }
 
 export function snapshotTrend(history, currency) {
-  return history.filter(row => !row.currency || row.currency === currency);
+  return history.filter(row => row.value != null && (!row.currency || row.currency === currency));
 }
 
 export function assetSummary(assets) {

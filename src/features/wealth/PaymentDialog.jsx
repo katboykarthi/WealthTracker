@@ -1,3 +1,4 @@
+import { LoanMatchDialog } from "./LoanMatchDialog";
 import { useState } from "react";
 import { Button, SelectField, TextField } from "../../design-system/components/Controls";
 import { Modal } from "../../design-system/components/Modal";
@@ -6,7 +7,8 @@ import { recordPayment, validatePaymentHistory } from "./payments";
 
 const labels = { payment: "Payment", prepayment: "Prepayment", charge: "Charge added to balance" };
 
-export default function PaymentDialog({ loan, today, close, save }) {
+export default function PaymentDialog({ loan, today, close, save, matching }) {
+  const [review, setReview] = useState(null);
   const [kind, setKind] = useState("payment");
   const [error, setError] = useState("");
   const [id] = useState(() => crypto.randomUUID());
@@ -23,6 +25,8 @@ export default function PaymentDialog({ loan, today, close, save }) {
       setError("Check the date, positive amounts, currency and available principal. Use up to two decimal places.");
     }
   }
+  if (review) return <LoanMatchDialog loan={loan} payment={review.payment} reviewed={review.profile}
+    save={matching.save} close={close} cancel={() => setReview(null)} />;
   return <Modal title="Loan activity" onDismiss={close} contentLabel="Loan activity details">
     {!rows ? <span role="alert">Payment history needs review.</span> : <form className="wt-form" onSubmit={submit}>
       <strong>{loan.name} · {unit} {loan.value ?? loan.principal} outstanding</strong>
@@ -44,6 +48,10 @@ export default function PaymentDialog({ loan, today, close, save }) {
           <span>Principal {display(row.principal, unit)} · Interest {display(row.interest, unit)} · Fees {display(row.fee, unit)}</span>
         </>}
         <span>Balance {display(row.before, unit)} → {display(row.after, unit)}</span>
+        {matching && ["payment", "prepayment"].includes(row.kind) &&
+          <Button variant="tonal" onClick={() => setReview({ payment: row, profile: matching })}>
+            {row.expenseKey ? "Unmatch expense" : "Match expense"}
+          </Button>}
       </div>)}
     </form>}
   </Modal>;

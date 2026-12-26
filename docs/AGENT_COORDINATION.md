@@ -1,8 +1,24 @@
 ﻿# Parallel development
 
-## Next parallel assignments
+## Phase 3 handoff
 
-Phase 2 starts from `13c4839` in every checkout. Use the [money management sequence](MASTER_PLAN.md#phase-2---money-management) and [controlled views](UI_CONTRACTS.md#phase-2-money-management). The original Phase 1 assignments are complete. Live provider checks remain separate.
+Phase 2 is integrated at `22823c0`. Work from the [portfolio and history sequence](MASTER_PLAN.md#phase-3---portfolio-and-history) and [review contracts](UI_CONTRACTS.md#phase-3-portfolio-review). Preserve pending changes in older UI checkouts. Core owns cash comparison, receipt eligibility, the shared entry form, history validation and mixed page adapters. UI retains its existing isolated components, styling and tests. For the historical form, cover missing liabilities, negative net, source errors and the same-day warning. For loan matches, include duplicate dates, principal and interest, fees and the existing-expense case. Neither view should manufacture a ledger posting.
+
+### Phase 3 integration
+
+Codex applied the Core changes separately and verified all seven paths against the Antigravity handoff at `artifacts/v2/phase3-ui/phase3-ui-only.patch`. The seven files match the separate UI branch commit `55ebf89`. They are included in the single combined phase checkpoint. Do not apply the UI patch again. Preserve the original worktrees and their pending changes. Use the combined baseline for the next assignment. The instructions below describe the completed handoff.
+
+### Antigravity assignment at 22823c0
+
+Use `D:\Projects\WealthTracker-ui` on `dev/antigravity-ui` at `22823c0`. Phase 2 has already been integrated. The prior staged work is archived in the pre-sync stash. Leave it there. The five modified Core documents are a local handoff snapshot. Exclude them from the UI patch.
+
+1. Work under `src/workflow-ui/debt-history-goals/` and record evidence in `docs/UI_PROGRESS.md`. Keep the existing named exports. Add a sibling `LoanExpenseReview.jsx` with the [controlled props](UI_CONTRACTS.md#loan-expense-review). Use synthetic examples and component tests. Do not edit routes, hooks, financial logic, QA scripts or storage.
+2. In HistoricalSnapshotBackfillForm support an optional submitLabel defaulting to the current label. Show source as required and allow the parent to supply a review label. Cover empty source, unknown liabilities, same-day warning and negative net. Core owns final confirmation and persistence.
+3. Check keyboard focus, pending and stale states, 320 and 1440 px and light, dark and AMOLED themes. Run lint and related Jest tests on changed and new UI files. Keep work uncommitted. Provide a UI-only patch including new files under ignored artifacts and list the patch path in UI_PROGRESS.md. Do not push or deploy.
+
+## Phase 2 parallel assignments
+
+Phase 2 started from `13c4839` in every checkout. Use the [money management sequence](MASTER_PLAN.md#phase-2---money-management) and [controlled views](UI_CONTRACTS.md#phase-2-money-management). The original Phase 1 assignments are complete. Live provider checks remain separate.
 
 - **Core** works in `D:\Projects\WealthTracker-codex` on `dev/codex-core`. Start with category identity, validation and synthetic persistence tests. Supply computed totals, formatted values, view state, action handlers and route adapters. Review schema compatibility, restore and authorization before enabling writes.
 - **UI** works in `D:\Projects\WealthTracker-ui` on `dev/antigravity-ui`. Continue from the local contract snapshot and existing panel drafts. Develop against synthetic props without waiting for a Core commit.

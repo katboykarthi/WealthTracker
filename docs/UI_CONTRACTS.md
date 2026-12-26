@@ -1,5 +1,30 @@
 # UI contracts
 
+## Phase 3 portfolio review
+
+- [Cash comparison](../src/features/accounts/compareCash.js) accepts one active ledger account and projected holdings. Null means unsupported comparison. An empty array means no same-currency cash assets. A null difference requires review. Compare only two-decimal account currencies while holdings use hundredths. Never infer a mapping from equal amounts or labels. No writes, conversion or inclusion switches.
+- [Dividend details](../src/features/money/dividends.js) reuse the same eligible dated receipts as performance. The map key is the actual projected stock. Each entry contains the original receipt and integer amount. A receipt remains eligible after sale. Duplicate or missing identities cannot establish a link.
+- From Assets, [StockDividendDialog](../src/features/money/CashRecords.jsx) fixes the typed stock ID, currency, income direction and dividend type. The name, date, amount, optional category, account and notes use existing validation. A linked payment follows the existing transaction and retry path. Cancel leaves both reporting and portfolio currency selections unchanged.
+
+### Historical review calculation
+
+[historyPreview](../src/features/wealth/historyPreview.js) receives the form draft, existing snapshots, primary currency and local day. It returns fieldErrors, sameDayCount and a nullable preview. A valid preview includes date, currency, source, assetsMinor, liabilitiesMinor and netMinor. Missing debt makes the last two values null. It does not imply zero debt. Do not plot an incomplete snapshot as a net value. Date-only history retains its calendar date and existing timestamps use their local day. A same-day entry must never silently replace another sample. Core now presents a separate confirmation, appends with a stable retry ID and validates historical records again at restore. The historical subset supports two-decimal currencies. Unknown debt excludes the entry from the trend and retains the asset total in history.
+
+### Loan expense review
+
+Use a named export LoanExpenseReview in the debt-history-goals UI directory. Render a controlled review section inside a Core-owned modal. The component receives the following props.
+
+- loanName, paymentDate, principalLabel, interestLabel, feeLabel and totalLabel are display strings. All amounts include their currency.
+- candidates contains objects with opaque string id, name, date, amountLabel, accountLabel, reference, disabled and reason. selectedId is a string or empty. Same-day entries may have identical amounts. Display enough information to distinguish them. Never auto-select or infer a link.
+- onSelect(id), onConfirm() and onCancel() delegate to Core. Disable confirmation without an eligible selection or while offline, readOnly, pending or stale. status is idle, pending, error or stale. statusMessage supplies the explanation. Keep cancel available except while pending.
+- Use two synthetic candidate IDs such as row-a and row-b, both dated 2025-03-10, with INR 125.00 total split into INR 100.00 principal, INR 20.00 interest and INR 5.00 fees. Include an unavailable row already used by another payment. No examples are defaults. Linking existing records must not create a second expense or change principal again.
+
+Core owns [candidate selection and validation](../src/features/wealth/loanExpenseReview.js), [the modal](../src/features/wealth/LoanMatchDialog.jsx), hooks, database operations, restore and page adapters. UI owns [LoanExpenseReview](../src/workflow-ui/debt-history-goals/LoanExpenseReview.jsx), the historical form, their styles and component tests.
+
+- A match adds an optional expenseKey to one posted payment or prepayment. It encodes the expenses group and original typed ID. Require a unique source with the same calendar day and currency and an exact total of principal, interest and fees. Exclude transfers, ambiguous records and expenses used by other payments. Charges and balance corrections are ineligible.
+- [saveLoanMatch](../src/services/database/loanMatch.js) receives the reviewed liabilities, expenses and account book plus loanId, paymentId, expenseKey and optional remove. Compare all three groups in a transaction. An identical result can replay. On conflict reload and review again. Disable confirmation offline. A failed acknowledgement permits retry.
+- Removal clears only the reference. It leaves the loan activity, expense, spending classification and any account posting intact. No separate link audit log is stored. Unmatch before editing or deleting a linked expense, deleting its loan or undoing its statement. Restore validates the entire relationship.
+
 ## Phase 2 money management
 
 Baseline `13c4839`. These are view contracts for [workflow groups](WORKFLOWS.md#desktop-gap-register) 01, 05 and 07-11. They do not define a new persisted schema. Core adapts [cash reporting](../src/features/money/cashFlow.js), [entry editing](../src/features/money/records.js) and the [account book](../src/features/accounts/book.js). Existing income types, payout links, original dates, IDs and statement metadata survive category changes. Never create an account posting from a classification.

@@ -28,6 +28,60 @@ module.exports = async function checkBook(context, out, errors, checks) {
     for (const width of [320, 1440]) {
       await page.setViewportSize({ width, height: 880 });
       await page.goto("https://fixture.test/?book");
+      await button("Wealth").click();
+      await page.getByRole("tab", { name: "Net Worth", exact: true }).click();
+      for (const unknown of [false, true]) {
+        await button("Add past snapshot").click();
+        await field("Snapshot date").fill("2024-02-29");
+        await field("Total assets (INR)").fill("20.05");
+        if (unknown) {
+          await page.getByRole("checkbox", { name: /Liabilities unknown/ }).check();
+          await page.getByText("Same-day snapshot exists").waitFor();
+        } else await field("Total liabilities (INR)").fill("22.55");
+        await page.getByRole("textbox", { name: /Source . note/ }).fill("Annual totals");
+        await button("Review past snapshot").click();
+        await page.getByRole("dialog", { name: "Review past snapshot" }).waitFor();
+        if (!unknown) {
+          await audit(page, width + "-snapshot-review", errors, checks);
+          await page.screenshot({ path: path.join(out, width + "-SnapshotReview.png") });
+          await page.evaluate(() => sessionStorage.setItem("fixture.device", "offline"));
+          await button("Confirm historical entry").click();
+          await page.getByText(/Save unconfirmed/).waitFor();
+        }
+        await button("Confirm historical entry").click();
+        await page.getByRole("dialog").waitFor({ state: "hidden" });
+      }
+      const history = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
+      assert.deepEqual(history.snapshots.map(row => row.value), [-2.5, null]);
+      assert.equal(new Set(history.snapshots.map(row => row.id)).size, 2);
+      assert.equal(history.expenses.length, 2);
+      await page.getByText("One snapshot saved", { exact: true }).waitFor();
+      await audit(page, width + "-snapshot-history", errors, checks);
+      await page.getByRole("tab", { name: "Liabilities", exact: true }).click();
+      await button("Activity for Course loan").click();
+      await button("Match expense").click();
+      assert(await button("Link selected expense").isDisabled());
+      await page.getByRole("radio", { name: /Train pass/ }).check();
+      await context.setOffline(true);
+      await page.getByRole("dialog").getByText("You are offline", { exact: true }).waitFor();
+      assert(await button("Link selected expense").isDisabled());
+      await context.setOffline(false);
+      await page.getByRole("dialog").getByText("You are offline", { exact: true }).waitFor({ state: "hidden" });
+      await audit(page, width + "-loan-match", errors, checks);
+      await page.screenshot({ path: path.join(out, width + "-LoanMatch.png") });
+      await button("Link selected expense").click();
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
+      const matched = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
+      assert.deepEqual(matched.expenses, history.expenses);
+      assert.equal(matched.liabilities[0].value, 100);
+      assert.equal(matched.liabilities[0].payments[0].expenseKey, JSON.stringify(["expenses", 1]));
+      await button("Activity for Course loan").click();
+      await button("Unmatch expense").click();
+      await button("Remove match").click();
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
+      const afterRemoval = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
+      assert.deepEqual(afterRemoval.liabilities, history.liabilities);
+      assert.deepEqual(afterRemoval.expenses, history.expenses);
       await button("Money").click();
       await page.getByRole("tab", { name: "Accounts", exact: true }).click();
       for (const name of ["Cash", "Daily"]) {
@@ -36,6 +90,11 @@ module.exports = async function checkBook(context, out, errors, checks) {
         await field("Opening balance (INR)").fill("200");
         await save();
       }
+      await button("Compare cash assets").click();
+      await page.getByText("No cash assets recorded in INR.").waitFor();
+      await audit(page, width + "-cash-comparison", errors, checks);
+      await page.screenshot({ path: path.join(out, width + "-CashComparison.png") });
+      await button("Close comparison").click();
       await button("Browse accounts").click();
       await field("Filter accounts").fill("Daily");
       await audit(page, width + "-account-browser", errors, checks);

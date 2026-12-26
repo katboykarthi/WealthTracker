@@ -1,3 +1,5 @@
+import { loanMatches } from "../../features/wealth/loanExpenseReview";
+import { cashKey } from "../../features/accounts/book";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ImportHistoryPanel } from "../../workflow-ui/imports/ImportHistoryPanel";
 import { Button, ChoiceGroup, FileInput, SelectField } from "../../design-system/components/Controls";
@@ -39,12 +41,14 @@ function FilePicker({ busy, choose, bank }) {
   );
 }
 
-function History({ batches, incomes, expenses, onUndo, assets, goals, book, onImport, setStatus, busy }) {
+function History({ matchedKeys, batches, incomes, expenses, onUndo, assets, goals, book, onImport, setStatus, busy }) {
   const [cards, setCards] = useState(false);
   const [linkBatch, setLinkBatch] = useState(null);
   const [undo, setUndo] = useState(null);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState("");
+  const matched = undo?.kind === "statement" && expenses.some(row =>
+    row.statement?.batchId === undo.id && matchedKeys.has(cashKey("expenses", row.id)));
   const links = useMemo(() => {
     if (undo?.kind !== "statement") return [];
     try { return activeStatementLinks({ accountBook: book, incomes, expenses }, undo.id); }
@@ -104,7 +108,7 @@ function History({ batches, incomes, expenses, onUndo, assets, goals, book, onIm
       {undo?.kind === "statement" && <Modal title="Undo statement import?" onDismiss={saving ? undefined : () => setUndo(null)} actions={
         <>
           <Button variant="text" disabled={saving} onClick={() => setUndo(null)}>Cancel</Button>
-          <Button variant="danger" disabled={saving || !links || current !== undo} onClick={async () => {
+          <Button variant="danger" disabled={saving || matched || !links || current !== undo} onClick={async () => {
             setSaving(true);
             try {
               if (links.length) await onImport({ undoStatement: undo.id, reviewedBook: book });
@@ -116,6 +120,7 @@ function History({ batches, incomes, expenses, onUndo, assets, goals, book, onIm
           }}>Undo import</Button>
         </>
       }>
+        {matched && <p role="alert">Remove loan payment matches in Liabilities before undoing this import.</p>}
         {!links && <p role="alert">Cannot verify account links.</p>}
         {links?.length > 0 && <p>This also reverses {links.length} active account postings today.</p>}
         {problem && <p role="alert">{problem}</p>}
@@ -127,7 +132,7 @@ function History({ batches, incomes, expenses, onUndo, assets, goals, book, onIm
   );
 }
 
-export default function ImportPage({ initialAccountId, assets, goals, incomes, expenses, book, onImport, onUndoStatement, prepareBackup }) {
+export default function ImportPage({ liabilities, initialAccountId, assets, goals, incomes, expenses, book, onImport, onUndoStatement, prepareBackup }) {
   const [kind, setKind] = useState(initialAccountId ? "money" : "wealth");
   const [targetId, setTargetId] = useState(initialAccountId || "");
   const target = useMemo(() => {
@@ -253,7 +258,7 @@ export default function ImportPage({ initialAccountId, assets, goals, incomes, e
         {(busy || status) && <div role="status">{busy ? "Reading file…" : status}</div>}
         {error && <div role="alert">{error}</div>}
       </section>
-      <History batches={batches} incomes={incomes} expenses={expenses} onUndo={onUndoStatement} assets={assets} goals={goals} book={book}
+      <History matchedKeys={loanMatches({ liabilities, expenses })} batches={batches} incomes={incomes} expenses={expenses} onUndo={onUndoStatement} assets={assets} goals={goals} book={book}
         busy={busy} onImport={onImport} setStatus={setStatus} />
       {prepareBackup && <BackupPanel prepare={prepareBackup} />}
       {upload && <ReportMapping file={upload} onDismiss={() => setUpload(null)}

@@ -1,3 +1,5 @@
+import { loanMatches } from "../wealth/loanExpenseReview";
+import { validPastSnapshot } from "../wealth/historyPreview";
 import { equal } from "../../services/database/equal";
 import { checkImportCapacity } from "../../services/database/capacity";
 import { readBackup } from "./archive";
@@ -33,6 +35,10 @@ function check(ok) {
 
 function validateRow(group, row, nested = false) {
   check(row && idValid(row.id) && !Array.isArray(row));
+  if (group === "snapshots" && Object.hasOwn(row, "historical")) {
+    check(validPastSnapshot(row));
+    return row.currency;
+  }
   const unit = row.currency === undefined ? "INR" : row.currency;
   check(typeof unit === "string" && Object.hasOwn(scales, unit));
   for (const [key, value] of Object.entries(row)) {
@@ -168,6 +174,7 @@ export function reviewRestore(text, prepared) {
   }
   const after = { ...before, ...patch };
   const details = [before, after].map(data => {
+    loanMatches(data);
     const plan = readPlan(data.moneyPlan);
     for (const group of ["incomes", "expenses"]) checkAssignments(plan, group, data[group] ?? []);
     const state = readBook(data.accountBook === undefined ? emptyBook : data.accountBook);

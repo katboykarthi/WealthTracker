@@ -1,5 +1,6 @@
 import { RecoveryStatusBanner } from "../../workflow-ui/pricing-recovery/RecoveryStatusBanner";
 import { Classification } from "./Classification";
+import { loanMatches } from "../wealth/loanExpenseReview";
 import { categoryKind } from "./plan";
 import { AccountSelector } from "../../workflow-ui/accounts-preview/AccountSelector";
 import { BalancePreviewCard } from "../../workflow-ui/accounts-preview/BalancePreviewCard";
@@ -95,16 +96,27 @@ function paymentPreview(account, amount, income) {
   }
 }
 
-function CashForm({ ledger, saveEvent, pending, setPending, record, income, cash, defaultMonth, onSave, close, holdings }) {
-  const [currency, setCurrency] = useState(cash.currency);
+export function StockDividendDialog({ stock, cash, book, holdings, saveEvent, addIncome, close }) {
+  const [pending, setPending] = useState(false);
+  const ledger = useMemo(() => {
+    try { return readBook(book); } catch { return null; }
+  }, [book]);
+  return <Modal wide title={"Record dividend / " + stock.name} onDismiss={pending ? undefined : close}>
+    <CashForm {...{ stock, ledger, saveEvent, pending, setPending, cash, holdings, close }}
+      defaultMonth={localDay().slice(0, 7)} income onSave={entry => { addIncome(entry); close(); }} />
+  </Modal>;
+}
+
+function CashForm({ stock, ledger, saveEvent, pending, setPending, record, income, cash, defaultMonth, onSave, close, holdings }) {
+  const [currency, setCurrency] = useState(stock?.currency ?? cash.currency);
   const [error, setError] = useState("");
   const originalMonth = record ? getMonthValueFromEntry(record) || "" : defaultMonth;
   const [month, setMonth] = useState(originalMonth);
   const [treatment, setTreatment] = useState(record?.cashTreatment ?? "standard");
-  const [type, setType] = useState(record ? record.incomeType || "" : "salary");
+  const [type, setType] = useState(record ? record.incomeType || "" : stock ? "dividend" : "salary");
   const today = localDay();
   const [day, setDay] = useState(record?.date || today);
-  const [link, setLink] = useState(record?.linkedAssetId ?? null);
+  const [link, setLink] = useState(record?.linkedAssetId ?? stock?.id ?? null);
   const [categoryId, setCategoryId] = useState(record?.categoryId ?? "");
   const [accountId, setAccountId] = useState("");
   const [useDay, setUseDay] = useState(false);
@@ -149,7 +161,7 @@ function CashForm({ ledger, saveEvent, pending, setPending, record, income, cash
     setError("");
     try {
       await saveEvent(paymentLink(group, entry, accountId, entry.id), entry);
-      cash.setCurrency(entry.currency);
+      if (!stock) cash.setCurrency(entry.currency);
       close();
     } catch (failure) {
       if (failure.code === "book-invalid" || failure.code === "plan-invalid") setError(failure.message);
@@ -169,8 +181,8 @@ function CashForm({ ledger, saveEvent, pending, setPending, record, income, cash
     <form className="wt-form" onSubmit={submit} aria-busy={pending}>
       <fieldset disabled={locked} style={{ display: "contents" }}>
       <TextField label={income ? "Income source" : "Expense name"} name="name" required
-        defaultValue={record?.name} maxLength={255} />
-      <SelectField label="Include in reports as" value={treatment} onChange={event => {
+        defaultValue={record?.name ?? stock?.name} maxLength={255} />
+      {!stock && <SelectField label="Include in reports as" value={treatment} onChange={event => {
         if (categoryKind(group, event.target.value) !== categoryType) setCategoryId("");
         setTreatment(event.target.value);
         if (event.target.value === "transfer") setAccountId("");
@@ -178,7 +190,7 @@ function CashForm({ ledger, saveEvent, pending, setPending, record, income, cash
         <option value="standard">{income ? "Income" : "Expense"}</option>
         <option value="transfer">Transfer between my accounts</option>
         {income && <option value="refund">Expense refund</option>}
-      </SelectField>
+      </SelectField>}
       {treatment === "transfer" && <span className="wt-caption">
         Excludes this entry from income and spending. Mark the other side separately if recorded.
         This does not move money or change account balances.
@@ -193,7 +205,8 @@ function CashForm({ ledger, saveEvent, pending, setPending, record, income, cash
           {item.name}{item.archived ? " (archived)" : ""}
         </option>)}
       </SelectField>}
-      {income && (
+      {stock && <input type="hidden" name="incomeType" value="dividend" />}
+      {income && !stock && (
         <SelectField label="Income type" name="incomeType" value={type} onChange={event => setType(event.target.value)}
           disabled={treatment !== "standard"}>
           {!incomeTypes.some(([id]) => id === type) && <option value={type}>{type || "Unspecified"}</option>}
@@ -201,7 +214,7 @@ function CashForm({ ledger, saveEvent, pending, setPending, record, income, cash
         </SelectField>
       )}
       <div className="wt-form-row">
-        {!record && <SelectField label="Entry currency" value={currency} onChange={event => {
+        {!record && !stock && <SelectField label="Entry currency" value={currency} onChange={event => {
           setAccountId("");
           setCurrency(event.target.value);
           setLink(null);
@@ -236,7 +249,8 @@ function CashForm({ ledger, saveEvent, pending, setPending, record, income, cash
         <BalancePreviewCard {...paymentPreview(account, amount, income)} />
       </>}
       {linked && <span className="wt-caption">Reverse the account link before changing the posting or deleting this record.</span>}
-      {payout === "dividend" && exactDate && (stocks.size > 0 || link != null) && <>
+      {stock && <p>Include this payment in returns for {stock.name} from {stock.trades[0].date}.</p>}
+      {!stock && payout === "dividend" && exactDate && (stocks.size > 0 || link != null) && <>
         <SelectField label="Stock for returns (optional)" value={JSON.stringify(link)}
           onChange={event => setLink(JSON.parse(event.target.value))}>
           <option value="null">Unlinked</option>
@@ -271,7 +285,10 @@ export default function CashRecords({ book, saveEvent, income = false, cash, onA
   const ledger = useMemo(() => {
     try { return readBook(book); } catch { return null; }
   }, [book]);
-  const canDelete = row => Boolean(ledger && !ledger.linked.has(cashKey(income ? "incomes" : "expenses", row.id)));
+  const matches = useMemo(() => loanMatches({ liabilities: cash.liabilities, expenses: cash.allExpenses }),
+    [cash.liabilities, cash.allExpenses]);
+  const matched = row => !income && matches.has(cashKey("expenses", row.id));
+  const canDelete = row => Boolean(!matched(row) && ledger && !ledger.linked.has(cashKey(income ? "incomes" : "expenses", row.id)));
   const [editor, setEditor] = useState(cash.returnToActivity ? {} : null);
   const data = usePeriod(incomes, expenses);
   const entries = income ? data.incoming : data.outgoing;
@@ -296,6 +313,7 @@ export default function CashRecords({ book, saveEvent, income = false, cash, onA
       {payoutType(row) === "dividend" && row.linkedAssetId != null && <span className="wt-caption">
         {matchesDividend(row, stocks.get(row.linkedAssetId)) ? "Linked to " + stocks.get(row.linkedAssetId).name : "Check stock link"}
       </span>}
+      {matched(row) && <span className="wt-caption">Matched loan payment. Unmatch in Liabilities before editing.</span>}
       {row.categoryId && <span className="wt-caption">
         {cash.moneyPlan?.categories.find(item => item.id === row.categoryId)?.name ?? "Review category"}
       </span>}
@@ -323,8 +341,12 @@ export default function CashRecords({ book, saveEvent, income = false, cash, onA
             describe={row => [row.name, !canDelete(row) && "Check account links before deleting", statementLabel(row), row.cashTreatment && cashLabel(row, income), row.date || row.month, formatBalance(cashAmount(row), currency)]
               .filter(Boolean).join(" · ")}
             rowKey={row => entries.indexOf(row)} selectionKey={row => row}
-            columns={columns} canDelete={canDelete} onEdit={record => setEditor({ record })} onDelete={onDelete} />}
-      {editor && (
+            columns={columns} canDelete={canDelete} onEdit={record => setEditor({ record, matched: matched(record) })} onDelete={onDelete} />}
+      {editor?.matched && <Modal title="Matched loan payment" onDismiss={close}>
+        <p>Remove the match in Liabilities before editing this expense.</p>
+        <Button onClick={close}>Close</Button>
+      </Modal>}
+      {editor && !editor.matched && (
         <Modal wide title={(editor.record ? "Edit " : "Add ") + kind} onDismiss={pending ? undefined : close}>
           <CashForm ledger={ledger} pending={pending} setPending={setPending} saveEvent={saveEvent} record={editor.record} cash={cash} income={income} close={close} holdings={holdings}
             defaultMonth={data.defaultMonth} onSave={save} />

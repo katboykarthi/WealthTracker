@@ -42,5 +42,6 @@ export { HoldingsGroupPanel } from "./portfolio-p1/HoldingsGroupPanel";
 export { BulkSelectionActionBar } from "./portfolio-p1/BulkSelectionActionBar";
 export { DepositAndSipPanel } from "./portfolio-p1/DepositAndSipPanel";
 export { LoanPaymentMatchPanel } from "./debt-history-goals/LoanPaymentMatchPanel";
+export { LoanExpenseReview } from "./debt-history-goals/LoanExpenseReview";
 export { HistoricalSnapshotBackfillForm } from "./debt-history-goals/HistoricalSnapshotBackfillForm";
 export { HealthAndGoalAssumptionsPanel } from "./debt-history-goals/HealthAndGoalAssumptionsPanel";

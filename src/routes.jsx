@@ -55,6 +55,7 @@ export function renderAppRoute(props) {
     updateExpense,
     deleteExpense,
     accountBook,
+    savePastSnapshot,
     saveEvent,
     prepareBackup,
     saveImport,
@@ -80,6 +81,7 @@ export function renderAppRoute(props) {
     case "assets":
       return (
         <AssetsPage
+          cash={cash} saveEvent={saveEvent} addIncome={addIncome}
           incomes={incomes}
           book={accountBook}
           saveTrades={saveImport}
@@ -97,6 +99,7 @@ export function renderAppRoute(props) {
     case "liabilities":
       return (
         <LiabilitiesPage
+          matching={cash.matchPayment && { expenses, accountBook, save: cash.matchPayment }}
           liabilities={liabilities}
           day={wealth.day}
           currency={currency}
@@ -114,6 +117,7 @@ export function renderAppRoute(props) {
           portfolioFx={portfolioFx}
           currency={currency}
           snapshots={snapshots}
+          savePastSnapshot={savePastSnapshot}
           onSnapshot={() => takeSnapshot(true)}
         />
       );
@@ -161,7 +165,7 @@ export function renderAppRoute(props) {
       );
 
     case "accounts":
-      return <AccountPage openStatement={openStatement} book={accountBook} save={saveEvent} incomes={incomes} expenses={expenses} cash={cash} />;
+      return <AccountPage holdings={wealth.holdings} openStatement={openStatement} book={accountBook} save={saveEvent} incomes={incomes} expenses={expenses} cash={cash} />;
 
     case "insights":
       return <InsightsPage {...{ cash, wealth, goals, snapshots }} book={accountBook}
@@ -170,7 +174,7 @@ export function renderAppRoute(props) {
 
     case "import":
       return (
-        <ImportPage initialAccountId={statementAccountId}
+        <ImportPage liabilities={liabilities} initialAccountId={statementAccountId}
           book={accountBook}
           assets={assets}
           goals={goals}

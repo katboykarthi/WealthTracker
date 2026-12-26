@@ -16,6 +16,7 @@ export function HistoricalSnapshotBackfillForm({
   fieldErrors = {},
   status = "idle",
   statusMessage = "",
+  submitLabel = "Save past snapshot",
   offline = false,
   disabled = false,
   readOnly = false,
@@ -25,9 +26,16 @@ export function HistoricalSnapshotBackfillForm({
   onRetry,
 }) {
   const formId = useId();
+  const safeDraft = draft && typeof draft === "object" ? draft : {};
+  const safeErrors = fieldErrors && typeof fieldErrors === "object" ? fieldErrors : {};
+  const safeCurrencies = Array.isArray(currencies) && currencies.length > 0 ? currencies : ["INR", "USD"];
   const isPending = status === "pending";
-  const locked = isPending || disabled || readOnly;
-  const currency = draft.currency || currencies[0] || "INR";
+  const isStale = status === "stale";
+  const locked = isPending || isStale || disabled || readOnly;
+  const currency = safeDraft.currency || safeCurrencies[0] || "INR";
+  const currencyOptions = safeCurrencies.includes(currency) ? safeCurrencies : [currency, ...safeCurrencies];
+  const isNegativeNet = Boolean(netPreviewLabel && /^\s*(?:[A-Z]{3}\s+)?[−-]/.test(String(netPreviewLabel)));
+  const resolvedSubmitLabel = submitLabel || "Save past snapshot";
 
   if (status === "loading") {
     return <LoadingSkeleton label="Loading historical snapshot form" rows={4} />;
@@ -58,6 +66,14 @@ export function HistoricalSnapshotBackfillForm({
       {sameDayWarning && (
         <StateNotice tone="warning" icon="warning" title="Same-day snapshot exists" message={sameDayWarning} />
       )}
+      {isStale && (
+        <StateNotice
+          tone="warning"
+          icon="warning"
+          title="Snapshots changed"
+          message={statusMessage || "Refresh the history list and review this snapshot again before saving."}
+        />
+      )}
       {offline && (
         <StateNotice tone="offline" title="Offline" message="Reconnect to save this historical snapshot." />
       )}
@@ -67,43 +83,43 @@ export function HistoricalSnapshotBackfillForm({
           label="Snapshot date"
           type="date"
           required
-          value={draft.date ?? ""}
+          value={safeDraft.date ?? ""}
           disabled={locked}
-          error={fieldErrors.date}
+          error={safeErrors.date}
           onChange={event => onChangeField?.("date", event.target.value)}
         />
         <SelectField
           label="Currency"
           value={currency}
           disabled={locked}
-          error={fieldErrors.currency}
+          error={safeErrors.currency}
           onChange={event => onChangeField?.("currency", event.target.value)}
         >
-          {currencies.map(code => <option key={code} value={code}>{code}</option>)}
+          {currencyOptions.map(code => <option key={code} value={code}>{code}</option>)}
         </SelectField>
         <TextField
           label={"Total assets (" + currency + ")"}
           inputMode="decimal"
           required
           placeholder="0.00"
-          value={draft.assets ?? ""}
+          value={safeDraft.assets ?? ""}
           disabled={locked}
-          error={fieldErrors.assets}
+          error={safeErrors.assets}
           onChange={event => onChangeField?.("assets", event.target.value)}
         />
         <TextField
           label={"Total liabilities (" + currency + ")"}
           inputMode="decimal"
           placeholder="0.00"
-          value={draft.liabilities ?? ""}
-          disabled={locked || Boolean(draft.liabilitiesUnknown)}
-          error={fieldErrors.liabilities}
+          value={safeDraft.liabilities ?? ""}
+          disabled={locked || Boolean(safeDraft.liabilitiesUnknown)}
+          error={safeErrors.liabilities}
           onChange={event => onChangeField?.("liabilities", event.target.value)}
         />
       </div>
 
       <Checkbox
-        checked={Boolean(draft.liabilitiesUnknown)}
+        checked={Boolean(safeDraft.liabilitiesUnknown)}
         disabled={locked}
         onChange={checked => onChangeField?.("liabilitiesUnknown", checked)}
       >
@@ -113,21 +129,37 @@ export function HistoricalSnapshotBackfillForm({
       <TextField
         label="Source / note"
         maxLength={120}
+        required
         placeholder="e.g. Annual statement summary"
-        value={draft.source ?? ""}
+        hint="Required. Record where these historical totals came from."
+        value={safeDraft.source ?? ""}
         disabled={locked}
-        error={fieldErrors.source}
+        error={safeErrors.source}
         onChange={event => onChangeField?.("source", event.target.value)}
       />
 
-      {netPreviewLabel && (
+      {(netPreviewLabel || safeDraft.liabilitiesUnknown) && (
         <div className="wt-dhg-metric" role="status">
-          <span className="wt-caption">Preview net worth ({currency})</span>
-          <strong><MoneyValue value={netPreviewLabel} wrap /></strong>
+          <div className="wt-wf-title-row">
+            <span className="wt-caption">
+              {safeDraft.liabilitiesUnknown
+                ? "Preview incomplete (" + currency + ")"
+                : "Preview net worth (" + currency + ")"}
+            </span>
+            {isNegativeNet && <StatusPill label="Negative net" icon="warning" tone="error" />}
+            {safeDraft.liabilitiesUnknown && <StatusPill label="Liabilities unknown" icon="info" tone="warning" />}
+          </div>
+          {netPreviewLabel ? (
+            <strong>
+              <MoneyValue value={netPreviewLabel} tone={isNegativeNet ? "error" : undefined} wrap />
+            </strong>
+          ) : (
+            <span className="wt-caption">Net worth is left blank when liabilities are unknown.</span>
+          )}
         </div>
       )}
 
-      {fieldErrors.form && <StateNotice tone="error" message={fieldErrors.form} />}
+      {safeErrors.form && <StateNotice tone="error" message={safeErrors.form} />}
       {status === "error" && (
         <StateNotice
           tone="error"
@@ -146,10 +178,10 @@ export function HistoricalSnapshotBackfillForm({
         cancelLabel="Cancel"
         onCancel={onCancel}
         confirmType="submit"
-        confirmLabel="Save past snapshot"
+        confirmLabel={resolvedSubmitLabel}
         pendingLabel="Saving…"
         pending={isPending}
-        disabled={disabled}
+        disabled={disabled || isStale}
         offline={offline}
         readOnly={readOnly}
       />

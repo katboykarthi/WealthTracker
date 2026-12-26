@@ -1,5 +1,14 @@
 # Baseline and verification
 
+## Phase 3 verification
+
+The combined checkout on dev/integration starts at `22823c0`. The seven UI paths match `55ebf89`. The Core adapter supplies online status to the review and keeps removal unavailable offline.
+
+- Lint passed. All 985 tests in 93 suites passed in Asia/Kolkata. The related run passed 396 tests across 29 suites in America/Los_Angeles. Both local integration tests, reconciliation and the external production build with shell generation passed. Vite warned about large chunks. No tracked build output changed.
+- Demo Firestore checked owner isolation, exact retries, a stale expense, protected deletion and removal. A linked statement undo prepared before matching failed atomically. After explicit removal the same undo succeeded and restored the prior account balance. Backup tests rejected missing, differently typed and repriced expenses. The quote fixture uses the US exchange day.
+- Synthetic Chrome covered 142 finance scans during portfolio development and 78 sync scans on the combined checkout. At 320 and 1440 px, reviewed same-day history includes negative and unknown net worth. Loan selection survives an offline interval and cannot be confirmed until reconnection. Matching and removal preserve the original expenses and loan balance.
+- No live accounts, production permissions, deployment or physical-device tests were involved. Account inclusion remains disabled pending a mapping policy.
+
 ## Phase 2 verification
 
 Combined on dev/integration from 13c4839 using the focused checks from chore/faster-agent-workflow. Applied the reviewed 31-file UI handoff and the Core patch separately. Integration owns final corrections to the budget action name, rename acknowledgement, rule locks, activity selection and calendar styling.

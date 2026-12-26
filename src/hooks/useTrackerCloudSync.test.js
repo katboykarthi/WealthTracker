@@ -147,6 +147,38 @@ test.each(["expenses", "incomes"])("new %s payment commits once even after a los
   expect(state[group]).toEqual([payment]);
 });
 
+test("invalid historical totals block hydration and cannot trigger a default write", async () => {
+  await mount();
+  stored.snapshots = [{ historical: true, value: 10 }];
+  await act(() => changeUser(alice));
+  expect(state.cloudHydrated).toBe(false);
+  expect(applyUpdate).not.toHaveBeenCalled();
+  expect(create).not.toHaveBeenCalled();
+});
+
+test("historical totals retry once, reject competing snapshots and preserve current holdings", async () => {
+  await mount();
+  stored.assets = [{ id: 0, value: 20 }];
+  await act(() => changeUser(alice));
+  const row = { id: "past", historical: true, date: "2024-02-29", currency: "INR",
+    source: "Annual totals", assetsMinor: 100, liabilitiesMinor: 250, value: -1.5 };
+  const reviewed = state.snapshots;
+  const transact = runTransaction.getMockImplementation();
+  runTransaction.mockImplementationOnce(async (_, work) => {
+    await transact(_, work);
+    throw Error("Lost response");
+  });
+  await expect(state.savePastSnapshot(row, reviewed)).rejects.toThrow("Lost response");
+  await act(() => state.savePastSnapshot(row, reviewed));
+  expect(stored.snapshots).toEqual([row]);
+  expect(state.snapshots).toEqual([row]);
+  expect(stored.assets).toEqual([{ id: 0, value: 20 }]);
+  stored.snapshots = [...stored.snapshots, { ...row, id: "remote" }];
+  await expect(state.savePastSnapshot({ ...row, id: "second" }, state.snapshots))
+    .rejects.toMatchObject({ code: "tracker-conflict" });
+  expect(stored.snapshots[1].id).toBe("remote");
+});
+
 test("planning is opt-in, scoped to the owner, retryable and stale-safe", async () => {
   await mount();
   stored.expenses = [{ id: 0, month: "2024-01", amount: 3 }];

@@ -1,3 +1,5 @@
+import { StockDividendDialog } from "../../features/money/CashRecords";
+import { dividendStocks, linkedDividends } from "../../features/money/dividends";
 import { AutomaticPrices } from "../../features/wealth/AutomaticPrices";
 import { useEffect, useState } from "react";
 import { ASSET_TYPES } from "../../constants";
@@ -56,7 +58,7 @@ function ReportDetails({ report, current }) {
 }
 
 export default function AssetsPage({
-  book, saveTrades, incomes,
+  book, saveTrades, incomes, cash, saveEvent, addIncome,
   holdings, goals, currency: primary, onAdd, onUpdate, onDelete, openAssetComposerRequest, onConsumeAssetComposerRequest,
 }) {
   const [editor, setEditor] = useState(null);
@@ -64,6 +66,8 @@ export default function AssetsPage({
   const posted = new Set(accounts ? [...accounts.tradeLinks.values()].map(event => event.assetId) : []);
   const { rows: assets, currency, picker, setCurrency } = useCurrencyView(holdings, primary);
   const { totalAssets: total, cost, gain, covered } = assetSummary(assets);
+  const eligible = dividendStocks(holdings, currency);
+  const dividends = linkedDividends(holdings, currency, incomes ?? []);
   const report = portfolioReport(assets, currency);
   const prices = priceCandidates(assets);
   const close = () => setEditor(null);
@@ -95,6 +99,10 @@ export default function AssetsPage({
         onClick={() => setEditor({ instalments: true, record: a.record })}>Instalments</Button></div>}
       {a.trades && Number.isSafeInteger(a.realizedMinor) && ["INR", "USD"].includes(currency) &&
         <span className="wt-caption">Realized {display(a.realizedMinor || 0, currency)}</span>}
+      {cash && addIncome && eligible.get(a.id) === a && <div><Button variant="text"
+        aria-label={"Record dividend for " + a.name} onClick={() => setEditor({ dividend: a })}>Record dividend</Button></div>}
+      {dividends.has(a) && <div><Button variant="text" aria-label={"Dividends for " + a.name}
+        onClick={() => setEditor({ receipts: dividends.get(a), name: a.name })}>Dividends</Button></div>}
       {a.typeId === "stocks" && ["INR", "USD"].includes(currency) &&
         <div><Button variant="text" aria-label={"Trades for " + a.name}
           onClick={() => setEditor({ trade: true, record: a.record })}>Trades</Button></div>}</> },
@@ -167,6 +175,20 @@ export default function AssetsPage({
         }}
         save={asset => { save(asset); setCurrency(asset.currency); }} />}
       {editor?.report && <PortfolioExport report={editor.report} close={close} />}
+      {editor?.dividend && <StockDividendDialog stock={editor.dividend}
+        {...{ cash, book, holdings, saveEvent, addIncome, close }} />}
+      {editor?.receipts && <Modal title={"Dividends for " + editor.name} onDismiss={close}>
+        <p>All linked payments eligible for stock returns. These receipts are already recorded in Income.</p>
+        <strong>{editor.receipts.total === null ? "Review amounts" : display(editor.receipts.total, currency)}</strong>
+        <ul aria-label="Linked dividends">
+          {editor.receipts.rows.map(({ entry, amount }) => <li key={JSON.stringify(entry.id)}>
+            <strong>{entry.name}</strong>
+            <p>{entry.date} / {display(amount, currency)}</p>
+            {entry.notes && <p>{entry.notes}</p>}
+          </li>)}
+        </ul>
+        <Button onClick={close}>Back to holdings</Button>
+      </Modal>}
       {editor?.performance && <StockReturnsDialog holdings={holdings} currency={currency} incomes={incomes} close={close} />}
       {editor?.combined && <CombinedReturnsDialog holdings={holdings} incomes={incomes} close={close} />}
       {editor?.prices && <PriceUpdateDialog rows={editor.prices} save={saveTrades} close={close} />}

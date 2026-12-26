@@ -16,7 +16,9 @@ module.exports = async (client, outdir) => {
     incomes: [], snapshots: [], accountBook: { version: 1, events: [] } };
   await setDoc(ref, old);
   const initial = makeBackup(uid, await read());
-  const candidate = { ...old, moneyPlan: emptyPlan, profile: { displayName: "Ignore" }, expenses: [], accountBook: { version: 1, events: [
+  const snapshots = [{ id: "historic", historical: true, date: "2024-02-29", source: "Summary",
+    currency: "INR", assetsMinor: 1200, liabilitiesMinor: null, value: null }];
+  const candidate = { ...old, snapshots, moneyPlan: emptyPlan, profile: { displayName: "Ignore" }, expenses: [], accountBook: { version: 1, events: [
     { kind: "open", id: "new", name: "Cash", type: "Wallet", group: "", date: "2024-01-01", currency: "INR", value: 5 },
   ] } };
   const request = { recovery: await initial.file.text(), file: await makeBackup(uid, candidate).file.text(), confirmation: "RESTORE" };
@@ -30,6 +32,7 @@ module.exports = async (client, outdir) => {
   await attempt(initial);
   const saved = await read();
   assert.deepEqual(saved.expenses, []);
+  assert.deepEqual(saved.snapshots, snapshots);
   assert.deepEqual(saved.moneyPlan, emptyPlan);
   assert.deepEqual(saved.accountBook, candidate.accountBook);
   assert.deepEqual(saved.profile, old.profile);

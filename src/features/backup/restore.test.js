@@ -15,6 +15,27 @@ const prepared = makeBackup("owner", base);
 async function review(patch, uid = "owner") {
   return reviewRestore(await makeBackup(uid, { ...base, ...patch }).file.text(), prepared);
 }
+test("recovery checks linked expenses against restored payment splits", async () => {
+  const loan = recordPayment({ id: 0, name: "Study", value: 200, principal: 200 },
+    { id: "p1", kind: "payment", date: row.date, principal: "90", interest: "10" }, row.date);
+  loan.payments[0].expenseKey = JSON.stringify(["expenses", row.id]);
+  const liabilities = [loan];
+  expect((await review({ liabilities })).patch.liabilities).toEqual(liabilities);
+  for (const expenses of [[], [{ ...row, amount: 90 }], [{ ...row, id: "1" }]]) {
+    await expect(review({ liabilities, expenses })).rejects.toThrow();
+  }
+});
+
+test("historical recovery distinguishes missing debt and rejects inconsistent totals", async () => {
+  const history = { id: "past", historical: true, date: "2024-02-29", currency: "INR", source: "Summary",
+    assetsMinor: 150, liabilitiesMinor: null, value: null };
+  const snapshots = [history, { ...history, id: "other", liabilitiesMinor: 250, value: -1 }];
+  expect((await review({ snapshots })).patch.snapshots).toEqual(snapshots);
+  for (const changes of [{ value: 1.5 }, { date: "2023-02-29" }, { source: "" }, { unknown: true }]) {
+    await expect(review({ snapshots: [{ ...history, ...changes }] })).rejects.toThrow();
+  }
+});
+
 test("category restore validates the catalog, assignments and reverse recovery", async () => {
   const initial = { ...base, moneyPlan: emptyPlan };
   const moneyPlan = changePlan(emptyPlan, { type: "create", id: "cat", name: "Fare", kind: "expense" });

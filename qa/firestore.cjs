@@ -15,6 +15,7 @@ const root = path.resolve(__dirname, "..");
 const outdir = path.join(root, "artifacts/v2/emulator");
 buildSync({
   entryPoints: {
+    loanMatch: path.join(root, "src/services/database/loanMatch.js"),
     moneyPlan: path.join(root, "src/services/database/moneyPlan.js"),
     plan: path.join(root, "src/features/money/plan.js"),
     profile: path.join(root, "src/services/database/profile.js"),
@@ -65,6 +66,35 @@ function client(uid, claims = {}) {
 }
 const ref = (db, uid) => doc(db, "wealthtrackerUsers", uid);
 const denied = promise => assert.rejects(promise, { code: "permission-denied" });
+async function checkLoanMatch(alice) {
+  const { saveLoanMatch } = require(path.join(outdir, "loanMatch.cjs"));
+  const target = ref(client("loan-owner"), "loan-owner");
+  const date = "2025-03-10";
+  const base = { phase: "app", liabilities: [{ id: 0, name: "Study", value: 100, principal: 200,
+    currency: "INR", payments: [{ id: "p1", kind: "payment", date, currency: "INR", scale: 2,
+      before: 20000, after: 10000, principal: 10000, interest: 2000, fee: 500 }] }],
+    expenses: [{ id: 0, amount: 125, name: "Fee", date }], accountBook: { version: 1, events: [] } };
+  const action = { loanId: 0, paymentId: "p1", expenseKey: JSON.stringify(["expenses", 0]) };
+  const save = (profile, remove = false) =>
+    saveLoanMatch(target.firestore, target, profile, { ...action, remove }, () => true);
+  await setDoc(target, base);
+  await updateDoc(target, { expenses: [] });
+  await assert.rejects(save(base), { code: "match-stale" });
+  await setDoc(target, base);
+  const liabilities = await save(base);
+  assert.deepEqual(await save(base), liabilities);
+  const linked = (await getDocFromServer(target)).data();
+  assert.deepEqual(linked.liabilities, liabilities);
+  assert.deepEqual(linked.expenses, base.expenses);
+  await denied(updateDoc(ref(alice, "loan-owner"), { liabilities: [] }));
+  const undo = profile => writeChanges(target.firestore, target, profile, { expenses: [] }, () => true);
+  await assert.rejects(undo(linked), { code: "tracker-conflict" });
+  assert.deepEqual(await save(linked, true), base.liabilities);
+  assert.deepEqual(await save(linked, true), base.liabilities);
+  await undo(base);
+  assert.deepEqual((await getDocFromServer(target)).data().expenses, []);
+}
+
 async function checkMoneyPlan(alice) {
   const { saveMoneyPlan } = require(path.join(outdir, "moneyPlan.cjs"));
   const { emptyPlan } = require(path.join(outdir, "plan.cjs"));
@@ -122,6 +152,7 @@ async function run() {
   await require("./legacy-lock.cjs")(client, outdir);
   const { saveBookEvent } = require(path.join(outdir, "book.cjs"));
   await checkMoneyPlan(alice);
+  await checkLoanMatch(alice);
   const bookRef = ref(client("accounts"), "accounts");
   const emptyProfile = { accountBook: { version: 1, events: [] } };
   const opening = { kind: "open", id: "daily", name: "Daily", type: "Cash", currency: "INR", group: "",
@@ -195,6 +226,16 @@ async function run() {
   assert.deepEqual(postedStatement.incomes, bankChanges.incomes);
   assert.deepEqual(postedStatement.expenses, bankChanges.expenses);
   const undoFile = importPatch(postedStatement, { undoStatement: "bank-file", reviewedBook: postedStatement.accountBook });
+  const { saveLoanMatch } = require(path.join(outdir, "loanMatch.cjs"));
+  const loan = { id: 1, name: "Study", value: 0, principal: 2, payments: [{ id: "paid", kind: "payment",
+    date: "2024-01-03", currency: "INR", scale: 2, before: 200, after: 0, principal: 200, interest: 15, fee: 0 }] };
+  await updateDoc(bankRef, { liabilities: [loan] });
+  const action = { loanId: 1, paymentId: "paid", expenseKey: JSON.stringify(["expenses", postedStatement.expenses[0].id]) };
+  await saveLoanMatch(bankRef.firestore, bankRef, await getBank(), action, () => true);
+  await assert.rejects(postStatement(postedStatement, undoFile), { code: "tracker-conflict" });
+  const protectedBatch = await getBank();
+  assert.deepEqual(protectedBatch.accountBook, postedStatement.accountBook);
+  await saveLoanMatch(bankRef.firestore, bankRef, protectedBatch, { ...action, remove: true }, () => true);
   await postStatement(postedStatement, undoFile);
   await postStatement(postedStatement, undoFile);
   const undoneFile = await getBank();
@@ -405,7 +446,10 @@ async function run() {
   const { updatePrice } = require(path.join(outdir, "updates.cjs"));
   const { valueWealth: project } = require(path.join(outdir, "valuation.cjs"));
   const [holding] = project(afterActions.assets, [], "USD").assets;
-  const revalued = updatePrice(holding, { price: "6.50" });
+  // Use a completed day for the manual fixture so it never leads the US exchange after local midnight.
+  const priorDay = new Date();
+  priorDay.setDate(priorDay.getDate() - 2);
+  const revalued = updatePrice(holding, { price: "6.50" }, priorDay);
   const prices = importPatch(afterActions, { changes: new Map([[holding.record, revalued]]), additions: [] });
   await settle(afterActions, prices);
   await settle(afterActions, prices);
@@ -414,9 +458,9 @@ async function run() {
   assert.deepEqual(afterPrices.assets[0].trades, adjusted.trades);
   assert.equal(afterPrices.assets[0].value, 26);
   assert.equal(stockHistory(afterPrices.assets[0]).realized, 555);
-  const { stockProvider } = require(path.join(outdir, "quotes.cjs"));
+  const { stockProvider, exchangeDay } = require(path.join(outdir, "quotes.cjs"));
   const market = stockProvider(async () => ({ ok: true, json: async () => ({
-    symbol: "EXAMPLE", exchange: "NASDAQ", currency: "USD", close: "7.25", datetime: revalued.priceAsOf,
+    symbol: "EXAMPLE", exchange: "NASDAQ", currency: "USD", close: "7.25", datetime: exchangeDay("USD"),
   }) }));
   const quote = await market("NASDAQ:EXAMPLE", "USD", "fixture-only");
   const marked = updatePrice(project(afterPrices.assets, [], "USD").assets[0], quote);

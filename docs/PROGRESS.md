@@ -1,5 +1,14 @@
 # WealthTracker V2 progress
 
+## Phase 3 - Portfolio and history
+
+**27 December 2026 | Integrated locally on dev/integration from 22823c0.** See the [four scoped workflows](MASTER_PLAN.md#phase-3---portfolio-and-history) and [combined checks](VERIFICATION.md#phase-3-verification).
+
+- [x] Compare the selected ledger account with same-currency cash holdings. Record and inspect dividend receipts from a stock.
+- [x] Review and append past snapshots under Wealth > Net Worth. Retain duplicate days and negative totals. Unknown debt stays unknown and excludes the sample from the trend.
+- [x] Open Wealth > Liabilities > Activity to link an existing expense to a recorded payment. Unmatch before statement undo. Both actions preserve cash and principal. Recovery rejects broken references.
+- [ ] Decide how to handle overlapping account and holding balances before enabling inclusion. Keep current totals unchanged. Irregular first periods and principal classification remain outside this phase.
+
 ## Phase 2 - Money management
 
 **26 December 2026 | Local implementation complete.** All five [Phase 2 deliverables](MASTER_PLAN.md#phase-2---money-management) are integrated. Open Money > Income or Expenses for categories and rules, Accounts for monthly limits and schedules, or Insights > Explore activity for search and comparisons.

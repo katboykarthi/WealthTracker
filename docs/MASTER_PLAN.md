@@ -14,9 +14,22 @@ Extend sections 15, 18, 23 and 28 in the following order. These are requested ca
 2. [Bank account setup](IMPORTS.md#bank-account-setup) should let someone track a real savings or current account and reconcile its statement against the ledger.
 3. Accept bank statements and Angel One reports through file upload. Offer [AI-assisted normalization](IMPORTS.md#optional-on-device-suggestions) for unfamiliar layouts with explicit review before saving.
 
+### Phase 3 - Portfolio and history
+
+This personal-use phase builds on `22823c0`. All four scoped changes are integrated locally. See [verification](VERIFICATION.md#phase-3-verification). This sequence takes precedence over the historical application-shell milestone below.
+
+| Workflow | Core | UI and acceptance |
+|---|---|---|
+| 03 Cash overlap | Compare same-currency cash assets with the selected ledger balance. Do not infer ownership or include a balance twice | Explain both values and missing data. Keep inclusion controls inactive until a mapping policy is agreed |
+| 24 Dividends | Reuse the income editor and the stock return eligibility checks | Record or inspect linked payments from the holding. Cancel returns to the same view |
+| Historical totals | Review source, date, currency, missing liabilities, duplicate days and restore before saving | Preview a historical total without changing current holdings, loans or today's snapshot |
+| 26 Loan payments | Match an existing expense explicitly. Preserve typed identity, principal and charges when linking or unlinking | Show the proposed match and its effect before confirmation. No second expense |
+
+Use the existing handoff panels where their behavior matches the task. Keep other portfolio enhancements in the [gap register](WORKFLOWS.md#desktop-gap-register). Run focused checks during implementation and the combined checks before the single phase commit.
+
 ### Phase 2 - Money management
 
-Local implementation and [checks](VERIFICATION.md#phase-2-verification) are complete. This is the personal tracker sequence after Phase 1 commit `13c4839`. It supersedes the numbering of the historical foundation backlog below. See the [shared contracts](UI_CONTRACTS.md#phase-2-money-management) and [parallel assignments](AGENT_COORDINATION.md#next-parallel-assignments). Start each row in parallel against synthetic inputs. Integrate in order.
+Local implementation and [checks](VERIFICATION.md#phase-2-verification) are complete. This is the personal tracker sequence after Phase 1 commit `13c4839`. It supersedes the numbering of the historical foundation backlog below. See the [shared contracts](UI_CONTRACTS.md#phase-2-money-management) and [parallel assignments](AGENT_COORDINATION.md#phase-2-parallel-assignments). Start each row in parallel against synthetic inputs. Integrate in order.
 
 | Work | Core (Codex) | UI (Antigravity) | Evidence required |
 |---|---|---|---|

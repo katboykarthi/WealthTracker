@@ -74,6 +74,9 @@ function getSnapshotDateObject(snapshot) {
     }
   }
 
+  if (snapshot.historical && /^\d{4}-\d{2}-\d{2}$/.test(snapshot.date)) {
+    return new Date(snapshot.date + "T12:00:00");
+  }
   if (snapshot.date) {
     const parsedDate = new Date(snapshot.date);
     if (!Number.isNaN(parsedDate.getTime())) {
@@ -113,6 +116,10 @@ export function formatSnapshotLabel(snapshot, { includeTime = false, fallbackInd
 }
 
 export function buildSnapshotChartData(snapshots = []) {
+  if (snapshots.some(row => row.historical)) {
+    const time = row => getSnapshotDateObject(row)?.getTime() ?? -Infinity;
+    snapshots = [...snapshots].sort((a, b) => time(a) - time(b));
+  }
   const totalByBaseLabel = snapshots.reduce((map, snapshot, index) => {
     const baseLabel = formatSnapshotLabel(snapshot, { includeTime: false, fallbackIndex: index });
     map.set(baseLabel, (map.get(baseLabel) || 0) + 1);

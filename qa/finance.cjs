@@ -431,6 +431,19 @@ async function checkFinance(context, out, errors, checks) {
       assert.equal(await stockLink.locator("option:checked").innerText(), "Sample Equity · 2024-01-02");
       await button("Cancel").click();
       await button("Wealth").click();
+      await button("Record dividend for Sample Equity").click();
+      assert.equal(await field("Income source").inputValue(), "Sample Equity");
+      await field("Amount (USD)").fill("9.99");
+      await field("Payment date").fill("2024-01-01");
+      await button("Save income").click();
+      await dialog.getByText(/purchased by the payment date/).waitFor();
+      await button("Cancel").click();
+      await button("Dividends for Sample Equity").click();
+      await dialog.getByText("Broker credit", { exact: true }).waitFor();
+      await dialog.getByText("2024-02-29 / USD 1.25", { exact: true }).waitFor();
+      await check("linked-dividends", true);
+      await shot("LinkedDividends");
+      await button("Back to holdings").click();
       await button("Performance").click();
       const dividends = dialog.getByRole("switch", { name: "Include linked dividends" });
       await dialog.getByText("Sample Equity · 1 dividend").waitFor();
@@ -458,6 +471,15 @@ async function checkFinance(context, out, errors, checks) {
       await check("combined-returns", true);
       await shot("CombinedReturns");
       await button("Close").click();
+      await button("Record dividend for Sample Equity").click();
+      await field("Amount (USD)").fill("0.75");
+      await field("Payment date").fill("2024-03-01");
+      await button("Save income").click();
+      await button("Dividends for Sample Equity").click();
+      await dialog.getByText("USD 2.00", { exact: true }).waitFor();
+      await dialog.getByText("2024-03-01 / USD 0.75", { exact: true }).waitFor();
+      await button("Back to holdings").click();
+      await summary.getByText("USD 21", { exact: true }).waitFor();
       const quoteUrl = "https://api.twelvedata.com/quote?symbol=EXAMPLE&exchange=NASDAQ";
       const quoteDay = await page.evaluate(() => new Date().toLocaleDateString("sv-SE", { timeZone: "America/New_York" }));
       await page.route(quoteUrl, route => {

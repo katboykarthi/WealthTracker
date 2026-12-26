@@ -14,7 +14,9 @@ export function validatePaymentHistory(loan) {
   let last;
   for (const row of rows) {
     const { id, date, kind, currency, scale, before, principal, interest, fee, after } = row;
-    check(Object.keys(row).length === 10 && ledgerId(id) && !seen.has(id) && calendarDay(date) &&
+    const matched = Object.hasOwn(row, "expenseKey");
+    if (matched) check(["payment", "prepayment"].includes(kind) && typeof row.expenseKey === "string" && row.expenseKey);
+    check(Object.keys(row).length === (matched ? 11 : 10) && ledgerId(id) && !seen.has(id) && calendarDay(date) &&
       (!loan.startDate || date >= loan.startDate) && (last === undefined || before === last) &&
       ["payment", "prepayment", "charge", "balance"].includes(kind) && currency === (loan.currency || "INR") &&
       scales[currency] === 2 && scale === 2);
@@ -60,7 +62,8 @@ export function recordPayment(loan, input, today) {
   const amounts = { id, kind, date, principal, interest, fee, currency: loan.currency || "INR", scale: 2 };
   const prior = rows.find(row => row.id === id);
   if (prior) {
-    check(equal(prior, { ...amounts, before: prior.before, after: prior.after }));
+    check(equal(prior, { ...amounts, before: prior.before, after: prior.after,
+      ...(prior.expenseKey && { expenseKey: prior.expenseKey }) }));
     return loan;
   }
   const after = kind === "charge" ? before + fee : before - principal;

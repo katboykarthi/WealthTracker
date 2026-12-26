@@ -1,3 +1,5 @@
+import { PastSnapshotDialog } from "../../features/wealth/PastSnapshotDialog";
+import { display } from "../../features/accounts/book";
 import { useMemo, useState } from "react";
 import { Button } from "../../design-system/components/Controls";
 import { EmptyState, FinancePage, Summary } from "../../design-system/components/Finance";
@@ -8,7 +10,8 @@ import { Records } from "../../design-system/components/Records";
 import TrendChart from "../../design-system/components/TrendChart";
 import { buildSnapshotChartData, formatBalance } from "../../utils/formatting";
 
-export default function NetWorthPage({ wealth, loans, portfolioFx, currency, snapshots, onSnapshot }) {
+export default function NetWorthPage({ wealth, loans, portfolioFx, currency, snapshots, onSnapshot, savePastSnapshot }) {
+  const [past, setPast] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const { assets, liabilities, totalAssets, totalLiabilities, netWorth } = wealth;
   const value = formatBalance(netWorth, currency);
@@ -20,6 +23,8 @@ export default function NetWorthPage({ wealth, loans, portfolioFx, currency, sna
     <FinancePage title="Net worth" action={
       <Button icon="snapshot" disabled={netWorth === null} onClick={() => setConfirm(true)}>Take snapshot</Button>
     }>
+      {savePastSnapshot && <Button variant="tonal" onClick={() => setPast(true)}>Add past snapshot</Button>}
+      {past && <PastSnapshotDialog currency={currency} snapshots={snapshots} save={savePastSnapshot} close={() => setPast(false)} />}
       <Summary items={[
         { label: "Total assets", detail: assets.length + (assets.length === 1 ? " asset" : " assets"),
           value: formatBalance(totalAssets, currency), icon: "wallet", tone: "success" },
@@ -29,7 +34,7 @@ export default function NetWorthPage({ wealth, loans, portfolioFx, currency, sna
       ]} />
       <ValuationNotes wealth={wealth} />
       <ConsolidatedWealth holdings={wealth.holdings} loans={loans} day={wealth.day} {...portfolioFx} />
-      {trend.length !== data.length && <span className="wt-caption">The timeline shows {currency} snapshots only.</span>}
+      {trend.length !== data.length && <span className="wt-caption">The timeline shows known {currency} net values only.</span>}
       {trend.length < 2 ? (
         <EmptyState icon="timeline" title={trend.length ? "One snapshot saved" : "Start your timeline"}>
           {trend.length ? "Save one more snapshot to see your trend." : "Take a snapshot to record today’s net worth."}
@@ -44,9 +49,12 @@ export default function NetWorthPage({ wealth, loans, portfolioFx, currency, sna
         <h2>Snapshot history</h2>
         <Records key={data.length} rows={[...data].reverse()} rowKey={row => row.chartKey} label="Snapshot history"
           columns={[
-            { label: "Date", render: row => <>{row.historyLabel}<span className="wt-caption">{valuationNotes(row)}</span></> },
+            { label: "Date", render: row => <>{row.historyLabel}<span className="wt-caption">{row.historical
+              ? [row.source, "Assets " + display(row.assetsMinor, row.currency), row.liabilitiesMinor === null
+                ? "Liabilities unknown" : "Liabilities " + display(row.liabilitiesMinor, row.currency)].join(" / ")
+              : valuationNotes(row)}</span></> },
             { label: "Net worth", numeric: true, render: row => (
-              <strong className={row.value < 0 ? "wt-loss" : "wt-gain"}>{formatBalance(row.value, row.currency || currency)}</strong>
+              <strong className={row.value < 0 ? "wt-loss" : "wt-gain"}>{row.value === null ? "Unknown" : formatBalance(row.value, row.currency || currency)}</strong>
             ) },
           ]} />
       </>}
