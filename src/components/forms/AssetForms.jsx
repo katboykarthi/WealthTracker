@@ -1,5 +1,5 @@
 import { useStockPrefill } from "../../features/wealth/AutomaticPrices";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button, SelectField, TextField } from "../../design-system/components/Controls";
 import BasicAssetForm from "../../features/wealth/BasicAssetForm";
 import { InvestmentForm, Notes, NumericField, PnlPreview, PriceLookup } from "../../features/wealth/InvestmentForm";
@@ -27,6 +27,40 @@ function saveQuote(record, price, observation, symbol, exchange) {
 
 const invalidPosition = "Check the quantity, price and optional cost. The total must be at least 0.01 and within the supported range.";
 
+function useSuggestionList(items, open, onSelect, onClose) {
+  const listId = useId();
+  const [active, setActive] = useState(-1);
+  const visible = open && items.length > 0;
+  const activeIndex = visible && active >= 0 && active < items.length ? active : -1;
+  const inputProps = {
+    role: "combobox",
+    "aria-autocomplete": "list",
+    "aria-expanded": visible,
+    "aria-controls": visible ? listId : undefined,
+    "aria-activedescendant": activeIndex >= 0 ? listId + "-" + activeIndex : undefined,
+    onKeyDown(event) {
+      if (!visible || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        setActive(current => (current + 1) % items.length);
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        setActive(current => (current <= 0 ? items.length - 1 : current - 1));
+      } else if (event.key === "Enter" && activeIndex >= 0) {
+        event.preventDefault();
+        setActive(-1);
+        onSelect(items[activeIndex]);
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        setActive(-1);
+        onClose();
+      }
+    },
+  };
+  return { listId, visible, activeIndex, resetActive: () => setActive(-1), inputProps };
+}
+
 function StocksForm({ onSave, onCancel, editData }) {
   const unit = editData?.currency && editData.currency !== "INR" ? editData.currency : "₹";
   const [error, setError] = useState("");
@@ -51,6 +85,7 @@ function StocksForm({ onSave, onCancel, editData }) {
     setExchange(stock.exchange);
     setShowSuggestions(false);
   };
+  const stockList = useSuggestionList(suggestions, showSuggestions, selectStock, () => setShowSuggestions(false));
 
   const original = (editData?.symbol || "") === symbol && (editData?.exchange || "NSE") === exchange
     ? editData : { currency: editData?.currency };
@@ -76,14 +111,18 @@ function StocksForm({ onSave, onCancel, editData }) {
 
   return (
     <InvestmentForm onCancel={onCancel} editing={editData} save={save} error={error}>
-      <div onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setShowSuggestions(false); }}>
+      <div onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) { setShowSuggestions(false); stockList.resetActive(); } }}>
         <TextField label="Stock name" required value={stockName} autoComplete="off" maxLength={255}
+          {...stockList.inputProps}
           onFocus={() => setShowSuggestions(true)} placeholder="Name or NSE symbol"
-          onChange={event => { setStockName(event.target.value); setShowSuggestions(true); }} />
-        {showSuggestions && suggestions.length > 0 && (
-          <div className="wt-suggestions">
-            {suggestions.map(stock => (
-              <Button variant="tonal" key={stock.symbol} onClick={() => selectStock(stock)}>
+          onChange={event => { setStockName(event.target.value); setShowSuggestions(true); stockList.resetActive(); }} />
+        {stockList.visible && (
+          <div id={stockList.listId} role="listbox" aria-label="Stock suggestions" className="wt-suggestions">
+            {suggestions.map((stock, index) => (
+              <Button variant="tonal" key={stock.symbol} id={stockList.listId + "-" + index}
+                role="option" aria-selected={index === stockList.activeIndex} tabIndex={-1}
+                onMouseDown={event => event.preventDefault()}
+                onClick={() => { stockList.resetActive(); selectStock(stock); }}>
                 {stock.name}<span className="wt-caption">{stock.symbol} · {stock.exchange}</span>
               </Button>
             ))}
@@ -124,6 +163,7 @@ function MutualFundForm({ onSave, onCancel, editData }) {
   const [notes, setNotes] = useState(editData?.notes || "");
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
+  const [showResults, setShowResults] = useState(true);
   const [status, setStatus] = useState("");
   const [navStatus, setNavStatus] = useState("");
   const navRequest = useRef(null);
@@ -184,6 +224,8 @@ function MutualFundForm({ onSave, onCancel, editData }) {
     setNavStatus("");
     setFundName(name);
     setResults([]);
+    setShowResults(true);
+    fundList.resetActive();
     setQuery(name.trim());
     setStatus(unit === "₹" && name.trim().length >= 3 ? "Searching…" : "");
   }
@@ -197,7 +239,9 @@ function MutualFundForm({ onSave, onCancel, editData }) {
     setQuery("");
     setStatus("");
     setResults([]);
+    setShowResults(false);
   }
+  const fundList = useSuggestionList(results, showResults, selectFund, () => setShowResults(false));
 
   const original = (editData?.schemeCode || editData?.symbol || "") === schemeCode
     ? editData : { currency: editData?.currency };
@@ -245,18 +289,24 @@ function MutualFundForm({ onSave, onCancel, editData }) {
 
   return (
     <InvestmentForm onCancel={onCancel} editing={editData} save={save} error={error} saveAndAdd={saveAndAdd}>
-      <TextField label="Fund name" value={fundName} onChange={event => search(event.target.value)}
-        required maxLength={255} autoComplete="off" hint={unit === "₹" ? "Searches mfapi.in after three characters." : "Use a manual NAV in " + unit + "."} />
-      {status && <span role="status" className="wt-caption">{status}</span>}
-      {results.length > 0 && (
-        <div className="wt-suggestions">
-          {results.map(fund => (
-            <Button key={fund.schemeCode} variant="tonal" onClick={() => selectFund(fund)}>
-              {fund.schemeName}<span className="wt-caption">#{fund.schemeCode} {tags(fund.schemeName || "")}</span>
-            </Button>
-          ))}
-        </div>
-      )}
+      <div onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) { setShowResults(false); fundList.resetActive(); } }}>
+        <TextField label="Fund name" value={fundName} onChange={event => search(event.target.value)}
+          {...fundList.inputProps} onFocus={() => setShowResults(true)}
+          required maxLength={255} autoComplete="off" hint={unit === "₹" ? "Searches mfapi.in after three characters." : "Use a manual NAV in " + unit + "."} />
+        {status && <span role="status" className="wt-caption">{status}</span>}
+        {fundList.visible && (
+          <div id={fundList.listId} role="listbox" aria-label="Fund suggestions" className="wt-suggestions">
+            {results.map((fund, index) => (
+              <Button key={fund.schemeCode} id={fundList.listId + "-" + index} variant="tonal"
+                role="option" aria-selected={index === fundList.activeIndex} tabIndex={-1}
+                onMouseDown={event => event.preventDefault()}
+                onClick={() => { fundList.resetActive(); selectFund(fund); }}>
+                {fund.schemeName}<span className="wt-caption">#{fund.schemeCode} {tags(fund.schemeName || "")}</span>
+              </Button>
+            ))}
+          </div>
+        )}
+      </div>
       <div className="wt-form-row">
         <NumericField label="Units held" value={units} set={setUnits} required />
         <NumericField label={"Average NAV (" + unit + ")"} value={avgNav} set={setAvgNav} />
