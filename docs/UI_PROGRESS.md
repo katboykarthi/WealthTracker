@@ -704,3 +704,26 @@ All components are exported from `src/workflow-ui/index.js`. Zero Codex-owned fi
   - Browser QA (`npm --prefix qa run check`) and Firestore emulator were not re-run in this audit/fallback pass.
 - **UI-only handoff patch**: `artifacts/v2/phase6-ui/phase6-ui-only.patch` (3 files; excludes `Phase2PreviewGallery.jsx` whitespace diffs and CRLF-only files).
 - **Remaining open checks (release gate)**: integrated browser QA (`npm --prefix qa run check`), Firestore emulator suite, Firefox/WebKit, real screen reader, RTL live pass, live forced-colors check, physical mobile checks, and live provider verification.
+
+*(Phase 6 above was committed locally on `dev/antigravity-ui` at `5497f06`, right after Codex's Phase 5 integration commit `93ec2ba`.)*
+
+## Phase 7 UI — Cross-Matrix RTL, Forced-Colors, 200% Text & `Icon` High-Contrast Fix · UNCOMMITTED HANDOFF
+
+- **Branch**: `dev/antigravity-ui` (baseline `5497f06`; left uncommitted for Codex integration).
+- **Changed files**:
+  - `src/design-system/Icon.jsx` — added `forcedColorAdjust: "none"` on the SVG-masked `<span>` so `backgroundColor: "currentColor"` stays visible in Windows High Contrast / `forced-colors: active` instead of being stripped to `Canvas` (blank gap inside pills, buttons, and notices).
+  - `src/design-system/Icon.test.js` — asserts `forcedColorAdjust === "none"` alongside known symbol rendering and `help` fallback.
+  - `docs/UI_PROGRESS.md` — this Phase 7 verification record.
+- **Live Playwright cross-matrix verification (`artifacts/v2/phase7-ui/Phase7Preview.html`, 13 Phase 3–5 panels)**:
+  - **7-width overflow sweep** (`320, 375, 412, 768, 1024, 1440, 1920 px`): **0 overflow (7/7)**.
+  - **200% text scaling** (`320px` and `1440px`): **0 overflow (2/2)** (`320 === 320`, `1440 === 1440`).
+  - **RTL (`dir="rtl"`)**: **0 overflow** at `320px` and `1440px`; **0 axe WCAG 2.1 AA violations** at `1440px`. Visually inspected `1440-rtl-loan.png` and `1440-rtl-lt.png` — logical grids, radios, buttons, and LTR money values mirrored cleanly.
+  - **Live `forced-colors: active` inside `.wt-modal`**: confirmed `1px solid rgb(0, 0, 0)` (`CanvasText`) on all found containers/cards/rows (`loan-card`, `cash-card`, `cash-row`, `rev-card`, `pt-card`, `sp-card`; fixture had selected + disabled loan rows only). Re-inspected `1440-forced-colors-loan.png` and `1440-forced-colors-cash.png` after the fix — every icon (`Link existing`, `Unavailable`, `Past entry`, `Review needed`, `Difference requires review`, `Closed position`, `Record dividend`) now renders crisp and visible.
+  - **Reduced motion**: `transitionDuration: "1e-05s"`.
+  - **Runtime & boundary checks**: unknown icon key `"unknown-fallback-check"` rendered cleanly with `errors: []`, `blockedImports: []`.
+- **Checks run**:
+  - `npx eslint src/design-system/Icon.jsx src/design-system/Icon.test.js`: **0 errors, 0 warnings**.
+  - `npm test -- --watchAll=false src/design-system/Icon.test.js`: **1/1 suite passed, 1/1 test passed**.
+  - Not re-run in this pass: full-suite `npm test`, `npm run build`, `npm --prefix qa run check`, and Firestore emulator suite.
+- **UI-only handoff patch**: `artifacts/v2/phase7-ui/phase7-ui-only.patch` (3 files; excludes `Phase2PreviewGallery.jsx` whitespace diffs and CRLF-only files).
+- **Remaining release-gate checks**: integrated `npm --prefix qa run check`, Firestore emulator suite, Firefox/WebKit, real screen reader, physical mobile devices, and live provider verification.

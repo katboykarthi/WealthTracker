@@ -104,6 +104,7 @@ export default function Icon({ name, filled = false, size = 24 }) {
       style={{
         display: "inline-block", flexShrink: 0, width: size, height: size,
         backgroundColor: "currentColor", mask, WebkitMask: mask, verticalAlign: "middle",
+        forcedColorAdjust: "none",
       }}
     />
   );
