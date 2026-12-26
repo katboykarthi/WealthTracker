@@ -333,6 +333,14 @@ module.exports = async function checkBook(context, out, errors, checks) {
       const statement = JSON.parse(await fs.readFile(await statementFile.path(), "utf8"));
       assert.deepEqual(statement.transactions, [{ date: "2024-04-01", kind: "transfer",
         description: "Cash / Recovered ledger transfer", amountMinor: 2002, balanceMinor: 22002 }]);
+      await button("Review statement export").click();
+      await page.getByRole("combobox", { name: "Statement format", exact: true }).selectOption("csv");
+      assert(await button("Download statement").isDisabled());
+      await field("Include private transaction details").check();
+      const [csvFile] = await Promise.all([page.waitForEvent("download"), button("Download statement").click()]);
+      assert.equal(csvFile.suggestedFilename(), "wealthtracker-statement-2024-04-INR.csv");
+      const csv = await fs.readFile(await csvFile.path(), "utf8");
+      assert(csv.includes('2024-04-01,transfer,"Cash / Recovered ledger transfer",,20.02,220.02'));
       await button("All months").click();
       await search.fill("2024-04-01");
       await page.getByText(/2024-04-01 .*Transfer .*Cash/).waitFor();
