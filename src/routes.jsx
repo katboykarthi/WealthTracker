@@ -16,6 +16,7 @@ import GoalsPage       from "./pages/Goals/Goals";
 import InsightsPage    from "./pages/Insights/Insights";
 import ImportPage      from "./pages/Import/Import";
 import AccountPage from "./features/accounts/AccountPage";
+import { EmptyState, FinancePage } from "./design-system/components/Finance";
 
 export function renderAppRoute({
   activeNav,
@@ -178,15 +179,13 @@ export function renderAppRoute({
         />
       );
 
-    default:
+    default: {
+      const label = activeNav ? activeNav.charAt(0).toUpperCase() + activeNav.slice(1) : "Page";
       return (
-        <div style={{ padding: "28px 32px", color: "#94a3b8", textAlign: "center", paddingTop: 80 }}>
-          <div style={{ fontSize: 48, marginBottom: 12 }}>🚧</div>
-          <div style={{ fontSize: 18, fontWeight: 600, color: "rgba(255,255,255,0.65)" }}>
-            {activeNav.charAt(0).toUpperCase() + activeNav.slice(1)}
-          </div>
-          <div style={{ marginTop: 8, fontSize: 14 }}>Coming soon...</div>
-        </div>
+        <FinancePage title={label}>
+          <EmptyState icon="tools" title="Coming soon">This view is not available yet.</EmptyState>
+        </FinancePage>
       );
+    }
   }
 }
