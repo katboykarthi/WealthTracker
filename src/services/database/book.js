@@ -1,3 +1,4 @@
+import { previewTransferCorrection } from "../../features/accounts/transferCorrection";
 import { runTransaction, serverTimestamp } from "firebase/firestore";
 import { readPlan, checkAssignments } from "../../features/money/plan";
 import { bookPatch, emptyBook } from "../../features/accounts/book";
@@ -10,6 +11,19 @@ export function saveBookEvent(db, ref, baseline, event, active, payment) {
     if (!active() || !snapshot.exists()) throw Error("Session or profile changed");
     const raw = snapshot.data();
     const saved = raw.accountBook === undefined ? emptyBook : raw.accountBook;
+    if (event.kind === "correctTransfer") {
+      if (payment || !equal(event.reviewed, baseline.accountBook)) {
+        throw Object.assign(Error("Transfer review changed"), { code: "book-stale" });
+      }
+      const { accountBook } = previewTransferCorrection(baseline.accountBook, event.reversal, event.replacement);
+      if (equal(saved, accountBook)) return { accountBook };
+      if (!equal(saved, baseline.accountBook)) {
+        throw Object.assign(Error("Account book changed"), { code: "book-stale" });
+      }
+      checkImportCapacity(ref.path ?? ref, raw, { accountBook });
+      tx.update(ref, { accountBook, updatedAt: serverTimestamp() });
+      return { accountBook };
+    }
     let reviewed = raw;
     let rows;
     if (payment) {

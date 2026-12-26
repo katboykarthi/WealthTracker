@@ -1,5 +1,9 @@
 ﻿# Parallel development
 
+## Phase 4 handoff
+
+The common starting point was `21929a6`. Codex integrated the eight-file Antigravity handoff `artifacts/v2/phase4-ui/phase4-ui-only.patch` with the five [workflow adapters](MASTER_PLAN.md#phase-4---corrections-and-planning-tools). Keep pre-existing formatting edits out of the handoff. The next work should use the combined checkpoint and preserve the archived Phase 3 UI commit.
+
 ## Phase 3b integration
 
 All feature workspaces started from 34e124f. The prior UI commit 55ebf89 is archived locally. The seven-file Phase 3b handoff includes the portfolio review panels, component tests, styles, exports and UI progress. Core owns the adapters and online status hook. Do not reapply either handoff.

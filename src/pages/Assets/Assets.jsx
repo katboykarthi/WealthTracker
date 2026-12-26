@@ -4,6 +4,8 @@ import { StockDividendDialog } from "../../features/money/CashRecords";
 import { dividendStocks, linkedDividends } from "../../features/money/dividends";
 import { AutomaticPrices } from "../../features/wealth/AutomaticPrices";
 import { useEffect, useState } from "react";
+import { PortfolioBatchDialog } from "../../features/imports/PortfolioBatchDialog";
+import { AssetTypeChooserPanel } from "../../workflow-ui/planning-tools/AssetTypeChooserPanel";
 import { ASSET_TYPES } from "../../constants";
 import { AddAssetForm } from "../../components/forms/AssetForms";
 import { Button } from "../../design-system/components/Controls";
@@ -24,6 +26,17 @@ import { InstalmentsDialog, PlanDialog } from "../../features/wealth/MonthlyPlan
 import { display } from "../../features/accounts/book";
 import { useTradeAccounts } from "../../features/accounts/TradeAccounts";
 import "./assets.css";
+
+const assetGroups = [
+  { id: "plans", label: "Recurring investments", items: [
+    { id: "plan-fd", label: "Recurring deposit", icon: "calendar" },
+    { id: "plan-mutual_funds", label: "Mutual fund SIP", icon: "timeline" },
+  ] },
+  { id: "cash", label: "Cash, deposits and retirement", items: ASSET_TYPES.filter(t => ["cash", "fd", "epf"].includes(t.id)) },
+  { id: "markets", label: "Market investments", items: ASSET_TYPES.filter(t => ["stocks", "mutual_funds", "bonds", "crypto"].includes(t.id)) },
+  { id: "other", label: "Property, metals and other assets", items: ASSET_TYPES.filter(t =>
+    !["cash", "fd", "epf", "stocks", "mutual_funds", "bonds", "crypto"].includes(t.id)) },
+];
 
 const typeOf = asset => ASSET_TYPES.find(t => t.id === asset.typeId) || ASSET_TYPES.find(t => t.id === "other");
 function byKnown(field, direction = -1) {
@@ -126,6 +139,8 @@ export default function AssetsPage({
   return (
     <FinancePage title="Assets" action={<div className="wt-form-actions">
       <Button variant="tonal" onClick={() => setEditor({ trade: true })}>Buy stock</Button>
+      {saveTrades && assets.some(row => row.typeId === "stocks") && ["INR", "USD"].includes(currency) &&
+        <Button variant="tonal" onClick={() => setEditor({ batch: true })}>Batch activity</Button>}
       <Button icon="add" onClick={() => setEditor({})}>Add asset</Button>
     </div>}>
       {picker}
@@ -177,6 +192,7 @@ export default function AssetsPage({
           close();
         }}
         save={asset => { save(asset); setCurrency(asset.currency); }} />}
+      {editor?.batch && <PortfolioBatchDialog {...{ holdings, incomes, currency, close }} save={saveTrades} />}
       {editor?.report && <PortfolioExport report={editor.report} close={close} />}
       {editor?.dividend && <StockDividendDialog stock={editor.dividend}
         {...{ cash, book, holdings, saveEvent, addIncome, close }} />}
@@ -201,17 +217,8 @@ export default function AssetsPage({
       {editor?.instalments && <InstalmentsDialog asset={editor.record} save={save} close={close} />}
       {editor && Object.keys(editor).length === 0 && (
         <BottomSheet title="Choose asset type" wide onDismiss={close}>
-          <div className="wt-form-row">
-            <Button variant="tonal" icon="calendar" onClick={() => setEditor({ plan: "fd" })}>Recurring deposit</Button>
-            <Button variant="tonal" icon="timeline" onClick={() => setEditor({ plan: "mutual_funds" })}>Mutual fund SIP</Button>
-          </div>
-          <div className="wt-asset-types">
-            {ASSET_TYPES.map(t => (
-              <Button key={t.id} icon={t.icon} variant="tonal" onClick={() => setEditor({ typeId: t.id })}>
-                {t.label}
-              </Button>
-            ))}
-          </div>
+          <AssetTypeChooserPanel groups={assetGroups} onCancel={close}
+            onSelectType={id => setEditor(id.startsWith("plan-") ? { plan: id.slice(5) } : { typeId: id })} />
         </BottomSheet>
       )}
       {editor?.typeId && (

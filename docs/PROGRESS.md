@@ -1,5 +1,14 @@
 # WealthTracker V2 progress
 
+## Phase 4 - Corrections and planning tools
+
+**27 December 2026 | Local implementation complete.** The [five scoped workflows](MASTER_PLAN.md#phase-4---corrections-and-planning-tools) build on `21929a6`. See [combined verification](VERIFICATION.md#phase-4-verification).
+
+- [x] Money > Accounts > All transfers > Correct preserves the original transfer, previews all affected balances and saves both events together.
+- [x] Wealth > Assets > Add asset supports grouped search. Batch activity previews ordered trades or dividend receipts for existing stocks in the selected currency.
+- [x] Plan > Allocation opens geographic exposure and ten independent scenario estimates. Geographic assignments last only while the preview is open.
+- [ ] Persistent region tags and a portfolio-wide monthly contribution split remain open. Decide on account inclusion before combining cash holdings and ledger balances. Commercial features, shared profiles and external feedback remain deferred for personal use.
+
 ## Phase 3b - Portfolio review panels
 
 Integrated the three Antigravity panels from the Phase 3b handoff. Cash comparison shows a same-currency sum and the account difference only for reliable values. Stock receipts open the existing income editor. Historical confirmation handles offline, stale and retry states. See [verification](VERIFICATION.md#phase-3b-verification).

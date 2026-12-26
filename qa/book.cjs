@@ -27,6 +27,36 @@ module.exports = async function checkBook(context, out, errors, checks) {
   try {
     for (const width of [320, 1440]) {
       await page.setViewportSize({ width, height: 880 });
+      await page.goto("https://fixture.test/?book-dates");
+      await button("Money").click();
+      await page.getByRole("tab", { name: "Accounts", exact: true }).click();
+      await button("All transfers").click();
+      await button("Correct").click();
+      assert.equal(await field("Credit date").inputValue(), "2024-04-01");
+      await field("Amount sent (INR)").fill("30.03");
+      await field("Reversal posting date").fill("2024-03-31");
+      await button("Review & transfer").click();
+      await page.getByText(/cannot be reversed on that date/).waitFor();
+      await field("Reversal posting date").fill("2024-04-01");
+      await audit(page, width + "-correct-transfer", errors, checks);
+      await button("Review & transfer").click();
+      await page.getByText("Cash / INR 179.98 to INR 169.97").waitFor();
+      await button("Edit draft").click();
+      assert.equal(await field("Amount sent (INR)").inputValue(), "30.03");
+      await button("Review & transfer").click();
+      await audit(page, width + "-correct-transfer-review", errors, checks);
+      await page.screenshot({ path: path.join(out, width + "-TransferCorrection.png") });
+      await page.evaluate(() => sessionStorage.setItem("fixture.device", "lost-response"));
+      await button("Apply correction").click();
+      await page.getByText(/Correction unconfirmed/).waitFor();
+      await button("Apply correction").click();
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
+      const correctedBook = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")).accountBook);
+      assert.deepEqual(correctedBook.events.map(row => row.kind), ["open", "open", "transfer", "undo", "transfer"]);
+      assert.equal(correctedBook.events[3].original, "move");
+      assert.equal(correctedBook.events[4].value, 3003);
+      assert.equal(correctedBook.events[4].creditDate, "2024-04-01");
+      assert.equal(await button("Correct").count(), 1);
       await page.goto("https://fixture.test/?book");
       await button("Wealth").click();
       await page.getByRole("tab", { name: "Net Worth", exact: true }).click();

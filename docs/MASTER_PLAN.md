@@ -14,6 +14,20 @@ Extend sections 15, 18, 23 and 28 in the following order. These are requested ca
 2. [Bank account setup](IMPORTS.md#bank-account-setup) should let someone track a real savings or current account and reconcile its statement against the ledger.
 3. Accept bank statements and Angel One reports through file upload. Offer [AI-assisted normalization](IMPORTS.md#optional-on-device-suggestions) for unfamiliar layouts with explicit review before saving.
 
+### Phase 4 - Corrections and planning tools
+
+From `21929a6`, complete workflow 06 first, then the four personal-use tools in the Phase 4 UI handoff. This sequence takes precedence over the historical rebuild checklist below.
+
+| Priority | Core | Antigravity | Acceptance |
+|---|---|---|---|
+| P0 transfer correction | Validate and append reversal and replacement in one transaction | Use the existing history list and form | Show both dates, amounts and account effects. Reject stale writes and replay an identical retry once |
+| P2 asset chooser | Route supported IDs and plan shortcuts | Search and group options | Reach every existing editor and return without saving |
+| P2 activity batches | Replay selected trades in order and validate dividend links | Row selection and errors | Flag duplicates, exclude invalid rows and leave account postings unchanged |
+| P2 geography | Keep explicit choices local to the review | Scope tabs and unknown weights | Never infer country from currency or hide missing assignments |
+| P2 scenarios | Isolate ten calculations from tracker data | Input errors, results and assumptions | Reset stale results and explain ambiguous dated returns |
+
+Keep persistent geographic metadata, custom asset schemas and multi-user services outside this checkpoint. See [verification](VERIFICATION.md#phase-4-verification).
+
 ### Phase 3 - Portfolio and history
 
 This personal-use phase builds on `22823c0`. All four scoped changes are integrated locally. See [verification](VERIFICATION.md#phase-3-verification). This sequence takes precedence over the historical application-shell milestone below.

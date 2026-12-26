@@ -83,6 +83,7 @@ const firebase = `
       Object.assign(profile, structuredClone(patch));
       sessionStorage.setItem("fixture.written", JSON.stringify(profile.expenses));
       sessionStorage.setItem("fixture.profile", JSON.stringify(profile));
+      if (event === "lost-response") throw Object.assign(Error("lost response"), { code: "unavailable" });
     }
     return value;
   }

@@ -50,3 +50,9 @@ export { HealthAndGoalAssumptionsPanel } from "./debt-history-goals/HealthAndGoa
 export { CashOverlapComparison } from "./portfolio-review/CashOverlapComparison";
 export { DividendReceiptsPanel } from "./portfolio-review/DividendReceiptsPanel";
 export { HistoricalSnapshotReview } from "./portfolio-review/HistoricalSnapshotReview";
+
+// Phase 4 (optional P2 planning & entry tools) presentation-only component exports
+export { BatchActivityReviewPanel } from "./planning-tools/BatchActivityReviewPanel";
+export { GeographyExposurePanel } from "./planning-tools/GeographyExposurePanel";
+export { ScenarioEstimatePanel } from "./planning-tools/ScenarioEstimatePanel";
+export { AssetTypeChooserPanel } from "./planning-tools/AssetTypeChooserPanel";

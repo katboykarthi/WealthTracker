@@ -24,6 +24,7 @@ buildSync({
     capacity: path.join(root, "src/services/database/capacity.js"),
     reconcile: path.join(root, "src/features/sync/reconcile.js"),
     holdings: path.join(root, "src/features/imports/holdings.js"),
+    portfolioBatch: path.join(root, "src/features/imports/portfolioBatch.js"),
     imports: path.join(root, "src/features/imports/patch.js"),
     contributions: path.join(root, "src/features/goals/contributions.js"),
     cash: path.join(root, "src/features/money/cashFlow.js"),
@@ -66,6 +67,85 @@ function client(uid, claims = {}) {
 }
 const ref = (db, uid) => doc(db, "wealthtrackerUsers", uid);
 const denied = promise => assert.rejects(promise, { code: "permission-denied" });
+async function checkPortfolioBatch(stock) {
+  const { reviewPortfolioRows } = require(path.join(outdir, "portfolioBatch.cjs"));
+  const { valueWealth } = require(path.join(outdir, "valuation.cjs"));
+  const target = ref(client("batch-owner"), "batch-owner");
+  const base = { phase: "app", assets: [stock], incomes: [], expenses: [] };
+  await setDoc(target, base);
+  const read = async () => (await getDocFromServer(target)).data();
+  const prepare = (state, mode, text) => {
+    const holdings = valueWealth(state.assets, [], "USD").holdings;
+    let index = 0;
+    const rows = reviewPortfolioRows(mode, text, holdings, state.incomes, "USD", () => mode + ++index);
+    for (const row of rows) row.selected = row.state === "ready";
+    return importPatch(state, { portfolioBatch: { mode, rows, holdings, reviewedIncomes: state.incomes } });
+  };
+  const post = (before, patch) =>
+    writeChanges(target.firestore, target, before, patch, () => true, { importing: true });
+  const dividend = "2024-01-12,Example,5,USD";
+  const stale = prepare(base, "dividends", dividend);
+  const trades = prepare(base, "trades", "2024-01-11,buy,Example,1,12,0\n2024-01-12,sell,Example,1,13,0");
+  await post(base, trades);
+  await post(base, trades);
+  await assert.rejects(post(base, stale), { code: "tracker-conflict" });
+  const current = await read();
+  assert.equal(current.assets[0].trades.length, 3);
+  assert.deepEqual(current.incomes, []);
+  const payments = prepare(current, "dividends", dividend + "\n" + dividend);
+  await post(current, payments);
+  await post(current, payments);
+  const saved = await read();
+  assert.equal(saved.incomes.length, 1);
+  assert.equal(saved.incomes[0].linkedAssetId, stock.id);
+  assert.deepEqual(saved.assets, current.assets);
+  assert.deepEqual(saved.expenses, []);
+  assert.equal(saved.accountBook, undefined);
+  console.log("Verified ordered batch trades, stale holding rejection, duplicate dividend and exact replay.");
+}
+
+async function checkTransferCorrection(alice) {
+  const { saveBookEvent } = require(path.join(outdir, "book.cjs"));
+  const { readBook } = require(path.join(outdir, "accounts.cjs"));
+  const target = ref(client("correction-owner"), "correction-owner");
+  const date = "2024-02-29";
+  const opening = { kind: "open", type: "Cash", date, group: "", value: 10000 };
+  const transfer = { kind: "transfer", id: "original", account: "a", to: "b", value: 105, received: 5,
+    date, creditDate: "2024-03-01", note: "Original" };
+  const accountBook = { version: 1, events: [
+    { ...opening, id: "a", name: "Cash", currency: "INR" },
+    { ...opening, id: "b", name: "Wallet", currency: "JPY" }, transfer,
+  ] };
+  const base = { accountBook, phase: "app", expenses: [], incomes: [] };
+  const correction = { kind: "correctTransfer", reviewed: accountBook,
+    reversal: { kind: "undo", original: transfer.id, date: transfer.creditDate, id: "undo" },
+    replacement: { ...transfer, id: "corrected", value: 110, received: 6 } };
+  const save = action => saveBookEvent(target.firestore, target, base, action, () => true);
+  const reload = async () => (await getDocFromServer(target)).data();
+  await setDoc(target, base);
+  await denied(updateDoc(ref(alice, "correction-owner"), { accountBook }));
+  await assert.rejects(save({ ...correction, replacement: { ...correction.replacement, received: 0 } }));
+  assert.deepEqual(await reload(), base);
+  const competing = { ...accountBook, events: [...accountBook.events,
+    { kind: "adjust", id: "other", date, account: "a", value: 1, note: "Count" }] };
+  await updateDoc(target, { accountBook: competing });
+  await assert.rejects(save(correction), { code: "book-stale" });
+  assert.deepEqual((await reload()).accountBook, competing);
+  await setDoc(target, base);
+  const saved = await save(correction);
+  assert.deepEqual(await save(correction), saved);
+  const data = await reload();
+  assert.deepEqual(data.accountBook.events, [...accountBook.events, correction.reversal, correction.replacement]);
+  const state = readBook(data.accountBook);
+  assert.equal(state.accounts.get("a").balance, 9890);
+  assert.equal(state.accounts.get("b").balance, 10006);
+  assert.deepEqual(data.incomes, []);
+  assert.deepEqual(data.expenses, []);
+  const restored = readBackup(await makeBackup("correction-owner", data).file.text(), "correction-owner");
+  assert.deepEqual(restored.accountBook, data.accountBook);
+  console.log("Verified transfer correction atomicity, competing edit, owner, replay and backup.");
+}
+
 async function checkLoanMatch(alice) {
   const { saveLoanMatch } = require(path.join(outdir, "loanMatch.cjs"));
   const target = ref(client("loan-owner"), "loan-owner");
@@ -153,6 +233,7 @@ async function run() {
   const { saveBookEvent } = require(path.join(outdir, "book.cjs"));
   await checkMoneyPlan(alice);
   await checkLoanMatch(alice);
+  await checkTransferCorrection(alice);
   const bookRef = ref(client("accounts"), "accounts");
   const emptyProfile = { accountBook: { version: 1, events: [] } };
   const opening = { kind: "open", id: "daily", name: "Daily", type: "Cash", currency: "INR", group: "",
@@ -357,6 +438,7 @@ async function run() {
   const purchase = { id: "b1", currency: "USD", date: "2024-01-10", kind: "buy",
     quantity: "2.5", price: "10", fee: "0.50", name: "Example" };
   const bought = recordTrade(null, purchase);
+  await checkPortfolioBatch(bought);
   await write(alice, final, { assets: [bought] });
   const beforeSale = await read(otherDevice);
   const sold = recordTrade(beforeSale.assets[0], { ...purchase, id: "s1", kind: "sell",

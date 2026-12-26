@@ -1,5 +1,15 @@
 # UI contracts
 
+## Phase 4 corrections and planning
+
+Core owns pages, hooks, domain code in `src/features/`, database operations, QA and their tests. Antigravity owns `src/workflow-ui/`, its tests and styles, and `docs/UI_PROGRESS.md`. The new [planning panels](../src/workflow-ui/planning-tools/) take formatted labels and callbacks. No panel writes user data.
+
+- **Transfer correction.** [Draft and preview](../src/features/accounts/transferCorrection.js) carry original, reversal and replacement IDs, debit and credit dates, signed effects on each affected account, and optional reference rate details. A reversal may be no earlier than either original posting. Accounts must be active on each applicable date. The transaction compares the reviewed book and appends two standard events. Exact replay succeeds. A stale book requires another review. Offline and pending states block confirmation.
+- **Chooser.** [Assets](../src/pages/Assets/Assets.jsx) supplies grouped IDs, labels and icons. Empty search shows all supported editors. A nonmatching search offers clear. Selection opens an existing editor with no immediate save.
+- **Batch.** [Review](../src/features/imports/portfolioBatch.js) uses up to 100 headerless comma-separated rows and 25,000 characters. Trades use date, buy or sell, holding, quantity, price and fee. Dividends use date, holding, amount and currency. Use ISO dates, exact unique stock names and the selected portfolio currency. No quoted delimiters. The review starts unselected and marks invalid or potentially duplicate rows. Revalidate selected trades in paste order. Dividend writes check the reviewed assets and income. No account leg is created. Close and reopen a stale review.
+- **Geography.** [Exposure](../src/features/wealth/geography.js) takes projected holdings, currency, scope and a temporary map keyed by typed ID. Direct stocks form the equity scope. Other holdings, including funds, appear only in the full scope. Ambiguous IDs stay unassigned. Zero totals have no weight. Missing values block the breakdown. Closing clears assignments.
+- **Scenarios.** [Calculations](../src/features/wealth/scenarios.js) use INR or USD, whole years, explicit percentage inputs and two-decimal amounts. Dated cash flows accept 2 to 200 signed entries. Errors, no solution and estimates are distinct. Edits clear the previous estimate. No scenario writes or remote lookups occur.
+
 ## Phase 3 portfolio review
 
 - [Cash comparison](../src/features/accounts/compareCash.js) accepts one active ledger account and projected holdings. Null means unsupported comparison. An empty array means no same-currency cash assets. A null difference requires review. Compare only two-decimal account currencies while holdings use hundredths. Never infer a mapping from equal amounts or labels. No writes, conversion or inclusion switches.

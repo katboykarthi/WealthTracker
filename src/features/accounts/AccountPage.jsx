@@ -1,6 +1,7 @@
 import { CategoryLimits } from "../money/CategoryLimits";
 import { CashComparison } from "./CashComparison";
 import { AccountListPanel } from "../../workflow-ui/accounts/AccountListPanel";
+import { TransferCorrectionDialog } from "./TransferCorrectionDialog";
 import { TransferHistoryList } from "../../workflow-ui/transfers/TransferHistoryList";
 import { canReceive } from "../imports/statementPosting";
 import AccountSetupForm from "./AccountSetupForm";
@@ -284,6 +285,7 @@ function Planning({ state, events, incomes, expenses, month, setMonth, unit, cas
 }
 
 export default function AccountPage({ book, save, incomes, expenses, cash, openStatement, holdings = [] }) {
+  const [correction, setCorrection] = useState(null);
   const [compare, setCompare] = useState(false);
   const [overview, setOverview] = useState("");
   const [selected, setSelected] = useState("");
@@ -365,8 +367,11 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
           debitDate: event.date, creditDate: event.creditDate || event.date,
           debitAmountLabel: display(-event.value, from.currency), creditAmountLabel: display(event.received, to.currency),
           status: state.undone.has(event.id) ? "reversed" : "completed", note: event.note,
+          canCorrect: !from.archived && !to.archived && earliestReversalDay(event) <= localDay(),
           canReverse: !from.archived && !to.archived,
         };
+      })} onCorrectTransfer={id => setCorrection({
+        book, accounts: state.accounts, original: book.events.find(event => event.id === id),
       })} onReverseTransfer={id => {
         const event = book.events.find(row => row.id === id);
         choose(event.account);
@@ -450,6 +455,8 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
       </section>)}
     <Planning events={book.events} {...{ state, incomes, expenses, month, setMonth, unit, cash, open }} />
     {statement && <StatementExport report={statement} close={() => setStatement(null)} />}
+    {correction && <TransferCorrectionDialog selection={correction} currentBook={book}
+      save={save} close={() => setCorrection(null)} />}
     {compare && current && <CashComparison account={current} holdings={holdings} close={() => setCompare(false)} />}
     {action && <Editor key={current?.id} onChangeSource={cash.returnToActivity ? setSelected : undefined} {...{ action, account: current, targets, choices, labels, save, close, month, unit }} />}
   </FinancePage>;

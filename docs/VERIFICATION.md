@@ -1,5 +1,14 @@
 # Baseline and verification
 
+## Phase 4 verification
+
+Combined on dev/integration from `21929a6`. The eight-file UI handoff was applied separately from Core. No production credentials, live records, tracked builds or deployment targets were used.
+
+- Lint passed. The combined Asia/Kolkata run passed 1,013 tests across 99 suites. Related runs passed 118 tests in 13 suites in both Asia/Kolkata and America/Los_Angeles. Both integration tests, reconciliation, external build and shell generation passed. The main bundle still triggers the large-chunk warning.
+- Synthetic Chrome passed 84 sync scans, 156 finance scans and eight navigation scans. Coverage included correction across two posting dates, editing the preview, a lost acknowledgement and an exact retry. Finance checks covered search recovery, selected trade and dividend imports, mixed valid and blocked rows, local regional assignment, reopening with cleared choices and invalidating old estimates. Navigation checked back, Escape, focus and draft handling at four widths.
+- The demo Firestore emulator rejected an invalid replacement without a partial reversal, denied cross-owner access and blocked a competing book edit. It preserved both new events through backup. Batch checks replayed purchased and sold lots in order and rejected a dividend after a competing asset edit. An identical retry left one receipt and no new ledger postings.
+- Calculator tests cover explicit model assumptions, zero interest, signed dated flows, unsupported inputs, withdrawal shortfalls and unsafe monetary output. No equivalence to another product, production recovery, physical-device or live assistive technology test is claimed.
+
 ## Phase 3b verification
 
 The combined portfolio review passed lint, 988 tests in 94 suites, both integration tests, reconciliation and an external build with the existing chunk warning. Chrome passed 142 finance scans during development and 80 combined sync scans including an offline snapshot confirmation, unknown debt, a retry and mixed-currency cash comparison at both widths. The first combined run caught a preview initialization error, fixed before the successful run. No storage schema or repository writes changed.
