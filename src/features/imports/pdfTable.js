@@ -2,7 +2,7 @@ import { parseStatementRows } from "../../services/hdfcImportService";
 import { statementAmount, statementDay } from "./statement";
 
 const fields = {
-  date: /^(?:(?:transaction|txn|posting|trans) )?(?:date|dt)$/,
+  date: /^(?:(?:transaction|txn|posting|trans) )?(?:date|dt)(?: (?:and )?time)?$/,
   name: /^(?:narration|description|particulars|transaction particulars|transaction details|details|remarks)$/,
   reference: /^(?:chq ref no|ref no|txn id|transaction id|reference(?: no)?|utr|cheque no)$/,
   valueDate: /^value (?:dt|date)$/,

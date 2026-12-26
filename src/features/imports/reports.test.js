@@ -109,3 +109,34 @@ test("preserve 1904 worksheet days and reject a conflicting direction", () => {
   expect(entries[0].error).toMatch(/direction/);
   expect(entries[1].date).toBe(new Date(Date.UTC(1904, 0, 1) + 44000 * 86400000).toISOString().slice(0, 10));
 });
+
+test("bank and Angel One rows accept combined date-time values and Dr./Cr. markers", () => {
+  const bankRows = normalize([
+    ["Txn Date & Time", "Description", "Amount"],
+    ["03/01/2025 14:30:05", "Lunch", "250.50 Dr."],
+    ["03/02/2025, 09:15 AM", "Refund", "Cr. 50.00"],
+  ], true, { format: "mdy" });
+  expect(bankRows.map(row => [row.date, row.minor, row.error])).toEqual([
+    ["2025-03-01", -25050, ""],
+    ["2025-03-02", 5000, ""],
+  ]);
+  const tradeRows = normalize([
+    ["Trade No.", "Trade Date & Time", "Trading Symbol", "B/S", "Trade Qty", "Trade Rate", "Total Charges"],
+    ["000999", "01-Mar-2024 15:10:00", "DEMO", "B", "1", "100", "1.25"],
+  ]);
+  expect(tradeRows[0]).toMatchObject({ report: "trade_book", date: "2024-03-01", reference: "000999" });
+  expect(tradeRows[0].error).toBeUndefined();
+  const ledgerRows = normalize([
+    ["Voucher Date & Time", "Particulars", "Amount", "Dr./Cr."],
+    ["01/03/24 18:05", "Charges", "12.50", "Dr."],
+    ["02/03/24 10:00", "Payin", "100.00 (Cr.)", "Cr."],
+    ["02/03/24 11:00", "Mismatch", "10.00 Cr.", "Dr."],
+  ]);
+  expect(ledgerRows.slice(0, 2).map(row => [row.date, row.minor])).toEqual([["2024-03-01", -1250], ["2024-03-02", 10000]]);
+  expect(ledgerRows[2].error).toBeTruthy();
+  const snapshotRows = normalize([
+    [...holding, "Valuation Date"],
+    ["Demo", "ABC", "30 Cr.", 2, 15, "02/29/24 15:30:00"],
+  ], false, { format: "mdy" });
+  expect(snapshotRows[0]).toMatchObject({ asOf: "2024-02-29", minor: 3000, error: "" });
+});

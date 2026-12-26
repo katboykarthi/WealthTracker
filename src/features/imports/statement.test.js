@@ -6,6 +6,14 @@ import { reviewStatement, statementAmount, statementBatch, statementDay } from "
 test.each([
   ["01/03/26", "2026-03-01"], ["31-12-2025", "2025-12-31"], ["1 April 2026", "2026-04-01"],
   ["29 Feb 2024", "2024-02-29"], ["2026-03-01", "2026-03-01"], [46023, "2026-01-01"],
+  [46023.75, "2026-01-01"],
+  ["2026-03-01T14:30:00Z", "2026-03-01"], ["2026-03-01T14:30:00.123+05:30", "2026-03-01"],
+  ["2026-03-01 09:15:30", "2026-03-01"], ["2026-03-01, 9:15 AM", "2026-03-01"],
+  ["01/03/26 14:30:00", "2026-03-01"], ["01-03-2026 02:30:45 p.m.", "2026-03-01"],
+  ["1 April 2026, 09:00", "2026-04-01"], ["29 Feb 2024 23:59:59", "2024-02-29"],
+  ["2026-03-01T9:30:00", null], ["2026-03-01 24:00:00", null], ["01/03/26 13:00 PM", null],
+  ["01/03/26 00:30 AM", null], ["01/03/26 02:30 PMZ", null], ["01/03/26 14:30+25:00", null],
+  ["01/03/26 14:60", null], ["01/03/26 extra", null], ["29 Feb 2025 14:30", null],
   ["31/04/2026", null], ["29 Feb 2025", null], ["2026-15-02", null], ["", null], ["no date", null],
 ])("statement day %s", (input, expected) => {
   expect(statementDay(input)).toBe(expected);
@@ -19,7 +27,12 @@ test("reports use the actual statement day when a month is also present", () => 
 
 test.each([
   ["-0.09", -9], ["₹1,23,456.78", 12345678], ["(123.4)", -12340], ["Rs. 5,000 Dr", -500000],
-  ["1.001", null], ["-7 Cr", null], ["1,2,345", null], ["$150", null], ["2a3", null],
+  ["Rs. 5,000 Dr.", -500000], ["5,000.25 Cr.", 500025], ["₹100.50 (Dr.)", -10050],
+  ["₹100.50 (Cr.)", 10050], ["Dr. 500.25", -50025], ["Cr. 500.25", 50025],
+  ["Dr. Rs. 1,234.50", -123450], ["(123.4) Dr.", -12340], ["0.00 Dr.", 0],
+  ["Dr. 500 Cr.", null], ["(123.4) Cr.", null], ["+500 Dr.", null], ["500 Dr..", null],
+  ["Dr.", null], ["1.001", null], ["-7 Cr", null], ["-7 Cr.", null],
+  ["1,2,345", null], ["$150", null], ["2a3", null],
 ])("parse %s exactly", (input, expected) => expect(statementAmount(input)).toBe(expected));
 
 const header = ["Date", "Narration", "Chq./Ref.No.", "Value Dt", "Withdrawal Amt.", "Deposit Amt."];
@@ -77,6 +90,22 @@ test("malformed dates, ambiguous sides and invalid directions are shown without 
   const single = parseStatementCsv('Date,Narration,Amount,Dr/Cr\n1/3/26,"Shop, city","1,234.50",DR\n1/3/26,Pay,-100,Cr');
   expect(single[0]).toMatchObject({ name: "Shop, city", minor: -123450 });
   expect(single[1].error).toBeTruthy();
+  const dotted = parseStatementCsv([
+    "Txn Date & Time,Narration,Amount,Dr./Cr.",
+    "01/03/26 14:30:05,Tea,45.50,Dr.",
+    "02/03/26 09:00 AM,Refund,12.00,Cr.",
+    "02/03/26 10:00 AM,Conflict,10.00 Cr.,Dr.",
+    "02/03/26 11:00 AM,Bad,10.00 (Dr.),Cr.",
+  ].join("\n"));
+  expect(dotted.slice(0, 2).map(r => [r.date, r.minor])).toEqual([["2026-03-01", -4550], ["2026-03-02", 1200]]);
+  expect(dotted.slice(2).every(r => r.error)).toBe(true);
+  const splitConflict = parseStatementRows([
+    header,
+    ["01/03/26 12:00", "Shop", "", "", "10.00 Cr.", ""],
+    ["01/03/26 12:00", "Shop", "", "", "0.00 Cr.", ""],
+    ["01/03/26 12:00", "Shop", "", "", "", "0.00 Dr."],
+  ]);
+  expect(splitConflict.every(r => r.error === "Check amount and direction")).toBe(true);
   expect(() => parseStatementCsv("name,total\nPay,23")).toThrow();
 });
 

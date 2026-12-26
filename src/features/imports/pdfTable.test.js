@@ -23,6 +23,10 @@ test("accepts signed amounts, explicit direction and multi-token narration", () 
   const directed = ["Txn Date", "Description", "Amount", "Dr/Cr"];
   expect(parsePdfPages([page(["01-Jan-2024", "Payment", "10", "DR"], directed)])[0].minor).toBe(-1000);
   expect(() => parsePdfPages([page(["01-Jan-2024", "Payment", "10", ""], directed)])).toThrow();
+  const timed = ["Txn Date & Time", "Description", "Amount", "Dr./Cr.", "Balance"];
+  expect(parsePdfPages([page(["01-Jan-2024 14:30", "Fee", "10.25", "Dr.", "90.00 Dr."], timed)])[0])
+    .toMatchObject({ date: "2024-01-01", minor: -1025 });
+  expect(() => parsePdfPages([page(["01-Jan-2024 14:30", "Conflict", "10.25 Cr.", "Dr.", "90.00 Dr."], timed)])).toThrow();
 });
 
 test.each([

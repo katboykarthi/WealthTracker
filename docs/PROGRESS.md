@@ -19,6 +19,7 @@ Requested 25 December 2026. Checked against the existing quote dialog, account f
 - [x] Exercise synthetic imports, repeat uploads, overlap protection, cancellation and undo in [browser checks](VERIFICATION.md#mapped-reports).
 - [x] Preserve the [reported value, price and date](IMPORTS.md#original-holding-prices) for new stock and fund imports across session quotes and saved updates.
 - [x] Connect Antigravity’s 2026 Wrapped to [annual cash flow and snapshots](INTEGRATIONS.md#2026-wrapped) in Money → Insights.
+- [x] Support combined date-time values, `Date & Time` headings and `Dr.`/`Cr.` markers across bank, PDF and mapped Angel One imports, and clarify explicit `BSE:INFY` listing guidance. See [verification](VERIFICATION.md#date-time-and-drcr-import-support-explicit-bse-listing-guidance).
 - [ ] Verify additional brokerage exports and real on-device inference.
 
 Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §41. The summary roadmap groups phases 3 and 4 together. Keep this file updated in each implementation session.
