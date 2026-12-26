@@ -85,6 +85,7 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 
 - [x] Show separate active balances by currency. Cross-currency transfers can record a manual rate, date and source. Keep the actual credited amount, the rounded quote and the exact rounding difference. See [verification](VERIFICATION.md#account-currencies-and-exchange-rates).
 - [x] Monthly templates suggest the original day or the last day of a shorter month. Dates remain editable and posting still requires confirmation. Five account tests, lint and an external build passed with the existing size warning. Skipped browser and emulator runs.
+- [x] Monthly plan counts pending recurring entries in the selected currency and lists them first by suggested date. Posting remains manual. Six account tests, lint and an external build passed with the existing size warning. Browser and emulator runs skipped.
 - [x] Focus income, expenses, monthly budgets, recurring items and new accounts on INR and USD. Both currencies are available from the first entry. Cash reporting and planning share the selection during a session. Existing records in other currencies remain accessible.
 - [x] Show [combined INR and USD net worth](VERIFICATION.md#combined-inr-and-usd-net-worth) using a dated manual rate. Keep the original balances visible and snapshots in INR.
 - [ ] Confirm older client compatibility before releasing the optional transfer quote field. Additional currency precision work is deferred per owner preference.

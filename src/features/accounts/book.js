@@ -14,6 +14,14 @@ export function recurringDate(start, month) {
   return target > end ? end : target;
 }
 
+export function monthlyTemplates({ templates, posted }, month, currency) {
+  return [...templates.values()].filter(row => row.currency === currency).map(row => {
+    const confirmed = posted.has(row.id + month);
+    const pending = !confirmed && month >= row.date.slice(0, 7);
+    return { row, confirmed, suggested: pending ? recurringDate(row.date, month) : null };
+  }).sort((a, b) => (a.suggested ?? "last").localeCompare(b.suggested ?? "last"));
+}
+
 export const types = ["Savings", "Current", "Cash", "Wallet", "Credit card", "Investment", "Brokerage",
   "Foreign currency", "Custom"];
 export { scales };

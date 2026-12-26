@@ -10,7 +10,7 @@ import { cashTotals, cashUnit } from "../money/cashFlow";
 import ReportExport from "../money/ReportExport";
 import { getMonthValueFromEntry } from "../../utils/dateFilters";
 import { localDay } from "../wealth/calendar";
-import { availableCash, display, earliestReversalDay, matchesSource, minor, planMonthEnd, readBook, recurringDate, scales, types } from "./book";
+import { availableCash, display, earliestReversalDay, matchesSource, minor, monthlyTemplates, planMonthEnd, readBook, recurringDate, scales, types } from "./book";
 import { conversion, currencyBalances, quote } from "./fx";
 
 const titles = {
@@ -180,6 +180,8 @@ function Planning({ state, incomes, expenses, month, setMonth, unit, cash, open 
   const matches = row => cashUnit(row) === unit && getMonthValueFromEntry(row) === month;
   const totals = cashTotals(incomes.filter(matches), expenses.filter(matches));
   const { expense } = totals;
+  const templates = monthlyTemplates(state, month, unit);
+  const pending = templates.filter(item => item.suggested).length;
   const limit = state.budgets.get(unit + month);
   const remaining = expense === null || !limit ? null : limit - Math.round(expense * 100);
   return <section className="wt-finance-panel">
@@ -205,12 +207,13 @@ function Planning({ state, incomes, expenses, month, setMonth, unit, cash, open 
     </div>
     <span className="wt-caption">Dated income and expenses only. Transfers are excluded. Confirm each recurring item once per month.</span>
     <ReportExport key={month + unit} month={month} currency={unit} {...totals} limit={limit} />
-    {[...state.templates.values()].filter(row => row.currency === unit).map(row => {
-      const posted = state.posted.has(row.id + month);
+    {templates.length > 0 && <span role="status">Awaiting confirmation this month: {pending}</span>}
+    {templates.map(({ row, confirmed, suggested }) => {
       return <div key={row.id} className="wt-finance-preview">
         <div>{row.name} · {row.group} · from {row.date}<strong>{display(row.value, unit)}</strong></div>
-        <div><Button variant="tonal" disabled={posted || month < row.date.slice(0, 7)} onClick={() => open("repeat", row)}>
-          {posted ? "Posted" : "Post this month"}</Button>
+        {suggested && <span className="wt-caption">Suggested date {suggested}</span>}
+        <div><Button variant="tonal" disabled={!suggested} onClick={() => open("repeat", row)}>
+          {confirmed ? "Posted" : suggested ? "Post this month" : "Not started"}</Button>
           <Button variant="text" onClick={() => open("stop", row)}>Stop template</Button></div>
       </div>;
     })}
