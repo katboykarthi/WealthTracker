@@ -1,5 +1,12 @@
 # WealthTracker V2 progress
 
+## PR #5 fixes · 26 December 2026
+
+- [x] Exclude fixed bank import rows with a missing direction when a direction column exists.
+- [x] Check saved manual prices against the local calendar before applying exchange-dated quotes, including after restarting automatic prices.
+- [x] Carry explicit trading symbols and exchanges from Angel One reports into eligible holdings. Show the proposed quote listing during review.
+- [x] Replay same-day fills by execution time and retain source order for ties and untimed days. See [verification](VERIFICATION.md#pr-5-regression-checks).
+
 ## Automatic prices and account imports
 
 Requested 25 December 2026. Checked against the existing quote dialog, account form and upload paths. See the individual checkboxes for delivery status.

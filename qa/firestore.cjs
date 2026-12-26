@@ -260,10 +260,11 @@ async function run() {
   assert.equal(stockHistory(afterSale.assets[0]).realized, 455);
   const { parseBrokerFile, reviewBroker, brokerBatch } = require(path.join(outdir, "broker.cjs"));
   const executions = await parseBrokerFile({ name: "test.csv", text: async () => [
-    "Trade ID,Date,Stock,Currency,Side,Shares,Price,Fees",
-    "B1,2024-01-10,Example,USD,Buy,2.5,10,0.50",
-    "S1,2024-01-10,Example,USD,Sell,1,15,0.25",
-    "B2,2024-01-12,Sample,INR,Buy,3,100,1",
+    "Trade ID,Date,Symbol,Currency,Side,Shares,Price,Fees,Exchange,Execution Time",
+    "B1,2024-01-10,Example,USD,Buy,2.5,10,0.50,,",
+    "S1,2024-01-10,Example,USD,Sell,1,15,0.25,,",
+    "B2,2024-01-12,Sample,INR,Buy,1,100,1,NSE,12:30",
+    "B3,2024-01-12,Sample,INR,Buy,2,100,0,NSE,10:00",
   ].join("\n") });
   const reviewed = reviewBroker(executions, afterSale.assets, "Broker");
   const brokerPatch = importPatch(afterSale, brokerBatch(reviewed, "Broker", "batch-1"));
@@ -275,6 +276,9 @@ async function run() {
   assert.equal(reconciled.assets[0].trades.length, 2);
   assert.equal(stockHistory(reconciled.assets[0]).realized, 455);
   assert.equal(stockHistory(reconciled.assets[1]).cost, 30100);
+  assert.equal(reconciled.assets[1].exchange, "NSE");
+  assert.equal(reconciled.assets[1].symbol, "SAMPLE");
+  assert.deepEqual(reconciled.assets[1].trades.map(t => t.broker.reference), ["B3", "B2"]);
   assert(reviewBroker(executions, reconciled.assets, "Broker").every(row => row.error === "Already imported."));
   await assert.rejects(write(otherDevice, afterSale, { assets: [bought] }), { code: "tracker-conflict" });
   await write(alice, reconciled, { assets: [] });

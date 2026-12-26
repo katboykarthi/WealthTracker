@@ -1,5 +1,16 @@
 # Baseline and verification
 
+## PR #5 regression checks
+
+Four previously reproduced failures were retested with synthetic inputs on 26 December 2026.
+
+- A transaction for ₹10 with an empty Dr/Cr indicator was disabled in review and rejected at batch creation. A file with no direction column still accepts signed movements.
+- At 02:00 in India a US quote dated the previous day left a newer manual value of USD 200 intact across a session restart. A separate test confirmed that a quote observed at 17:14 UTC cannot replace a 17:15 UTC edit even when fetched at 18:00 UTC.
+- Both chronological and newest-first trade books produced one remaining share with the quote listing NSE:DEMO. A simulated market quote revalued the position while leaving the saved execution price intact. The emulator confirmed the stored listing, execution order, retry and duplicate checks on a fresh client.
+- Tests covered fractional Excel dates, separate execution times, AM/PM, offsets, fractions of a second, tied timestamps, missing times, inconsistent clocks and existing confirmed listing overrides. The browser preview showed a ₹11.50 remaining cost and ₹3.50 realized gain before saving. Reimport and undo passed.
+
+Lint, 889 unit tests in 72 suites in each of Asia/Kolkata and America/Los_Angeles, two integration tests, reconciliation, the demo Firestore suite, temporary production build and offline shell checks passed. Chrome passed 139 finance scans and import checks at 320, 390 and 1440 pixels. The same-day timestamp guard was added during the finance run and verified in both unit test runs. Local screenshots include `artifacts/v2/imports/320-TimedTrades.png` and `390-TimedTrades.png`. The existing main bundle size warning remains. No real financial records were used or rewritten.
+
 ## Quote timing, exchange-timezone dates, Codex and UI integration
 
 Merged `dev/antigravity-ui` (`d7f9a8c`) cleanly and reconciled the uncommitted work from `D:\Projects\WealthTracker-codex` onto `rebuild/wealthtracker-v2` while keeping the `e9a64e5` parser guards and BSE listing guidance.

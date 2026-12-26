@@ -5,14 +5,17 @@ import { uniqueAssetIds } from "../wealth/identity";
 import { appendTrades, tradeRow } from "../wealth/trades";
 import { brokerKey, normalized, validReference } from "./brokerIdentity";
 import { invalidNickname } from "./history";
-import { statementDay } from "./statement";
+import { statementTime, statementTimestamp } from "./statement";
+import { exchanges, validStockSymbol } from "../wealth/stockQuotes";
 
 export const brokerTemplate = "Trade ID,Date,Stock,Currency,Side,Shares,Price,Fees\r\n";
 
 const headers = {
   reference: ["trade id", "execution id", "fill id"],
-  date: ["date", "trade date"],
-  name: ["stock", "symbol", "name"],
+  date: ["date", "trade date", "trade date & time", "trade date time"],
+  time: ["time", "trade time", "execution time", "fill time"],
+  exchange: ["exchange", "exch", "exchange name"],
+  name: ["stock", "symbol", "trading symbol", "name"],
   currency: ["currency", "ccy"],
   kind: ["side", "buy/sell", "trade type"],
   quantity: ["shares", "quantity", "qty"],
@@ -24,27 +27,32 @@ function columns(header) {
   const result = {};
   for (const [field, aliases] of Object.entries(headers)) {
     const matches = header.flatMap((value, i) => aliases.includes(normalized(value).replace(/_/g, " ")) ? [i] : []);
+    if (!matches.length && ["time", "exchange"].includes(field)) continue;
     if (matches.length !== 1) {
       throw Object.assign(Error("Missing or ambiguous " + field + " column. Use the CSV template headings."),
         { code: "broker-header" });
     }
     result[field] = matches[0];
   }
+  result.hasSymbol = ["symbol", "trading symbol"].includes(normalized(header[result.name]).replace(/_/g, " "));
   return result;
 }
 
 const clean = value => String(value ?? "").trim();
 
-function parseLine(cells, col, line, date1904, today, width) {
+function parseLine(cells, col, line, date1904, today, width, format) {
   const raw = cells[col.reference];
   const reference = clean(raw);
   const name = clean(cells[col.name]);
   const currency = clean(cells[col.currency]).toUpperCase();
   const kind = normalized(cells[col.kind]);
   const rawDate = cells[col.date];
-  const date = typeof rawDate === "number" || /^\d{4}-\d\d-\d\d$/.test(clean(rawDate))
-    ? statementDay(rawDate, date1904) : null;
-  const row = { line, name, currency, reference, date, kind };
+  const supported = format || typeof rawDate === "number" || /^\d{4}-\d\d-\d\d(?:$|T| |,)/.test(clean(rawDate));
+  const stamp = supported ? statementTimestamp(rawDate, date1904, format) : null;
+  const date = stamp?.date ?? null;
+  const separate = clean(cells[col.time]) ? statementTime(cells[col.time]) : null;
+  const time = separate || stamp?.time;
+  const row = { line, name, currency, reference, date, kind, ...(time && { time }) };
   function fail(error) { return { ...row, error }; }
   if (cells.length !== width) return fail("Column count differs from the header. Check commas and missing fields.");
   if (!validReference(reference) || (typeof raw !== "string" && (!Number.isSafeInteger(raw) || reference.length > 15))) {
@@ -53,6 +61,16 @@ function parseLine(cells, col, line, date1904, today, width) {
   if (!name || sanitizeInput(name) !== name) return fail("Check the stock name or symbol.");
   if (!["INR", "USD"].includes(currency)) return fail("Choose INR or USD.");
   if (!date || date > today) return fail("Use a valid trade date through today.");
+  if (clean(cells[col.time]) && (!separate || (stamp.time &&
+      (stamp.time.zoned !== separate.zoned || stamp.time.seconds !== separate.seconds)))) {
+    return fail("Check the execution time and date columns.");
+  }
+  const symbol = name.toUpperCase();
+  const exchange = clean(cells[col.exchange]).toUpperCase();
+  if (col.hasSymbol && validStockSymbol(symbol)) {
+    row.symbol = symbol;
+    if (exchange && exchanges[currency].includes(exchange)) row.exchange = exchange;
+  }
   if (!["buy", "sell"].includes(kind)) return fail("Use Buy or Sell.");
   try {
     const trade = tradeRow({ kind, currency, date, quantity: cells[col.quantity], price: cells[col.price],
@@ -68,7 +86,7 @@ export async function parseBrokerFile(file, today = localDay()) {
   return parseBrokerRows(rows, date1904, today);
 }
 
-export function parseBrokerRows(rows, date1904 = false, today = localDay()) {
+export function parseBrokerRows(rows, date1904 = false, today = localDay(), format) {
   const start = rows.findIndex(row => row.some(cell => clean(cell)));
   if (start < 0) return [];
   const col = columns(rows[start]);
@@ -76,7 +94,7 @@ export function parseBrokerRows(rows, date1904 = false, today = localDay()) {
   for (let i = start + 1; i < rows.length; i++) {
     if (!rows[i].some(cell => clean(cell))) continue;
     if (entries.length >= 2000) throw Error("Too many trades");
-    entries.push(parseLine(rows[i], col, i + 1, date1904, today, rows[start].length));
+    entries.push(parseLine(rows[i], col, i + 1, date1904, today, rows[start].length, format));
   }
   return entries;
 }
@@ -154,6 +172,35 @@ export function reviewBroker(rows, assets, account) {
   });
 }
 
+// Compare only like clocks within a holding and day. Unstamped files and
+// simultaneous executions keep source order. Do not reorder saved history.
+function orderExecutions(rows) {
+  const clocks = new Map();
+  for (const row of rows) {
+    if (row.link) continue;
+    const basis = row.time?.zoned ?? null;
+    if (clocks.has(row.date) && clocks.get(row.date) !== basis) {
+      throw Error(row.name + " · Use consistent execution times on " + row.date + " or import in file order without times.");
+    }
+    clocks.set(row.date, basis);
+  }
+  rows.sort((a, b) => a.date.localeCompare(b.date) ||
+    (a.time?.seconds ?? 0) - (b.time?.seconds ?? 0) || a.line - b.line);
+}
+
+function applyListing(updated, rows) {
+  const symbols = new Set(rows.map(row => row.symbol).filter(Boolean));
+  if (symbols.size !== 1) return updated;
+  const [symbol] = symbols;
+  const markets = new Set(rows.map(row => row.exchange).filter(Boolean));
+  // The trade venue never replaces an existing user-confirmed quote mapping.
+  if (updated.quoteListing || (updated.symbol && normalized(updated.symbol) !== normalized(symbol))) return updated;
+  const [exchange] = markets;
+  if (updated.exchange && (markets.size !== 1 || normalized(updated.exchange) !== normalized(exchange))) return updated;
+  if (markets.size !== 1 || (exchange === "BSE" && /^\d+$/.test(symbol))) return { ...updated, symbol };
+  return { ...updated, symbol, exchange };
+}
+
 export function brokerBatch(selected, account, batchId, importedAt = new Date().toISOString(), today = localDay()) {
   if (invalidNickname(account) || !selected.length) throw Error("Check the account and selection.");
   const groups = new Map();
@@ -166,7 +213,7 @@ export function brokerBatch(selected, account, batchId, importedAt = new Date().
   const changes = new Map();
   const additions = [];
   for (const rows of groups.values()) {
-    rows.sort((a, b) => a.date.localeCompare(b.date) || a.line - b.line);
+    orderExecutions(rows);
     const { stock, name } = rows[0];
     const links = new Map();
     const fills = [];
@@ -176,7 +223,8 @@ export function brokerBatch(selected, account, batchId, importedAt = new Date().
       else fills.push({ ...row.trade, id: "fill-" + batchId + "-" + row.line, broker });
     }
     try {
-      const updated = appendTrades(stock, fills, name, today, links);
+      const position = appendTrades(stock, fills, name, today, links);
+      const updated = fills.length ? applyListing(position, rows) : position;
       if (stock) changes.set(stock, updated);
       else additions.push(updated);
     } catch (error) { throw Error(name + " · " + error.message); }

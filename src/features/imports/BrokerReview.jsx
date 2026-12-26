@@ -3,6 +3,7 @@ import { TextField } from "../../design-system/components/Controls";
 import { display } from "../accounts/book";
 import { TradeAccount, TradeCashPreview, useTradeAccounts } from "../accounts/TradeAccounts";
 import { withTradeCash } from "../accounts/tradeCash";
+import { listingFor } from "../wealth/stockQuotes";
 import { parsePaise } from "../../utils/amounts";
 import { brokerBatch, reviewBroker } from "./broker";
 import { invalidNickname } from "./history";
@@ -14,7 +15,9 @@ function Preview({ batch }) {
     <summary>Check resulting holdings ({positions.length})</summary>
     <div className="wt-form">
       {positions.map(([before, after]) => <div className="wt-finance-preview" key={JSON.stringify(after.id)}>
-        <div>{after.name} · {after.currency} <strong>{before?.shares ?? 0} → {after.shares} shares</strong></div>
+        <div>{after.name} · {after.currency} <strong>{before?.shares ?? 0} → {after.shares} {Number(after.shares) === 1 ? "share" : "shares"}</strong></div>
+        <div className="wt-caption">{listingFor(after) ? "Quote listing " + listingFor(after)
+          : "No confirmed listing. Use Update prices to select one."}</div>
         <div>Remaining cost <span>{display(parsePaise(after.invested), after.currency)}</span></div>
         <div>Total realized gain / loss <span>{display(after.realizedMinor, after.currency)}</span></div>
       </div>)}
@@ -45,7 +48,8 @@ export default function BrokerReview({ rows, assets, book, onConfirm, onDismiss 
       error={invalid ? "Enter a nickname without an account number or special markup." : ""}
       onChange={event => { setNickname(event.target.value); setChoices({}); review.reset(); }} />
     <span className="wt-caption">Existing holdings start unchecked. Matched trades only gain a broker reference.
-      Only new trades post to the chosen account, on the trade date. Review undo in Import history.</span>
+      Only new trades post to the chosen account, on the trade date. Review undo in Import history.
+      Same-day trades use execution time when supplied, then file order.</span>
     {["INR", "USD"].filter(unit => entries.some(row => !row.error && !row.link && row.currency === unit)).map(unit =>
       <TradeAccount key={unit} state={accounts} currency={unit} value={choices[unit]} select={value => {
         setChoices({ ...choices, [unit]: value });
@@ -59,7 +63,8 @@ export default function BrokerReview({ rows, assets, book, onConfirm, onDismiss 
     {preview && <Preview batch={preview} />}
     <ReviewRows review={review}>{row => <span>
       <strong>{row.name || "Row " + row.line} · {row.reference}</strong>
-      {row.trade && <span className="wt-caption">{row.date} · {row.kind === "buy" ? "Buy" : "Sell"} {row.trade.quantity}
+      {row.trade && <span className="wt-caption">{row.date}{row.time && " " + row.time.label}
+        {row.exchange && " · " + row.exchange} · {row.kind === "buy" ? "Buy" : "Sell"} {row.trade.quantity}
         {" × "}{row.currency} {row.trade.price} · Fees {display(row.trade.feeMinor, row.currency)}</span>}
       <span className="wt-caption">Row {row.line} · {row.error || row.note || "New holding"}</span>
     </span>}</ReviewRows>

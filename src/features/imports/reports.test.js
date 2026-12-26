@@ -1,4 +1,7 @@
 /** @jest-environment node */
+import { stockListing } from "../wealth/automaticQuotes";
+import { valueWealth } from "../wealth/valuation";
+import { removeBrokerBatch } from "../wealth/trades";
 import { brokerBatch, reviewBroker } from "./broker";
 import { reviewHoldings } from "./holdings";
 import { detectReport, layout, normalizeReport } from "./reports";
@@ -33,6 +36,61 @@ test("trade book keeps original lines, references and decimal precision through 
   expect(reviewHoldings(snapshot, additions, "Angel One", "update")[0].error).toMatch(/broker trades/);
   expect(reviewBroker(rows, [{ ...additions[0], trades: undefined, holdingImport: { account: "Angel One" } }],
     "Angel One")[0].error).toMatch(/snapshot/);
+});
+
+function importedTrade(rows, assets = []) {
+  return brokerBatch(reviewBroker(rows, assets, "Angel One"), "Angel One", assets.length ? "second" : "sample");
+}
+
+test("a reverse-order trade book uses execution time, keeps source IDs and enables quotes", () => {
+  const rows = normalize([[...trades, "Exchange"],
+    ["S", "01/03/24 3:01 PM", "DEMO", "S", 1, 15, 0, "nse"],
+    ["B", "01/03/24 9:01 AM", "DEMO", "B", 2, 10, 0, "NSE"]]);
+  const [stock] = importedTrade(rows).additions;
+  expect(stock).toMatchObject({ symbol: "DEMO", exchange: "NSE", shares: 1, realizedMinor: 500, cmp: 10 });
+  expect(stock.trades.map(t => t.id)).toEqual(["fill-sample-3", "fill-sample-2"]);
+  expect(stock.trades[0].time).toBeUndefined();
+  expect(stockListing(stock, "INR")).toBe("NSE:DEMO");
+  const quote = { code: "NSE:DEMO", currency: "INR", price: "12.25", observation: {
+    priceSource: "twelvedata", priceAsOf: "2024-03-04", priceUpdatedAt: "2024-03-04T10:00:00.000Z" } };
+  const prices = { quotes: new Map([[quote.code, { quote }]]) };
+  expect(valueWealth([stock], [], "INR", "2024-03-04", prices).totalAssets).toBe(12.25);
+  expect(stock.value).toBe(10);
+  expect(reviewBroker(rows, [stock], "Angel One").every(row => row.error === "Already imported.")).toBe(true);
+  expect(removeBrokerBatch(stock, "sample")).toBeNull();
+});
+
+test("sorts separate clocks, fractional Excel days, offsets and subsecond executions", () => {
+  const sale = ["S", "01/03/24", "DEMO", "S", 1, 12, 0];
+  for (const [later, earlier] of [[45352.75, 45352.5], ["01/03/24 10:00:01.072", "01/03/24 10:00:01.035"],
+    ["2024-03-01T06:30:00Z", "2024-03-01T11:00:00+05:30"]]) {
+    const rows = normalize([trades, ["S", later, ...sale.slice(2)], ["B", earlier, ...buy.slice(2)]]);
+    expect(importedTrade(rows).additions[0].shares).toBe(1.5);
+  }
+  for (const [later, earlier] of [["12:01 PM", "12:03 AM"], [0.75, 0.25]]) {
+    const rows = normalize([[...trades, "Trade Time"], [...sale, later], [...buy, earlier]]);
+    expect(importedTrade(rows).additions[0].trades[0].broker.reference).toBe(buy[0]);
+  }
+  const equal = normalize([[...trades, "Trade Time"], [...buy, "10:00"], [...sale, "10:00"]]);
+  expect(importedTrade(equal).additions[0].shares).toBe(1.5);
+  expect(() => importedTrade(normalize([[...trades, "Trade Time"], [...buy, ""], [...sale, "10:00"]])))
+    .toThrow(/consistent execution times/);
+  expect(normalize([[...trades, "Trade Time"], [...buy, "24:15"]])[0].error).toMatch(/execution time/);
+  expect(normalize([[...trades, "Trade Time"], ["B", "01/03/24 11:01", ...buy.slice(2), "11:02"]])[0].error)
+    .toMatch(/execution time/);
+});
+
+test("missing, mixed and numeric BSE listings do not trigger guessed lookups", () => {
+  const header = [...trades, "Exchange"];
+  const make = (...rows) => importedTrade(normalize([header, ...rows])).additions[0];
+  expect(stockListing(make([...buy, "BSE"]), "INR")).toBe("BSE:DEMO");
+  for (const stock of [make([...buy, ""]), make([...buy, "NASDAQ"]),
+    make([...buy, "BSE"], ["B2", ...buy.slice(1), "NSE"]), make(["B", buy[1], "500209", ...buy.slice(3), "BSE"])]) {
+    expect(stockListing(stock, "INR")).toBe("");
+  }
+  const prior = { ...make([...buy, "BSE"]), quoteListing: "BSE:DEMO" };
+  const next = importedTrade(normalize([header, ["B2", ...buy.slice(1), "NSE"]]), [prior]).changes.get(prior);
+  expect(stockListing(next, "INR")).toBe("BSE:DEMO");
 });
 
 test("never assumes fees or reconstructs execution IDs", () => {

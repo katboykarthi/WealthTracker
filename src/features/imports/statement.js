@@ -10,41 +10,64 @@ function calendarDay(year, month, day) {
   return check.toISOString().slice(0, 10);
 }
 
-function validTime(text, isoT, isIso) {
+function excelTime(fraction) {
+  const ms = Math.round(fraction * 86400000);
+  if (ms >= 86400000) return null;
+  return { seconds: ms / 1000, zoned: false, label: new Date(ms).toISOString().slice(11, 23).replace(/\.000$/, "") };
+}
+
+// Separate execution-time columns and combined dates use the same validation.
+// Keep a sortable clock only for import review and replay, never a device date.
+export function statementTime(raw, isoT = false, isIso = false) {
+  if (typeof raw === "number") return raw >= 0 && raw < 1 ? excelTime(raw) : null;
+  const text = String(raw ?? "").trim();
   const pattern = isoT
-    ? /^(\d{2}):([0-5]\d)(?::([0-5]\d)(?:\.\d+)?)?(Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?$/i
-    : /^(\d{1,2}):([0-5]\d)(?::([0-5]\d)(?:\.\d+)?)?(?:\s*(am|pm|a\.m\.|p\.m\.))?(?:\s*(Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d))?$/i;
+    ? /^(\d{2}):([0-5]\d)(?::([0-5]\d(?:\.\d+)?))?(Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?$/i
+    : /^(\d{1,2}):([0-5]\d)(?::([0-5]\d(?:\.\d+)?))?(?:\s*(am|pm|a\.m\.|p\.m\.))?(?:\s*(Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d))?$/i;
   const match = text.match(pattern);
-  if (!match) return false;
-  const hour = +match[1];
-  if (isoT) return hour <= 23;
-  const meridiem = match[4];
-  const zone = match[5];
-  if (zone && (meridiem || (/^z$/i.test(zone) && !isIso))) return false;
-  return meridiem ? hour >= 1 && hour <= 12 : hour <= 23;
+  if (!match) return null;
+  let hour = +match[1];
+  const meridiem = !isoT && match[4];
+  const zone = isoT ? match[4] : match[5];
+  if (zone && (meridiem || (/^z$/i.test(zone) && !isIso))) return null;
+  if (meridiem ? hour < 1 || hour > 12 : hour > 23) return null;
+  if (meridiem) hour = hour % 12 + (/^p/i.test(meridiem) ? 12 : 0);
+  let seconds = hour * 3600 + Number(match[2]) * 60 + Number(match[3] || 0);
+  if (zone && !/^z$/i.test(zone)) {
+    const offset = Number(zone.slice(1, 3)) * 3600 + Number(zone.slice(-2)) * 60;
+    seconds -= zone[0] === "+" ? offset : -offset;
+  }
+  return { seconds, zoned: Boolean(zone), label: text };
 }
 
 // A statement reports a calendar day. Never interpret it as midnight in the device's zone.
 export function statementDay(raw, date1904 = false, format = "dmy") {
+  return statementTimestamp(raw, date1904, format)?.date ?? null;
+}
+
+export function statementTimestamp(raw, date1904 = false, format = "dmy") {
   const text = String(raw ?? "").trim();
   const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})(?:(T|,\s*|\s+)(.+))?$/);
   if (iso) {
-    if (iso[4] && !validTime(iso[5], iso[4] === "T", true)) return null;
-    return calendarDay(+iso[1], +iso[2], +iso[3]);
+    const time = iso[4] ? statementTime(iso[5], iso[4] === "T", true) : null;
+    if (iso[4] && !time) return null;
+    return { date: calendarDay(+iso[1], +iso[2], +iso[3]), time };
   }
   const local = text.match(/^(\d{1,2})[ /-](\d{1,2}|[a-z]{3,9})[ /-](\d{2}|\d{4})(?:(?:,\s*|\s+)(.+))?$/i);
   if (local) {
-    if (local[4] && !validTime(local[4], false, false)) return null;
+    const time = local[4] ? statementTime(local[4]) : null;
+    if (local[4] && !time) return null;
     const token = local[2].toLowerCase();
     const numericMonth = Number(token);
     const month = numericMonth || months.findIndex(m => m === token || m.slice(0, 3) === token) + 1;
     const swap = format === "mdy" && numericMonth > 0;
     const year = +local[3] + (local[3].length === 2 ? 2000 : 0);
-    return calendarDay(year, swap ? +local[1] : month, swap ? numericMonth : +local[1]);
+    return { date: calendarDay(year, swap ? +local[1] : month, swap ? numericMonth : +local[1]), time };
   }
   if (/^\d{5}(\.\d+)?$/.test(text) && +text >= 20000 && +text < 80000) {
     const epoch = date1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30);
-    return new Date(epoch + Math.floor(+text) * 86400000).toISOString().slice(0, 10);
+    const date = new Date(epoch + Math.floor(+text) * 86400000).toISOString().slice(0, 10);
+    return { date, time: Number.isInteger(+text) ? null : excelTime(+text % 1) };
   }
   return null;
 }

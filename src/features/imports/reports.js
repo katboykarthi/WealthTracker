@@ -31,7 +31,8 @@ const cash = [
 export const reports = {
   trade_book: [
     field("reference", "Execution ID", "trade id|trade number|trade no|trade num|exchange trade number|exchange trade id|exchange trade no|exchange trade num|execution id|fill id", true),
-    date, { ...symbol, required: true }, currency,
+    date, field("time", "Execution time", "time|trade time|execution time|fill time|traded time"),
+    { ...symbol, required: true }, field("exchange", "Exchange", "exchange|exch|exchange name"), currency,
     field("side", "Side", "side|buy sell|b s|buy sell indicator|buy sell type|trade type|buy or sell|transaction type", true),
     { ...quantity, required: true }, field("price", "Price per share", "trade price|trade rate|traded price|traded rate|price|rate|execution price|executed price|price per share", true),
     field("fee", "Total fees", "fees|fee|total fees|charges|total charges|total taxes and charges"),
@@ -80,7 +81,7 @@ function day(value, format, date1904) {
 }
 
 const canonical = {
-  trade_book: ["Trade ID", "Date", "Stock", "Currency", "Side", "Shares", "Price", "Fees"],
+  trade_book: ["Trade ID", "Date", "Symbol", "Currency", "Side", "Shares", "Price", "Fees", "Exchange", "Execution time"],
   holdings_snapshot: ["Name", "Current Value", "Symbol", "Quantity", "Avg Price", "LTP", "ISIN", "Exchange", "Type", "Currency", "As of"],
   split: ["Date", "Narration", "Debit", "Credit", "Ref No", "Currency"],
   signed: ["Date", "Narration", "Amount", "Ref No", "Currency"],
@@ -105,6 +106,7 @@ export function normalizeReport({ rows, date1904 }, { report, index, mapping, co
   const split = convention === "split";
   const directed = convention === "direction";
   const fees = trades && feeComponents(header);
+  if (trades && suggestions.time && !mapping.time) throw Error("Choose one execution time column.");
   if (trades && fees.parts.some(part => used.has(part.index))) {
     throw Error("An itemized charge cannot be used as a trade field or total fees.");
   }
@@ -143,15 +145,15 @@ export function normalizeReport({ rows, date1904 }, { report, index, mapping, co
     const get = key => cells[columns[key]] ?? "";
     const unsupported = foreign || currencies.some(c => text(cells[c]) && !/^inr$/i.test(text(cells[c])));
     const unit = unsupported ? "Unsupported" : "INR";
-    const date = day(get("date"), format, date1904);
     let row;
     if (trades) {
       if (segments.some(c => text(cells[c]) && !/^(?:(?:nse|bse) ?)?(?:equity|eq|cm|cash|stock|stocks)$/.test(words(cells[c])))) {
         throw Error("Only equity trades are supported. Check the segment on line " + (i + 1) + ".");
       }
       const side = text(get("side")).toLowerCase();
-      row = [get("reference"), date, get("symbol"), unit, side === "b" ? "buy" : side === "s" ? "sell" : side,
-        get("quantity"), get("price"), mapping.fee ? get("fee") : combineFees ? sumCharges(cells, fees.parts) : "0"];
+      row = [get("reference"), get("date"), get("symbol"), unit, side === "b" ? "buy" : side === "s" ? "sell" : side,
+        get("quantity"), get("price"), mapping.fee ? get("fee") : combineFees ? sumCharges(cells, fees.parts) : "0",
+        get("exchange"), get("time")];
     } else if (holdings) {
       row = [get("name") || get("symbol"), get("value"), get("symbol"), get("quantity"), get("average"),
         get("price"), get("isin"), get("exchange"), get("type"), unit,
@@ -160,18 +162,18 @@ export function normalizeReport({ rows, date1904 }, { report, index, mapping, co
       const summary = !text(get("date")) && /^(?:opening balance|closing balance|balance brought forward|brought forward|carried forward|b\/f|c\/f|total|statement summary)\s*:?$/i.test(text(get("name")));
       if (!summary && directed && !text(get("direction"))) throw Error("Missing direction on line " + (i + 1) + ".");
       const amounts = split ? [get("debit"), get("credit")] : directed ? [get("amount"), get("direction")] : [get("amount")];
-      row = [summary ? "" : date || "Invalid", get("name"), ...amounts, get("reference"), unit];
+      row = [summary ? "" : day(get("date"), format, date1904) || "Invalid", get("name"), ...amounts, get("reference"), unit];
       if (mapping.balance) row.push(get("balance"));
     }
     lines.push(i + 1);
     table.push(row);
   }
-  const result = trades ? parseBrokerRows(table) : holdings ? parseHoldingRows(table) : parseStatementRows(table);
+  const result = trades ? parseBrokerRows(table, date1904, undefined, format || "dmy") : holdings ? parseHoldingRows(table) : parseStatementRows(table);
   if (!result.length) throw Error("No report entries found.");
   return result.map(row => {
     const unsupported = trades && row.currency !== "INR";
     const entry = { ...row, line: lines[row.line - 2], report };
-    if (trades && combineFees && !mapping.fee && table[row.line - 1].at(-1) === null) {
+    if (trades && combineFees && !mapping.fee && table[row.line - 1][canonical.trade_book.indexOf("Fees")] === null) {
       return { ...entry, error: "Check itemized fees. Use nonnegative amounts to two places, including zero." };
     }
     return unsupported ? { ...entry, error: "Only INR values are supported" } : entry;

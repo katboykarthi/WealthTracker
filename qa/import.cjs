@@ -78,7 +78,7 @@ async function checkStatement(page, width, out, errors, checks) {
       }),
     } });
   });
-  const mappedTrade = "Trade No,Trade Date & Time,Instrument,B/S,Executed Quantity,Executed Price,Total Charges\nT1,01/03/26 10:12:13,DEMO,B,2,11,1";
+  const mappedTrade = "Trade No,Trade Date & Time,Instrument,B/S,Executed Quantity,Executed Price,Total Charges,Exchange\nT2,01/03/26 11:12:13,DEMO,S,1,15,0,NSE\nT1,01/03/26 10:12:13,DEMO,B,2,11,1,NSE";
   await mapFile(mappedTrade);
   assert.equal(await page.evaluate(() => window.mappingPrompt), undefined);
   await mapDialog.getByRole("checkbox", { name: /redacted sample/ }).check();
@@ -89,12 +89,17 @@ async function checkStatement(page, width, out, errors, checks) {
   await button("Reject suggestion for Trading symbol").click();
   await mapDialog.getByRole("combobox", { name: /Trading symbol/ }).selectOption({ index: 3 });
   await button("Review rows").click();
-  await page.getByRole("dialog", { name: "Review stock trades" }).waitFor();
-  await button("Import 1").click();
-  await page.getByText("Saved 1 record.").waitFor();
+  const executionReview = page.getByRole("dialog", { name: "Review stock trades" });
+  await executionReview.getByText("Quote listing NSE:DEMO").waitFor();
+  await executionReview.getByText(/0 → 1 share/).waitFor();
+  await executionReview.getByText(/10:12:13/).waitFor();
+  await page.screenshot({ path: path.join(out, width + "-TimedTrades.png") });
+  await audit(page, "timed trades", errors, checks);
+  await button("Import 2").click();
+  await page.getByText("Saved 2 records.").waitFor();
   await mapFile(mappedTrade.replace("Instrument", "Trading Symbol"));
   await button("Review rows").click();
-  await page.getByText(/Already imported/).waitFor();
+  await page.getByText(/Already imported/).first().waitFor();
   assert(await button("Import 0").isDisabled());
   await button("Cancel").click();
   await mapFile("Company Name,Symbol,Qty,Current Value\nDemo Ltd,DEMO,2,22");

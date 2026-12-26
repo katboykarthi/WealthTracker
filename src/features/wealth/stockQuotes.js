@@ -8,11 +8,15 @@ export function exchangeDay(currency, now = new Date()) {
   return now.toLocaleDateString("sv-SE", { timeZone });
 }
 
+export function validStockSymbol(symbol) {
+  return typeof symbol === "string" && /^[A-Z0-9][A-Z0-9.&_-]{0,29}$/.test(symbol);
+}
+
 export function validListing(listing, currency) {
   if (typeof listing !== "string" || !["INR", "USD"].includes(currency)) return false;
   const parts = listing.split(":");
   return parts.length === 2 && exchanges[currency].includes(parts[0]) &&
-    /^[A-Z0-9][A-Z0-9.&_-]{0,29}$/.test(parts[1]);
+    validStockSymbol(parts[1]);
 }
 
 export function listingFor(row) {
