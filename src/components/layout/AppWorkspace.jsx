@@ -54,7 +54,7 @@ export default function AppWorkspace({
 
   const shell = (
     <AppShell className="wt-workspace" $isMobile={isMobile}>
-      <SkipLink href="#section-content" onClick={event => {
+      <SkipLink href="#section-content" tabIndex={0} onClick={event => {
         event.preventDefault();
         const content = scroll.current.querySelector("#section-content");
         content.focus({ preventScroll: true });
