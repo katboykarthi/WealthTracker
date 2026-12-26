@@ -18,7 +18,7 @@ Use **Edit account** to change the nickname, bank details or account type. The o
 
 ## Link an earlier statement
 
-For statements previously imported under a nickname, open **Tools → Import history → Manage links** on the original statement. You can also use **Link record** in Accounts for individual entries.
+For statements previously imported under a nickname, open **Tools → Import history → Manage links** on the original statement. For one entry, choose **Accounts > Link record**. Check the transaction name, bank reference when available, amount and date. The preview shows the change and resulting account balance. Only **Confirm and save** posts the entry.
 
 1. Choose an active INR savings or current account. Check the account name and masked ending. The nickname alone never chooses the destination.
 2. Under **Link unposted records**, select individual rows or choose **Select eligible on page** for up to 25 displayed rows. The page action skips opening-day entries and possible duplicates. Inspect those individually. Records with ambiguous IDs, transfers, incompatible currency, dates outside the account period or an existing posting are unavailable.

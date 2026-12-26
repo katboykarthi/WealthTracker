@@ -50,11 +50,14 @@ function ExchangeFields({ sent, from, to, today }) {
   </>;
 }
 
-function Editor({ action, account, targets, choices, save, close, month, unit }) {
+function Editor({ action, account, targets, choices, labels, save, close, month, unit }) {
   const { kind, prior } = action;
   const [currency, setCurrency] = useState(["budget", "template"].includes(kind) ? unit :
     kind === "open" ? CURRENCIES.some(item => item.code === unit) ? unit : "INR" : account?.currency || "INR");
   const [to, setTo] = useState(targets[0]?.id);
+  const [sourceKey, setSourceKey] = useState(choices[0]?.key);
+  const source = kind === "link" && choices.find(item => item.key === sourceKey);
+  const afterLink = source ? account.balance + source.value : null;
   const [sent, setSent] = useState("");
   const destination = targets.find(row => row.id === to);
   const [busy, setBusy] = useState(false);
@@ -84,7 +87,7 @@ function Editor({ action, account, targets, choices, save, close, month, unit })
       const data = { kind, date: input.date ?? today };
       if (kind === "open") Object.assign(data, details, { currency, value: minor(input.value, currency) });
       else if (kind === "edit") Object.assign(data, details, { account: account.id });
-      else if (kind === "link") Object.assign(data, choices.find(item => item.key === input.source), { account: account.id });
+      else if (kind === "link") Object.assign(data, source, { account: account.id });
       else if (kind === "undo") data.original = prior.id;
       else if (kind === "budget") Object.assign(data, { currency, value: minor(input.value, currency) });
       else if (kind === "template") Object.assign(data, { currency, value: minor(input.value, currency),
@@ -150,11 +153,20 @@ function Editor({ action, account, targets, choices, save, close, month, unit })
       {kind === "open" && <SelectField label="Currency" value={currency} onChange={e => setCurrency(e.target.value)}>
         {CURRENCIES.map(({ code }) => <option key={code}>{code}</option>)}
       </SelectField>}
-      {kind === "link" && <SelectField name="source" label="Unlinked cash record" required>
-        {choices.map(row => <option key={row.key} value={row.key}>
-          {row.date} · {display(row.value, currency)} · {row.group} · {typeof row.sourceId} {row.sourceId}
-        </option>)}
-      </SelectField>}
+      {kind === "link" && <>
+        <SelectField label="Unlinked cash record" required value={source ? sourceKey : ""}
+          onChange={e => { setSourceKey(e.target.value); setError(""); }}>
+          {!source && <option value="">Choose an available record</option>}
+          {choices.map(row => <option key={row.key} value={row.key}>
+            {labels.get(row.key) || row.group} / {row.date} / {display(row.value, currency)} / {row.group} / {typeof row.sourceId} {row.sourceId}
+          </option>)}
+        </SelectField>
+        {source && <div role="status" className="wt-finance-preview">
+          <span>{labels.get(source.key) || source.group}</span>
+          <div>Account movement <strong>{display(source.value, currency)}</strong></div>
+          <div>Balance after linking <strong>{Number.isSafeInteger(afterLink) ? display(afterLink, currency) : "Review amount"}</strong></div>
+        </div>}
+      </>}
       {kind === "template" && <>
         <TextField label="Recurring item" name="name" required maxLength={80} />
         <SelectField label="Record as" name="group"><option value="expenses">Expense</option><option value="incomes">Income</option></SelectField>
@@ -365,6 +377,6 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
       </section>}
     <Planning {...{ state, incomes, expenses, month, setMonth, unit, cash, open }} />
     {statement && <StatementExport report={statement} close={() => setStatement(null)} />}
-    {action && <Editor {...{ action, account: current, targets, choices, save, close, month, unit }} />}
+    {action && <Editor {...{ action, account: current, targets, choices, labels, save, close, month, unit }} />}
   </FinancePage>;
 }

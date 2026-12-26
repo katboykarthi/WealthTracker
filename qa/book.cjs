@@ -32,6 +32,12 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await button("Reverse entry").click();
       await save();
       await button("Link record").click();
+      const unlinked = page.getByRole("combobox", { name: "Unlinked cash record" });
+      assert.match(await unlinked.locator("option:checked").innerText(), /Train pass/);
+      await unlinked.selectOption({ index: 1 });
+      await page.getByText("Balance after linking INR 165.00").waitFor();
+      await unlinked.selectOption({ index: 0 });
+      await page.getByText("Balance after linking INR 50.00").waitFor();
       await save();
       await button("Reconcile").click();
       const closing = field("Statement closing balance (INR)");
