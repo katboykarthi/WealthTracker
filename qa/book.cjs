@@ -317,6 +317,13 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await page.getByRole("combobox", { name: /^Account/ }).selectOption("daily");
       await search.fill("2024-03-31");
       assert.equal(await button("Reverse entry").count(), 0);
+      const period = field("History month");
+      await period.fill("2024-03");
+      await page.getByText("No entries this month.").waitFor();
+      await period.fill("2024-04");
+      await page.getByText("Closing balanceINR 220.02").waitFor();
+      assert.equal(await button("Reverse entry").count(), 0);
+      await button("All months").click();
       await search.fill("2024-04-01");
       await page.getByText(/2024-04-01 .*Transfer .*Cash/).waitFor();
       await button("Reverse entry").scrollIntoViewIfNeeded();

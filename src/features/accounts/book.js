@@ -50,6 +50,17 @@ function balanceOn(account, date) {
   return account.history.reduce((sum, item) => item.postingDate <= date ? amount(sum + item.delta) : sum, 0);
 }
 
+export function historyMonth(account, month) {
+  const entries = account.history.filter(item => item.postingDate.startsWith(month + "-"));
+  try {
+    const opening = account.date.startsWith(month + "-")
+      ? account.history[0].delta : balanceOn(account, month + "-00");
+    return { entries, opening, closing: balanceOn(account, planMonthEnd(month)) };
+  } catch {
+    return { entries, opening: null, closing: null };
+  }
+}
+
 export function statementPreview(account, date, closing) {
   const { currency } = account;
   const balance = balanceOn(account, date);

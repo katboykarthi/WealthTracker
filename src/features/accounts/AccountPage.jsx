@@ -10,7 +10,7 @@ import { cashTotals, cashUnit } from "../money/cashFlow";
 import ReportExport from "../money/ReportExport";
 import { getMonthValueFromEntry } from "../../utils/dateFilters";
 import { localDay } from "../wealth/calendar";
-import { availableCash, cashLabels, display, earliestReversalDay, matchesSource, minor, monthlyTemplates, pendingTotals, planMonthEnd, readBook, recurringDate, scales, statementPreview, types } from "./book";
+import { availableCash, cashLabels, display, earliestReversalDay, historyMonth, matchesSource, minor, monthlyTemplates, pendingTotals, planMonthEnd, readBook, recurringDate, scales, statementPreview, types } from "./book";
 import { conversion, currencyBalances, quote } from "./fx";
 
 const titles = {
@@ -247,6 +247,7 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
   const [action, setAction] = useState(null);
   const [month, setMonth] = useState(localDay().slice(0, 7));
   const unit = scales[cash.currency] === 2 ? cash.currency : "INR";
+  const [period, setPeriod] = useState("");
   const [search, setSearch] = useState("");
   const state = useMemo(() => {
     try { return readBook(book); } catch { return null; }
@@ -257,13 +258,14 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
   const rows = [...state.accounts.values()].sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
   const totals = currencyBalances(rows);
   const current = state.accounts.get(selected) ?? rows.find(row => !row.archived) ?? rows[0];
+  const monthly = current && period ? historyMonth(current, period) : null;
   const targets = rows.filter(row => !row.archived && row !== current);
   const choices = [...sources.values()].filter(row => row && row.currency === current?.currency && row.date >= current.date &&
     !state.linked.has(row.key));
   const query = search.trim().toLowerCase().replaceAll("\u2212", "-");
   const open = (kind, prior) => setAction({ kind, prior });
   const close = id => {
-    if (id) setSelected(id);
+    if (id) { setSelected(id); setPeriod(""); }
     setSearch("");
     setAction(null);
   };
@@ -281,7 +283,7 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
     </section>}
     {!current ? <EmptyState icon="wallet" title="Start with an opening balance">Add an account using a statement or cash count.</EmptyState>
       : <section className="wt-finance-panel">
-        <SelectField label="Account" value={current.id} onChange={e => { setSelected(e.target.value); setSearch(""); }}>
+        <SelectField label="Account" value={current.id} onChange={e => { setSelected(e.target.value); setSearch(""); setPeriod(""); }}>
           {rows.map(row => <option key={row.id} value={row.id}>
             {row.group && row.group + " · "}{row.name} · {row.currency}{row.archived && " · Archived"}
           </option>)}
@@ -300,8 +302,21 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
         {!current.archived && <span className="wt-caption">{choices.length} eligible unlinked records with a unique ID,
           matching currency and a date since opening. Add another account to transfer funds.</span>}
         <h2>Account history</h2>
+        <div className="wt-form-row">
+          <TextField label="History month" type="month" min={current.date.slice(0, 7)}
+            max={localDay().slice(0, 7)} value={period}
+            onChange={e => { if (e.target.validity.valid) setPeriod(e.target.value); }} />
+          <Button variant="text" disabled={!period} onClick={() => setPeriod("")}>All months</Button>
+        </div>
+        {monthly && <div className="wt-finance-preview" role="status">
+          {monthly.opening === null ? "Review amounts" : <>
+            <div>Opening balance<strong>{display(monthly.opening, current.currency)}</strong></div>
+            <div>Closing balance<strong>{display(monthly.closing, current.currency)}</strong></div>
+          </>}
+          <span className="wt-caption">{monthly.entries.length ? "Search only filters the entries below." : "No entries this month."}</span>
+        </div>}
         <TextField label="Find a date, amount, name, reference or note" value={search} onChange={e => setSearch(e.target.value)} />
-        {current.history.slice().reverse().map(({ event, postingDate, delta, balance }) => {
+        {(monthly?.entries ?? current.history).slice().reverse().map(({ event, postingDate, delta, balance }) => {
           const other = event.kind === "transfer" && state.accounts.get(event.account === current.id ? event.to : event.account);
           const linked = event.kind === "link" && matchesSource(event, sources);
           const summary = [postingDate, titles[event.kind], other?.name, event.note,

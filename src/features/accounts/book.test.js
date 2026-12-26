@@ -1,4 +1,4 @@
-import { availableCash, bookPatch, cashLabels, display, matchesSource, minor, monthlyTemplates, pendingTotals, readBook, recurringDate, statementPreview } from "./book";
+import { availableCash, bookPatch, cashLabels, display, historyMonth, matchesSource, minor, monthlyTemplates, pendingTotals, readBook, recurringDate, statementPreview } from "./book";
 
 const date = "2024-02-29";
 const a = { kind: "open", id: "a", name: "Daily", type: "Savings", currency: "INR", group: "", date, value: 12 };
@@ -18,6 +18,14 @@ test("two transfer legs, precise conversions and a single compensation", () => {
   expect(() => state(a, { ...b, currency: "INR" }, move)).toThrow();
   expect(() => state(a, b, { ...move, to: "a" })).toThrow();
   expect(() => state(a, { ...a, id: "c" })).toThrow();
+});
+
+test("history uses posting dates for opening, inactive and credit months", () => {
+  const account = state(a, b, { ...move, creditDate: "2024-04-01" }).accounts.get("b");
+  expect(historyMonth(account, "2024-02")).toMatchObject({ opening: -5, closing: -5 });
+  expect(historyMonth(account, "2024-03")).toEqual({ entries: [], opening: -5, closing: -5 });
+  expect(historyMonth(account, "2024-04")).toMatchObject({ opening: -5, closing: -4,
+    entries: [{ postingDate: "2024-04-01" }] });
 });
 
 test("retains history, checks dates, exact closing balances and archive transitions", () => {
