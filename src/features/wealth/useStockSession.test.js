@@ -78,3 +78,15 @@ test.each(["manual", "different listing", "disable"])("late lookup after %s neve
   expect(fetch.mock.calls[0][1].signal.aborted).toBe(reason === "disable");
   expect(setPrice.mock.calls).toEqual(reason === "manual" ? [["20", undefined]] : []);
 });
+
+test("retry fills the same new stock after a transient failure", async () => {
+  fetch.mockRejectedValueOnce(new Error("offline"));
+  await render("one", listing);
+  await act(async () => settings.enable("fixture"));
+  await act(async () => jest.advanceTimersByTimeAsync(650));
+  expect(setPrice).not.toHaveBeenCalled();
+  act(() => input.retry());
+  await act(async () => jest.advanceTimersByTimeAsync(650));
+  expect(setPrice).toHaveBeenCalledWith("15.75", expect.objectContaining({ quoteListing: listing }));
+  expect(input.retry).toBeNull();
+});

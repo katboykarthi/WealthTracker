@@ -21,6 +21,7 @@ Requested 25 December 2026. Checked against the existing quote dialog, account f
 
 - [x] Prefill new stock prices and revalue saved and imported holdings with [session quotes](INTEGRATIONS.md#automatic-stock-prices).
 - [x] Resume quote batches at the interrupted listing after a rate limit. Keep the provider cooldown and allow the next eligible Indian check to retry. Synthetic quote tests (29), lint and an external build passed with the existing size warning. Skipped browser and emulator runs for this session-only change.
+- [x] Add Stock offers Retry quote after a failed automatic lookup. Six targeted tests, lint and an external build passed with the existing size warning. Used synthetic quotes and skipped browser and emulator runs.
 - [ ] Verify real provider coverage with an authorized provider account. Managed credentials and exchange-level timestamps remain open.
 - [x] Add [bank account setup](IMPORTS.md#bank-account-setup), masked endings and edit protection for opening balances.
 - [x] Link selected INR statement rows to [saved savings or current accounts](IMPORTS.md#post-a-statement-to-a-saved-account) with balance preview, retry and compensating undo.

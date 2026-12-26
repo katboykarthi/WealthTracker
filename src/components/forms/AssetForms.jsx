@@ -144,6 +144,7 @@ function StocksForm({ onSave, onCancel, editData }) {
       </div>
       <NumericField label={"Current market price (" + unit + ")"} value={cmp} set={prefill.change} required />
       {prefill.status && <span className="wt-caption" role="status">{prefill.status}</span>}
+      {prefill.retry && <Button type="button" variant="text" onClick={prefill.retry}>Retry quote</Button>}
       {unit === "₹" && <PriceLookup key={symbol + exchange} symbol={symbol} exchange={exchange} set={prefill.change} />}
       <PnlPreview position={position} currency={editData?.currency} />
       <Notes value={notes} set={setNotes} />

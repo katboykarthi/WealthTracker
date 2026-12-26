@@ -58,9 +58,12 @@ export function useStockPrefill(listing, currency, setPrice) {
   const settings = useContext(QuoteContext);
   const session = settings?.paused?.has(listing) ? null : settings?.session;
   const [status, setStatus] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
   const manual = useRef(null);
   useEffect(() => {
     setStatus("");
+    setFailed(false);
     if (manual.current !== listing) manual.current = null;
     if (!session || !validListing(listing, currency) || manual.current === listing) return;
     let cancelled = false;
@@ -72,15 +75,19 @@ export function useStockPrefill(listing, currency, setPrice) {
         setPrice(quote.price, { ...quote.observation, quoteListing: listing });
         setStatus("Twelve Data · " + listing + " · " + quote.observation.priceAsOf + " · " + quoteTiming(quote));
       } catch {
-        if (!cancelled && manual.current !== listing) setStatus("Quote unavailable. Enter the current price manually.");
+        if (!cancelled && manual.current !== listing) {
+          setFailed(true);
+          setStatus("Quote unavailable. Retry or enter the current price manually.");
+        }
       }
     }, 650);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [session, listing, currency, setPrice]);
+  }, [session, listing, currency, setPrice, attempt]);
   function change(value, observation) {
     manual.current = listing;
     setStatus("");
+    setFailed(false);
     setPrice(value, observation);
   }
-  return { status, change };
+  return { status, change, retry: failed ? () => setAttempt(n => n + 1) : null };
 }
