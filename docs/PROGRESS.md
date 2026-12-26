@@ -37,6 +37,7 @@ Requested 25 December 2026. Checked against the existing quote dialog, account f
 - [x] Support combined date-time values, `Date & Time` headings and `Dr.`/`Cr.` markers across bank, PDF and mapped Angel One imports, and clarify explicit `BSE:INFY` listing guidance. See [verification](VERIFICATION.md#date-time-and-drcr-import-support-explicit-bse-listing-guidance).
 - [x] Integrate quote timing, post-close hourly INR refresh, exchange-timezone quote date validation, extra import aliases and `dev/antigravity-ui` (`d7f9a8c`). See [verification](VERIFICATION.md#quote-timing-exchange-timezone-dates-codex-and-ui-integration).
 - [x] Automatically map fill dates, quantities and prices in trade books. A synthetic partial fill imported 3 of 10 ordered shares. Lint, 22 report tests and an external build passed with the existing chunk warning. Skipped browser and emulator suites for this parser-only change.
+- [x] Mapped holdings now recognize additional quantity headings, Cost Price and Market. A synthetic snapshot retained quantity, cost, exchange and value. Lint, 23 report tests and an external build passed with the existing chunk warning. Skipped browser and emulator runs for this mapping change.
 - [ ] Verify additional brokerage exports and real on-device inference.
 
 Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §41. The summary roadmap groups phases 3 and 4 together. Keep this file updated in each implementation session.

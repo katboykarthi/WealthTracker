@@ -16,6 +16,14 @@ function normalize(rows, bank = false, options = {}) {
   return normalizeReport({ rows }, { report, index, ...layout(rows[index], report), ...options });
 }
 
+test("mapped holdings retain quantity, unit cost and market from a broker snapshot", () => {
+  const [row] = normalize([
+    ["Symbol", "Holding Quantity", "Cost Price", "Market", "Market Value", "LTP"],
+    ["DEMO", 3, 10, "NSE", 36, 12],
+  ]);
+  expect(row).toMatchObject({ quantity: "3", average: "10", exchange: "NSE", minor: 3600, error: "" });
+});
+
 test("mapped valuations respect date order and reject invalid dates", () => {
   const rows = normalize([[...holding, "Valuation Date"], ["Demo", "ABC", 30, 2, 15, "02/29/24"],
     ["Fund", "F", 6, 3, 2, "02/31/24"]], false, { format: "mdy" });
