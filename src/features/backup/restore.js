@@ -14,6 +14,8 @@ import { validListing } from "../wealth/stockQuotes";
 import { brokerKey } from "../imports/brokerIdentity";
 import { checkTradeLinks } from "../accounts/tradeCash";
 
+import { readPlan, checkAssignments } from "../money/plan";
+
 const groups = ["assets", "liabilities", "incomes", "expenses", "goals", "snapshots"];
 const textFields = new Set(["name", "notes", "type", "typeId", "label", "icon", "templateId", "incomeType",
   "bankName", "valuationMode", "holdingType", "symbol", "ticker", "isin", "exchange", "schemeCode", "folio",
@@ -36,6 +38,7 @@ function validateRow(group, row, nested = false) {
   for (const [key, value] of Object.entries(row)) {
     if (key === "id" || key === "currency") continue;
     if (group === "assets" && key === "quoteListing") check(row.typeId === "stocks" && validListing(value, unit));
+    else if (key === "categoryId") check(["incomes", "expenses"].includes(group) && typeof value === "string");
     else if (textFields.has(key)) check(typeof value === "string");
     else if (amounts.has(key)) {
       if (value === null && ["invested", "principal", "maturityAmount"].includes(key)) continue;
@@ -159,8 +162,14 @@ export function reviewRestore(text, prepared) {
     check(validTargets(before.allocationTargets) && validTargets(file.allocationTargets));
     patch.allocationTargets = file.allocationTargets;
   }
+  if (file.moneyPlan !== undefined && !equal(file.moneyPlan, before.moneyPlan)) {
+    check(before.moneyPlan !== undefined);
+    patch.moneyPlan = readPlan(file.moneyPlan);
+  }
   const after = { ...before, ...patch };
   const details = [before, after].map(data => {
+    const plan = readPlan(data.moneyPlan);
+    for (const group of ["incomes", "expenses"]) checkAssignments(plan, group, data[group] ?? []);
     const state = readBook(data.accountBook === undefined ? emptyBook : data.accountBook);
     checkTradeLinks(data.assets ?? [], state);
     const cash = availableCash(data);

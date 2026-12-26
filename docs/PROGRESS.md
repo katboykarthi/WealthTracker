@@ -1,5 +1,14 @@
 # WealthTracker V2 progress
 
+## Phase 2 - Money management
+
+**26 December 2026 | Local implementation complete.** All five [Phase 2 deliverables](MASTER_PLAN.md#phase-2---money-management) are integrated. Open Money > Income or Expenses for categories and rules, Accounts for monthly limits and schedules, or Insights > Explore activity for search and comparisons.
+
+- [x] Stable assignments, archive, rename and reviewed rules preserve history. Checked bulk assignment and statement undo after classification.
+- [x] Category limits support refunds, credit, previous-month copy and optional carry. Monthly templates support calendar review, missed months, confirmation, skip and stop.
+- [x] Filter activity, inspect both transfer legs, return from quick actions and reconcile category details with monthly cash flow. See [verification](VERIFICATION.md#phase-2-verification) for results.
+- [ ] Before deployment, verify production permissions and recovery on older profiles. Extra frequencies, permanent category deletion and filtered activity export remain outside this phase.
+
 ## Phase 1 - Accounts and transaction integrity
 
 Phase 1 combines Core and Antigravity on `dev/integration` from the documentation checkpoint `1f82067`. See [combined checks](VERIFICATION.md#phase-1-combined-verification).

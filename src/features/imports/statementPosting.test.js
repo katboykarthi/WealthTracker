@@ -1,4 +1,6 @@
-import { bookPatch, readBook } from "../accounts/book";
+import { assignmentPatch } from "../../services/database/moneyPlan";
+import { changePlan, emptyPlan } from "../money/plan";
+import { cashKey, bookPatch, readBook } from "../accounts/book";
 import { reviewStatement, statementBatch } from "./statement";
 import { checkStatementPatch, activeStatementLinks } from "./statementPosting";
 import { importPatch } from "./patch";
@@ -27,6 +29,22 @@ test("posted statement links survive nickname changes and distinguish accounts a
   expect(duplicates(accounts.get("one"))).toEqual([true, true]);
   expect(duplicates(accounts.get("two"))).toEqual([false, false]);
   expect(activeStatementLinks(imported, "batch")).toHaveLength(2);
+});
+
+test("categorization and rename survive reload without breaking statement reversal", () => {
+  const moneyPlan = changePlan(emptyPlan, { type: "create", id: "food", name: "Dining", kind: "expense" });
+  const [entry] = imported.expenses;
+  const patch = assignmentPatch({ ...imported, moneyPlan },
+    [{ key: cashKey("expenses", entry.id), categoryId: "food" }]);
+  const saved = JSON.parse(JSON.stringify({ ...imported, ...patch,
+    moneyPlan: changePlan(moneyPlan, { type: "rename", id: "food", name: "Lunch" }) }));
+  expect(saved.expenses[0]).toEqual({ ...entry, categoryId: "food" });
+  expect(activeStatementLinks(saved, "batch")).toHaveLength(2);
+  expect(() => importPatch(saved, undo)).toThrow(/Review/);
+  const reversed = importPatch(saved, { ...undo, reviewedBook: saved.accountBook });
+  checkStatementPatch(saved, reversed);
+  expect(reversed.expenses).toEqual([]);
+  expect(readBook(reversed.accountBook).accounts.get("one").balance).toBe(10000);
 });
 
 test("undo compensates only active links and keeps later transactions", () => {

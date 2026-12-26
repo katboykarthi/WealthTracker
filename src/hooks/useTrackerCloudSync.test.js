@@ -147,6 +147,34 @@ test.each(["expenses", "incomes"])("new %s payment commits once even after a los
   expect(state[group]).toEqual([payment]);
 });
 
+test("planning is opt-in, scoped to the owner, retryable and stale-safe", async () => {
+  await mount();
+  stored.expenses = [{ id: 0, month: "2024-01", amount: 3 }];
+  await act(() => changeUser(alice));
+  expect(stored.moneyPlan).toBeUndefined();
+  const action = { type: "create", kind: "expense", name: "Travel", id: "cat" };
+  const transact = runTransaction.getMockImplementation();
+  runTransaction.mockImplementationOnce(async (_, work) => {
+    await transact(_, work);
+    throw Error("Lost response");
+  });
+  await expect(state.savePlan(action)).rejects.toThrow("Lost response");
+  await act(() => state.savePlan(action));
+  expect(applyUpdate).toHaveBeenCalledTimes(1);
+  await act(() => state.savePlan({ type: "assign", assignments: [
+    { key: JSON.stringify(["expenses", 0]), categoryId: "cat" },
+  ] }));
+  expect(state.expenses).toEqual([{ id: 0, month: "2024-01", amount: 3, categoryId: "cat" }]);
+  expect(applyUpdate).toHaveBeenCalledTimes(2);
+  await act(() => changeUser(null));
+  expect(state.moneyPlan.categories).toEqual([]);
+  await act(() => changeUser(alice));
+  expect(state.moneyPlan.categories[0].name).toBe("Travel");
+  stored.moneyPlan = { ...stored.moneyPlan, categories: [{ ...stored.moneyPlan.categories[0], name: "Remote" }] };
+  await expect(state.savePlan({ type: "rename", id: "cat", name: "Other" })).rejects.toMatchObject({ code: "plan-stale" });
+  expect(stored.moneyPlan.categories[0].name).toBe("Remote");
+});
+
 test("account history persists, stops on a competing change and clears at sign-out", async () => {
   await mount();
   await act(() => changeUser(alice));

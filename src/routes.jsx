@@ -18,49 +18,48 @@ import ImportPage      from "./pages/Import/Import";
 import AccountPage from "./features/accounts/AccountPage";
 import { EmptyState, FinancePage } from "./design-system/components/Finance";
 
-export function renderAppRoute({
-  activeNav,
-  dashboardTab,
-  statementAccountId,
-  openStatement,
-  assets,
-  wealth,
-  cash,
-  portfolioFx,
-  liabilities,
-  incomes,
-  expenses,
-  goals,
-  setGoals,
-  currency,
-  allocation,
-  snapshots,
-  isMobile,
-  takeSnapshot,
-  openAssetComposer,
-  pushToast,
-  setActiveNav,
-  addAsset,
-  updateAsset,
-  deleteAsset,
-  assetComposerRequest,
-  setAssetComposerRequest,
-  addLiability,
-  updateLiability,
-  deleteLiability,
-  addIncome,
-  updateIncome,
-  deleteIncome,
-  addExpense,
-  updateExpense,
-  deleteExpense,
-  accountBook,
-  saveEvent,
-  prepareBackup,
-  saveImport,
-  undoStatement,
-  onToast,
-}) {
+export function renderAppRoute(props) {
+  const {
+    activeNav,
+    dashboardTab,
+    statementAccountId,
+    openStatement,
+    assets,
+    wealth,
+    cash,
+    portfolioFx,
+    liabilities,
+    incomes,
+    expenses,
+    goals,
+    setGoals,
+    currency,
+    allocation,
+    snapshots,
+    takeSnapshot,
+    openAssetComposer,
+    pushToast,
+    setActiveNav,
+    addAsset,
+    updateAsset,
+    deleteAsset,
+    assetComposerRequest,
+    setAssetComposerRequest,
+    addLiability,
+    updateLiability,
+    deleteLiability,
+    addIncome,
+    updateIncome,
+    deleteIncome,
+    addExpense,
+    updateExpense,
+    deleteExpense,
+    accountBook,
+    saveEvent,
+    prepareBackup,
+    saveImport,
+    undoStatement,
+  } = props;
   switch (activeNav) {
     case "dashboard":
       return (
@@ -165,7 +164,9 @@ export function renderAppRoute({
       return <AccountPage openStatement={openStatement} book={accountBook} save={saveEvent} incomes={incomes} expenses={expenses} cash={cash} />;
 
     case "insights":
-      return <InsightsPage {...{ cash, wealth, goals, snapshots }} />;
+      return <InsightsPage {...{ cash, wealth, goals, snapshots }} book={accountBook}
+        shortcut={(activeNav, returnToActivity) => renderAppRoute({ ...props, activeNav,
+          statementAccountId: "", cash: { ...cash, returnToActivity } })} />;
 
     case "import":
       return (

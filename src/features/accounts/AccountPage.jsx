@@ -1,3 +1,4 @@
+import { CategoryLimits } from "../money/CategoryLimits";
 import { AccountListPanel } from "../../workflow-ui/accounts/AccountListPanel";
 import { TransferHistoryList } from "../../workflow-ui/transfers/TransferHistoryList";
 import { canReceive } from "../imports/statementPosting";
@@ -67,7 +68,7 @@ function ExchangeFields({ sent, from, to, today, account, destination }) {
   </>;
 }
 
-function Editor({ action, account, targets, choices, labels, save, close, month, unit }) {
+function Editor({ action, account, targets, choices, labels, save, close, month, unit, onChangeSource }) {
   const { kind, prior } = action;
   const [currency, setCurrency] = useState(["budget", "template"].includes(kind) ? unit :
     kind === "open" ? CURRENCIES.some(item => item.code === unit) ? unit : "INR" : account?.currency || "INR");
@@ -159,6 +160,10 @@ function Editor({ action, account, targets, choices, labels, save, close, month,
     transfer: "Amount sent", budget: "Monthly spending limit", template: "Amount" }[kind];
   return <Modal title={titles[kind]} onDismiss={busy ? undefined : () => close()} contentLabel="Entry details">
     <form className="wt-form" onSubmit={submit}>
+      {kind === "transfer" && onChangeSource && <SelectField label="Sending account" disabled={busy}
+        value={account.id} onChange={event => onChangeSource(event.target.value)}>
+        {[account, ...targets].map(item => <option key={item.id} value={item.id}>{item.name} / {item.currency}</option>)}
+      </SelectField>}
       {!planning && kind !== "open" && kind !== "stop" && <strong>{account.name} · {display(account.balance, currency)}</strong>}
       {["open", "edit"].includes(kind) && <>
         <TextField label="Account name" name="name" required maxLength={80} defaultValue={kind === "edit" ? account.name : ""} />
@@ -223,11 +228,13 @@ function Editor({ action, account, targets, choices, labels, save, close, month,
   </Modal>;
 }
 
-function Planning({ state, incomes, expenses, month, setMonth, unit, cash, open }) {
+function Planning({ state, events, incomes, expenses, month, setMonth, unit, cash, open }) {
   const matches = row => cashUnit(row) === unit && getMonthValueFromEntry(row) === month;
   const totals = cashTotals(incomes.filter(matches), expenses.filter(matches));
   const { expense } = totals;
-  const templates = monthlyTemplates(state, month, unit);
+  const templates = monthlyTemplates(state, month, unit).map(item =>
+    cash.moneyPlan?.skips.some(skip => skip.templateId === item.row.id && skip.month === month) && !item.confirmed
+      ? { ...item, skipped: true, suggested: null } : item);
   const pending = pendingTotals(templates);
   const limit = state.budgets.get(unit + month);
   const remaining = expense === null || !limit ? null : limit - Math.round(expense * 100);
@@ -254,6 +261,7 @@ function Planning({ state, incomes, expenses, month, setMonth, unit, cash, open 
     </div>
     <span className="wt-caption">Dated income and expenses only. Transfers are excluded. Confirm each recurring item once per month.</span>
     <ReportExport key={month + unit} month={month} currency={unit} {...totals} limit={limit} />
+    {cash.savePlan && <CategoryLimits key={month + unit} cash={cash} month={month} currency={unit} {...{ templates, state, setMonth, open, events }} />}
     {templates.length > 0 && <div className="wt-finance-preview" role="status">
       <span>Awaiting confirmation this month: {pending.count}</span>
       {pending.count > 0 && <>
@@ -262,12 +270,12 @@ function Planning({ state, incomes, expenses, month, setMonth, unit, cash, open 
         <span className="wt-caption">Cash flow and budget totals change only after you post an entry.</span>
       </>}
     </div>}
-    {templates.map(({ row, confirmed, suggested }) => {
+    {templates.map(({ row, confirmed, suggested, skipped }) => {
       return <div key={row.id} className="wt-finance-preview">
         <div>{row.name} · {row.group} · from {row.date}<strong>{display(row.value, unit)}</strong></div>
         {suggested && <span className="wt-caption">Suggested date {suggested}</span>}
         <div><Button variant="tonal" disabled={!suggested} onClick={() => open("repeat", row)}>
-          {confirmed ? "Posted" : suggested ? "Post this month" : "Not started"}</Button>
+          {confirmed ? "Posted" : skipped ? "Skipped" : suggested ? "Post this month" : "Not started"}</Button>
           <Button variant="text" onClick={() => open("stop", row)}>Stop template</Button></div>
       </div>;
     })}
@@ -277,7 +285,7 @@ function Planning({ state, incomes, expenses, month, setMonth, unit, cash, open 
 export default function AccountPage({ book, save, incomes, expenses, cash, openStatement }) {
   const [overview, setOverview] = useState("");
   const [selected, setSelected] = useState("");
-  const [action, setAction] = useState(null);
+  const [action, setAction] = useState(cash.returnToActivity ? { kind: "transfer" } : null);
   const [month, setMonth] = useState(localDay().slice(0, 7));
   const unit = scales[cash.currency] === 2 ? cash.currency : "INR";
   const [statement, setStatement] = useState(null);
@@ -317,6 +325,7 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
   const query = search.trim().toLowerCase().replaceAll("\u2212", "-");
   const open = (kind, prior) => setAction({ kind, prior });
   const close = id => {
+    if (cash.returnToActivity) return cash.returnToActivity();
     if (id) choose(id);
     setSearch("");
     setAction(null);
@@ -436,8 +445,8 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
           </div>;
         })}
       </section>)}
-    <Planning {...{ state, incomes, expenses, month, setMonth, unit, cash, open }} />
+    <Planning events={book.events} {...{ state, incomes, expenses, month, setMonth, unit, cash, open }} />
     {statement && <StatementExport report={statement} close={() => setStatement(null)} />}
-    {action && <Editor {...{ action, account: current, targets, choices, labels, save, close, month, unit }} />}
+    {action && <Editor key={current?.id} onChangeSource={cash.returnToActivity ? setSelected : undefined} {...{ action, account: current, targets, choices, labels, save, close, month, unit }} />}
   </FinancePage>;
 }

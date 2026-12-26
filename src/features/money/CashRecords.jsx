@@ -1,4 +1,6 @@
 import { RecoveryStatusBanner } from "../../workflow-ui/pricing-recovery/RecoveryStatusBanner";
+import { Classification } from "./Classification";
+import { categoryKind } from "./plan";
 import { AccountSelector } from "../../workflow-ui/accounts-preview/AccountSelector";
 import { BalancePreviewCard } from "../../workflow-ui/accounts-preview/BalancePreviewCard";
 import { availableCash, cashKey, display, matchesSource, minor, paymentLink, readBook } from "../accounts/book";
@@ -103,12 +105,16 @@ function CashForm({ ledger, saveEvent, pending, setPending, record, income, cash
   const today = localDay();
   const [day, setDay] = useState(record?.date || today);
   const [link, setLink] = useState(record?.linkedAssetId ?? null);
+  const [categoryId, setCategoryId] = useState(record?.categoryId ?? "");
   const [accountId, setAccountId] = useState("");
   const [useDay, setUseDay] = useState(false);
   const [amount, setAmount] = useState(record?.amount ?? "");
   const [retry, setRetry] = useState(null);
   const locked = pending || Boolean(retry);
   const group = income ? "incomes" : "expenses";
+  const categoryType = categoryKind(group, treatment);
+  const categories = (cash.moneyPlan?.categories ?? []).filter(item =>
+    item.kind === categoryType && (!item.archived || record?.categoryId === item.id));
   const accounts = [...(ledger?.accounts.values() ?? [])].filter(row => !row.archived && row.currency === currency);
   const account = accounts.find(row => row.id === accountId);
   const linked = record && ledger?.linked.get(cashKey(group, record.id));
@@ -125,6 +131,9 @@ function CashForm({ ledger, saveEvent, pending, setPending, record, income, cash
       holdings, linkedAssetId: payout === "dividend" ? link : null,
     });
     if (error) return setError(error);
+    if (categoryId && !categories.some(item => item.id === categoryId)) return setError("Review the category.");
+    if (categoryId) entry.categoryId = categoryId;
+    else delete entry.categoryId;
     if (record && (!ledger || (linked && !matchesSource(linked, availableCash({ [group]: [entry] }))))) {
       return setError("Review the account history and reverse the link before changing this posting.");
     }
@@ -143,7 +152,7 @@ function CashForm({ ledger, saveEvent, pending, setPending, record, income, cash
       cash.setCurrency(entry.currency);
       close();
     } catch (failure) {
-      if (failure.code === "book-invalid") setError(failure.message);
+      if (failure.code === "book-invalid" || failure.code === "plan-invalid") setError(failure.message);
       else if (failure.code === "tracker-capacity") setError("This payment exceeds the profile storage limit.");
       else if (failure.code === "book-stale") {
         setRetry(null);
@@ -162,6 +171,7 @@ function CashForm({ ledger, saveEvent, pending, setPending, record, income, cash
       <TextField label={income ? "Income source" : "Expense name"} name="name" required
         defaultValue={record?.name} maxLength={255} />
       <SelectField label="Include in reports as" value={treatment} onChange={event => {
+        if (categoryKind(group, event.target.value) !== categoryType) setCategoryId("");
         setTreatment(event.target.value);
         if (event.target.value === "transfer") setAccountId("");
       }}>
@@ -176,6 +186,13 @@ function CashForm({ ledger, saveEvent, pending, setPending, record, income, cash
       {treatment === "refund" && <span className="wt-caption">
         Reduces expenses in the month received. The original purchase stays unchanged.
       </span>}
+      {categoryType && categories.length > 0 && <SelectField label="Category" value={categoryId}
+        onChange={event => setCategoryId(event.target.value)}>
+        <option value="">Uncategorized</option>
+        {categories.map(item => <option key={item.id} value={item.id} disabled={item.archived}>
+          {item.name}{item.archived ? " (archived)" : ""}
+        </option>)}
+      </SelectField>}
       {income && (
         <SelectField label="Income type" name="incomeType" value={type} onChange={event => setType(event.target.value)}
           disabled={treatment !== "standard"}>
@@ -255,14 +272,14 @@ export default function CashRecords({ book, saveEvent, income = false, cash, onA
     try { return readBook(book); } catch { return null; }
   }, [book]);
   const canDelete = row => Boolean(ledger && !ledger.linked.has(cashKey(income ? "incomes" : "expenses", row.id)));
-  const [editor, setEditor] = useState(null);
+  const [editor, setEditor] = useState(cash.returnToActivity ? {} : null);
   const data = usePeriod(incomes, expenses);
   const entries = income ? data.incoming : data.outgoing;
   const payouts = income && investmentIncome(entries, currency);
   const stocks = dividendStocks(holdings, currency);
   const kind = income ? "income" : "expense";
   const title = income ? "Income" : "Expenses";
-  const close = () => setEditor(null);
+  const close = cash.returnToActivity || (() => setEditor(null));
   function save(entry) {
     if (editor.record) onUpdate(entry, editor.record);
     else {
@@ -279,6 +296,9 @@ export default function CashRecords({ book, saveEvent, income = false, cash, onA
       {payoutType(row) === "dividend" && row.linkedAssetId != null && <span className="wt-caption">
         {matchesDividend(row, stocks.get(row.linkedAssetId)) ? "Linked to " + stocks.get(row.linkedAssetId).name : "Check stock link"}
       </span>}
+      {row.categoryId && <span className="wt-caption">
+        {cash.moneyPlan?.categories.find(item => item.id === row.categoryId)?.name ?? "Review category"}
+      </span>}
       {row.statement && <span className="wt-caption">{statementLabel(row)}</span>}</> },
     { label: "Amount", numeric: true, render: row => <span className={row.cashTreatment ? undefined : income ? "wt-gain" : "wt-loss"}>
       {cashAmount(row) === null ? "Check amount" : formatBalance(cashAmount(row), currency)}</span> },
@@ -292,6 +312,7 @@ export default function CashRecords({ book, saveEvent, income = false, cash, onA
 
   return (
     <FinancePage title={title} action={<Button icon="add" onClick={() => setEditor({})}>Add {kind}</Button>}>
+      {cash.savePlan && <Classification cash={cash} initialKind={kind} />}
       <PeriodSummary data={data} cash={cash} />
       {payouts && <PayoutSummary totals={payouts} currency={currency} entries={entries} income={data.income} />}
       {entries.length === 0

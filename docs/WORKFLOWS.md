@@ -77,17 +77,17 @@ Reviewed 156/156 local PNGs in contact sheets against the existing form notes an
 
 | ID and task | Status | Source | Core (Codex) | UI (Antigravity) | PNG evidence |
 |---|---|---|---|---|---|
-| 01 Home | Partial P1 | `pages/Dashboard/Dashboard.jsx` | Route quick actions back to origin | Show contextual shortcuts | `global-add-menu.png`, `overview-lower.png`, `overview-top.png` |
+| 01 Home | Partial P1 | `pages/Dashboard/Dashboard.jsx` | Activity returns to filters. Dashboard shortcuts deferred | Activity shortcuts available | `global-add-menu.png`, `overview-lower.png`, `overview-top.png` |
 | 02 Account book | Done | `features/accounts/AccountPage.jsx` | Keep opening and adjustment events | Show balance and ledger | `account-adjust-balance.png`, `account-transactions.png`, `accounts-add-form.png`, `accounts-empty.png`, `accounts-populated.png` |
 | 03 Account options | Partial P1 | `features/wealth/useWealth.js` | Resolve overlap before inclusion flags | Explain counted cash and defaults | `account-add-menu.png`, `account-settings.png` |
 | 04 Cash entry | Partial P0 | `features/money/CashRecords.jsx` | Save optional posting once | Preview account effect | `expense-add-form.png`, `money-add-menu.png`, `money-expense-populated.png`, `money-income-populated.png` |
-| 05 Activity | Partial P1 | `pages/Dashboard/Dashboard.jsx` | Unify filters and export scope | Keep active filters visible | `money-transactions-all.png`, `money-transactions-expense-empty.png` |
+| 05 Activity | Partial P2 | `features/money/Activity.jsx` | Unified filters and reviewed selection. Filtered export deferred | Inspect entries and return with filters | `money-transactions-all.png`, `money-transactions-expense-empty.png` |
 | 06 Transfer | Partial P0 | `features/accounts/book.js` | Retain pairs and reverse before replacement | Compare original and corrected legs | `money-transfer-add-form.png`, `money-transfer-edit.png`, `money-transfers-empty.png`, `money-transfers-populated.png` |
-| 07 Categories | Partial P1 | `features/money/CashRecords.jsx` | Add stable IDs and rename | Separate income and spending choices | `expense-category-picker.png`, `income-category-picker.png`, `money-categories-expense.png`, `money-categories-income.png`, `money-income-category-add.png`, `money-settings.png` |
-| 08 Rules | Missing P1 | `features/money/CashRecords.jsx` | Preview matches before application | Show affected rows | `money-categorization-rules.png` |
-| 09 Budget | Partial P1 | `features/accounts/AccountPage.jsx` | Add category limits and net refunds | Open contributing rows | `money-budget-empty.png`, `money-budget-populated.png` |
-| 10 Recurrence | Partial P1 | `features/accounts/book.js` | Extend cadence with unique occurrences | Separate due from paid | `money-recurring-add.png`, `money-recurring-empty.png` |
-| 11 Analysis | Partial P1 | `pages/Insights/Insights.jsx` | Share budget filters and exclusions | Drill into totals | `money-insights.png` |
+| 07 Categories | Done | `features/money/Classification.jsx`, `features/money/CashRecords.jsx` | Stable IDs, rename and archive | Separate income and spending choices | `expense-category-picker.png`, `income-category-picker.png`, `money-categories-expense.png`, `money-categories-income.png`, `money-income-category-add.png`, `money-settings.png` |
+| 08 Rules | Done | `features/money/rulePreview.js`, `features/money/Classification.jsx` | Literal priority review and selected application | Show conflicts and skipped rows | `money-categorization-rules.png` |
+| 09 Budget | Done | `features/money/CategoryLimits.jsx`, `features/money/budgets.js` | Category limits, net refunds and reviewed carry | Open contributing rows | `money-budget-empty.png`, `money-budget-populated.png` |
+| 10 Recurrence | Partial P2 | `features/accounts/book.js`, `features/money/Schedule.jsx` | Monthly post and skip verified. Extra frequencies deferred | Calendar, missed months and posted states | `money-recurring-add.png`, `money-recurring-empty.png` |
+| 11 Analysis | Done | `pages/Insights/Insights.jsx`, `features/money/activityData.js` | Filtered totals and monthly comparison | Drill into category rows | `money-insights.png` |
 | 12 Statements | Partial P0 | `pages/Import/Import.jsx` | Check repeat uploads and balances | Show destination and row issues | `import-income-expenses-smart.png`, `import-income-expenses-standard.png` |
 | 13 Broker files | Partial P0 | `pages/Import/Import.jsx` | Distinguish holdings from executions | Show proposed listing and order | `import-assets-smart.png`, `import-assets-standard.png` |
 | 14 Live dependencies | Unverified P0 | `features/wealth/automaticQuotes.js` | Verify authorized quotes and device inference separately | Expose consent and fallback | `settings-integrations.png` |

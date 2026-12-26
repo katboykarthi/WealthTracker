@@ -1,4 +1,5 @@
 import { runTransaction, serverTimestamp } from "firebase/firestore";
+import { readPlan, checkAssignments } from "../../features/money/plan";
 import { bookPatch, emptyBook } from "../../features/accounts/book";
 import { checkImportCapacity } from "./capacity";
 import { equal } from "./equal";
@@ -27,6 +28,13 @@ export function saveBookEvent(db, ref, baseline, event, active, payment) {
     }
     const patch = bookPatch(reviewed, event);
     if (payment && patch.accountBook) patch[event.group] = rows;
+    if (payment?.categoryId !== undefined && patch.accountBook) {
+      checkAssignments(readPlan(raw.moneyPlan), event.group, [payment], []);
+    }
+    if (event.kind === "repeat" && patch.accountBook && readPlan(raw.moneyPlan).skips.some(row =>
+      row.templateId === event.template && row.month === event.date.slice(0, 7))) {
+      throw Object.assign(Error("This occurrence was skipped."), { code: "book-stale" });
+    }
     // An acknowledged event may have been retried after a lost response.
     // Only accept this when the rest of the book is still the reviewed state.
     const expected = Object.keys(patch).length ? baseline.accountBook

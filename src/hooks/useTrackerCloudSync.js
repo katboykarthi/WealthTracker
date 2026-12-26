@@ -10,6 +10,8 @@ import { buildReview, resolveReview } from "../features/sync/reconcile";
 import { useAllocation } from "../features/allocation/useAllocation";
 import { makeBackup } from "../features/backup/archive";
 import { emptyBook } from "../features/accounts/book";
+import { saveMoneyPlan } from "../services/database/moneyPlan";
+import { readPlan, emptyPlan } from "../features/money/plan";
 import { saveBookEvent } from "../services/database/book";
 import { restoreProfile } from "../services/database/restore";
 
@@ -40,6 +42,7 @@ export function useTrackerCloudSync({
   const allocation = useAllocation();
   const { initialize: initializeAllocation } = allocation;
   const [conflict, setConflict] = useState(false);
+  const [moneyPlan, setMoneyPlan] = useState(emptyPlan);
   const [accountBook, setAccountBook] = useState(emptyBook);
 
   function pauseForReview(session, cloud, refreshed = false) {
@@ -97,6 +100,7 @@ export function useTrackerCloudSync({
       initializeAllocation();
       setConflict(false);
       setAccountBook(emptyBook);
+      setMoneyPlan(emptyPlan);
       resetTrackerState();
       setAuthUser(user);
       setAuthLoading(false);
@@ -110,7 +114,7 @@ export function useTrackerCloudSync({
           if (sessionRef.current !== session) return null;
           if (snapshot.exists()) {
             const data = snapshot.data();
-            return { state: readTracker(data), targets: data.allocationTargets, book: data.accountBook };
+            return { state: readTracker(data), targets: data.allocationTargets, book: data.accountBook, moneyPlan: readPlan(data.moneyPlan) };
           }
 
           // Firestore retries if another device creates the profile during this read.
@@ -130,6 +134,8 @@ export function useTrackerCloudSync({
         initializeAllocation(targets, (saved, draft) => writeChanges(db, session.ref,
           { allocationTargets: saved }, { allocationTargets: draft }, () => sessionRef.current === session));
         session.saved = state;
+        session.moneyPlan = loaded.moneyPlan ?? emptyPlan;
+        setMoneyPlan(session.moneyPlan);
         session.book = loaded.book === undefined ? emptyBook : loaded.book;
         setAccountBook(session.book);
         setPhase(state.phase);
@@ -259,6 +265,31 @@ export function useTrackerCloudSync({
     return { ...prepared, restore };
   }
 
+  async function savePlan(action) {
+    const session = sessionRef.current;
+    if (!cloudHydrated || !session?.saved || session.uid !== authUser?.uid || session.importing ||
+        session.moneyPlan !== moneyPlan) throw Error("Planning session unavailable");
+    session.importing = true;
+    try {
+      await session.pending;
+      const active = () => sessionRef.current === session && !session.unsaved &&
+        session.saved.incomes === incomes && session.saved.expenses === expenses;
+      if (!active()) throw Error("Session changed");
+      const patch = await saveMoneyPlan(db, session.ref, { moneyPlan, incomes, expenses }, action, active);
+      if (!active()) throw Error("Session changed");
+      if (patch.moneyPlan) {
+        session.moneyPlan = patch.moneyPlan;
+        setMoneyPlan(patch.moneyPlan);
+      } else {
+        session.saved = { ...session.saved, ...patch };
+        if (patch.incomes) setIncomes(patch.incomes);
+        if (patch.expenses) setExpenses(patch.expenses);
+      }
+    } finally {
+      session.importing = false;
+    }
+  }
+
   async function saveEvent(event, payment) {
     const session = sessionRef.current;
     if (!cloudHydrated || !session?.saved || session.uid !== authUser?.uid || session.importing ||
@@ -330,6 +361,8 @@ export function useTrackerCloudSync({
   return {
     allocation,
     accountBook,
+    moneyPlan,
+    savePlan,
     saveEvent,
     prepareBackup,
     saveImport,

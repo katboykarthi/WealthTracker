@@ -1,3 +1,4 @@
+import { readPlan, checkAssignments } from "../../features/money/plan";
 import { checkStatementPatch } from "../../features/imports/statementPosting";
 import { runTransaction, serverTimestamp } from "firebase/firestore";
 import { equal } from "./equal";
@@ -69,6 +70,11 @@ export async function writeChanges(db, ref, baseline, changes, active, { importi
     if (patch.goals && !changes.assets &&
         patch.goals.some(goal => linkChanged(goal, baseline.assets, current.assets))) conflict("assets");
     if (!Object.keys(patch).length) return;
+    for (const group of ["incomes", "expenses"]) {
+      if (!patch[group]?.some(row => row?.categoryId !== undefined)) continue;
+      try { checkAssignments(readPlan(raw.moneyPlan), group, patch[group], current[group]); }
+      catch { conflict(group); }
+    }
     // Another device may have linked an existing row without changing the cash arrays.
     // Statement operations validate their own paired reversals above.
     if (!posting && (patch.incomes || patch.expenses) && raw.accountBook) {

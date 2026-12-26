@@ -15,6 +15,8 @@ const root = path.resolve(__dirname, "..");
 const outdir = path.join(root, "artifacts/v2/emulator");
 buildSync({
   entryPoints: {
+    moneyPlan: path.join(root, "src/services/database/moneyPlan.js"),
+    plan: path.join(root, "src/features/money/plan.js"),
     profile: path.join(root, "src/services/database/profile.js"),
     book: path.join(root, "src/services/database/book.js"),
     restore: path.join(root, "src/services/database/restore.js"),
@@ -63,6 +65,55 @@ function client(uid, claims = {}) {
 }
 const ref = (db, uid) => doc(db, "wealthtrackerUsers", uid);
 const denied = promise => assert.rejects(promise, { code: "permission-denied" });
+async function checkMoneyPlan(alice) {
+  const { saveMoneyPlan } = require(path.join(outdir, "moneyPlan.cjs"));
+  const { emptyPlan } = require(path.join(outdir, "plan.cjs"));
+  const planRef = ref(client("plan-owner"), "plan-owner");
+  const planRows = [{ id: 0, month: "2025-02", name: "Rail", amount: 3 }];
+  const basePlan = { moneyPlan: emptyPlan, incomes: [], expenses: planRows };
+  await setDoc(planRef, { phase: "app", incomes: [], expenses: planRows });
+  const savePlanning = (base, action) => saveMoneyPlan(planRef.firestore, planRef, base, action, () => true);
+  const createCategory = { type: "create", kind: "expense", name: "Trips", id: "rail" };
+  const addedPlan = await savePlanning(basePlan, createCategory);
+  assert.deepEqual(await savePlanning(basePlan, createCategory), addedPlan);
+  await denied(updateDoc(ref(alice, "plan-owner"), addedPlan));
+  await denied(updateDoc(planRef, { moneyPlan: { version: 1, unknown: [] } }));
+  const categorized = { ...basePlan, ...addedPlan };
+  const assignCategory = { type: "assign", assignments: [{ key: JSON.stringify(["expenses", 0]), categoryId: "rail" }] };
+  const updatedRows = await savePlanning(categorized, assignCategory);
+  assert.deepEqual(await savePlanning(categorized, assignCategory), updatedRows);
+  assert.deepEqual(updatedRows.expenses, [{ ...planRows[0], categoryId: "rail" }]);
+  const copy = { type: "setLimits", fromPrevious: true, rows: [
+    { categoryId: "rail", month: "2025-03", currency: "INR", limitMinor: 500, carryMinor: 200 },
+  ] };
+  await assert.rejects(savePlanning(categorized, copy), { code: "plan-stale" });
+  const fresh = { ...categorized, ...updatedRows };
+  const copied = await savePlanning(fresh, copy);
+  assert.deepEqual(await savePlanning(fresh, copy), copied);
+  await savePlanning({ ...fresh, ...copied }, { type: "archive", id: "rail", archived: true });
+  await assert.rejects(savePlanning(categorized, assignCategory), { code: "plan-stale" });
+  const reloadedPlan = (await getDocFromServer(ref(client("plan-owner"), "plan-owner"))).data();
+  assert.equal(reloadedPlan.moneyPlan.categories[0].archived, true);
+  assert.deepEqual(reloadedPlan.expenses, updatedRows.expenses);
+  const { saveBookEvent } = require(path.join(outdir, "book.cjs"));
+  const template = { id: "monthly", kind: "template", name: "Pass", date: "2025-01-31",
+    group: "expenses", currency: "INR", value: 500 };
+  const withTemplate = await saveBookEvent(planRef.firestore, planRef,
+    { accountBook: { version: 1, events: [] } }, template, () => true);
+  const scheduled = { ...reloadedPlan, ...withTemplate };
+  const skip = { type: "skip", id: template.id, month: "2025-02" };
+  const skipped = await savePlanning(scheduled, skip);
+  assert.deepEqual(await savePlanning(scheduled, skip), skipped);
+  const repeat = date => saveBookEvent(planRef.firestore, planRef, scheduled,
+    { kind: "repeat", id: "bill", template: template.id, date }, () => true);
+  await assert.rejects(repeat("2025-02-28"), { code: "book-stale" });
+  const march = await repeat("2025-03-31");
+  assert.deepEqual(await repeat("2025-03-31"), march);
+  await assert.rejects(savePlanning({ ...scheduled, ...skipped }, { ...skip, month: "2025-03" }),
+    { code: "plan-stale" });
+  console.log("Passed category, budget copy, occurrence skip, posting conflict, replay and reload.");
+}
+
 async function run() {
   setLogLevel("silent");
   if (process.argv.includes("--volume")) return require("./volume.cjs").checkVolume(client, outdir);
@@ -70,6 +121,7 @@ async function run() {
   await require("./restore.cjs")(client, outdir);
   await require("./legacy-lock.cjs")(client, outdir);
   const { saveBookEvent } = require(path.join(outdir, "book.cjs"));
+  await checkMoneyPlan(alice);
   const bookRef = ref(client("accounts"), "accounts");
   const emptyProfile = { accountBook: { version: 1, events: [] } };
   const opening = { kind: "open", id: "daily", name: "Daily", type: "Cash", currency: "INR", group: "",

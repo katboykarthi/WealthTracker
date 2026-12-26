@@ -28,3 +28,19 @@ export { AutoPriceConsentCard } from "./pricing-recovery/AutoPriceConsentCard";
 export { HoldingQuoteCard } from "./pricing-recovery/HoldingQuoteCard";
 export { BackupRestoreReviewPanel } from "./pricing-recovery/BackupRestoreReviewPanel";
 export { RecoveryStatusBanner } from "./pricing-recovery/RecoveryStatusBanner";
+
+// Phase 2 (P1 daily use) presentation-only component exports
+export { CategoryManagerPanel } from "./categories-rules/CategoryManagerPanel";
+export { CategorizationRulesPanel } from "./categories-rules/CategorizationRulesPanel";
+export { CategoryBudgetPanel } from "./budgets-recurrence/CategoryBudgetPanel";
+export { RecurringSchedulePanel } from "./budgets-recurrence/RecurringSchedulePanel";
+export { QuickActionsBar } from "./activity-insights/QuickActionsBar";
+export { UnifiedActivityPanel } from "./activity-insights/UnifiedActivityPanel";
+export { SpendingDrilldownPanel } from "./activity-insights/SpendingDrilldownPanel";
+export { AccountOptionsOverlapPanel } from "./account-options/AccountOptionsOverlapPanel";
+export { HoldingsGroupPanel } from "./portfolio-p1/HoldingsGroupPanel";
+export { BulkSelectionActionBar } from "./portfolio-p1/BulkSelectionActionBar";
+export { DepositAndSipPanel } from "./portfolio-p1/DepositAndSipPanel";
+export { LoanPaymentMatchPanel } from "./debt-history-goals/LoanPaymentMatchPanel";
+export { HistoricalSnapshotBackfillForm } from "./debt-history-goals/HistoricalSnapshotBackfillForm";
+export { HealthAndGoalAssumptionsPanel } from "./debt-history-goals/HealthAndGoalAssumptionsPanel";

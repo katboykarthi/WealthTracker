@@ -1,5 +1,75 @@
 # UI contracts
 
+## Phase 2 money management
+
+Baseline `13c4839`. These are view contracts for [workflow groups](WORKFLOWS.md#desktop-gap-register) 01, 05 and 07-11. They do not define a new persisted schema. Core adapts [cash reporting](../src/features/money/cashFlow.js), [entry editing](../src/features/money/records.js) and the [account book](../src/features/accounts/book.js). Existing income types, payout links, original dates, IDs and statement metadata survive category changes. Never create an account posting from a classification.
+
+### Integrated subset
+
+The optional profile field `moneyPlan` has version 1 and four arrays. [Plan validation](../src/features/money/plan.js) checks categories, limits, rules and skips. The [transaction adapter](../src/services/database/moneyPlan.js) compares the loaded plan with the current document before writing. Entry assignment also compares both cash arrays and changes only the selected rows. Skipping an occurrence checks the live template and posting history. An absent plan reads as empty without writing. A malformed plan blocks hydration. Recovery accepts a replacement plan only when the recovery copy has a plan to restore.
+
+- Income and Expenses use [Classification](../src/features/money/Classification.jsx) to manage both category kinds. Stored entries use an optional string categoryId. Removing an assignment removes the field. Archive pauses related rules. Permanent category deletion is unavailable.
+- Rule review spans all months and units. Matching uses normalized literal entry names. A higher-priority competing category blocks selection. Equal-priority conflicts start unchecked and require an explicit selection. It never applies an assignment by saving the rule alone. A rename callback resolving to false keeps the editor open.
+- Accounts uses [CategoryLimits](../src/features/money/CategoryLimits.jsx) for month and currency selection inherited from the monthly plan. One positive integer base and a nonnegative carry are stored per category, currency and month. Copy replaces matching limits only. Manual edits replace carry. The current cash planner supports currencies with two decimal places.
+- Existing monthly templates support a confirmed skip for one month, stored as templateId and month. A skip cannot be reversed in this version. It neither inserts a cash row nor stops the template.
+
+### Shared props and behavior
+
+The names below match the UI checkout drafts. Keep presentation props separate from persistence. Core adapters own calculations, draft values, confirmation, retries, route state and formatting. Use optional callbacks only when supported. Common panels use `state` (loading, ready, empty or error), `errorMessage`, `onRetry`, `offline`, `disabled` and `readOnly` where applicable. Editors use `status` and `statusMessage` for pending, failure and conflict feedback. Preserve drafts after errors, block repeat submissions and show only loaded values offline. A failed read never enables default writes. UI owns disclosure, focus and keyboard state.
+
+Use string category IDs. Cash references are opaque keys from Core, preserving the group and typed ID, including numeric zero. Missing or duplicate source identity disables mutation. Core sends calendar strings (YYYY-MM and YYYY-MM-DD), currency codes, integer minor units and formatted labels. A missing amount is unknown. UI submits amount text unchanged and never derives totals, FX rates, percentages or posting dates. Core supplies text summaries, chart points and accessible table rows from one calculation.
+
+### Views and actions
+
+| Component | Controlled props | Callbacks | Validation and visible states |
+|---|---|---|---|
+| CategoryManagerPanel | activeKind, categories, draftName, draftError | onSelectKind(kind), onChangeDraftName(text), onCreateCategory(), onRenameCategory(id, name), onArchiveToggle(id, archived) | Trim names and reject blank or normalized duplicates per kind. Preserve ID and kind. Show archive impact. Leave onRequestDelete unset pending a reviewed reassignment policy |
+| TransactionEntryForm category field | categories, draft.categoryId, validationErrors.categoryId | onChangeField("categoryId", id), onCreateCategory() | Empty choice maps to null. Preserve archived assignments on unrelated edits. Refunds use expense categories. Transfers have no category. Core also adapts the existing CashRecords editor |
+| CategoryBudgetPanel | monthLabel, currency, overall, categoryBudgets, drilldown | onEditOverallLimit(), onEditCategoryLimit(categoryId), onCopyPreviousMonth(), onOpenDrilldown(categoryId), onCloseDrilldown() | One positive limit per month, expense category and currency. Explicit clearing. Copy opens a review. Show unset, remaining, exceeded and net credit |
+| CategorizationRulesPanel | rules, categories, draft {pattern, direction, categoryId}, fieldErrors, matchPreview | onChangeDraft(field, value), onSaveRule(), onToggleRule(id, enabled), onPreviewMatches(). Preview supplies onToggleRow(id, selected), onApply() and onCancel() | Reject blanks. Show existing assignments, ambiguity and skipped rows. Apply only the reviewed selection. Core holds the preview identity and rejects stale changes |
+| RecurringSchedulePanel | items, pendingSummaryLabel | onCreateTemplate(), onConfirmPost(id), onSkipOccurrence(id), onStopTemplate(id) | Map item IDs to template and occurrence in Core. Show overdue, upcoming, posted and stopped. Confirm once. Supply skip only when durable. A schedule is never an actual payment |
+| UnifiedActivityPanel | rows, totalRecords, totals, filters, activeChips, periods, accounts, categories | onChangeFilter(field, value), onRemoveChip(id), onClearFilters(), onSelectRow(id), onExport() | Distinguish no records and no matches. Open the exact source. Export the current reviewed filter scope. Clear hidden selections when filters change |
+| QuickActionsBar | actions [{id, label, icon, disabled, requiresOnline}], returnLabel | onAction(id) | Open existing income, expense, transfer or import route. Core captures origin and filters. Restore trigger focus on return |
+| SpendingDrilldownPanel | periodLabel, currency, summary, categories, majorExpenses, selectedCategory | onSelectCategory(categoryId), onClearSelection() | Reflect refunds, unassigned spending and negative net. Show accessible values and supporting rows. Suppress percentage change for a missing or zero comparison base |
+| AccountOptionsOverlapPanel | accounts, cashAssets, readOnly | onToggleOption(accountId, option, checked), onMapCashAsset(accountId, assetId) | Keep read-only until a mapping policy is agreed. No net worth or allocation change from this preview |
+
+**Integrated behavior**. [Activity](../src/features/money/Activity.jsx) opens from Insights. Quick actions use existing routes and retain the filter view until return. The selectionControl callback offers checkboxes only for unassigned, uniquely identified cash rows with an available category. One selection has one direction. The confirmation lists the exact entries. Changing filters or source arrays invalidates the selection. [Activity data](../src/features/money/activityData.js) includes transfers once by debit month, with credit and reversal dates in details. Monthly comparisons exclude undated rows and suppress percentages for nonpositive or missing bases.
+
+[Schedule](../src/features/money/Schedule.jsx) shows the selected month and earliest outstanding month per template. Opening a month never posts a payment. The calendar marks scheduled dates and the list supplies amounts and states. [Budget calculations](../src/features/money/budgets.js) preserve negative spending as credit. Custom category icons, permanent deletion, extra recurrence frequencies and activity export remain outside this phase.
+
+### Data conventions
+
+- Core filters use `{month, currency, accountId?, kind?, categoryId?, query?}`. Map the panel's period token to month and the row ID to an opaque source key. The panel receives formatted incomeLabel, expenseLabel, netLabel and excludedTransfersLabel. Omitted fields mean all eligible records. Explicit null selects unlinked or unassigned rows. A paired transfer appears once with both legs in activity and contributes zero to income and expense. Reversals remain inspectable. Keep report-only exclusions distinct from paired transfers. Never infer a link by amount or narration.
+- A category is `{id, kind, name, icon, colorToken, archived}` with kind income or expense. Legacy rows stay unassigned until reviewed. An archived category remains visible in history. A matching rule cannot silently replace an assignment.
+- Budget rows include `categoryId, limitMinor, carryMinor, spentMinor, remainingMinor, state, labels, filter`. The adapter supplies categoryName, limitLabel, spentLabel, refundLabel, remainingLabel, percent, status and entryCount. Core retains the exact detail filter. An unassigned row may have a null limit. Category limits never add to or replace the existing overall cap. Refunds reduce spending in the receipt month. Preserve negative net spending and flag unsupported precision.
+- Carry is off by default. If enabled, carry only unused base limit from the prior month for that category and currency. Do not carry debt, previous carry or refund surplus. Preview and confirm once. Copying limits excludes carry and transactions.
+- Rules use trimmed case-insensitive literal matching on the entry name. Lower priority number wins. Ties across categories require explicit choice. Exclude transfers, unresolved sources and existing manual assignments. Confirmation rechecks source identity and the reviewed rule version.
+- Monthly is the baseline cadence. Keep existing month-end clamping, stop behavior and a unique template/month occurrence. Show missed months separately. Repeated confirmation returns the same record. Future cadence choices need explicit Core support.
+- Core checks category persistence against [profile writes](../src/services/database/profile.js), [backup restore](../src/features/backup/restore.js), import undo and older clients before choosing storage. Keep setup additive and avoid rewriting historical rows on load.
+
+### Synthetic acceptance example
+
+Use these test inputs for both branches. Amounts are in minor units. Keys below are fixture identifiers only. Production keys come from Core.
+
+```json
+{
+  "filters": {"month":"2025-02","currency":"INR"},
+  "categories": [{"id":"cat-a","kind":"expense","name":"Local trips","icon":"money","colorToken":"primary","archived":false}],
+  "rows": [
+    {"key":"a","kind":"income","amountMinor":100000,"categoryId":null},
+    {"key":"b","kind":"expense","amountMinor":28000,"categoryId":"cat-a"},
+    {"key":"c","kind":"refund","amountMinor":3000,"categoryId":"cat-a"},
+    {"key":"d","kind":"expense","amountMinor":5000,"categoryId":null},
+    {"key":"e","kind":"transfer","amountMinor":15000,"categoryId":null}
+  ],
+  "overallLimitMinor":40000,
+  "categoryLimitMinor":30000,
+  "expected":{"incomeMinor":100000,"spentMinor":30000,"netMinor":70000,"overallRemainingMinor":10000,"categorySpentMinor":25000,"categoryRemainingMinor":5000}
+}
+```
+
+Opening Local trips shows only b and c. Assigning d after a reviewed suggestion brings the category to its limit without changing overall spending. Rename and archive preserve that result. Confirm a separate monthly template starting 2025-01-31 for February twice. One occurrence is dated 2025-02-28. A March occurrence retains the original day 31.
+
 ## Bank accounts
 
 AccountSetupForm submits trimmed strings to AccountPage. bankEvent validates and converts the amount using the currency scale. New open events receive a stable ID on save. Edit events target that ID and omit opening balance, date and currency changes. The masked group label is presentation only. StatementReview passes accountId and reviewedBook only after explicit selection. Without a destination the existing nickname workflow remains the default. Display the full selected label near the projected balance on narrow screens.
@@ -98,8 +168,8 @@ For row 04, start with a synthetic balance of 10000 minor units and an expense o
 
 For this work, apply the UI list first. Core owns the complement. The [handoff procedure](AGENT_COORDINATION.md#handoff) governs any later reassignment.
 
-- **UI (Antigravity)** owns `src/design-system/**`, `src/**/*.css`, proposed presentation-only `src/workflow-ui/**` including component tests and synthetic stories, and `docs/UI_PROGRESS.md`. Keep stateful page adapters outside these directories.
-- **Core (Codex)** owns every other tracked path, including mixed JSX under pages and features, forms, routing, hooks, services, domain tests, `qa/**`, configuration, dependencies and the five review documents. Preserve pending UI checkout edits to `qa/finance.cjs` for separate reconciliation before touching that file. UI requests new callbacks through its progress log.
+- **UI (Antigravity)** owns `src/design-system/**`, `src/**/*.css`, presentation-only `src/workflow-ui/**` including component tests and synthetic stories, and `docs/UI_PROGRESS.md`. Keep stateful page adapters outside these directories.
+- **Core (Codex)** owns every other tracked path, including mixed JSX under pages and features, forms, routing, hooks, services, domain tests, `qa/**`, configuration, dependencies and the five review documents. The pre-sync UI formatting edits to `qa/finance.cjs` remain in the separate QA stash. Keep them outside the phase patch. UI requests new callbacks through its progress log.
 
 ## Presentation boundary
 

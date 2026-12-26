@@ -117,6 +117,7 @@ function BackupDialog({ prepared, close }) {
           <h3>Review restore</h3>
           <span>Only the listed financial fields will be replaced. Your identity and other profile settings stay unchanged.</span>
           {plan.changes.map(row => <span key={row.key}>{row.key} · {row.added} added · {row.removed} removed · {row.updated} edited</span>)}
+          {plan.patch.moneyPlan && <strong>Replace categories, limits, rules and skipped payments</strong>}
           {plan.patch.accountBook && <strong>Replace account history, budgets and monthly templates</strong>}
           {plan.patch.allocationTargets && <strong>Replace allocation targets</strong>}
           <span className="wt-caption">Recorded totals before → after, excluding transfers. No conversion or projections.</span>

@@ -1,5 +1,14 @@
 # Baseline and verification
 
+## Phase 2 verification
+
+Combined on dev/integration from 13c4839 using the focused checks from chore/faster-agent-workflow. Applied the reviewed 31-file UI handoff and the Core patch separately. Integration owns final corrections to the budget action name, rename acknowledgement, rule locks, activity selection and calendar styling.
+
+- Lint passed. Related Jest tests passed in America/Los_Angeles (115 tests, 13 suites). The full Asia/Kolkata run passed 959 tests in 88 suites. Both local integration tests passed. The external production build and shell generation passed with a large-chunk warning. Tracked build files are unchanged.
+- Reconciliation verified integer bounds, 10,000 transfer pairs, 20,000 replays and 2,000 source links. Demo Firestore verified authorization, stale selection, limit copy, skip versus posting, retries, reload and exact recovery of a categorized profile. Statement tests rejected a stale reversal and accepted a refreshed review without breaking account links.
+- All 70 synthetic Chrome sync scans passed. The workflow covers 320 and 1440 px, keyboard cancel and restored focus, rule review, category rename, linked payment retry, rollover, calendar skip, drill-down and reviewed multi-selection. The bulk check compares every entry with its pre-selection value except the two selected category fields. Budget and activity scans include light, dark and AMOLED. Local captures are in the ignored artifacts/v2/sync directory.
+- Demo rules enforce ownership and the plan envelope. Nested validation is client-side. Restoring a different plan requires an existing plan for rollback. No production rules, live provider access or deployment were tested.
+
 ## Personal use checks
 
 Choose checks by the change. Historical test counts below record past runs and do not set a minimum for each edit.

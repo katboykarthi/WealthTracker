@@ -5,6 +5,7 @@ import { reviewRestore } from "./restore";
 import { recordPayment } from "../wealth/payments";
 import { recordAction, recordTrade } from "../wealth/trades";
 import { makePlan, setInstalment } from "../wealth/monthlyPlans";
+import { emptyPlan, changePlan } from "../money/plan";
 import { withTradeCash } from "../accounts/tradeCash";
 
 global.Blob = NodeBlob;
@@ -14,6 +15,17 @@ const prepared = makeBackup("owner", base);
 async function review(patch, uid = "owner") {
   return reviewRestore(await makeBackup(uid, { ...base, ...patch }).file.text(), prepared);
 }
+test("category restore validates the catalog, assignments and reverse recovery", async () => {
+  const initial = { ...base, moneyPlan: emptyPlan };
+  const moneyPlan = changePlan(emptyPlan, { type: "create", id: "cat", name: "Fare", kind: "expense" });
+  const changed = { ...base, moneyPlan, expenses: [{ ...row, categoryId: "cat" }] };
+  const before = makeBackup("owner", initial);
+  const after = makeBackup("owner", changed);
+  expect(reviewRestore(await after.file.text(), before).patch).toEqual({ moneyPlan, expenses: changed.expenses });
+  expect(reviewRestore(await before.file.text(), after).patch).toEqual({ moneyPlan: emptyPlan, expenses: base.expenses });
+  await expect(review({ expenses: changed.expenses })).rejects.toThrow();
+});
+
 test("review reports additions, removals, edits and separated totals without mutating the baseline", async () => {
   const report = await review({ expenses: [{ ...row, amount: 0.01 }, { ...row, id: "1", currency: "USD" }],
     incomes: [{ ...row, cashTreatment: "transfer" }], profile: { displayName: "Ignored" } });

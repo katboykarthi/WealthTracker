@@ -1,0 +1,70 @@
+.wt-dhg-panel {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.wt-dhg-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-join);
+  background: var(--md-sys-color-surface-container);
+}
+.wt-wf-group > li:first-child > .wt-dhg-card {
+  border-start-start-radius: var(--radius-group);
+  border-start-end-radius: var(--radius-group);
+}
+.wt-wf-group > li:last-child > .wt-dhg-card {
+  border-end-start-radius: var(--radius-group);
+  border-end-end-radius: var(--radius-group);
+}
+.wt-wf-group > li:only-child > .wt-dhg-card {
+  border-radius: var(--radius-group);
+}
+
+.wt-dhg-split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: var(--gap-join);
+}
+.wt-dhg-metric {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--md-sys-color-surface-container-low);
+}
+.wt-dhg-metric strong {
+  font: var(--type-title);
+}
+
+.wt-dhg-assumptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font: var(--type-caption);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.wt-dhg-grid-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+@container (min-width: 32rem) {
+  .wt-dhg-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (forced-colors: active) {
+  .wt-dhg-card,
+  .wt-dhg-metric {
+    border: 1px solid CanvasText;
+  }
+}

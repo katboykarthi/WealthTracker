@@ -146,6 +146,48 @@
   padding: 0;
   list-style: none;
 }
+
+.wt-wf-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--type-label);
+}
+
+.wt-wf-group-title {
+  margin: 0;
+  font: var(--type-label);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.wt-wf-drilldown {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--md-sys-color-surface-container-high);
+}
+.wt-wf-drilldown h3 {
+  margin: 0;
+  font: var(--type-title);
+}
+
+.wt-wf-align-end { align-self: end; }
+.wt-wf-text-end { text-align: end; }
+.wt-wf-full { inline-size: 100%; }
+.wt-wf-flex-grow { flex: 1 1 11rem; min-inline-size: 0; }
+
+.wt-wf-surface .wt-meter .wt-progress {
+  max-inline-size: none;
+  margin-inline-start: 0;
+}
+
+.wt-wf-notice ul {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+}
 .wt-wf-money[data-tone="success"] { color: var(--md-sys-color-success); }
 .wt-wf-money[data-tone="error"] { color: var(--md-sys-color-error); }
 .wt-wf-money[data-tone="warning"] { color: var(--md-sys-color-warning); }

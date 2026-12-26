@@ -14,6 +14,20 @@ Extend sections 15, 18, 23 and 28 in the following order. These are requested ca
 2. [Bank account setup](IMPORTS.md#bank-account-setup) should let someone track a real savings or current account and reconcile its statement against the ledger.
 3. Accept bank statements and Angel One reports through file upload. Offer [AI-assisted normalization](IMPORTS.md#optional-on-device-suggestions) for unfamiliar layouts with explicit review before saving.
 
+### Phase 2 - Money management
+
+Local implementation and [checks](VERIFICATION.md#phase-2-verification) are complete. This is the personal tracker sequence after Phase 1 commit `13c4839`. It supersedes the numbering of the historical foundation backlog below. See the [shared contracts](UI_CONTRACTS.md#phase-2-money-management) and [parallel assignments](AGENT_COORDINATION.md#next-parallel-assignments). Start each row in parallel against synthetic inputs. Integrate in order.
+
+| Work | Core (Codex) | UI (Antigravity) | Evidence required |
+|---|---|---|---|
+| 1. Category identity | Create stable IDs, map existing records explicitly, preserve missing and archived values | Manager, picker and archive confirmation | Rename and reload preserve history, imported IDs and account links |
+| 2. Budgets | Reuse monthly totals, add category limits, copy and optional carry | Monthly dashboard, limit editor, refund detail | Category rows plus unassigned equal overall spending. No duplicate carry on retry |
+| 3. Rules and recurrence | Preview matches, confirm selected rows, extend monthly schedules | Rule editor, review list, upcoming payments and calendar | A suggestion never changes balances. Confirming twice yields one occurrence |
+| 4. Activity and shortcuts | Unify typed record references, filters, selection and navigation callbacks | Searchable explorer and contextual quick actions | Detail opens the correct source. Back and cancel restore filters and focus |
+| 5. Analysis | Share filtered totals, compare months and expose contributing rows | Cash flow chart, accessible table and category drill-down | Each visual reconciles to records for the same period and currency |
+
+**Phase exit** - Run unit tests in India and Los Angeles, integration tests, reconciliation, lint and an external production build. Exercise narrow and desktop browser flows with synthetic data. For persistence changes verify owner isolation, failed reads, two-device conflict, retry, backup and restore in the emulator. Keep Phase 1 links, transfer reversals and import undo working. Record evidence in VERIFICATION.md and PROGRESS.md. Make one commit on `dev/integration` after all five rows pass. Fast-forward rebuild locally. Release remains separate.
+
 ### Desktop delivery phases
 
 Use the [gap register](WORKFLOWS.md#desktop-gap-register) for scope and [screen contracts](UI_CONTRACTS.md#screen-contracts) for acceptance. These phases sequence the personal backlog. The [Phase 1 checkpoint](PROGRESS.md#phase-1---accounts-and-transaction-integrity) covers local P0 implementation and verification. Production checks remain separate.

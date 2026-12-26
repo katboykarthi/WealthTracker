@@ -2,15 +2,15 @@
 
 ## Next parallel assignments
 
-Follow the [priority addendum](MASTER_PLAN.md#priority-addendum) and the open [acceptance checklist](PROGRESS.md#automatic-prices-and-account-imports).
+Phase 2 starts from `13c4839` in every checkout. Use the [money management sequence](MASTER_PLAN.md#phase-2---money-management) and [controlled views](UI_CONTRACTS.md#phase-2-money-management). The original Phase 1 assignments are complete. Live provider checks remain separate.
 
-- **Codex** owns quote lookup and refresh, valuation, account IDs, statement parsing, Angel One report classification, AI consent and validation, reconciliation, persistence and tests. Publish UI contracts with synthetic fixtures before handing over mixed components.
-- **Antigravity** owns presentation for price freshness, manual overrides, account setup, upload previews, mapping corrections and reconciliation differences. Start with isolated components and synthetic states. Request shared files before editing. Verify keyboard use and narrow layouts.
-- **Integration** for changes spanning account setup, imports and pricing covers a full flow from a new account through a reviewed statement, a repeated upload and an imported stock valuation. Verify failure paths with mock services and document evidence before release.
+- **Core** works in `D:\Projects\WealthTracker-codex` on `dev/codex-core`. Start with category identity, validation and synthetic persistence tests. Supply computed totals, formatted values, view state, action handlers and route adapters. Review schema compatibility, restore and authorization before enabling writes.
+- **UI** works in `D:\Projects\WealthTracker-ui` on `dev/antigravity-ui`. Continue from the local contract snapshot and existing panel drafts. Develop against synthetic props without waiting for a Core commit.
+- **Integration** uses `D:\Projects\WealthTracker-integration` on `dev/integration`. Codex checks both diffs against the same baseline, integrates each path once and runs the phase exit checks. The contract Markdown belongs to Core even when present in the UI checkout.
 
 ## Workspace ownership
 
-Read AGENTS.md, MASTER_PLAN.md section 41 and PROGRESS.md before selecting work.
+Read the relevant progress entry and contracts. During edits run lint and related Jest tests for changed and new paths. Run the matching browser filter for UI changes. Reserve unfiltered browser QA for release.
 Use D:\Projects\WealthTracker as the common folder prefix.
 
 | Suffix | Branch | Owner and responsibility |
@@ -22,11 +22,20 @@ Use D:\Projects\WealthTracker as the common folder prefix.
 
 ## Antigravity assignment
 
-Work only in the UI checkout. Use Helium for implementation and Hydrogen for independent review if available. Start with a read-only audit of the design system and Assets screen. Record reproducible findings in UI_PROGRESS.md. Address the first confirmed accessibility or responsive defect in src/design-system and add a regression test. Preserve workflows, use Material Symbols Rounded, logical CSS and reduced motion. Check keyboard focus, narrow and desktop widths and light, dark and black themes. Use synthetic data only. Record screenshots locally, test results, changed paths and outstanding requests. Hand off the reviewed UI changes as a patch. Leave them uncommitted. Do not push to rebuild, deploy, change dependencies or edit financial code.
+Implement Phase 2 money management in the UI checkout only. Read AGENTS.md, [progress](PROGRESS.md), [design guidance](DESIGN_SYSTEM.md) and [the contracts and fixtures](UI_CONTRACTS.md#phase-2-money-management). Inspect status before editing. Preserve unrelated work. Use the existing Material controls and original WealthTracker copy, layouts and licensed icons.
+
+1. Continue the panels in `src/workflow-ui/categories-rules/`, `budgets-recurrence/`, `activity-insights/` and `account-options/` under the same root. Use the existing category field in TransactionEntryForm and export completed panels from `src/workflow-ui/index.js`. Keep synthetic fixtures and component tests alongside the views. Use existing shared controls before extending them.
+2. Follow [exclusive paths](UI_CONTRACTS.md#exclusive-edit-paths). Keep finance calculations, network access, storage, routes and mixed page JSX with Core. Request missing props in UI_PROGRESS.md and continue independent views.
+3. Test keyboard navigation, focus restoration, long names, negative values, large text, reduced motion and light, dark and black surfaces at narrow and desktop widths. Provide a textual alternative for every chart. Use only synthetic examples and keep screenshots under ignored artifacts.
+4. Record completed views, changed paths, tests, issues and integration notes in `docs/UI_PROGRESS.md`. Leave work uncommitted. Provide a UI-only patch including new files and excluding the four Core planning documents. No push, deployment or dependency changes.
 
 ## 2026 Wrapped integration
 
 Antigravity supplied the presentation through `290ba02`. Codex owns the live summary, Insights wiring and the data-dependent states in `Wrapped2026.jsx` for this integration. The development preview uses synthetic data. Keep follow-up styling and component tests in the UI checkout after syncing the verified baseline.
+
+## Phase 2 handoff record
+
+Antigravity supplied the presentation patch. Codex took responsibility for the combined copy in dev/integration, including the budget action name, schedule calendar styles, rename acknowledgement, rule locks and activity selection. Preserve any later work in the separate UI checkout. The checks follow chore/faster-agent-workflow at e6f4f0a. The workflow cleanup commit remains separate.
 
 ## Handoff
 

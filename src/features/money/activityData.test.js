@@ -1,0 +1,33 @@
+import { activityRows, filterActivity, spending, totalsFor } from "./activityData";
+import { changePlan, emptyPlan } from "./plan";
+
+const date = "2024-02-29";
+const a = { kind: "open", id: "a", name: "Daily", type: "Savings", currency: "INR", group: "", date, value: 12 };
+const b = { ...a, id: "b", name: "Travel", currency: "JPY", value: -5 };
+const move = { kind: "transfer", id: "m", account: "a", to: "b", value: 10, received: 1, note: "Trip", date };
+const undo = { kind: "undo", id: "u", original: "m", date };
+const book = { version: 1, events: [a, b, move, undo] };
+const entry = { date, amount: 1.2, id: 0, name: "Ticket", categoryId: "trip" };
+const cash = { moneyPlan: changePlan(emptyPlan, { type: "create", id: "trip", kind: "expense", name: "Trips" }),
+  currency: "INR", allExpenses: [entry, { ...entry, id: "0", categoryId: undefined, amount: 4 }],
+  allIncomes: [{ ...entry, cashTreatment: "refund", amount: 2 }, { ...entry, id: 1, currency: "USD" }] };
+
+test("one reversed pair, two inspectable legs, no cash flow and typed source keys", () => {
+  const { rows } = activityRows(cash, book);
+  expect(new Set(rows.map(row => row.id)).size).toBe(4);
+  const filtered = filterActivity(rows, { accountId: "b", query: "TRIP" });
+  expect(filtered).toHaveLength(1);
+  expect(filtered[0]).toMatchObject({ credit: date, reversal: date, accountIds: ["a", "b"] });
+  expect(totalsFor(filtered)).toEqual({ income: 0, expense: 0, net: 0 });
+  expect(filterActivity(rows, { period: "2024-03" })).toEqual([]);
+});
+
+test("category drill-down reconciles refunds, unassigned purchases and scoped filters", () => {
+  const { rows } = activityRows(cash, book);
+  const { categories } = spending(rows, "INR");
+  expect(categories.map(row => row.value)).toEqual([-0.8, 4]);
+  expect(categories[0].rows).toHaveLength(2);
+  expect(totalsFor(rows).expense).toBe(3.2);
+  expect(totalsFor(filterActivity(rows, { accountId: "__none", kind: "refund", categoryId: "trip" })).expense).toBe(-2);
+  expect(totalsFor(filterActivity(rows, { categoryId: "__uncategorized__" })).expense).toBe(4);
+});

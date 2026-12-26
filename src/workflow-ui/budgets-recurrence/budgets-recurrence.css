@@ -1,0 +1,148 @@
+.wt-bud-panel {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.wt-bud-overall {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-group);
+  background: var(--md-sys-color-surface-container);
+}
+.wt-bud-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--gap-join);
+}
+.wt-bud-metric {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--md-sys-color-surface-container-low);
+}
+.wt-bud-metric strong {
+  font: var(--type-title);
+}
+
+.wt-bud-cat-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius-join);
+  background: var(--md-sys-color-surface-container);
+}
+.wt-wf-group > li:first-child > .wt-bud-cat-item {
+  border-start-start-radius: var(--radius-group);
+  border-start-end-radius: var(--radius-group);
+}
+.wt-wf-group > li:last-child > .wt-bud-cat-item {
+  border-end-start-radius: var(--radius-group);
+  border-end-end-radius: var(--radius-group);
+}
+.wt-wf-group > li:only-child > .wt-bud-cat-item {
+  border-radius: var(--radius-group);
+}
+.wt-bud-cat-item[data-status="exceeded"] {
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+}
+.wt-bud-cat-item[data-status="exceeded"] .wt-caption {
+  color: inherit;
+  opacity: .9;
+}
+.wt-bud-cat-item[data-status="exceeded"] .wt-wf-pill[data-tone="error"] {
+  background: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+}
+.wt-bud-cat-item[data-status="exceeded"] .wt-button[data-variant="tonal"] {
+  background: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+}
+.wt-bud-cat-item[data-status="exceeded"] .wt-button[data-variant="text"] {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.wt-bud-cat-item[data-status="exceeded"] .wt-wf-money {
+  color: inherit;
+}
+
+.wt-bud-drilldown {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--md-sys-color-surface-container-high);
+}
+.wt-bud-drilldown h3 {
+  margin: 0;
+  font: var(--type-title);
+}
+
+.wt-rec-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius-join);
+  background: var(--md-sys-color-surface-container);
+}
+.wt-wf-group > li:first-child > .wt-rec-item {
+  border-start-start-radius: var(--radius-group);
+  border-start-end-radius: var(--radius-group);
+}
+.wt-wf-group > li:last-child > .wt-rec-item {
+  border-end-start-radius: var(--radius-group);
+  border-end-end-radius: var(--radius-group);
+}
+.wt-wf-group > li:only-child > .wt-rec-item {
+  border-radius: var(--radius-group);
+}
+.wt-rec-item[data-status="stopped"] {
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px dashed var(--md-sys-color-outline-variant);
+}
+
+.wt-rec-group-title {
+  margin: 0;
+  font: var(--type-label);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+@media (forced-colors: active) {
+  .wt-bud-overall,
+  .wt-bud-metric,
+  .wt-bud-cat-item,
+  .wt-bud-drilldown,
+  .wt-rec-item {
+    border: 1px solid CanvasText;
+  }
+  .wt-bud-cat-item[data-status="exceeded"] {
+    border-width: 2px;
+  }
+  .wt-rec-item[data-status="stopped"] {
+    border-style: dashed;
+  }
+}
+
+.wt-schedule-month {
+  inline-size: 100%;
+  max-inline-size: 34rem;
+  table-layout: fixed;
+  text-align: center;
+  font: var(--type-caption);
+}
+.wt-schedule-month :is(td, th) { padding-block: .35rem; overflow-wrap: anywhere; }
+.wt-schedule-month strong {
+  color: var(--md-sys-color-primary);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
