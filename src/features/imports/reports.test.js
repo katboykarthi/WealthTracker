@@ -140,3 +140,17 @@ test("bank and Angel One rows accept combined date-time values and Dr./Cr. marke
   ], false, { format: "mdy" });
   expect(snapshotRows[0]).toMatchObject({ asOf: "2024-02-29", minor: 3000, error: "" });
 });
+
+test("combined execution times, directed statement amounts and ledger rows keep the report day", () => {
+  const head = ["Exchange Trade Num", "Trade Date & Time", "Symbol", "Buy/Sell", "Executed Quantity", "Executed Price", "Fees"];
+  const [execution] = normalize([head, ["001", "02/29/24 9:32:00 AM", "DEMO", "B", 2, 11, 1]], false, { format: "mdy" });
+  expect(execution).toMatchObject({ reference: "001", date: "2024-02-29", trade: { quantity: "2", feeMinor: 100 } });
+  const bank = ["Transaction Date and Time", "Details", "Amount", "Dr/Cr Indicator", "Txn Ref No."];
+  const [ok, conflict] = normalize([bank, ["2024-02-29 18:30", "Fee", "2.55 Dr.", "D", "007"],
+    ["2024-03-01 10:15", "Conflict", "1 (Cr.)", "Dr", "008"]], true);
+  expect(ok).toMatchObject({ reference: "007", minor: -255, date: "2024-02-29", error: "" });
+  expect(conflict.error).toMatch(/direction/);
+  const [entry] = normalize([["Voucher Date Time", "Particulars", "Debit", "Credit", "Balance"],
+    ["29 Feb 2024 15:00", "Payin", "", "4 (Cr)", "9 Cr."]]);
+  expect(entry).toMatchObject({ report: "broker_ledger", minor: 400, balanceMinor: 900, error: "" });
+});

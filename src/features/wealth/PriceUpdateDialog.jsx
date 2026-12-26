@@ -5,7 +5,7 @@ import { formatBalance } from "../../utils/formatting";
 import { fundCode, latestFund, updatePrice } from "./priceUpdates";
 import { priceInfo } from "./prices";
 import { localDay } from "./calendar";
-import { listingFor, stockProvider, validListing } from "./stockQuotes";
+import { exchangeDay, listingFor, quoteTiming, stockProvider, validListing } from "./stockQuotes";
 
 export default function PriceUpdateDialog({ rows, save, close }) {
   const [quotes, setQuotes] = useState([]);
@@ -59,7 +59,8 @@ export default function PriceUpdateDialog({ rows, save, close }) {
     const next = rows.map((row, i) => {
       const result = results.get(keys[i]);
       if (quotes[i]?.price || !result) return quotes[i];
-      const prior = priceInfo(row.record, localDay())?.day;
+      const priorDay = row.record.priceSource === "twelvedata" ? exchangeDay(currency) : localDay();
+      const prior = priceInfo(row.record, priorDay)?.day;
       if ((prior && result.observation.priceAsOf < prior) || row.trades?.at(-1)?.date > result.observation.priceAsOf) {
         older++;
         return quotes[i];
@@ -105,7 +106,7 @@ export default function PriceUpdateDialog({ rows, save, close }) {
         <div>{before.name}</div>
         <div>Price <span>{before.cmp ?? "—"} → {after.cmp}</span></div>
         <div>Value <strong>{money(before.value)} → {money(after.value)}</strong></div>
-        <span className="wt-caption">{priceInfo(after, localDay()).text}</span>
+        <span className="wt-caption">{priceInfo(after, after.priceSource === "twelvedata" ? exchangeDay(currency) : localDay()).text}</span>
       </div>)}
       {error && <span role="alert">{error}</span>}
     </div>
@@ -121,8 +122,8 @@ export default function PriceUpdateDialog({ rows, save, close }) {
         <div className="wt-form">
           <span className="wt-caption">Use {currency === "USD" ? "NASDAQ:AAPL or NYSE:IBM" : "NSE:INFY or BSE:INFY"}.
             Use the provider’s listed symbol rather than a numeric BSE code. Clear a listing to skip it.
-            Twelve Data receives the listings and your key. Quotes may be delayed
-            and depend on your plan. Only the reviewed listing and price are saved.</span>
+            Twelve Data receives the listings and your key. {currency === "INR" ? "NSE and BSE prices are end of day." : "US quotes may be delayed."}
+            {" "}Coverage depends on your plan. Only the reviewed listing and price are saved.</span>
           {rows.map((row, i) => row.typeId === "stocks" && <TextField key={i} label={"Listing for " + row.name}
             disabled={fetching} value={listings[i]} autoComplete="off" spellCheck={false} maxLength={38}
             onChange={event => changeListing(i, event.target.value)} />)}
@@ -150,7 +151,8 @@ export default function PriceUpdateDialog({ rows, save, close }) {
           }} />
         <span className="wt-caption">{fundCode(row) && "Scheme #" + fundCode(row) + " · "}Saved {row.record.cmp ?? "—"} · {row.note}</span>
         {quotes[i]?.observation && <span className="wt-caption">
-          {row.typeId === "stocks" ? quotes[i].code : "Fetched NAV"} · {quotes[i].observation.priceAsOf}</span>}
+          {row.typeId === "stocks" ? quotes[i].code : "Fetched NAV"} · {quotes[i].observation.priceAsOf}
+          {row.typeId === "stocks" && " · " + quoteTiming(quotes[i])}</span>}
       </div>)}
       {error && <span role="alert">{error}</span>}
       </form>

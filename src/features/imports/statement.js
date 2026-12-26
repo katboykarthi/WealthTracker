@@ -10,7 +10,7 @@ function calendarDay(year, month, day) {
   return check.toISOString().slice(0, 10);
 }
 
-function validTime(text, isoT) {
+function validTime(text, isoT, isIso) {
   const pattern = isoT
     ? /^(\d{2}):([0-5]\d)(?::([0-5]\d)(?:\.\d+)?)?(Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?$/i
     : /^(\d{1,2}):([0-5]\d)(?::([0-5]\d)(?:\.\d+)?)?(?:\s*(am|pm|a\.m\.|p\.m\.))?(?:\s*(Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d))?$/i;
@@ -19,24 +19,28 @@ function validTime(text, isoT) {
   const hour = +match[1];
   if (isoT) return hour <= 23;
   const meridiem = match[4];
-  if (meridiem && match[5]) return false;
+  const zone = match[5];
+  if (zone && (meridiem || (/^z$/i.test(zone) && !isIso))) return false;
   return meridiem ? hour >= 1 && hour <= 12 : hour <= 23;
 }
 
 // A statement reports a calendar day. Never interpret it as midnight in the device's zone.
-export function statementDay(raw, date1904 = false) {
+export function statementDay(raw, date1904 = false, format = "dmy") {
   const text = String(raw ?? "").trim();
   const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})(?:(T|,\s*|\s+)(.+))?$/);
   if (iso) {
-    if (iso[4] && !validTime(iso[5], iso[4] === "T")) return null;
+    if (iso[4] && !validTime(iso[5], iso[4] === "T", true)) return null;
     return calendarDay(+iso[1], +iso[2], +iso[3]);
   }
   const local = text.match(/^(\d{1,2})[ /-](\d{1,2}|[a-z]{3,9})[ /-](\d{2}|\d{4})(?:(?:,\s*|\s+)(.+))?$/i);
   if (local) {
-    if (local[4] && !validTime(local[4], false)) return null;
+    if (local[4] && !validTime(local[4], false, false)) return null;
     const token = local[2].toLowerCase();
-    const month = Number(token) || months.findIndex(m => m === token || m.slice(0, 3) === token) + 1;
-    return calendarDay(+local[3] + (local[3].length === 2 ? 2000 : 0), month, +local[1]);
+    const numericMonth = Number(token);
+    const month = numericMonth || months.findIndex(m => m === token || m.slice(0, 3) === token) + 1;
+    const swap = format === "mdy" && numericMonth > 0;
+    const year = +local[3] + (local[3].length === 2 ? 2000 : 0);
+    return calendarDay(year, swap ? +local[1] : month, swap ? numericMonth : +local[1]);
   }
   if (/^\d{5}(\.\d+)?$/.test(text) && +text >= 20000 && +text < 80000) {
     const epoch = date1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30);

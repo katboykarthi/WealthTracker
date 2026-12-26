@@ -1,4 +1,4 @@
-import { listingFor, stockProvider, validListing } from "./stockQuotes";
+import { exchangeDay, listingFor, quoteTiming, stockProvider, validListing } from "./stockQuotes";
 import { updatePrice } from "./priceUpdates";
 import { priceInfo } from "./prices";
 import { valueWealth } from "./valuation";
@@ -28,6 +28,35 @@ test("only the instrument leaves with the key header, and reviewed quotes preser
   expect(JSON.stringify(result)).not.toContain(key);
   expect(() => updatePrice({ ...row, currency: "INR" }, quote)).toThrow();
   expect(() => updatePrice(row, { ...quote, observation: { ...quote.observation, priceAsOf: "2024-04-29" } })).toThrow();
+});
+
+test("distinguishes quote and fetch times and rejects out-of-order same-day refreshes", async () => {
+  const epoch = Date.parse(example.datetime + "T13:31:00Z") / 1000;
+  const request = jest.fn().mockResolvedValueOnce(reply({ last_quote_at: epoch }))
+    .mockResolvedValueOnce(reply({ last_quote_at: epoch - 60 })).mockResolvedValue(reply({}));
+  const provider = stockProvider(request);
+  const get = force => provider("NASDAQ:TEST", "USD", key, undefined, force);
+  const first = await get(false);
+  expect(quoteTiming(first)).toContain("13:31 UTC");
+  expect(first.observation.quotedAt).toBeUndefined();
+  await expect(get(true)).rejects.toThrow(/Older/);
+  await expect(get(true)).rejects.toThrow(/undated/);
+  expect(await get(false)).toBe(first);
+  const foreignDay = await stockProvider(async () => reply({ last_quote_at: epoch - 86400 }))("NASDAQ:TEST", "USD", key);
+  expect(quoteTiming(foreignDay)).toBe("may be delayed");
+  expect(quoteTiming({ currency: "INR" })).toBe("end of day");
+});
+
+test("validates quote dates against the exchange timezone rather than device date", async () => {
+  const now = new Date("2025-01-02T04:00:00Z");
+  jest.useFakeTimers().setSystemTime(now);
+  expect(exchangeDay("INR", now)).toBe("2025-01-02");
+  expect(exchangeDay("USD", now)).toBe("2025-01-01");
+  const stock = { id: "s", name: "Demo", typeId: "stocks", currency: "INR", exchange: "NSE", symbol: "DEMO", shares: 2, cmp: 10, value: 20 };
+  const quote = await stockProvider(async () => reply({ exchange: "NSE", symbol: "DEMO", currency: "INR", datetime: "2025-01-02", close: "15.75" }))("NSE:DEMO", "INR", key);
+  expect(updatePrice({ ...stock, record: stock, costMinor: null }, quote, now)).toMatchObject({ priceAsOf: "2025-01-02", value: 31.5 });
+  const marked = valueWealth([stock], [], "INR", "2025-01-01", { started: now.getTime(), quotes: new Map([["NSE:DEMO", { quote }]]) }).assets[0];
+  expect(marked.note).toContain("2025-01-02 · end of day");
 });
 
 test("Indian symbols are encoded and never guessed from holding names", async () => {

@@ -42,7 +42,7 @@ async function checkStatement(page, width, out, errors, checks) {
   await dialog.waitFor();
   assert(await button("Import 2").isEnabled());
   await button("Cancel").click();
-  await mapFile("Date,Narration,Amount,Running Balance\n,Opening Balance,,10\n01/03/26,Cafe,-2.55,7.45\n02/03/26,Refund,1.50,8.95\n,Closing Balance,,8.95");
+  await mapFile("Txn Date & Time,Narration,Amount,Running Balance\n,Opening Balance,,10 Cr.\n01/03/26 09:01:12,Cafe,2.55 (Dr),7.45 Cr.\n02/03/26 11:15 PM,Refund,1.50 Cr.,8.95 Cr.\n,Closing Balance,,8.95 Cr.");
   await button("Review rows").click();
   await dialog.getByText(/Running balances agree/).waitFor();
   await dialog.getByText("Check statement balances").click();
@@ -73,7 +73,7 @@ async function checkStatement(page, width, out, errors, checks) {
       }),
     } });
   });
-  const mappedTrade = "Trade No,Trade Date,Instrument,B/S,Trade Qty,Trade Rate,Total Charges\nT1,01/03/26,DEMO,B,2,11,1";
+  const mappedTrade = "Trade No,Trade Date & Time,Instrument,B/S,Executed Quantity,Executed Price,Total Charges\nT1,01/03/26 10:12:13,DEMO,B,2,11,1";
   await mapFile(mappedTrade);
   assert.equal(await page.evaluate(() => window.mappingPrompt), undefined);
   await mapDialog.getByRole("checkbox", { name: /redacted sample/ }).check();
@@ -107,7 +107,7 @@ async function checkStatement(page, width, out, errors, checks) {
   await button("Review rows").click();
   await page.getByText(/Fees INR 1.25/).waitFor();
   await button("Cancel").click();
-  await mapFile("Voucher Date,Particulars,Debit,Credit,Balance\n01/03/26,Brokerage,1,,9\n02/03/26,Deposit,,21,30");
+  await mapFile("Voucher Date Time,Particulars,Debit,Credit,Balance\n01/03/26 12:00 AM,Brokerage,1 Dr.,,9\n02/03/26 18:02,Deposit,,21 Cr.,30");
   await button("Review rows").click();
   const ledger = page.getByRole("dialog", { name: "Review broker ledger" });
   await ledger.getByText(/Credits INR 21.00/).waitFor();

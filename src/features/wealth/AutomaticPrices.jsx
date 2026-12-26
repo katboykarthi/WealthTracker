@@ -3,7 +3,7 @@ import { Checkbox } from "../../design-system/components/Checkbox";
 import { Button } from "../../design-system/components/Controls";
 import { QuoteContext } from "./useStockSession";
 import { stockListing } from "./automaticQuotes";
-import { validListing } from "./stockQuotes";
+import { quoteTiming, validListing } from "./stockQuotes";
 
 export function AutomaticPrices({ holdings, currency }) {
   const settings = useContext(QuoteContext);
@@ -27,14 +27,14 @@ export function AutomaticPrices({ holdings, currency }) {
       {session && (message || failed > 0) ? " · Check quotes" : ""}</summary>
     <div className="wt-finance-preview">
     <span className="wt-caption">Twelve Data receives symbols and exchanges for your stocks and new listing lookups.
-      Quotes may be delayed. Automatic values update totals for this session. Use Update prices to save prices.</span>
+      NSE and BSE prices are end of day. US quotes may be delayed. Automatic values update totals for this session. Use Update prices to save prices.</span>
     {missing > 0 && <span className="wt-caption">{missing} missing listings. Use Update prices to confirm the exchange and symbol.</span>}
     {!session ? <>
       <label className="wt-field"><span>Twelve Data session key</span>
         <input type="password" ref={key} autoComplete="off" maxLength={128} />
       </label>
       <span className="wt-caption">The key stays in memory until sign-out, reload or switch-off.
-        Requests count toward your provider quota. Checks run every 15 minutes during regular weekday hours while visible.</span>
+        Requests count toward your quota. Visible tabs check Indian listings hourly after close and US listings every 15 minutes during market hours on weekdays.</span>
       {error && <span role="alert">{error}</span>}
       <Button variant="tonal" onClick={enable}>Enable automatic prices</Button>
     </> : <>
@@ -70,7 +70,7 @@ export function useStockPrefill(listing, currency, setPrice) {
         const quote = await session.lookup(listing, currency);
         if (cancelled || manual.current === listing) return;
         setPrice(quote.price, { ...quote.observation, quoteListing: listing });
-        setStatus("Twelve Data · " + listing + " · " + quote.observation.priceAsOf + " · may be delayed");
+        setStatus("Twelve Data · " + listing + " · " + quote.observation.priceAsOf + " · " + quoteTiming(quote));
       } catch {
         if (!cancelled && manual.current !== listing) setStatus("Quote unavailable. Enter the current price manually.");
       }

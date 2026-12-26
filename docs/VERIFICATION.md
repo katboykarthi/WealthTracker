@@ -1,5 +1,16 @@
 # Baseline and verification
 
+## Quote timing, exchange-timezone dates, Codex and UI integration
+
+Merged `dev/antigravity-ui` (`d7f9a8c`) cleanly and reconciled the uncommitted work from `D:\Projects\WealthTracker-codex` onto `rebuild/wealthtracker-v2` while keeping the `e9a64e5` parser guards and BSE listing guidance.
+
+- Added `quoteTiming()` (`end of day` for INR, `may be delayed` for USD), `last_quote_at` validation against the exchange calendar day, same-day ordering checks, post-close INR refresh window (`15:30–18:30 IST`) and hourly INR timer gating.
+- Fixed the `TZ=America/Los_Angeles` CI failure in `useStockSession.test.js` by validating Twelve Data quote dates against the exchange timezone (`exchangeDay`: `Asia/Kolkata` for INR, `America/New_York` for USD) instead of device `localDay()` across `stockQuotes.js`, `priceUpdates.js`, `PriceUpdateDialog.jsx` and `valuation.js`, and updated `useStockSession.test.js` for the post-close hourly INR window.
+- Added `statementDay` optional `format` argument, restricted `Z` suffixes to ISO dates, added `Withdrawal (Dr.)`/`Deposit (Cr.)` column normalization and extra report/header aliases while preserving leading `Dr.`/`Cr.`, ISO offsets, `a.m.`/`p.m.`, `-0` normalization and credit-column `Dr.` guards.
+- Aligned `qa/finance.cjs`'s browser clock to midday `America/New_York` (`page.clock.install` + `resume`) so manual local edits and mocked NASDAQ quote dates agree in any host timezone.
+- Verified: `npm run lint` passed; `TZ=Asia/Kolkata` and `TZ=America/Los_Angeles` full Jest suites each passed (72 suites, 883 tests); `npm --prefix integrations test` passed (2/2); `node qa/reconcile.cjs` passed; external production build and `node qa/pwa.cjs` passed (existing `main` chunk warning: `1,434.95 kB`); `npm audit --audit-level=low` reported 0 vulnerabilities in root, `integrations` and `qa` (unchanged lockfiles).
+- Chrome QA: `accounts` (42 scans), `selection` (18 scans), `controls` (20 scans), `navigation` (8 scans), `sync` (46 scans), `finance` (139 scans, after `qa/finance.cjs` clock alignment) and `imports` all passed. Visually inspected `320-AutomaticPrices.png` and `1440-AutomaticPrices.png`. The 8-width default visual loop and Firestore emulator suite were not re-run in this slice. Note: `D:\Projects\WealthTracker-codex`'s uncommitted tree was left untouched.
+
 ## Date-time and Dr./Cr. import support, explicit BSE listing guidance
 
 Continued from `16710fd`. Updated `statementDay`, `statementAmount`, `amountDirection`, bank statement CSV/XLS/XLSX column matching, mapped report date handling (`mdy` before time suffixes and `Date & Time` headings) and PDF date headings so bank and Angel One rows with combined date-time values or `Dr.`/`Cr.` markers parse deterministically without device timezone shifts. Kept `validListing` explicit in `src/features/wealth/stockQuotes.js` and documented that the BSE trial succeeded with `BSE:INFY` and failed on the numeric scrip code (also clarifying the caption in `PriceUpdateDialog.jsx`).

@@ -4,13 +4,18 @@ const { audit } = require("./appearance.cjs");
 
 async function checkFinance(context, out, errors, checks) {
   const page = await context.newPage();
+  const financeDay = new Date().toLocaleDateString("sv-SE", { timeZone: "America/New_York" });
+  // Align the browser clock with midday New York so manual local dates and
+  // exchange quote dates match in any host timezone while timers keep running.
+  await page.clock.install({ time: new Date(financeDay + "T16:00:00Z") });
+  await page.clock.resume();
   let ratesOffline = false;
   await page.route("https://api.frankfurter.dev/**", route => {
     const request = route.request();
     assert.equal(request.headers().referer, undefined);
     if (ratesOffline) return route.fulfill({ status: 503, json: {} });
     const rate = (date, rate) => ({ date, rate, base: "USD", quote: "INR" });
-    const today = rate(new Date().toLocaleDateString("sv-SE"), 84);
+    const today = rate(financeDay, 84);
     return route.fulfill({ json: request.url().endsWith("/rate/usd/inr") ? today :
       [rate("2024-01-02", 80), rate("2024-01-03", 81), rate("2024-02-29", 82), today] });
   });
@@ -454,7 +459,7 @@ async function checkFinance(context, out, errors, checks) {
       await shot("CombinedReturns");
       await button("Close").click();
       const quoteUrl = "https://api.twelvedata.com/quote?symbol=EXAMPLE&exchange=NASDAQ";
-      const quoteDay = await page.evaluate(() => new Date().toLocaleDateString("sv-SE"));
+      const quoteDay = await page.evaluate(() => new Date().toLocaleDateString("sv-SE", { timeZone: "America/New_York" }));
       await page.route(quoteUrl, route => {
         assert.equal(route.request().headers().authorization, "apikey fixture-only");
         return route.fulfill({ json: { exchange: "NASDAQ", symbol: "EXAMPLE", currency: "USD",
@@ -487,7 +492,7 @@ async function checkFinance(context, out, errors, checks) {
       });
       const newStockUrl = "https://api.twelvedata.com/quote?symbol=DEMO&exchange=NSE";
       await page.route(newStockUrl, route => route.fulfill({ json: {
-        exchange: "NSE", symbol: "DEMO", currency: "INR", close: "27.25", datetime: quoteDay,
+        exchange: "NSE", symbol: "DEMO", currency: "INR", close: "27.25", datetime: "2024-04-02", last_quote_at: Date.parse("2024-04-02T09:59:00Z") / 1000,
       } }));
       await page.getByText(/Automatic stock prices/).click();
       await page.getByLabel("Twelve Data session key").fill("quote-session-fixture");
@@ -504,7 +509,7 @@ async function checkFinance(context, out, errors, checks) {
       await button("Add asset").click();
       await button("Stocks & Equity").click();
       await field("Symbol").fill("DEMO");
-      await dialog.getByText(/Twelve Data · NSE:DEMO/).waitFor();
+      await dialog.getByText(/Twelve Data · NSE:DEMO · 2024-04-02 · end of day · last quote 09:59 UTC/).waitFor();
       assert.equal(await field("Current market price (₹)").inputValue(), "27.25");
       await field("Shares").fill("2");
       await field("Current market price (₹)").fill("20");

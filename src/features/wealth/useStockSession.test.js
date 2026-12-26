@@ -27,7 +27,7 @@ const render = (owner, code = "", rows = empty) =>
 beforeEach(() => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
   global.fetch = jest.fn().mockResolvedValue(reply);
-  jest.useFakeTimers().setSystemTime(new Date("2025-01-02T04:00:00Z"));
+  jest.useFakeTimers().setSystemTime(new Date("2025-01-02T10:00:00Z"));
   root = createRoot(document.createElement("div"));
   setPrice = jest.fn();
 });
@@ -45,10 +45,14 @@ test("consent is scoped to one owner and foreground refresh respects pauses", as
   expect(settings.prices.quotes.get(listing).quote.price).toBe("15.75");
   await act(async () => jest.advanceTimersByTimeAsync(900000));
   expect(fetch).toHaveBeenCalledTimes(2);
-  await act(async () => settings.toggle(listing));
-  expect(settings.prices.quotes.size).toBe(0);
   await act(async () => jest.advanceTimersByTimeAsync(900000));
   expect(fetch).toHaveBeenCalledTimes(2);
+  await act(async () => jest.advanceTimersByTimeAsync(2700000));
+  expect(fetch).toHaveBeenCalledTimes(3);
+  await act(async () => settings.toggle(listing));
+  expect(settings.prices.quotes.size).toBe(0);
+  await act(async () => jest.advanceTimersByTimeAsync(3600000));
+  expect(fetch).toHaveBeenCalledTimes(3);
   await render("two", "", assets);
   expect(settings.session).toBeNull();
   expect(settings.prices).toBeNull();

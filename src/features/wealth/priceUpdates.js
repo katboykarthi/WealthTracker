@@ -2,7 +2,7 @@ import { decimal, minor, moneyFields, storedDecimal } from "./amounts";
 import { calendarDay, localDay } from "./calendar";
 import { navObservation, priceInfo } from "./prices";
 import { repriceStock } from "./trades";
-import { validListing } from "./stockQuotes";
+import { exchangeDay, validListing } from "./stockQuotes";
 
 export function priceCandidates(assets) {
   return assets.filter(row => ["INR", "USD"].includes(row.currency) &&
@@ -68,8 +68,9 @@ export function updatePrice(row, quote, now = new Date()) {
   } else if (quote.observation && (!quote.code || quote.code !== fundCode(row) || observation.priceSource !== "mfapi")) {
     throw Error("Check the scheme and currency.");
   }
-  const previous = priceInfo(record, today)?.day;
-  if (!calendarDay(day) || day > today || (previous && day < previous)) throw Error("Check the quote date. Keep the newer value.");
+  const maxDay = observation.priceSource === "twelvedata" ? exchangeDay(row.currency, now) : today;
+  const previous = priceInfo(record, maxDay)?.day;
+  if (!calendarDay(day) || day > maxDay || (previous && day < previous)) throw Error("Check the quote date. Keep the newer value.");
   if (record.trades) return { ...repriceStock(record, quote.price), ...observation };
   const units = decimal(record.typeId === "stocks" ? record.shares : record.units);
   const value = units && minor(units.times(price));
