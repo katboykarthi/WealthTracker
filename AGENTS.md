@@ -1,6 +1,6 @@
 # WealthTracker contributor guide
 
-Read [the original brief](docs/MASTER_PLAN.md) and [current progress](docs/PROGRESS.md) before choosing work. The personal-use scope takes priority over the eight-phase backlog. Finish a reviewable slice, verify it, update the checklist with evidence and remaining gaps, then commit and push to `rebuild/wealthtracker-v2`. Check Git status and fetch origin first. Preserve local changes and the separate Essentials worktree. Avoid force pushes. Keep release actions for phase 8 with passing required checks, repository permission and a rollback path.
+Read [the original brief](docs/MASTER_PLAN.md) and [current progress](docs/PROGRESS.md) before choosing work. The personal-use scope takes priority over the eight-phase backlog. Verify each update and record evidence and remaining gaps in the checklist. Make one commit for the entire phase only after its scope and checks are complete. Check Git status and fetch origin first. Preserve local changes and the separate Essentials worktree. Avoid force pushes. Keep release actions for phase 8 with passing required checks, repository permission and a rollback path.
 
 ## Working agreements
 
@@ -8,7 +8,7 @@ Read [the original brief](docs/MASTER_PLAN.md) and [current progress](docs/PROGR
 - Treat the financial record as user-owned. Keep existing IDs, dates and auth identities. Use integer minor units with an explicit currency for new ledger amounts and decimal precision for quantities. Test rounding, time zones, imports, duplicate events, transfers and reconciliation with synthetic fixtures.
 - Keep authentication, loading, failure and empty records distinct. Never write defaults after failed reads. Enforce ownership or membership on the backend. Require backup, dry run, reconciliation and rollback before migrations. Get explicit approval for paid services, irreversible production changes or removing existing features.
 - Keep secrets, real statements, user data, local env files and generated deployments out of commits. Never send financial information to an AI provider by default. Use public reference documentation and independently implemented designs. Record source URLs and distinguish verified capabilities from proposals.
-- Work in small, logical commits. Inspect the staged diff. Do not amend unrelated changes or publish a preview to production. Update the relevant audit, decision or verification records when behavior changes.
+- Keep intermediate updates uncommitted, including across sessions. Inspect the staged diff. Do not amend unrelated changes or publish a preview to production. Update the relevant audit, decision or verification records when behavior changes.
 
 ## Local verification
 
@@ -19,4 +19,4 @@ For changes to profile reads, writes or field validation, run `npm --prefix qa r
 
 ## Parallel checkouts
 
-Follow [branch ownership](docs/AGENT_COORDINATION.md). On dev/* commit only to the assigned branch. Only Codex integrates verified work into rebuild/wealthtracker-v2.
+Follow [branch ownership](docs/AGENT_COORDINATION.md). Use assigned worktrees for edits and the phase handoff for the single integration commit. Only Codex integrates verified work into rebuild/wealthtracker-v2.

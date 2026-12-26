@@ -14,6 +14,19 @@ Extend sections 15, 18, 23 and 28 in the following order. These are requested ca
 2. [Bank account setup](IMPORTS.md#bank-account-setup) should let someone track a real savings or current account and reconcile its statement against the ledger.
 3. Accept bank statements and Angel One reports through file upload. Offer [AI-assisted normalization](IMPORTS.md#optional-on-device-suggestions) for unfamiliar layouts with explicit review before saving.
 
+### Desktop delivery phases
+
+Use the [gap register](WORKFLOWS.md#desktop-gap-register) for scope and [screen contracts](UI_CONTRACTS.md#screen-contracts) for acceptance. These phases sequence the personal backlog. The current checkpoint ends at review.
+
+| Phase | Core (Codex) | UI (Antigravity) | Exit evidence |
+|---|---|---|---|
+| Review | Inventory source and local evidence | Review proposed interaction boundaries | Owner approves scope before implementation |
+| P0 correctness | Start with 04 and 06. Verify 12-14 and 36 independently | Build isolated optional date, account preview, transfer correction and retry states | Synthetic cancel, repeat, reload and reverse checks reconcile balances and reports. Track live checks separately before release |
+| P1 daily use | Establish category identity before rules and limits. Resolve account overlap before valuation. Then match loans, receipts and historical totals | Start with category selection and detail filters, then show valuation sources and history previews | Filtered rows explain totals. Backfill leaves current positions unchanged |
+| P2 optional | Assess specialist inputs, geography and scenario math only on demand | Prototype isolated tools and contextual help with synthetic values | Scenarios leave saved records untouched. Billing stays out of scope. Sharing requires a separate access review |
+
+After approval, Codex shares the agreed contract and synthetic fixtures through the [phase handoff](AGENT_COORDINATION.md#handoff). Antigravity uses them in `dev/antigravity-ui` and works on isolated views while Core implements persistence and adapters. Follow [exclusive paths](UI_CONTRACTS.md#exclusive-edit-paths). Codex combines Core and UI patches on `dev/integration`, runs [checks by change](VERIFICATION.md#personal-use-checks) and records results before advancing rebuild. Preserve dirty worktrees throughout.
+
 ### Workflow priorities after the desktop review
 
 The [156 desktop captures](WORKFLOWS.md#desktop-workflow-map) establish which tasks and options were visible. See [Progress](PROGRESS.md) for delivery. The original brief below records longer-term ideas. Use this order for personal tracking when choosing among them.
@@ -1668,7 +1681,7 @@ Suggested branch:
 
     rebuild/wealthtracker-v2
 
-Implement in logical, reviewable commits.
+Make one commit per completed phase. Include all verified changes and documentation for that phase together. Keep intermediate updates uncommitted.
 
 Suggested implementation phases:
 
@@ -1742,7 +1755,7 @@ Maintain an implementation checklist and update it as work progresses.
 
 Do not mark incomplete features as complete.
 
-If the task exceeds a single execution session, preserve progress through commits and documentation so implementation can continue without losing context.
+If the task exceeds a single execution session, preserve pending edits and record progress in the checklist so implementation can continue without losing context.
 
 ## 42. Deployment
 

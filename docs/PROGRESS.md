@@ -2,15 +2,24 @@
 
 ## Personal tracker status - 26 December 2026
 
-The source reviewed for this documentation pass was `a655910` on `rebuild/wealthtracker-v2`. It included `origin/main` (`b4fe35c`) and the four [PR follow-up fixes](VERIFICATION.md#pr-5-regression-checks) through `5ccfd8e`. At review start the branch was 33 commits ahead of its remote. These local changes do not establish deployed behavior.
+The source reviewed for this documentation pass was `1c8b365` on `rebuild/wealthtracker-v2`. It included `origin/main` (`4781756`) and the four [PR follow-up fixes](VERIFICATION.md#pr-5-regression-checks) through `5ccfd8e`. At review start the branch was 34 commits ahead of its remote. These local changes do not establish deployed behavior.
 
-The committed tips of the Codex and integration checkouts (`efcbf23`) and UI checkout (`7fcfd69`) were already included. The separate UI checkout had uncommitted `qa/finance.cjs` edits. They remain outside this review's implementation baseline. No parallel worktree was changed.
+The committed tips of the Codex and integration checkouts (`efcbf23`) and UI checkout (`7fcfd69`) were already included. The separate UI checkout had uncommitted `qa/finance.cjs` edits. They remain outside this review's implementation baseline. The rebuild checkout also had an untracked `.claude/` directory. No parallel worktree was changed.
 
 The [reference review](WORKFLOWS.md#desktop-workflow-map) is complete for the supplied desktop set. The [existing UI slices](UI_PROGRESS.md), Material 3 Expressive changes, Wrapped and cleanup remain in place. The next proposed feature is optional account and payment-date selection in ordinary income and expense forms. This review changes documentation only.
 
 Bank accounts, reviewed uploads and Angel One equity imports are available. Automatic prices depend on a supported listing and an active quote session. Use **Wealth > Assets > Update prices** for older holdings missing a listing. Real provider coverage remains unverified.
 
 For the [personal scope](MASTER_PLAN.md#personal-use-takes-priority), treat broader phase checklists as a backlog. Prioritize issues affecting the owner's actual accounts and files.
+
+**Commit cadence** - Update this checklist as work progresses. Keep changes uncommitted until the entire phase is complete and verified, then make one commit covering the phase.
+
+### Desktop checkpoint
+
+- **Done** - Reviewed 156/156 PNGs at contact-sheet scale. [40 workflow groups](WORKFLOWS.md#desktop-gap-register) cover four implemented tasks, 26 partial flows, nine missing flows and one unverified group. Counts refer to source scope, not passing tests. The existing workflow filename and links were already current.
+- **In progress** - Scope review awaits approval. No feature implementation started in this pass. Live persistence, provider coverage, on-device inference and deployed access checks remain unverified.
+- **Next** - After approval, start [payment entry and transfer checks](UI_CONTRACTS.md#payment-acceptance-example). Then establish stable categories before budget detail. Keep account cash outside wealth totals pending an overlap decision.
+- **Decisions** - Should linking require an explicit payment day even for legacy rows? Should one account replace a matching cash asset in wealth totals or remain ledger-only? Proposed defaults are an explicit day for new links and ledger-only inclusion until a mapping is confirmed.
 
 ## PR #5 fixes · 26 December 2026
 

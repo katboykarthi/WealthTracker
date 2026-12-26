@@ -19,6 +19,14 @@ For example, an account entry could use **Log a payment** as its title, **Balanc
 
 Use fresh synthetic examples for empty, populated, filtered, unavailable and pending states. Verify readable amounts, keyboard focus, reduced motion and theme contrast in WealthTracker. A desktop reference cannot establish mobile behavior.
 
+### Payment review layout
+
+Keep the current WealthTracker destination and selected period in view. Put amount and date first, followed by an optional account choice. On wide screens place a compact balance calculation beside the draft. On phones put it directly above confirmation in reading order. Use tabular numerals and an explicit currency. Pair each change with words and a sign so color is redundant.
+
+When no account is chosen, explain that only the spending report changes for an expense. When linked, show opening balance, signed change and resulting balance together. For transfers show one line per account and both currencies. Announce recalculation politely after a valid edit. On failure retain input and focus the first invalid field. Return focus to the initiating control on cancellation.
+
+Review at 320 CSS pixels and desktop width with keyboard navigation, enlarged text, reduced motion and all three surface themes. Use synthetic fixtures. Check asset licenses independently. Functional comparison provides no guarantee of copyright clearance.
+
 ## Appearance
 
 Open the palette button on an entry screen or in the workspace. Changes preview across the page. Apply saves them, Cancel, Escape, the close button and an outside click discard them. Reset previews the defaults and still needs Apply. A storage failure leaves a session-only selection with a warning.
