@@ -3,11 +3,19 @@
 ## Save a copy
 
 1. Finish saving edits and allocation targets. Resolve any sync notice. Open **Tools → Prepare backup** while connected.
-2. Review the privacy warning. **Download JSON** becomes available after acknowledgement. Keep the unencrypted file in a private, access-controlled location. It can include your profile details, account nicknames, references, notes and recovery copies of earlier holdings.
+2. Review the privacy warning. **Download JSON** becomes available after acknowledgement. Keep the unencrypted file in a private, access-controlled location. It can include your profile details, account nicknames, references, notes, [original holding prices and dates](IMPORTS.md#original-holding-prices) and recovery copies of earlier holdings.
 3. Use **Compare JSON** to reopen your copy. It stays on this device. Check both the overall result and the six record groups. A count can stay the same when a value or record order changes. Other profile fields, including targets and timestamps, affect the overall result.
 4. Close and prepare a new backup to compare against a later cloud state. The open dialog compares against the snapshot taken when you prepared it. No profile data is changed by these steps.
 
 This is a snapshot of one signed-in owner's saved tracker document. It excludes unsaved edits, device preferences, sign-in credentials, the original import files and data outside the document. A downloaded file remains on the device after sign-out. Import undo still acts on the surviving entries of one batch.
+
+## Check persistence after sign-in
+
+Use an existing saved profile and a private device. Save a copy as above and close the dialog. Avoid edits on other devices during the check. Reload, prepare a fresh backup and use **Compare JSON** with the original file. Repeat after signing out and signing back into the same account. Look for **All profile fields match** on both comparisons. A difference can include a timestamp or a concurrent edit. Investigate the difference before making changes. Leave restore untouched and keep the file private.
+
+For the isolated [writable transfer session](architecture/0001-backend.md#writable-transfer-session), keep the original backup and the newly exported return copy separate. The original predates the new transfers. Wait for recovery and journal verification to finish before reading the returned profile.
+
+If the rehearsal uses [explicit recovery destinations](architecture/0001-backend.md#unmatched-account-recovery), verify the target IDs and any new opening dates and balances in the proposed copy. Check both transfer legs and confirm that unrelated account history is unchanged. Destination choices are part of the initial review and cannot be edited mid-run.
 
 ## Format and failure behavior
 
@@ -33,4 +41,4 @@ The V2 branch supports an explicit restore into the same signed-in owner's exist
 
 The [validator](../src/features/backup/restore.js) checks both directions. Unknown record fields, unsupported types, invalid amounts or dates, duplicate identities, broken account or goal links and inconsistent loan activity block restore. Some legacy files therefore support comparison only. See [the restore rehearsal](../qa/restore.cjs) for isolation, metadata preservation, stale review rejection and reversal.
 
-Production migration to separate ledger collections, scheduled backups and account erasure remain open. The [migration and rollback checks](architecture/0001-backend.md#migration-and-rollback-boundary) still apply before any cutover.
+The [demo return rehearsal](architecture/0001-backend.md#returning-with-later-transfers) keeps the original backup and the proposed recovery copy separate. The proposed copy includes later supported transfers. This workflow has no production controls. Production migration to separate ledger collections, scheduled backups and account erasure remain open. The [migration and rollback checks](architecture/0001-backend.md#migration-and-rollback-boundary) still apply before any cutover.

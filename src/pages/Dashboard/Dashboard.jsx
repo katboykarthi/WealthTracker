@@ -31,8 +31,8 @@ const PanelCard = ({ children, className }) => (
   <section className={"wt-panel " + className}>{children}</section>
 );
 
-const PanelTitle = styled.h2({ margin: "0 0 8px", font: "var(--type-title)", color: "var(--md-sys-color-on-surface)" });
-const PanelHint  = styled.div({ font: "var(--type-caption)", color: "var(--md-sys-color-on-surface-variant)", marginBottom: 14 });
+const PanelTitle = styled.h2({ marginBlock: "0 8px", marginInline: 0, font: "var(--type-title)", color: "var(--md-sys-color-on-surface)" });
+const PanelHint  = styled.div({ font: "var(--type-caption)", color: "var(--md-sys-color-on-surface-variant)", marginBlockEnd: 14 });
 
 const tooltipStyle = {
   contentStyle: { background: "var(--md-sys-color-surface-container-high)", borderColor: "var(--md-sys-color-outline-variant)", borderRadius: 16 },
@@ -140,7 +140,8 @@ export default function Dashboard({
       </div>
       <TabList id="dashboard-view" label="Dashboard views" tabs={TAB_ITEMS} active={activeTab}
         onSelect={tab => onNavigate("dashboard", tab)} />
-      <div role="tabpanel" id="dashboard-view" aria-labelledby={"dashboard-view-" + activeTab} tabIndex={0}>
+      <div role="tabpanel" id="dashboard-view"
+        aria-labelledby={TAB_ITEMS.some(tab => tab.id === activeTab) ? "dashboard-view-" + activeTab : undefined} tabIndex={0}>
         {/* ── Overview tab ─────────────────────────────────────────────────── */}
         {activeTab === "overview" && (
           <div className="wt-panel-grid dashboard-anim">
@@ -171,19 +172,21 @@ export default function Dashboard({
                 <EmptyBlock>{totalAssets == null ? "Check asset values to see allocation." : "Add assets to populate allocation."}</EmptyBlock>
               ) : (
                 <>
-                  <ResponsiveContainer width="100%" height={180}>
-                    <PieChart>
-                      <Pie stroke="var(--md-sys-color-surface-container-low)" strokeWidth={3} data={allocationData} dataKey="value" cx="50%" cy="50%" outerRadius={60} innerRadius={36} isAnimationActive={!reducedMotion}>
-                        {allocationData.map((slice, i) => <Cell key={`${slice.name}-${i}`} fill={slice.color} />)}
-                      </Pie>
-                      <Tooltip {...tooltipStyle} formatter={(v) => formatCurrency(v, currency)} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                  <div style={{ display: "grid", gap: 7 }}>
+                  <div inert aria-hidden="true">
+                    <ResponsiveContainer width="100%" height={180}>
+                      <PieChart>
+                        <Pie stroke="var(--md-sys-color-surface-container-low)" strokeWidth={3} data={allocationData} dataKey="value" cx="50%" cy="50%" outerRadius={60} innerRadius={36} isAnimationActive={!reducedMotion}>
+                          {allocationData.map((slice, i) => <Cell key={`${slice.name}-${i}`} fill={slice.color} />)}
+                        </Pie>
+                        <Tooltip {...tooltipStyle} formatter={(v) => formatCurrency(v, currency)} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <div className="wt-alloc-legend">
                     {allocationData.map((slice) => (
-                      <div key={slice.name} style={{ display: "flex", alignItems: "center", gap: 8, font: "var(--type-caption)" }}>
-                        <span style={{ width: 9, height: 9, borderRadius: 99, background: slice.color }} />
-                        <span style={{ flex: 1, color: "var(--md-sys-color-on-surface-variant)" }}>{slice.name}</span>
+                      <div key={slice.name} className="wt-alloc-legend-row">
+                        <span className="wt-alloc-dot" style={{ background: slice.color }} aria-hidden="true" />
+                        <span className="wt-alloc-name">{slice.name}</span>
                         <strong>{formatCurrency(slice.value, currency)}</strong>
                       </div>
                     ))}
@@ -210,18 +213,19 @@ export default function Dashboard({
               <PanelTitle>Active goals</PanelTitle>
               <PanelHint>Track your financial targets.</PanelHint>
               {goals && goals.length > 0 ? (
-                <div style={{ display: "grid", gap: 12, marginTop: 8 }}>
+                <div className="wt-goal-preview-list">
                   {goals.slice(0, 3).map((goal, index) => {
                     const { asset, current, percent: pct } = goalProgress(goal, wealth.holdings, currency);
+                    const pctLabel = Number.isFinite(pct) ? pct.toFixed(0) + "%" : "—";
                     return (
-                      <div key={index} style={{ background: "var(--md-sys-color-surface-container)", borderRadius: 16, padding: "12px 14px", border: "1px solid var(--md-sys-color-outline-variant)" }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
-                          <div style={{ fontSize: 14, fontWeight: 600, color: "var(--md-sys-color-on-surface)" }}><Icon name="target" size={18} /> {goal.name}</div>
-                          <div style={{ fontSize: 12, color: "var(--md-sys-color-on-surface-variant)", fontWeight: 700 }}>{pct.toFixed(0)}%</div>
+                      <div key={index} className="wt-goal-preview-card">
+                        <div className="wt-goal-preview-head">
+                          <span className="wt-goal-preview-name"><Icon name="target" size={18} /> {goal.name}</span>
+                          <span className="wt-goal-preview-pct">{pctLabel}</span>
                         </div>
                         <Progress label={goal.name} value={pct} />
                         {goal.trackBy === "asset" && !asset && <span className="wt-caption">Using fallback balance</span>}
-                        <div style={{ fontSize: 11, color: "var(--md-sys-color-on-surface-variant)", marginTop: 6, display: "flex", justifyContent: "space-between", fontWeight: 600 }}>
+                        <div className="wt-goal-preview-foot">
                           <span>{formatCurrency(current, currency)}</span>
                           <span>{formatCurrency(goal.target, currency)}</span>
                         </div>
@@ -229,7 +233,7 @@ export default function Dashboard({
                     );
                   })}
                   {goals.length > 3 && (
-                    <div style={{ textAlign: "center", fontSize: 12, color: "var(--md-sys-color-on-surface-variant)", marginTop: 4 }}>
+                    <div className="wt-goal-preview-more">
                       + {goals.length - 3} more goals
                     </div>
                   )}

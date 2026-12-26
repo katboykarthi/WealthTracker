@@ -51,8 +51,8 @@ export default function ShellStatus() {
     }
   }
   return <aside role="status" style={{ position: "fixed", insetInline: "1rem", insetBlockEnd: "6rem",
-    zIndex: 25, marginInline: "auto", maxInlineSize: "30rem", padding: "1rem", borderRadius: "1rem",
-    background: "var(--md-sys-color-inverse-surface, #163622)", color: "var(--md-sys-color-inverse-on-surface, white)" }}>
+    zIndex: 250, marginInline: "auto", maxInlineSize: "30rem", padding: "1rem", borderRadius: "1rem",
+    background: "var(--md-sys-color-inverse-surface, #2d312c)", color: "var(--md-sys-color-inverse-on-surface, #f1f1eb)" }}>
     {!online ? "Offline. Reconnect to load and save financial records." : <div className="wt-form-row">
       <Button onClick={accept}>{waiting ? "Update available" : "Install WealthTracker"}</Button>
       <Button variant="tonal" onClick={() => setHidden(true)}>Later</Button>

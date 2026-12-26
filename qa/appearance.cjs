@@ -21,6 +21,7 @@ async function checkAppearance(page, width, out, errors) {
   const mode = () => page.locator("html").getAttribute("data-theme");
   const shot = name => page.screenshot({ path: path.join(out, width + "-" + name + ".png") });
   const bounds = async () => {
+    await waitForDialogEntry(dialog);
     const box = await dialog.boundingBox();
     const size = page.viewportSize();
     assert(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= size.width + 0.5 &&
@@ -129,4 +130,11 @@ async function checkAppearance(page, width, out, errors) {
   return checks;
 }
 
-module.exports = { checkAppearance, audit };
+async function waitForDialogEntry(dialog) {
+  // A visible sheet can still be translating up from below the viewport.
+  await dialog.evaluate(el => Promise.all(el.getAnimations()
+    .filter(animation => ["wt-sheet-in", "wt-dialog-in"].includes(animation.animationName))
+    .map(animation => animation.finished)));
+}
+
+module.exports = { checkAppearance, audit, waitForDialogEntry };

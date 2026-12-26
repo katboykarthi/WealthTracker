@@ -7,16 +7,17 @@ const toastIn = keyframes`
 `;
 
 export const AppShell = styled.div(({ $isMobile }) => ({
-  display: "flex", height: "100dvh", overflow: "hidden", position: "relative",
+  display: "flex", blockSize: "100dvh", overflow: "hidden", position: "relative",
   fontFamily: "var(--font-family)",
   background: "var(--md-sys-color-background)", color: "var(--md-sys-color-on-surface)",
-  flexDirection: $isMobile ? "column" : "row", transition: "background var(--motion-medium) ease, color var(--motion-medium) ease",
+  flexDirection: $isMobile ? "column" : "row", transition: "background var(--motion-effect), color var(--motion-effect)",
 }));
 
-export const ToastStack = styled.div({ position: "fixed", insetInlineEnd: "var(--gutter)", bottom: 20, zIndex: 500, pointerEvents: "none", "@media(max-width: 767px)": { bottom: "calc(98px + env(safe-area-inset-bottom))" } });
+export const ToastStack = styled.div({ position: "fixed", insetInlineEnd: "var(--gutter)", insetBlockEnd: 20, zIndex: 500, pointerEvents: "none", "@media(max-width: 767px)": { insetBlockEnd: "calc(98px + env(safe-area-inset-bottom))" } });
 export const ToastChip = styled.div(({ $type }) => ({
-  minWidth: 240, maxWidth: "min(360px, 100vw - 2 * var(--gutter))", borderRadius: 18, padding: "14px 16px", fontSize: 14, fontWeight: 650,
+  minInlineSize: 240, maxInlineSize: "min(360px, 100vw - 2 * var(--gutter))", borderRadius: 18, padding: "14px 16px", font: "var(--type-label)",
   background: $type === "error" ? "var(--md-sys-color-error-container)" : $type === "success" ? "var(--md-sys-color-success-container)" : "var(--md-sys-color-inverse-surface, var(--md-sys-color-surface-container-highest))",
   color: $type === "error" ? "var(--md-sys-color-on-error-container)" : $type === "success" ? "var(--md-sys-color-on-success-container)" : "var(--md-sys-color-inverse-on-surface)",
-  boxShadow: "var(--elevation-2)", animation: `${toastIn} var(--motion-medium) var(--motion-emphasized)`,
+  boxShadow: "var(--elevation-2)", animation: `${toastIn} var(--motion-fast)`,
+  "@media (forced-colors: active)": { border: "1px solid CanvasText" },
 }));

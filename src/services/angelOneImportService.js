@@ -1,5 +1,6 @@
 import { ASSET_TYPES } from "../constants";
-import { statementAmount } from "../features/imports/statement";
+import { localDay } from "../features/wealth/calendar";
+import { statementAmount, statementDay } from "../features/imports/statement";
 import { decimal, minor as costMinor } from "../features/wealth/amounts";
 import { sanitizeInput } from "../utils/security";
 import { readImportFile } from "./importFile";
@@ -28,6 +29,7 @@ function columns(row) {
     average: find("avg cost", "average cost", "avg price", "average price", "avg purchase price", "buy avg", "cost price"),
     isin: find("isin", "isin code"), exchange: find("exchange", "exch", "market"),
     currency: find("currency"),
+    asOf: find("as of", "as on", "as on date", "as of date", "price date", "valuation date", "nav date", "report date"),
   };
 }
 
@@ -53,7 +55,7 @@ function optionalDecimal(raw) {
   return amount?.gt(0) && amount.lte(999999999999) ? result : null;
 }
 
-export function parseHoldingRows(rows, standard = false) {
+export function parseHoldingRows(rows, standard = false, date1904 = false, today = localDay()) {
   const index = rows.slice(0, 25).findIndex(row => {
     const col = columns(row);
     return col.name >= 0 && col.value >= 0;
@@ -71,6 +73,7 @@ export function parseHoldingRows(rows, standard = false) {
     const minor = statementAmount(row[col.value]);
     const quantity = optionalDecimal(row[col.quantity]);
     const cmp = optionalDecimal(row[col.cmp]);
+    const asOf = statementDay(row[col.asOf], date1904);
     const average = optionalDecimal(row[col.average]);
     const isin = text(row[col.isin]).toUpperCase();
     const symbol = sanitizeInput(row[col.symbol]).toUpperCase();
@@ -81,17 +84,18 @@ export function parseHoldingRows(rows, standard = false) {
     else if (!name || rawName.length > 255) error = "Check holding name";
     else if (!typeId) error = "Unknown asset type";
     else if (currency && currency !== "INR") error = "Only INR values are supported";
+    else if (text(row[col.asOf]) && (!asOf || asOf > today)) error = "Check report date";
     else if (!(minor > 0)) error = "Check current value";
     else if (isin && !/^[A-Z]{2}[A-Z0-9]{9}\d$/.test(isin)) error = "Check ISIN";
     else if ([quantity, cmp, average].includes(null)) error = "Check quantity and prices";
     else if (quantity && average && costMinor(decimal(quantity).times(average)) === null) error = "Cost is too large";
-    parsed.push({ line: i + 1, name, typeId, minor, quantity, cmp, average, isin, symbol, exchange, error });
+    parsed.push({ line: i + 1, name, typeId, minor, quantity, cmp, asOf, average, isin, symbol, exchange, error });
     if (parsed.length > 2000) throw Error("Too many holdings");
   }
   return parsed;
 }
 
 export async function parseAngelOneHoldingsFile(file, standard = false) {
-  const { rows } = await readImportFile(file);
-  return parseHoldingRows(rows, standard);
+  const { rows, date1904 } = await readImportFile(file);
+  return parseHoldingRows(rows, standard, date1904);
 }

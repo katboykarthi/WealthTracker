@@ -1,4 +1,8 @@
+import { canReceive } from "../imports/statementPosting";
+import AccountSetupForm from "./AccountSetupForm";
+import { bankDetails, bankEvent } from "./bankAccount";
 import { useMemo, useRef, useState } from "react";
+import { CURRENCIES } from "../../constants";
 import { Button, SelectField, TextField } from "../../design-system/components/Controls";
 import { EmptyState, FinancePage } from "../../design-system/components/Finance";
 import { Modal } from "../../design-system/components/Modal";
@@ -6,7 +10,8 @@ import { cashTotals, cashUnit } from "../money/cashFlow";
 import ReportExport from "../money/ReportExport";
 import { getMonthValueFromEntry } from "../../utils/dateFilters";
 import { localDay } from "../wealth/calendar";
-import { availableCash, display, matchesSource, minor, readBook, scales, types } from "./book";
+import { availableCash, display, earliestReversalDay, matchesSource, minor, readBook, scales, types } from "./book";
+import { conversion, currencyBalances, quote } from "./fx";
 
 const titles = {
   open: "Add account", edit: "Edit account", archive: "Archive", reopen: "Reopen",
@@ -14,14 +19,47 @@ const titles = {
   budget: "Set budget", template: "New monthly template", stop: "Stop template", repeat: "Post this month",
 };
 
+function ExchangeFields({ sent, from, to, today }) {
+  const [rate, setRate] = useState("");
+  const [received, setReceived] = useState("");
+  let estimate, difference, warning;
+  if (rate.trim() && sent) {
+    try {
+      estimate = conversion(minor(sent, from), from, to, rate.trim());
+      const actual = received ? minor(received, to) : 0;
+      if (actual > 0) difference = actual - estimate.quotedMinor;
+    } catch (error) { warning = error.message; }
+  }
+  return <>
+    <TextField label={"Amount received (" + to + ")"} name="received" required inputMode="decimal"
+      value={received} onChange={e => setReceived(e.target.value)} hint="Enter the amount credited to the account." />
+    <TextField label={"Exchange rate (" + to + " per " + from + ")"} name="rate" inputMode="decimal"
+      maxLength={31} value={rate} onChange={e => setRate(e.target.value)} hint="Optional. Use a rate from your bank or broker." />
+    {rate.trim() && <>
+      <TextField label="Rate source" name="rateSource" required maxLength={80} />
+      <TextField label="Rate date" name="rateDate" type="date" max={today} required />
+      <div className="wt-finance-preview" aria-live="polite">
+        {warning ? <span>{warning}</span> : estimate ? <>
+          <div>Quoted amount <strong>{display(estimate.quotedMinor, to)}</strong></div>
+          {difference !== undefined && <div>Received minus quote <strong>{display(difference, to)}</strong></div>}
+          <span className="wt-caption">Only the amount received changes the destination balance.</span>
+        </> : <span>Enter the amount sent to see the quote.</span>}
+      </div>
+    </>}
+  </>;
+}
+
 function Editor({ action, account, targets, choices, save, close, month, unit }) {
   const { kind, prior } = action;
-  const [currency, setCurrency] = useState(["budget", "template"].includes(kind) ? unit : account?.currency || "INR");
+  const [currency, setCurrency] = useState(["budget", "template"].includes(kind) ? unit :
+    kind === "open" ? CURRENCIES.some(item => item.code === unit) ? unit : "INR" : account?.currency || "INR");
   const [to, setTo] = useState(targets[0]?.id);
+  const [sent, setSent] = useState("");
   const destination = targets.find(row => row.id === to);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const attempt = useRef(null);
+  const [fieldErrors, setFieldErrors] = useState({});
   const today = localDay();
   const planning = ["budget", "template", "repeat"].includes(kind);
   const first = month + "-01";
@@ -47,20 +85,44 @@ function Editor({ action, account, targets, choices, save, close, month, unit })
         if (input.note != null) data.note = input.note.trim();
         if (kind === "transfer") Object.assign(data, { to, received: destination.currency === currency
           ? data.value : minor(input.received, destination.currency) });
+        if (kind === "transfer" && input.rate?.trim()) {
+          data.fx = quote(data.value, currency, destination.currency, input.rate.trim(),
+            input.rateSource, input.rateDate, data.date);
+        }
       }
+      await persist(data);
+    } catch (failure) { failed(failure); }
+  }
+  async function persist(data) {
+    try {
       if (JSON.stringify(attempt.current?.data) !== JSON.stringify(data)) {
         attempt.current = { data, id: crypto.randomUUID() };
       }
       setBusy(true);
       await save({ ...data, id: attempt.current.id });
-      close(kind === "open" ? attempt.current.id : null);
-    } catch (failure) {
+      close(data.kind === "open" ? attempt.current.id : null);
+    } catch (failure) { failed(failure); }
+  }
+  function failed(failure) {
       setError(failure.code === "book-invalid" ? failure.message : failure.code === "book-stale"
         ? "Another device changed your records. Reload to review the latest values."
         : failure.code === "tracker-capacity" ? "This change would exceed profile storage."
         : "Save could not be confirmed. Check sync and retry the same change.");
       setBusy(false);
-    }
+  }
+  const bank = kind === "edit" && bankDetails(account);
+  if (kind === "bank" || bank) {
+    return <Modal title={bank ? "Edit bank account" : "Add bank account"} onDismiss={busy ? undefined : () => close()}>
+      <AccountSetupForm initial={bank || { currency: unit, balanceDate: today }} editing={Boolean(bank)}
+        currencies={Object.keys(scales)} busy={busy} error={error} fieldErrors={fieldErrors}
+        onCancel={() => close()} onSubmit={input => {
+          if (busy) return;
+          const result = bankEvent(input, localDay(), bank ? account : null);
+          setFieldErrors(result.errors);
+          setError(result.error || "");
+          if (result.data) persist(result.data);
+        }} />
+    </Modal>;
   }
   const amountLabel = { open: "Opening balance", adjust: "Signed adjustment", check: "Statement closing balance",
     transfer: "Amount sent", budget: "Monthly spending limit", template: "Amount" }[kind];
@@ -75,7 +137,7 @@ function Editor({ action, account, targets, choices, save, close, month, unit })
         <TextField label="Group (optional)" name="group" maxLength={80} defaultValue={kind === "edit" ? account.group : ""} />
       </>}
       {kind === "open" && <SelectField label="Currency" value={currency} onChange={e => setCurrency(e.target.value)}>
-        {Object.keys(scales).map(code => <option key={code}>{code}</option>)}
+        {CURRENCIES.map(({ code }) => <option key={code}>{code}</option>)}
       </SelectField>}
       {kind === "link" && <SelectField name="source" label="Unlinked cash record" required>
         {choices.map(row => <option key={row.key} value={row.key}>
@@ -91,18 +153,21 @@ function Editor({ action, account, targets, choices, save, close, month, unit })
         {targets.map(row => <option key={row.id} value={row.id}>{row.name} · {row.currency}</option>)}
       </SelectField>}
       {amountLabel && <TextField label={amountLabel + " (" + currency + ")"} name="value" required inputMode="decimal"
+        onChange={kind === "transfer" ? e => setSent(e.target.value) : undefined}
         hint={kind === "budget" ? "Enter zero to remove this month's limit." : undefined} />}
       {kind === "transfer" && destination.currency !== currency &&
-        <TextField label={"Amount received (" + destination.currency + ")"} name="received" required inputMode="decimal"
-          hint="Use the amount actually credited after conversion." />}
+        <ExchangeFields key={to} sent={sent} from={currency} to={destination.currency} today={today} />}
       {["transfer", "adjust"].includes(kind) && <TextField name="note" label={kind === "adjust" ? "Reason" : "Note (optional)"}
         required={kind === "adjust"} maxLength={80} />}
-      {kind === "undo" && <span>Reverse the {prior.kind} from {prior.date}. Both sides of a transfer are reversed.
+      {kind === "undo" && prior.kind === "trade" && <span>Reverse the cash posting for {prior.name} from {prior.date}.
+        Shares and trade history stay unchanged.</span>}
+      {kind === "undo" && prior.kind !== "trade" && <span>Reverse the {prior.kind} from {prior.date}.
+        {prior.creditDate && <> Credited on {prior.creditDate}.</>} Both sides of a transfer are reversed.
         Original cash records stay in place.</span>}
       {kind === "archive" && <span>History stays available. Reopen this account to add entries.</span>}
       {!["link", "archive", "reopen", "edit", "stop"].includes(kind) &&
         <TextField label={kind === "check" ? "Statement date" : "Date"} type="date" name="date"
-          min={planning ? start : kind === "undo" ? prior.date : kind === "open" ? undefined : account.date}
+          min={planning ? start : kind === "undo" ? earliestReversalDay(prior) : kind === "open" ? undefined : account.date}
           max={planning ? new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).toISOString().slice(0, 10) : today}
           defaultValue={planning ? start : today} required />}
       {error && <span role="alert" className="wt-loss">{error}</span>}
@@ -111,7 +176,7 @@ function Editor({ action, account, targets, choices, save, close, month, unit })
   </Modal>;
 }
 
-function Planning({ state, incomes, expenses, month, setMonth, unit, setUnit, open }) {
+function Planning({ state, incomes, expenses, month, setMonth, unit, cash, open }) {
   const matches = row => cashUnit(row) === unit && getMonthValueFromEntry(row) === month;
   const totals = cashTotals(incomes.filter(matches), expenses.filter(matches));
   const { expense } = totals;
@@ -122,12 +187,14 @@ function Planning({ state, incomes, expenses, month, setMonth, unit, setUnit, op
     <div className="wt-form-row">
       <TextField label="Plan month" type="month" value={month}
         onChange={e => { if (e.target.value && e.target.validity.valid) setMonth(e.target.value); }} />
-      <SelectField label="Plan currency" value={unit} onChange={e => setUnit(e.target.value)}>
-        {Object.keys(scales).filter(code => scales[code] === 2).map(code => <option key={code}>{code}</option>)}
+      <SelectField label="Plan currency" value={unit} onChange={e => cash.setCurrency(e.target.value)}>
+        {cash.units.filter(code => scales[code] === 2).map(code => <option key={code}>{code}</option>)}
       </SelectField>
     </div>
     <div className="wt-finance-preview">
+      <div>Income <strong>{totals.income === null ? "Review amounts" : display(Math.round(totals.income * 100) || 0, unit)}</strong></div>
       <div>Spending after refunds <strong>{expense === null ? "Review amounts" : display(Math.round(expense * 100) || 0, unit)}</strong></div>
+      <div>Net cash flow <strong>{totals.net === null ? "Review amounts" : display(Math.round(totals.net * 100) || 0, unit)}</strong></div>
       <div>Budget <strong>{limit ? display(limit, unit) : "No limit set"}</strong></div>
       {Number.isSafeInteger(remaining) && <div>{remaining < 0 ? "Over budget" : "Available"}
         <strong>{display(Math.abs(remaining), unit)}</strong></div>}
@@ -150,11 +217,11 @@ function Planning({ state, incomes, expenses, month, setMonth, unit, setUnit, op
   </section>;
 }
 
-export default function AccountPage({ book, save, incomes, expenses }) {
+export default function AccountPage({ book, save, incomes, expenses, cash, openStatement }) {
   const [selected, setSelected] = useState("");
   const [action, setAction] = useState(null);
   const [month, setMonth] = useState(localDay().slice(0, 7));
-  const [unit, setUnit] = useState("INR");
+  const unit = scales[cash.currency] === 2 ? cash.currency : "INR";
   const [search, setSearch] = useState("");
   const state = useMemo(() => {
     try { return readBook(book); } catch { return null; }
@@ -162,6 +229,7 @@ export default function AccountPage({ book, save, incomes, expenses }) {
   const sources = useMemo(() => availableCash({ incomes, expenses }), [incomes, expenses]);
   if (!state || !save) return <FinancePage title="Accounts"><span role="alert">Account history unavailable. Saving is paused.</span></FinancePage>;
   const rows = [...state.accounts.values()].sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
+  const totals = currencyBalances(rows);
   const current = state.accounts.get(selected) ?? rows.find(row => !row.archived) ?? rows[0];
   const targets = rows.filter(row => !row.archived && row !== current);
   const choices = [...sources.values()].filter(row => row && row.currency === current?.currency && row.date >= current.date &&
@@ -172,9 +240,18 @@ export default function AccountPage({ book, save, incomes, expenses }) {
     setSearch("");
     setAction(null);
   };
-  return <FinancePage title="Accounts" action={<Button icon="add" onClick={() => open("open")}>Add account</Button>}>
+  return <FinancePage title="Accounts" action={<div className="wt-form-actions">
+    <Button variant="tonal" onClick={() => open("bank")}>Add bank account</Button>
+    <Button icon="add" onClick={() => open("open")}>Add account</Button>
+  </div>}>
     <span className="wt-caption">These balances are tracked separately from net worth. Link existing income and expenses to
-      reflect them here. Transfers only change these accounts.</span>
+      reflect them here. Choose a cash account when recording or importing stock trades to post the net amounts here.</span>
+    {totals.length > 1 && <section className="wt-finance-panel">
+      <h2>Active balances by currency</h2>
+      <div className="wt-finance-preview">{totals.map(({ currency, amount }) =>
+        <div key={currency}>{currency}<strong>{amount}</strong></div>)}</div>
+      <span className="wt-caption">Archived accounts are excluded. Transfer rates apply only to the recorded transfer.</span>
+    </section>}
     {!current ? <EmptyState icon="wallet" title="Start with an opening balance">Add an account using a statement or cash count.</EmptyState>
       : <section className="wt-finance-panel">
         <SelectField label="Account" value={current.id} onChange={e => { setSelected(e.target.value); setSearch(""); }}>
@@ -187,6 +264,8 @@ export default function AccountPage({ book, save, incomes, expenses }) {
           <div>Opening · {current.date}<strong>{display(current.history[0].delta, current.currency)}</strong></div>
         </div>
         <div className="wt-form-row">
+          {openStatement && canReceive(current) &&
+            <Button variant="tonal" icon="upload" onClick={() => openStatement(current.id)}>Import statement</Button>}
           {(current.archived ? ["reopen"] : ["link", "transfer", "adjust", "check", "edit", "archive"]).map(kind =>
             <Button variant="tonal" key={kind} disabled={(kind === "transfer" && !targets.length) || (kind === "link" && !choices.length)}
               onClick={() => open(kind)}>{titles[kind]}</Button>)}
@@ -195,24 +274,33 @@ export default function AccountPage({ book, save, incomes, expenses }) {
           matching currency and a date since opening. Add another account to transfer funds.</span>}
         <h2>Account history</h2>
         <TextField label="Find a date, entry or note" value={search} onChange={e => setSearch(e.target.value)} />
-        {current.history.slice().reverse().map(({ event, delta, balance }) => {
+        {current.history.slice().reverse().map(({ event, postingDate, delta, balance }) => {
           const other = event.kind === "transfer" && state.accounts.get(event.account === current.id ? event.to : event.account);
-          const summary = [event.date, titles[event.kind], other?.name, event.note,
+          const summary = [postingDate, titles[event.kind], other?.name, event.note,
+            event.kind === "trade" && (event.side === "buy" ? "Stock purchase · " : "Stock sale · ") + event.name,
             event.kind === "link" && event.group + " " + event.sourceId,
             event.kind === "check" && display(event.value, current.currency)].filter(Boolean).join(" · ");
-          if (!summary.toLowerCase().includes(search.trim().toLowerCase())) return null;
+          const fx = event.fx;
+          const details = fx && [display(event.value, fx.from) + " sent", display(event.received, fx.to) + " received",
+            "1 " + fx.from + " = " + fx.rate + " " + fx.to, fx.source, fx.date].join(" · ");
+          if (![summary, details].join(" ").toLowerCase().includes(search.trim().toLowerCase())) return null;
           const reversed = state.undone.has(event.id);
           return <div className="wt-finance-preview" key={event.id}>
             <div>{summary}{reversed && " · Reversed"}<strong>{display(delta, current.currency)}</strong></div>
+            {fx && <>
+              <span>{details}</span>
+              <div>Received minus quote <strong>{display(event.received - fx.quotedMinor, fx.to)}</strong></div>
+              {fx.residual !== "0" && <span className="wt-caption">Quote rounding · {fx.to} {fx.residual}</span>}
+            </>}
             <div>Balance after posting · {display(balance, current.currency)}
-              {!current.archived && !reversed && ["link", "transfer", "adjust"].includes(event.kind) &&
+              {!current.archived && !reversed && ["link", "transfer", "adjust", "trade"].includes(event.kind) &&
                 <Button variant="text" onClick={() => open("undo", event)}>Reverse entry</Button>}</div>
             {event.kind === "link" && !reversed && !matchesSource(event, sources) &&
               <span role="alert">The linked record changed or is missing. Review this posting and reverse it before relinking.</span>}
           </div>;
         })}
       </section>}
-    <Planning {...{ state, incomes, expenses, month, setMonth, unit, setUnit, open }} />
+    <Planning {...{ state, incomes, expenses, month, setMonth, unit, cash, open }} />
     {action && <Editor {...{ action, account: current, targets, choices, save, close, month, unit }} />}
   </FinancePage>;
 }

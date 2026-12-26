@@ -4,12 +4,13 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const { doc, writeBatch } = require("firebase/firestore");
 
-async function approve(client, outdir, owner, profile, accounts, decisions) {
+async function approve(client, outdir, owner, profile, accounts, decisions, { freezeLegacy = false, returnChoices } = {}) {
   assert.equal(process.env.FIRESTORE_EMULATOR_HOST, "127.0.0.1:8189");
   assert.equal(process.env.GCLOUD_PROJECT, "demo-wealthtracker");
   const { cashManifest, dryRunCash } = require(path.join(outdir, "migration.cjs"));
-  const reviewed = await dryRunCash(profile, accounts, decisions);
+  const reviewed = await dryRunCash(profile, accounts, decisions, returnChoices);
   const { header, pages, pending } = cashManifest(reviewed);
+  if (freezeLegacy) header.freezeLegacy = true;
   const db = client("demo-reviewer", { cashReviewerFor: owner });
   const ref = doc(db, "profiles", owner, "manifests", reviewed.runId);
   const batch = writeBatch(db);

@@ -1,0 +1,50 @@
+.wt-account-setup {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  overflow-wrap: anywhere;
+}
+.wt-account-setup-privacy {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--type-caption);
+}
+.wt-account-setup-error {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+  font: var(--type-label);
+}
+.wt-account-setup-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.wt-account-setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+@container (min-width: 28rem) {
+  .wt-account-setup-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width: 22rem) {
+  .wt-account-setup-actions .wt-button {
+    flex: 1 1 auto;
+  }
+}
+@media (forced-colors: active) {
+  .wt-account-setup-privacy,
+  .wt-account-setup-error {
+    border: 1px solid CanvasText;
+  }
+}

@@ -1,10 +1,84 @@
-import { buildCashRecord, savingsRate } from "./records";
-import { cashAmount, cashTotals, selectCash } from "./cashFlow";
+import { buildCashRecord, payoutMonths, savingsRate } from "./records";
+import { cashAmount, cashTotals, investmentIncome, selectCash } from "./cashFlow";
 import { parsePaise } from "../../utils/amounts";
 import { buildMonthlyTrendData, filterByRange, getDateRangeForMonth, parseEntryDate } from "../../utils/dateFilters";
 import { formatBalance, formatCurrency } from "../../utils/formatting";
 
 const input = { currency: "INR", name: "Rent", amount: "100.10", month: "2024-02", notes: "March posting" };
+
+test("an explicit stock link preserves statement fields, distinguishes ID types and clears on reclassification", () => {
+  const holding = { id: 0, typeId: "stocks", currency: "INR", trades: [{ kind: "buy", date: "2024-01-01" }] };
+  const record = { id: "credit", name: input.name, currency: "INR", amount: 100.1, date: "2024-02-29",
+    statement: { account: "Example", reference: "one" }, notes: input.notes };
+  const form = { ...input, incomeType: "dividend", paidOn: record.date, record, linkedAssetId: 0, holdings: [holding] };
+  const { entry } = buildCashRecord(form);
+  expect(entry).toEqual({ ...record, incomeType: "dividend", linkedAssetId: 0 });
+  for (const change of [{ incomeType: "interest" }, { treatment: "transfer" }, { treatment: "refund", credit: true },
+    { linkedAssetId: null }]) {
+    expect(buildCashRecord({ ...form, record: entry, ...change }).entry).not.toHaveProperty("linkedAssetId");
+  }
+  for (const change of [{ linkedAssetId: "0" }, { holdings: [] }, { holdings: [holding, holding] },
+    { holdings: [{ ...holding, currency: "USD" }] }, { paidOn: "2023-12-31" }]) {
+    expect(buildCashRecord({ ...form, ...change }).error).toMatch(/stock/);
+  }
+});
+
+test("monthly investment income keeps undated entries separate and excludes refunds and other units", () => {
+  const dividend = { incomeType: "dividend", date: "2024-02-29", amount: "0.1" };
+  const rows = [dividend, { ...dividend, incomeType: "interest", amount: 0.2 },
+    { ...dividend, currency: "USD" }, { ...dividend, cashTreatment: "refund" },
+    { ...dividend, date: "2024-03-01", amount: "bad" }, { ...dividend, date: null }];
+  expect(payoutMonths(rows, "INR")).toEqual([
+    { month: "2024-03", total: null, dividends: null, interest: 0 },
+    { month: "2024-02", total: 0.3, dividends: 0.1, interest: 0.2 },
+    { month: "", total: 0.1, dividends: 0.1, interest: 0 },
+  ]);
+});
+
+test("changing the type on a statement preserves the payment, source, date and identity", () => {
+  const record = { id: "bank/3", name: "Bank", amount: 100.1, currency: "INR", date: "2024-02-29",
+    statement: { account: "Savings", reference: "012" }, notes: input.notes };
+  const { entry } = buildCashRecord({ ...input, record, name: record.name, incomeType: "interest", paidOn: record.date });
+  expect(entry).toEqual({ ...record, incomeType: "interest" });
+  expect(buildCashRecord({ ...input, record: entry, paidOn: "2024-02-10" }).entry.date).toBe("2024-02-10");
+  expect(buildCashRecord({ ...input, record: entry, paidOn: "2024-03-01" }).entry)
+    .toMatchObject({ date: "2024-03-01", month: "2024-03" });
+});
+
+test.each(["", "2023-02-29", "2024-04-31", "2999-01-01"])("invalid payment day %s is rejected", paidOn => {
+  expect(buildCashRecord({ ...input, incomeType: "interest", paidOn }).error).toBeTruthy();
+});
+
+test("investment income groups exact receipts once per source, period and currency", () => {
+  const dividend = { name: "Acme", incomeType: "dividend", currency: "USD", amount: "0.10", date: "2024-02-29" };
+  const rows = [dividend, { ...dividend, amount: 0.2 },
+    { ...dividend, name: "Bank", incomeType: "interest", amount: "0.01" },
+    { ...dividend, cashTreatment: "transfer" }, { ...dividend, cashTreatment: "refund" },
+    { ...dividend, incomeType: "salary", amount: 1 }, { ...dividend, currency: "INR" },
+    { ...dividend, date: "2024-03-01" }];
+  const feb = filterByRange(rows, getDateRangeForMonth("2024-02"));
+  expect(investmentIncome(feb, "USD")).toEqual({ total: 0.31, dividends: 0.3, interest: 0.01,
+    sources: [{ name: "Acme", count: 2, amount: 0.3 }, { name: "Bank", count: 1, amount: 0.01 }] });
+  expect(investmentIncome(feb, "INR").total).toBe(0.1);
+  expect(cashTotals(selectCash(feb, [], "USD").incomes, []).income).toBe(1.31);
+  expect(investmentIncome([{ ...dividend, cashTreatment: "refund" }], "USD")).toBeNull();
+  expect(investmentIncome([dividend, { ...dividend, incomeType: "interest", amount: "bad" }], "USD"))
+    .toMatchObject({ dividends: 0.1, interest: null, total: null });
+});
+
+test("INR and USD are available before the first record and after the last deletion", () => {
+  expect(selectCash([], [], "USD")).toEqual({ units: ["INR", "USD"], currency: "USD", incomes: [], expenses: [] });
+  expect(selectCash([], [], undefined).currency).toBe("INR");
+  expect(selectCash([], [{ amount: 1 }], "USD").expenses).toEqual([]);
+});
+
+test("existing other currencies remain selectable without duplicating INR or USD", () => {
+  const book = { events: [{ kind: "budget", currency: "GBP" }, { kind: "template", currency: "SGD" }] };
+  const selected = selectCash([{ currency: " usd " }, { currency: "EUR" }], [], "GBP", book);
+  expect(selected.units).toEqual(["INR", "USD", "EUR", "GBP", "SGD"]);
+  expect(selected.currency).toBe("GBP");
+  expect(selected.incomes).toEqual([]);
+});
 
 test.each([
   ["0.01", 1], ["0.29", 29], ["1.2", 120], ["001.00", 100], ["999999999999.00", 99999999999900],

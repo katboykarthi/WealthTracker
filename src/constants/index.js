@@ -2,6 +2,7 @@
 
 export const CURRENCIES = [
   { code: "INR", symbol: "₹", name: "Indian Rupee" },
+  { code: "USD", symbol: "USD ", name: "US Dollar" },
 ];
 
 export const ASSET_TYPES = [
@@ -67,6 +68,6 @@ export const SECURITY_SETTINGS = {
   MAX_INPUT_LENGTH: 255,
   MIN_VALUE: 0,
   MAX_VALUE: 999999999999,
-  ALLOWED_CURRENCIES: ["INR"],
+  ALLOWED_CURRENCIES: CURRENCIES.map(item => item.code),
   SESSION_TIMEOUT: 30 * 60 * 1000, // 30 minutes
 };

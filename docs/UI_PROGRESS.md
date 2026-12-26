@@ -1,0 +1,452 @@
+# Antigravity UI progress
+
+Read [the assignment](AGENT_COORDINATION.md) and [UI contracts](UI_CONTRACTS.md).
+
+- [x] Audit shared controls and Assets with synthetic records (read-only code audit; browser screenshots skipped per component-tests-only scope).
+- [x] Document the first reproducible issue and test the fix.
+- [x] Independently review keyboard, motion, narrow and desktop layouts across all three themes (completed via Playwright Chrome QA at 320–1920px, Light/Dark/AMOLED, RTL, 2x/4x zoom and screenshot inspection).
+
+For each slice record branch, implementation commit, changed files, reproduction steps, local screenshot paths, checks, outstanding issues and contract requests. Keep user data out of evidence.
+
+## Slice 1 · Read-only audit and `TabList` keyboard focus fix
+
+- **Branch**: `dev/antigravity-ui` (base `48d8faf`, implementation commit `279dd09` — local commit only, not pushed).
+- **Changed files**:
+  - `src/design-system/components/Tabs.jsx`
+  - `src/design-system/components/Tabs.test.js`
+  - `docs/UI_PROGRESS.md`
+- **Local screenshots**: None generated in this run (user requested component tests only; no browser/QA suite run).
+
+### Confirmed defect fixed
+
+- **Defect (`src/design-system/components/Tabs.jsx`)**:
+  1. When `active` does not match any item in `tabs`, `tabIndex` is `-1` on every tab button (zero keyboard Tab stops), and pressing `ArrowLeft` computes `(-1 - 1 + n) % n = n - 2`, skipping the last tab.
+  2. When `tabs` is empty (`tabs.length === 0`), pressing `ArrowLeft`, `ArrowRight`, `Home`, or `End` computes `NaN`, calls `event.preventDefault()`, and throws `TypeError` at `currentTarget.children[target].focus()`.
+- **Reproduction (before fix)**:
+  1. Render `<TabList id="sample" label="Sample views" tabs={[a, b, c]} active="missing" onSelect={fn} />` -> all three buttons render `tabindex="-1"`; dispatching `ArrowLeft` focuses index `1` (`b`) instead of wrapping to index `2` (`c`).
+  2. Render `<TabList id="sample" label="Sample views" tabs={[]} active="overview" onSelect={fn} />` and dispatch `ArrowRight` / `ArrowLeft` / `Home` / `End` -> throws `TypeError`.
+- **Fix**: Derive `selectedIndex = tabs.findIndex(tab => tab.id === active)` and `focusIndex = selectedIndex >= 0 ? selectedIndex : 0`. Return early in `move` when `!tabs.length`. Keep `aria-selected={index === selectedIndex}` so unmatched state never falsely marks a tab selected, while keeping `tabIndex={index === focusIndex ? 0 : -1}` and using `focusIndex` for arrow navigation. Existing props, IDs (`${id}-${tab.id}`), `aria-controls`, callbacks, and `tabs.css` hooks are unchanged.
+- **Regression tests (`src/design-system/components/Tabs.test.js`)**: Covers unmatched `active` single tab stop + wrapping, empty `tabs` key handling without `preventDefault`/callback/throw, roving tabindex + wrap + `Home`/`End` + click selection, and RTL arrow reversal.
+
+### Additional read-only audit findings (unfixed, for subsequent slices)
+
+#### `src/design-system/`
+1. ~~`src/design-system/components/records.css` & `Records.jsx` (responsive card layout)~~ — resolved in Slice 3 (`ac26767`).
+2. ~~`src/design-system/components/Controls.jsx` (`Progress` non-finite value guard)~~ — resolved in Slice 2 (`fdbdfe0`).
+3. ~~`src/design-system/components/controls.css` (`Switch` forced-colors fallback & logical thumb size)~~ — resolved in Slice 2 (`fdbdfe0`; CSS `translateX` / `:dir(rtl)` retained as web has no logical `translateInline()`; browser forced-colors check pending).
+4. ~~`src/design-system/components/choice-menu.css` & `ChoiceMenu.jsx`~~ — resolved in Slice 4 (remaining minor notes: test dynamic all-disabled/empty open menu, and guard modifier keys on `ArrowUp`/`ArrowDown`/`Home`/`End` in `move()`).
+5. ~~`src/design-system/components/modal.css`~~ — resolved in Slice 5 (`@media (forced-colors: active)` border added; browser check pending).
+6. ~~`src/design-system/components/tabs.css`~~ — resolved in Slice 5 (`min-block-size: var(--target)`; verify 4px height bump spacing on `PageContainer` and `Dashboard` in browser QA).
+7. ~~`src/design-system/components/Tabs.jsx` (modifier-key guard & test coverage)~~ — resolved in Slice 5 (controlled `focusIndex` assumption remains as documented; minor only when `onSelect` is ignored/delayed).
+8. ~~`src/design-system/components/Finance.jsx` (`Meter` non-finite text guard)~~ — resolved in Slice 5 (minor notes: `Meter` shows `"—"` while `Progress` reports `aria-valuenow="0"`, whitespace-padded strings render untrimmed, and string parsing helper is duplicated between `Meter` and `Progress`).
+
+#### Assets screen (`src/pages/Assets/` and forms — read-only, Codex-owned mixed components)
+1. **`src/pages/Assets/Assets.jsx`**:
+   - Column `Current value` uses `formatBalance(a.value, a.currency || currency)` (line 93), whereas delete confirmation `describe` uses `formatBalance(a.value, currency)` (line 139).
+   - Non-primary currency notice (`{currency} holdings are excluded from {primary} snapshots.`) is a plain `<span className="wt-caption">` without `role="status"` when switching currency view.
+   - All rendered icons use Material Symbols Rounded (`Icon`); `ASSET_TYPES` in `src/constants/index.js` retains unused legacy emoji strings.
+   - Uses both `onEdit` and `onDelete` on `RecordBrowser`, so it hits the valid 3-column mobile card grid branch today.
+   - Row action buttons (`Instalments`, `Trades`) use `aria-label` values starting with their visible labels (good for WCAG 2.5.3 Label in Name).
+2. **`src/components/forms/AssetForms.jsx` & `src/features/wealth/InvestmentForm.jsx`**:
+   - `StocksForm` and `MutualFundForm` `.wt-suggestions` lists render plain `<Button>` items without combobox/listbox ARIA roles, `aria-expanded`, arrow-key navigation, or Escape dismissal.
+   - `CryptoForm` popular coins use `role="group"`, `aria-label`, and `aria-pressed`; `MutualFundForm` search/NAV and `PriceLookup` expose `role="status"`.
+   - `PlanDialog` and `InstalmentsDialog` usage in `Assets.jsx` matches `UI_CONTRACTS.md` (no changes made to `MonthlyPlanDialog.jsx` or `monthlyPlans.js`).
+3. **Caller ARIA note (from independent review)**: If `activeTab` (`Dashboard.jsx:143`) or `activeNav` (`PageContainer.jsx:56`) ever mismatches `tabs`, the tabpanel `aria-labelledby` points to a nonexistent ID.
+
+### Checks run
+
+- `npm run lint` (`eslint src`): passed (exit 0).
+- `npm test -- --watchAll=false src/design-system`: passed — 3 suites, 56 tests (including 4 new tests in `Tabs.test.js`).
+- `npm run build` with external `BUILD_PATH` (`.../scratch/wt-build`): passed (Vite build + `postbuild` shell worker; existing chunk-size warning for `main` > 500 kB).
+- Independent read-only review (separate `research` subagent; dedicated Hydrogen model was not requested by user prompt): **APPROVE** with non-blocking notes recorded above.
+- Browser/QA/Firestore suites: **not run** (component tests only per request). Live verification across narrow/desktop widths, light/dark/AMOLED themes, forced colors, and screenshots remains open.
+
+### Contract / handoff requests
+
+- None blocking this slice. Consider assigning `src/components/forms/AssetForms.jsx` suggestion combobox accessibility and `Assets.jsx` currency notice/description alignment to Codex or transferring ownership here before edits.
+
+## Slice 2 · `Progress` non-finite guard and `Switch` forced-colors fallback
+
+- **Branch**: `dev/antigravity-ui` (local commit only — not pushed).
+- **Changed files**:
+  - `src/design-system/components/Controls.jsx`
+  - `src/design-system/components/controls.css`
+  - `src/design-system/components/Controls.test.js`
+- **Local screenshots**: None generated (component tests only).
+- **Fixes**:
+  - `Progress`: parses non-empty numeric strings via `Number(value)` and guards non-finite / invalid inputs (`NaN`, `±Infinity`, `null`, `undefined`, booleans, blank or non-numeric strings) with `0`, keeping `aria-valuenow` and `inlineSize` in sync and valid.
+  - `Switch`: switched `.wt-track > span` dimensions from physical `width`/`height` to logical `inline-size`/`block-size`, and added `@media (forced-colors: active)` fallback matching `checkbox.css` (revealing the native checkbox and hiding `.wt-track`).
+- **Regression tests**: `Controls.test.js` verifies the full `Progress` normalization matrix (17 cases), `Switch` ARIA labeling/toggle/disabled state, and `TextField` `aria-invalid`/`aria-describedby`/`role="alert"`.
+- **Independent review**: **APPROVE** (separate `research` subagent); non-blocking `Meter` text note recorded above. Live forced-colors browser check remains open.
+
+## Slice 3 · `Records` single-action responsive card grid
+
+- **Branch**: `dev/antigravity-ui` (local commit only — not pushed).
+- **Changed files**:
+  - `src/design-system/components/Records.jsx`
+  - `src/design-system/components/records.css`
+  - `src/design-system/components/Records.test.js`
+  - `docs/UI_PROGRESS.md`
+- **Local screenshots**: None generated (component tests only).
+- **Fixes**:
+  - Added `data-selectable={Boolean(onDelete)}` alongside `data-editable={Boolean(onEdit)}` on `table.wt-record-table`.
+  - Replaced the single `[data-editable="true"]` mobile rule at `@container (max-width: 48rem)` with explicit `(selectable, editable)` grid templates and scoped `.wt-record-action:last-child` placement to `[data-editable="true"]` so `(true, false)` and `(false, true)` keep their heading and action on row 1 with no empty middle column.
+  - Scoped `@container (max-width: 19rem)` heading wrap to `[data-selectable="true"][data-editable="true"]` so single-action rows stay compact on row 1.
+- **Regression tests**: `Records.test.js` verifies all 4 `(selectable, editable)` data-attribute and action-cell contracts, indeterminate page selection + delete review confirmation, and 10-per-page pagination (`scrollIntoView` and `<dialog>` methods stubbed for jsdom).
+- **Independent review**: **APPROVE** (separate `research` subagent). Live browser verification of computed grid layouts at narrow and desktop widths across light/dark/AMOLED themes remains open.
+
+### Checks run (Slices 2–3)
+
+- `npm run lint` (`eslint src`): passed (exit 0).
+- `npm test -- --watchAll=false src/design-system`: passed — 5 suites, 81 tests (including 19 new tests in `Controls.test.js` and 6 new tests in `Records.test.js`).
+- `npm run build` with external `BUILD_PATH` (`.../scratch/wt-build`): passed (Vite build + `postbuild` shell worker; existing chunk-size warning for `main` > 500 kB).
+- Browser/QA/Firestore suites: **not run** (component tests only). Live visual checks across narrow/desktop widths, light/dark/AMOLED themes, and forced colors remain open.
+
+## Slice 4 · `ChoiceMenu` keyboard `ArrowUp` fix and forced-colors border
+
+- **Branch**: `dev/antigravity-ui` (local commit only — not pushed).
+- **Changed files**:
+  - `src/design-system/components/ChoiceMenu.jsx`
+  - `src/design-system/components/choice-menu.css`
+  - `src/design-system/components/ChoiceMenu.test.js`
+- **Local screenshots**: None generated (component tests only).
+- **Fixes**:
+  - Guarded `if (!items.length) return;` in `move()` and fixed `ArrowUp` when `index < 0` (focus on the menu container itself) to target `items.length - 1` instead of `items.length - 2`.
+  - Added `@media (forced-colors: active) { .wt-menu { border: 1px solid CanvasText; } }` so the popover boundary remains visible when shadows are stripped.
+- **Regression tests**: `ChoiceMenu.test.js` (3 tests) covers native `<SelectField>` fallback, `ArrowUp` from the menu container, keyboard navigation skipping disabled options, typeahead, `Home`/`End`, `Escape` focus return, and option selection.
+- **Independent review**: **APPROVE** (separate `research` subagent); non-blocking notes recorded above.
+
+## Slice 5 · `Modal` forced-colors border, `Tabs` target/modifier polish and `Meter` guard
+
+- **Branch**: `dev/antigravity-ui` (local commit only — not pushed).
+- **Changed files**:
+  - `src/design-system/components/modal.css`
+  - `src/design-system/components/tabs.css`
+  - `src/design-system/components/Tabs.jsx`
+  - `src/design-system/components/Tabs.test.js`
+  - `src/design-system/components/Finance.jsx`
+  - `src/design-system/components/Finance.test.js`
+  - `docs/UI_PROGRESS.md`
+- **Local screenshots**: None generated (component tests only).
+- **Fixes**:
+  - `modal.css`: added `@media (forced-colors: active) { .wt-modal { border: 1px solid CanvasText; } }`.
+  - `tabs.css`: aligned tab button `min-block-size` with `var(--target)` (`48px`).
+  - `Tabs.jsx`: ignored `altKey`/`ctrlKey`/`metaKey` chords in `move()` to preserve browser/OS shortcuts.
+  - `Finance.jsx`: `Meter` now checks finiteness before rendering `{percent}{suffix}` (falling back to `"—"` and `0` for `Progress`).
+- **Regression tests**: Expanded `Tabs.test.js` (LTR last-to-first wrap, `id`/`aria-controls`, modifier/unrelated keys, `Home`/`End` on active element) and added `Finance.test.js` (10 `Meter` formatting/ARIA cases).
+- **Independent review**: **APPROVE** (separate `research` subagent); non-blocking notes recorded above.
+
+### Checks run (Slices 4–5)
+
+- `npm run lint` (`eslint src`): passed (exit 0).
+- `npm test -- --watchAll=false src/design-system`: passed — 7 suites, 95 tests (including 3 new tests in `ChoiceMenu.test.js`, 1 new test in `Tabs.test.js`, and 10 new tests in `Finance.test.js`).
+- `npm run build` with external `BUILD_PATH` (`.../scratch/wt-build`): passed (Vite build + `postbuild` shell worker; existing chunk-size warning for `main` > 500 kB).
+- Browser/QA/Firestore suites: **not run** (component tests only). Live verification across narrow/desktop widths, `PageContainer`/`Dashboard` tab height, light/dark/AMOLED themes, forced colors, and screenshots remains open.
+
+## Slice 6 · Design-system test coverage, minor polish and shell audit
+
+- **Branch**: `dev/antigravity-ui` (local commit only — not pushed).
+- **Changed files**:
+  - `src/design-system/components/ChoiceMenu.jsx` & `ChoiceMenu.test.js`
+  - `src/design-system/components/Finance.jsx` & `Finance.test.js`
+  - `src/design-system/components/Checkbox.test.js`
+  - `src/design-system/components/Chips.test.js`
+  - `src/design-system/components/Modal.test.js`
+  - `src/design-system/components/FinancialRow.test.js`
+  - `docs/UI_PROGRESS.md`
+- **Local screenshots**: None generated (component tests only).
+- **Fixes & tests**:
+  - `ChoiceMenu.jsx`: moved `ctrlKey`/`metaKey`/`altKey` guard above arrow/`Home`/`End`/typeahead while keeping `Escape` handled; added modifier-chord and all-disabled open-menu assertions (pre-existing note: closed trigger `onKeyDown` still lacks a modifier guard).
+  - `Finance.jsx`: trimmed string inputs in `Meter` so `" 25 "` displays `"25%"`.
+  - Added component regression suites for `Checkbox`, `Chips`, `Modal` (with `try`/`finally` cleanup after review), and `FinancialRow`.
+- **Independent review**: Separate `research` subagent flagged `Modal.test.js` portal cleanup on assertion failure and minor `ChoiceMenu.test.js` assertions; both addressed before committing.
+
+### Application shell (`src/components/layout/`)
+
+1. ~~`TopNavbar.jsx`~~ — resolved in Slice 7 (`textAlign: "start"`, `borderBlockEnd`, `blockSize`, `var(--target)` Sign out button).
+2. ~~`Sidebar.jsx`~~ — resolved in Slice 7 (`var(--target)` Toggle with `flexShrink: 0`, logical `inlineSize`/`minBlockSize`).
+3. ~~`BottomTabbar.jsx`~~ — resolved in Slice 7 (forced-colors `Highlight` outline on active `Indicator`, logical sizing).
+4. ~~`AppShellStyles.jsx` & `AppWorkspace.jsx`~~ — resolved in Slice 7 (`insetBlockEnd`, `blockSize`, `minInlineSize`/`maxInlineSize`, error toast `role="alert"`).
+5. ~~`PageContainer.jsx`~~ — resolved in Slice 7 (`paddingBlockEnd`, `minInlineSize`/`minBlockSize`, `ResizeObserver` guard, `aria-labelledby` guard; minor note: `role="tabpanel"` remains unlabeled if `activeNav` ever mismatches).
+
+## Slice 7 · Application shell logical CSS, target sizing and a11y
+
+- **Branch**: `dev/antigravity-ui` (local commit only — not pushed).
+- **Changed files**:
+  - `src/components/layout/TopNavbar.jsx`
+  - `src/components/layout/Sidebar.jsx`
+  - `src/components/layout/BottomTabbar.jsx`
+  - `src/components/layout/AppShellStyles.jsx`
+  - `src/components/layout/AppWorkspace.jsx`
+  - `src/components/layout/PageContainer.jsx`
+  - `src/components/layout/Layout.test.js`
+  - `docs/UI_PROGRESS.md`
+- **Local screenshots**: None generated (component tests only).
+- **Tests**: `Layout.test.js` (4 tests) covers error/success toast ARIA roles, `PageContainer` `aria-labelledby` guard and missing `ResizeObserver`, `Sidebar` `aria-expanded` / `aria-current`, `BottomTabbar` visibility/active state, and `TopNavbar` accessible controls.
+- **Independent review**: Separate `research` subagent verified Emotion/stylis compilation of `@media (forced-colors: active)` and flagged minor remaining logical properties, `Sidebar` `Toggle` `flexShrink`, and `Layout.test.js` cleanup; all addressed before committing.
+
+### Checks run (Slice 7)
+
+- `npm run lint` (`eslint src`): passed (exit 0).
+- `npm test -- --watchAll=false src/design-system src/components/layout`: passed — 12 suites, 108 tests prior to polish patch; re-ran `Layout.test.js` after polish patch: 1 suite, 4 tests passed.
+- `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build`): passed (Vite + `postbuild`; existing chunk-size warning for `main` > 500 kB).
+
+## Slice 8 · Dashboard and appearance audit, CSS fixes and `ThemePicker` tests
+
+- **Branch**: `dev/antigravity-ui` (local commit only — not pushed).
+- **Changed files**:
+  - `src/features/settings/appearance/ThemePicker.jsx`
+  - `src/features/settings/appearance/appearance.css`
+  - `src/features/settings/appearance/ThemePicker.test.js`
+  - `src/pages/Dashboard/dashboard.css`
+  - `docs/UI_PROGRESS.md`
+- **Local screenshots**: None generated (component tests only).
+- **Fixes**:
+  - `ThemePicker.jsx` & `appearance.css`: portaled `.wt-storage-alert` to `document.body` so its `z-index: 500` escapes `PageContainer`'s pinned sticky header (`z-index: 140`) and clears `Sidebar`/`BottomTabbar`; switched to `max-inline-size` and added `@media (forced-colors: active) { border: 1px solid CanvasText; }`.
+  - `dashboard.css`: added `flex-wrap: wrap` with `flex: 0 1 auto` to `.wt-actions` (prevents narrow/zoom overflow across breakpoints) and switched `.wt-panel > .wt-button` to logical `inline-size: 100%`.
+- **Tests**: Added `ThemePicker.test.js` (2 tests) covering `aria-expanded`, dialog open/cancel, invalid hex validation disabling `Apply` with `role="alert"`, and portaled blocked-storage alert + dismissal.
+- **Independent review**: Separate `research` subagent caught the pinned-header stacking-context trap and `.wt-actions` `flex: none` wrapping caveat; both fixed before committing.
+
+### Dashboard read-only audit (`src/pages/Dashboard/Dashboard.jsx`, Codex-owned mixed screen)
+
+1. **Allocation `PieChart` (lines 173-179)**: Lacks `role="img"` / `aria-label` (or `aria-hidden="true"` since the adjacent legend lists all labels and values), unlike `TrendChart`.
+2. **Tabpanel `aria-labelledby` (line 143)**: Assumes `activeTab` always matches an item in `TAB_ITEMS`; consider guarding as in `PageContainer.jsx`.
+3. **Inline physical styles / font sizes (lines 34-35, 181-189, 212-233)**: `PanelTitle`/`PanelHint` use `margin`/`marginBottom` instead of `marginBlockEnd`; goal cards and allocation legend use inline physical margins and hardcoded `14`/`12`/`11` font sizes instead of `--type-label`/`--type-caption`.
+4. **Goal percentage display (line 218)**: `pct.toFixed(0)%` assumes `goalProgress` always returns a finite number (defensive note).
+5. **Verified good**: Reduced-motion guards on GSAP entrance and Recharts `Pie`; color-paired text labels for cash flow types and allocation slices.
+
+### Appearance minor notes (unfixed)
+
+- `appearance.css` color picker aligns to the label height via `margin-block-start: calc(1.4 * .875rem + var(--space-1))`; wrapping the label onto two lines at narrow widths or zoom shifts alignment slightly.
+
+### Checks run (Slice 8)
+
+- `npm run lint` (`eslint src`): passed (exit 0).
+- `npm test -- --watchAll=false src/design-system src/components/layout src/features/settings/appearance`: passed — 14 suites, 112 tests prior to portal patch; re-ran `ThemePicker.test.js` after portal patch: 1 suite, 2 tests passed.
+- `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build`): passed (Vite + `postbuild`; existing chunk-size warning for `main` > 500 kB).
+
+## Slice 9 · Closed-trigger modifier guard and remaining CSS sweep
+
+- **Branch**: `dev/antigravity-ui` (local commit only — not pushed).
+- **Changed files**:
+  - `src/design-system/components/ChoiceMenu.jsx` & `ChoiceMenu.test.js`
+  - `src/features/auth/entry.css`
+  - `src/features/sync/sync.css`
+  - `docs/UI_PROGRESS.md`
+- **Local screenshots**: None generated (component tests only).
+- **Fixes**:
+  - `ChoiceMenu.jsx`: ignored `ctrlKey`/`metaKey`/`altKey` chords on the closed trigger's `onKeyDown` so `Alt+ArrowDown`/`Ctrl+ArrowUp` aren't hijacked; added regression test in `ChoiceMenu.test.js`.
+  - `entry.css`: switched `.wt-wallet` and `.wt-loading` to logical `inline-size`/`block-size`/`max-block-size`, and added `@media (forced-colors: active)` border on `.wt-entry-error`/`.wt-loading` plus `forced-color-adjust: none; background: Highlight;` on `.wt-loading::before` (per review).
+  - `sync.css`: added `min-block-size: var(--target)` (`48px`) on `.wt-sync-review summary` (matching `.wt-balance-check summary` in `statement.css`).
+- **Remaining CSS sweep notes (read-only, clean)**:
+  - `allocation.css`: already uses logical CSS and `var(--target)` on legend buttons; `.wt-mix-bar` uses background-only segments (`aria-hidden`, accompanied by text summary).
+  - `src/pages/Import/import.css`, `src/features/imports/statement.css`, `src/features/accounts/account-preview.css`: already use logical properties and `var(--target)` on interactive summaries.
+  - `TargetAllocation.jsx` & `CurrentAllocation.jsx` (read-only): `CurrentAllocation` properly wraps its decorative `PieChart` in `inert aria-hidden="true"`; `TargetAllocation` exposes `role="status"`, `aria-expanded`/`aria-controls`, `aria-invalid`/`aria-describedby`, and `role="alert"` on inline percentage errors.
+  - `appearance.css`: color-picker label-wrap alignment note retained (defer layout tweak until live browser check).
+
+### Checks run (Slice 9)
+
+- `npm run lint` (`eslint src`): passed (exit 0).
+- `npm test -- --watchAll=false src/design-system src/components/layout src/features/settings/appearance`: passed — 14 suites, 113 tests.
+- `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build`): passed after forced-colors CSS patch (Vite + `postbuild`; existing chunk-size warning for `main` > 500 kB).
+
+## Slice 10 · `RecordBrowser` and `EntryGate` component tests
+
+- **Branch**: `dev/antigravity-ui` (local commit only — not pushed).
+- **Changed files**:
+  - `src/design-system/components/RecordBrowser.test.js`
+  - `src/features/auth/EntryGate.test.js`
+  - `docs/UI_PROGRESS.md`
+- **Local screenshots**: None generated (component tests only).
+- **Tests**:
+  - `RecordBrowser.test.js` (2 tests): covers Enter term retention, quick filter + category intersection, status count announcement, `"No matches"` empty state, chip removal focus return, `Clear filters` focus return + reset, and IME composition `Enter` handling.
+  - `EntryGate.test.js` (1 test): verifies all 6 distinct auth/entry states (`authLoading`, `!isFirebaseConfigured`, sign-in busy/error, `cloudLoading`, failed read pausing onboarding, and hydrated onboarding callbacks).
+- **Audit notes**:
+  - `src/features/auth/EntryGate.jsx` & `EntryLayout.jsx`: clean; distinct status/alert roles, `aria-busy` on sign-in, decorative SVG marked `aria-hidden="true"`.
+  - `src/components/shared/ui.jsx`: legacy compatibility wrapper still uses physical `maxWidth`/`width`/`marginBottom` (minor; leave untouched while compatibility callers migrate).
+
+### Checks run (Slice 10)
+
+- `npm run lint` (`eslint src`): passed (exit 0).
+- `npm test -- --watchAll=false src/design-system src/components/layout src/features/settings/appearance src/features/auth`: passed — 16 suites, 116 tests.
+- Build not re-run (test- and doc-only slice; production bundle unchanged since `669e6d0`).
+
+## Slice 11 · Isolated `QuoteFreshness` and `ManualPriceOverride` presentation
+
+- **Branch**: `dev/antigravity-ui` (synced from `e7d530c`; local commit only — not pushed).
+- **Changed files**:
+  - `src/features/wealth/quote-status.css`
+  - `src/features/wealth/QuoteFreshness.jsx`
+  - `src/features/wealth/ManualPriceOverride.jsx`
+  - `src/features/wealth/QuoteFreshness.test.js`
+  - `docs/UI_PROGRESS.md`
+- **Local screenshots**: None generated (component tests only).
+- **Proposed UI contracts for Codex (`dev/codex-core`)**:
+  - `QuoteFreshness({ freshness, source, exchange, symbol, quotedAt, priceLabel, note, offline, error })` — `freshness` enum: `"live" | "delayed" | "previous_close" | "stale" | "manual" | "unpriced" | "ambiguous" | "loading"` (unknown values fall back to `"unpriced"`; `"Live"` only appears for `"live"` when a non-blank `priceLabel` is present with neither `offline` nor `error`; otherwise demotes to `"stale"`/`"unpriced"`; missing `priceLabel` renders `"—"`, never `0`).
+  - `ManualPriceOverride({ holdingName, currencyLabel, quoteLabel, freshness, source, exchange, symbol, quotedAt, note, active, overrideValue, busy, disabled, offline, error, overrideError, onRefresh, onApplyOverride, onClearOverride })` — presentation only; `error` stays on `QuoteFreshness` while `overrideError` opens and renders inside the manual form; emits trimmed raw string to `onApplyOverride(raw)` so Codex's domain layer owns decimal/minor-unit validation, persistence, and closing the form on success.
+- **No Codex-owned files touched**: `Assets.jsx`, `PriceUpdateDialog.jsx`, `prices.js`, `stockQuotes.js`, `valuation.js` remain untouched.
+- **Independent review**: Separate `research` subagent caught missing `container-type: inline-size` on `.wt-override`, initial `error` opening the override form on refresh failures, `"Live"` gating with empty/offline/error, `Cancel` focus while busy, and outer `.wt-quote-status` forced-colors border; all fixed before committing.
+
+### Checks run (Slice 11)
+
+- `npm run lint` (`eslint src`): passed (exit 0).
+- `npm test -- --watchAll=false src/features/wealth/QuoteFreshness.test.js`: passed — 1 suite, 15 tests.
+- `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build`): passed (Vite + `postbuild`; existing chunk-size warning for `main` > 500 kB).
+
+## Slice 12 · Isolated `AccountSetupForm` presentation
+
+- **Branch**: `dev/antigravity-ui` (local commit only — not pushed).
+- **Changed files**:
+  - `src/features/accounts/account-setup.css`
+  - `src/features/accounts/AccountSetupForm.jsx`
+  - `src/features/accounts/AccountSetupForm.test.js`
+  - `docs/UI_PROGRESS.md`
+- **Local screenshots**: None generated (component tests only).
+- **Proposed UI contract for Codex (`dev/codex-core`)**:
+  - `AccountSetupForm({ initial, currencies, editing, busy, error, fieldErrors, onSubmit, onCancel })` — captures `bankName`, `nickname`, `accountType` (`"savings" | "current"`), `currency`, `openingBalance`, `balanceDate`, and optional `lastFour`. Pure presentation: emits trimmed string values to `onSubmit(draft)` so Codex owns account IDs, minor-unit parsing, duplicate checks, legacy nickname linking confirmation, and persistence. Never renders password/PIN/OTP inputs. Pass a `key` when switching between create/edit or different accounts. Note: `fieldErrors.currency` is unwired while shared `SelectField` has no `error` prop, and `lastFour` uses `maxLength={4}` (padded paste trims to 3 chars before submit).
+- **No Codex-owned files touched**: `AccountPage.jsx`, `book.js`, `identity.js`, `mapping.js`, `reconcile.js` remain untouched.
+- **Independent review**: **APPROVE** (separate `research` subagent); integration and test-hardening notes recorded above.
+
+### Checks run (Slice 12)
+
+- `npm run lint` (`eslint src`): passed (exit 0).
+- `npm test -- --watchAll=false src/features/accounts/AccountSetupForm.test.js`: passed — 1 suite, 2 tests.
+- `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build`): passed (Vite + `postbuild`; existing chunk-size warning for `main` > 500 kB).
+
+## Slice 13 · Isolated `UploadPreview` and `ReconciliationSummary` presentation
+
+- **Branch**: `dev/antigravity-ui` (local commit only — not pushed).
+- **Changed files**:
+  - `src/features/imports/upload-preview.css`
+  - `src/features/imports/UploadPreview.jsx`
+  - `src/features/imports/ReconciliationSummary.jsx`
+  - `src/features/imports/UploadPreview.test.js`
+  - `docs/UI_PROGRESS.md`
+- **Local screenshots**: None generated (component tests only).
+- **Proposed UI contracts for Codex (`dev/codex-core`)**:
+  - `UploadPreview({ accountLabel, institution, fileType, worksheet, worksheets, onSelectWorksheet, reportType, dateRange, counts, status, notice, error })` — `reportType`: `"bank_statement" | "holdings_snapshot" | "trade_book" | "broker_ledger" | "unrecognized"`; `counts`: `{ accepted, skipped, duplicate, unresolved }` (hidden during `loading`/`error`); `status`: `"ready" | "loading" | "empty" | "error"`. Falls back to read-only worksheet display whenever `onSelectWorksheet` is absent.
+  - `ReconciliationSummary({ title, state, openingLabel, movementsLabel, calculatedLabel, statementLabel, differenceLabel, warnings })` — `state`: `"match" | "mismatch" | "incomplete"`; displays preformatted balances (`dir="ltr"`), announces state via `role="status"`, and explicitly states no automatic adjustment is created on mismatch.
+- **No Codex-owned files touched**: `ImportReview.jsx`, `StatementReview.jsx`, `HoldingsReview.jsx`, `BrokerReview.jsx`, `BalanceCheck.jsx`, `statement.js`, `broker.js`, `holdings.js` remain untouched.
+- **Independent review**: Separate `research` subagent caught the dropped read-only worksheet fallback and `status="error"` / stale `counts` ambiguity; both fixed along with `aria-labelledby` and `dir="ltr"` polish before committing.
+
+### Checks run (Slice 13)
+
+- `npm run lint` (`eslint src`): passed (exit 0).
+- `npm test -- --watchAll=false src/features/imports/UploadPreview.test.js`: passed — 1 suite, 3 tests.
+- `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build`): passed (Vite + `postbuild`; existing chunk-size warning for `main` > 500 kB).
+
+## Slice 14 · Isolated `ColumnMappingReview` and AI consent presentation
+
+- **Branch**: `dev/antigravity-ui` (local commit only — not pushed).
+- **Changed files**:
+  - `src/features/imports/mapping-review.css`
+  - `src/features/imports/ColumnMappingReview.jsx`
+  - `src/features/imports/ColumnMappingReview.test.js`
+  - `docs/UI_PROGRESS.md`
+- **Local screenshots**: None generated (component tests only).
+- **Proposed UI contract for Codex (`dev/codex-core`)**:
+  - `ColumnMappingReview({ headers, fields, mapping, suggestions, dateFormat, dateFormats, onChangeDateFormat, signConvention, signConventions, onChangeSignConvention, onChangeMapping, onRejectSuggestion, aiConsent, onChangeConsent, onRequestSuggestions, onDeclineAi })` — pure presentation; highlights ambiguous suggestions with explicit text + linked `aria-describedby` reason + reject action, renders `aiConsent.redactedSample` strictly as plain text inside a focusable `role="region"`, defaults to unconsented local processing, gates consent + `Request suggestions` behind non-empty `provider` and `redactedSample`, handles duplicate/blank headers safely, and leaves manual mapping enabled on declined consent or provider failure.
+- **No Codex-owned files touched**: `ImportReview.jsx`, `StatementReview.jsx`, `HoldingsReview.jsx`, `BrokerReview.jsx`, `statement.js`, `broker.js`, `holdings.js` remain untouched.
+- **Independent review**: Separate `research` subagent caught scrollable sample keyboard access, missing sample/provider gating, ambiguous row select/button contrast & forced-colors border, duplicate/blank header keys, and `busy`/missing-preview tests; all fixed before committing.
+
+### Checks run (Slice 14)
+
+- `npm run lint` (`eslint src`): passed (exit 0).
+- `npm test -- --watchAll=false src/features/imports/ColumnMappingReview.test.js`: passed — 1 suite, 3 tests.
+- `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build`): passed (Vite + `postbuild`; existing chunk-size warning for `main` > 500 kB).
+
+## Slice 15 · Button click press and release animation fix
+
+- **Branch**: `dev/antigravity-ui` (local commit only — not pushed).
+- **Changed files**:
+  - `src/styles/globals.css`
+  - `src/design-system/components/controls.css`
+  - `src/design-system/components/chips.css`
+  - `src/design-system/components/tabs.css`
+  - `src/design-system/components/choice-menu.css`
+  - `src/components/layout/Sidebar.jsx`
+  - `src/components/layout/TopNavbar.jsx`
+  - `docs/UI_PROGRESS.md`
+- **Local screenshots**: None generated (CSS-only motion fix; live press/release check recommended in browser QA).
+- **Root causes fixed**:
+  1. Base `button` in `globals.css` applied `transform: scale(.97)` on `:active` with no `transition`, and `.wt-chip`, `.wt-tabs > button`, `.wt-menu-button`, `.wt-menu button`, `.wt-group > *` (e.g. `ThemePicker`'s **Pick from an image** button), `Sidebar` `MenuButton`, and `TopNavbar` `TextAction` overrode `transition` without `transform`, causing instant press/release snaps.
+  2. `.wt-button` and `.wt-tabs > [aria-selected="true"]` morphed `border-radius` from `var(--radius-full)` (`999px`) to `var(--radius-sm)` (`12px`), keeping ~95% of the transition clamped past `24px` before snapping abruptly.
+  3. Added crisp `120ms var(--motion-emphasized)` press-in with `var(--motion-fast)` (`380ms` spring) release, switched rest pill radius to `var(--radius-group)` (`24px`, exact pill on `48px` controls), added `transform: scale(.97)` on `.wt-button:active:not(:disabled)` for non-`<button>` links (`<a className="wt-button">`), and added `box-shadow` hover transitions. `prefers-reduced-motion: reduce` still overrides all durations to `.01ms !important`.
+- **Independent review**: Separate `research` subagent caught the missing `transform` transition on `.wt-group > *` and missing `scale(.97)` on non-`<button>` `.wt-button` anchors; both fixed before committing. (Unused legacy `buttonStyles` in `src/styles/index.js` noted.)
+
+### Checks run (Slice 15)
+
+- `npm run lint` (`eslint src`): passed prior to `.wt-group` / `scale(.97)` CSS patch.
+- `npm test -- --watchAll=false src/design-system src/components/layout`: passed — 13 suites, 111 tests.
+- `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build`): passed after `.wt-group` / `scale(.97)` CSS patch (Vite + `postbuild`; existing chunk-size warning for `main` > 500 kB).
+
+## Material 3 Expressive · 2026-Wrapped Overhaul Slices
+
+Merged `979536a` cleanly into `dev/antigravity-ui` (`bb0fbc3`), preserving `4594174`. Baseline passed `eslint src` and **66 suites, 803 tests**.
+
+### Slice commits (local only, not pushed)
+1. **`aa0dad0` — Foundation & motion tokens**: added `--motion-press` (`120ms var(--motion-emphasized)`), scoped fast press-in to `transform`/`border-radius` via `--motion-press-curve` (keeping hover `background`/`box-shadow` fades on `--motion-effect`), switched `Progress` to compositor-only `transform: scaleX(...)` with RTL origin and forced-colors border/bar fill, added RTL `@keyframes wt-loading-rtl`, and added static dark fallbacks for runtime semantic tokens in `variables.css`.
+2. **`364a61b` — Primitives, appearance & compatibility UI**: added `ChoiceGroup` tactile press morph, fixed `appearance.css` `.wt-seed` color-picker alignment with CSS subgrid (+ fallback for older engines), replaced hardcoded `white` fallback in `ShellStatus.jsx` and raised `zIndex` to `250` above dock, and converted `src/components/shared/ui.jsx` to logical CSS and `--type-headline`/`--type-body`.
+3. **`8d92631` — Shell & overlay choreography**: replaced shell `--motion-short`/`--motion-medium` + `ease` with `--motion-effect`/`--motion-fast`, switched `ToastChip`/`Sidebar`/`TopNavbar` font sizes to type tokens, added forced-colors border on `ToastChip`, and added tactile `BottomTabbar` indicator squeeze. (Note: `Modal`/`BottomSheet`/`ChoiceMenu`/`ToastChip` exit animations are deferred to avoid delaying React unmount / focus restoration without an opt-in closing phase.)
+4. **`fc99a97` — Legacy cleanup (reference-verified)**: confirmed zero active references and removed `src/pages/Plan/Plan.jsx`, `src/pages/Wealth/Wealth.jsx`, `src/components/cards/StatCard.jsx`, `src/components/LiquidGlassCard.jsx`, `src/hooks/useTilt.js`, and `src/styles/index.js`, and dropped unused `serifFontFamily` import from `src/components/shared/ui.jsx`. Kept `globals.css:25-26` light-mode safety net until Codex updates `src/routes.jsx:183` (separate commit with visual regression evidence).
+5. **`7ac1a00` — Isolated 2026 Wrapped annual recap**: added `src/features/wrapped/` (`wrapped.css`, `sampleWrappedData.js`, `Wrapped2026.jsx`, `Wrapped2026Preview.jsx`, `Wrapped2026.test.js`) with 7 story slides, **Hide amounts** redaction toggle (`••••` while keeping percentages/direction), sparkline, connected bento tiles, `Progress` goal meter, keyboard navigation (`ArrowLeft`/`ArrowRight` RTL-aware, `Home`/`End`, `Escape`, modifier-chord safe), `role="status"` announcements, honest empty state, forced-colors bar/dot borders, `Number.isFinite` ratio guard preserving `0%`, and `useReducedMotion()` instant switching.
+
+### Codex handoff requests (Slice 4 & dev route hook — untouched on `dev/antigravity-ui`)
+1. **`src/pages/Dashboard/Dashboard.jsx`**:
+   - Wrap decorative Recharts `PieChart` (lines 173–179) in `<div inert aria-hidden="true">` (matching `CurrentAllocation.jsx:28`).
+   - Guard `tabpanel` `aria-labelledby={"dashboard-view-" + activeTab}` (line 143) when `activeTab` mismatches `TAB_ITEMS` (matching `PageContainer.jsx`).
+   - Move inline physical margins (`margin`/`marginBottom`/`marginTop`) and hardcoded font sizes (`14`/`12`/`11`) on `PanelTitle`, `PanelHint`, allocation legend, and goal cards into `dashboard.css` using logical properties and `--type-label`/`--type-caption`.
+   - Guard `pct.toFixed(0)` (line 220) against non-finite values.
+2. **`src/routes.jsx`**: replace default unknown-route fallback (lines 181–186: `🚧`, `#94a3b8`, `rgba(255,255,255,0.65)`, `paddingTop`) with shared `EmptyState` using Material Symbols Rounded and semantic tokens. Once updated, the `globals.css:25-26` light-mode safety net can be retired in its own commit with visual evidence.
+3. **`src/pages/Assets/Assets.jsx` & `src/constants/index.js`**: align delete confirmation `describe` currency formatter (`a.currency || currency`, line 139 vs 93), add `role="status"` on the non-primary currency notice, and optionally drop unused legacy emoji entries in `ASSET_TYPES`.
+4. **`src/components/forms/AssetForms.jsx`**: add combobox/listbox ARIA roles, `aria-expanded`, arrow-key navigation, and `Escape` dismissal for `.wt-suggestions` in `StocksForm` and `MutualFundForm`.
+5. **`src/main.jsx` (optional dev preview hook)**: mount `Wrapped2026Preview` on `#wrapped-2026` in development mode (same pattern as `#design-system` and `#account-review`). Live financial aggregation for `Wrapped2026` belongs on `dev/codex-core`.
+
+### Final verification & visual QA
+- `npm run lint` (`eslint src`): passed (exit 0).
+- `npm test -- --watchAll=false`: **67 suites passed, 806 tests passed**.
+- `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build`): passed (Vite + `postbuild`; existing chunk-size warning for `main` > 500 kB).
+- `npm --prefix qa run check` (Playwright Chrome, synthetic data, screenshots under ignored `artifacts/v2/current/`): passed (exit 0) —
+  - Account review: 8 widths, **42 scans**
+  - Selection (`390`, `1440`, `320-text`, `640-short`, `2x-zoom`, `4x-zoom`): **18 scans**
+  - Controls (`390 light`, `1440 dark`, `320 amoled`, `768 light`): **20 scans**
+  - Navigation (`390 light`, `1440 dark`, `320 amoled`, `768 light`): **8 scans**
+  - Sync: **44 scans**
+  - Finance: **139 scans**
+  - Nav widths `320`/`360`/`390`/`412`/`768`/`1024`/`1440`/`1920`: all `aligned: true`, `axeRules: 0` at `390` and `1440`.
+- **Inspected screenshots**: `390-Appearance-dark.png`, `320-Appearance-light.png` (subgrid color picker pixel-aligned at both widths), `1440-Dashboard-amoled.png`, `390-Dashboard.png`, `390-Showcase.png`, and `320-BankSetup.png`.
+- **Visual observations / minor notes**:
+  - `390-Showcase.png`: `Progress` bar uses compositor-only `scaleX(0.6)`, which slightly flattens the leading rounded end cap compared with `inline-size`; harmless and smooth, easy to adjust if a round cap is preferred.
+  - Live mouse/touch feel check for press/release spring timing and Firefox/WebKit/physical-device checks remain open.
+
+## Follow-up Completion · Dashboard, Routes, Asset Forms, Wrapped & Legacy CSS Retirement
+
+- **Branch**: `dev/antigravity-ui` (local commits only — not pushed).
+- **Base synced**: `16710fd` (`Connect 2026 Wrapped to saved snapshots, cash flow and current portfolio data`, which wired `Wrapped2026` into `src/pages/Insights/Insights.jsx`, added the `#wrapped-2026` dev preview hook in `src/main.jsx`, added `src/features/wrapped/summary.js`, added `role="status"` on the non-primary currency notice in `src/pages/Assets/Assets.jsx`, and aligned the delete confirmation currency formatter to `a.currency || currency`).
+- **Local commits**:
+  1. **`7e73b51` — Dashboard a11y/tokens & unknown-route fallback**: wrapped decorative `PieChart` in `Dashboard.jsx` in `<div inert aria-hidden="true">`, guarded `tabpanel` `aria-labelledby`, moved inline physical margins and hardcoded pixel font sizes (`PanelTitle`, `PanelHint`, legend, goal cards) into `dashboard.css` using logical properties and type tokens, guarded `pct.toFixed(0)` with `Number.isFinite`, and replaced the `src/routes.jsx` unknown-route fallback (`🚧`, hardcoded dark colors) with `<FinancePage><EmptyState icon="tools" ... /></FinancePage>`.
+  2. **`bcc35d5` — `AssetForms` combobox/listbox keyboard navigation**: added `useSuggestionList` in `src/components/forms/AssetForms.jsx` with `role="combobox"`, `aria-autocomplete="list"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`, `role="listbox"`, `role="option"`, `aria-selected`, `onMouseDown` `preventDefault`, and `ArrowDown`/`ArrowUp`/`Enter`/`Escape` navigation (modifier-chord safe) for both `StocksForm` and `MutualFundForm`. Added active-option highlight and `forced-colors: active` `Highlight` outline in `src/pages/Assets/assets.css`, plus `src/components/forms/AssetForms.test.js`.
+  3. **`c539a9c` — Separate `src/styles/globals.css` legacy cleanup**: verified zero remaining consumers of `.expressive-card`, `rgba(255, 255, 255`, or `color: white` in `src/`, and removed `.expressive-card` and the transitional `html[data-theme="light"] [style*=...]` safety net while preserving `@media (prefers-reduced-motion: reduce)`. (`ASSET_TYPES` in `src/constants/index.js` was left intact for compatibility; rendered screens use Material Symbols Rounded via `Icon`.)
+  4. **`5a28b2f` — Finance QA combobox locators**: updated `qa/finance.cjs` (`Stocks & Equity` and `Mutual Funds` suggestion flows) from `Tab`/`Enter` and `textbox`/`button` queries to WAI-ARIA `ArrowDown`/`Enter` and `combobox`/`option` queries.
+
+### Verification & visual QA evidence
+
+- `npm run lint` (`eslint src`): passed (exit 0).
+- `npm test -- --watchAll=false`: **72 suites passed, 838 tests passed** (including new `AssetForms.test.js`).
+- `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build-final`): passed (Vite + `postbuild` shell worker; existing chunk-size warning for `main` > 500 kB).
+- `npm --prefix qa run check` (Playwright Chrome, synthetic data, screenshots under ignored `artifacts/v2/current/`): passed (exit 0) —
+  - Account review: 8 widths, **42 scans**
+  - Selection (`390`, `1440`, `320-text`, `640-short`, `2x-zoom`, `4x-zoom`): **18 scans**
+  - Controls (`390 light`, `1440 dark`, `320 amoled`, `768 light`): **20 scans**
+  - Navigation (`390 light`, `1440 dark`, `320 amoled`, `768 light`): **8 scans**
+  - Sync: **46 scans**
+  - Finance: **139 scans**
+  - Nav widths `320`/`360`/`390`/`412`/`768`/`1024`/`1440`/`1920`: all `aligned: true`, `axeRules: 0` at `390` and `1440`.
+- **Inspected screenshots**: `1440-Dashboard.png`, `390-Dashboard.png`, `1440-Dashboard-amoled.png`, `390-Assets.png`, `390-Appearance-light.png`, `1440-Insights.png`, `1440-Wrapped.png`, and `390-Wrapped.png` — confirmed crisp contrast, alignment, and zero light-mode regressions after removing the `globals.css` fallback.
+- **Remaining open checks**: live mouse/touch spring feel verification, Firefox/WebKit/physical-device checks, and `Progress` bar `scaleX` leading-cap polish (optional, cosmetic only).
+
+### Checks run (Slice 6)
+
+- `npm run lint` (`eslint src`): passed (exit 0).
+- `npm test -- --watchAll=false src/design-system`: passed — 11 suites, 104 tests (re-ran `Modal.test.js` and `ChoiceMenu.test.js` after test-only patch: 2 suites, 6 tests passed).
+- `npm run build` with external `BUILD_PATH` (`.../scratch/wt-build`): passed (Vite build + `postbuild` shell worker; existing chunk-size warning for `main` > 500 kB).

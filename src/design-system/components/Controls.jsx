@@ -91,11 +91,12 @@ export function Slider({ label, min = 0, max = 100, step = 1, ...props }) {
 }
 
 export function Progress({ label, value }) {
-  const percent = Math.min(100, Math.max(0, value));
+  const raw = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
+  const percent = Number.isFinite(raw) ? Math.min(100, Math.max(0, raw)) : 0;
   return (
     <div role="progressbar" className="wt-progress" aria-label={label}
       aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
-      <span style={{ inlineSize: percent + "%" }} />
+      <span style={{ transform: "scaleX(" + percent / 100 + ")" }} />
     </div>
   );
 }

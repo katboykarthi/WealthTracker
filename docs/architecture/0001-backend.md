@@ -177,6 +177,47 @@ Proposed collections, pending emulator checks and migration approval where requi
 4. Stage a shadow profile with stable mappings, batch checkpoints and invariant reports. Repeat the migration to prove idempotency. Compare counts, per-currency totals, net worth and historical values. Require approval before irreversible production steps.
 5. Use a per-profile read switch and a write barrier during cutover. Preserve the old document read-only. Roll back the switch only after exporting and reconciling any new events. Never drop post-cutover writes. Keep destructive cleanup separate.
 
+### Legacy profile write lock in the demo
+
+The isolated reviewer can set `freezeLegacy` on a cash manifest. The owner's `freezeLegacy` transaction checks the reopened backup against the complete current profile, the planned cash rows and the approved manifest. The lock lives at `profiles/{uid}/locks/legacy`. Candidate rules require that run's lock when advancing a guarded checkpoint and reject changes to the legacy document if the lock exists before or after a write. Owner reads remain available.
+
+Cancel before the first posting or close the run and resume compensation until the reverse count matches the forward count. Call `releaseLegacy` with the same plan and backup. The transaction compares the profile again. The rules enforce ownership and checkpoint counts. They cannot attest that a private backup was retained. Reviewers can still create unguarded shadow fixtures for concurrency tests.
+
+### Read-only cash preview
+
+The demo repository uses `profiles/{uid}/locks/preview` to select a single source for `readCashView`. It does not change the deployed app. The legacy profile remains the recovery copy.
+
+1. After all reviewed steps are posted, call `startCashPreview` with the approved plan and reopened backup. The transaction checks the locked profile, manifest and checkpoint. The candidate rules freeze account writes and rollback while the preview exists, including during verification.
+2. An interrupted check leaves reads on legacy. Repeat the start call to resume. The repository reconstructs history, checks every source link and total, rejects unrelated activity, then checks each reviewed account's opening date and opening and closing balances. It activates only the same preview it inspected. The owner client performs reconciliation. The rules enforce the write barrier and completed checkpoint but cannot independently verify paged results.
+3. Fresh clients read either legacy cash rows or ledger history. A changed marker invalidates an in-flight read. A failed page surfaces an error. Do not add the two views together.
+4. Use `stopCashPreview` with the run ID to cancel a failed check or return to legacy. Confirm the original rows before closing the run, compensating postings and releasing the legacy lock.
+
+There is no production switch, privileged reviewer service or deployed lock.
+
+### Writable transfer session
+
+The demo supports one optional writable interval after a verified read-only preview. Call `startCashWrites` with the approved plan and original backup. The client checks active INR accounts, opening dates, balances and the size of the proposed book. The default path requires exact account IDs. Any exceptions must be approved before the run.
+
+Pass the run ID to `postTransfer` during this interval. The client checks the resulting book and document capacity before committing both account revisions, the transfer and its recovery event in one transaction. The candidate rules require the new event to describe the paired posting. Only transfers and reversals of transfers from this session are supported. Reads rebuild the postings and compare every event with the journal. The saved event order handles independent accounts that replay in a different order.
+
+Call `stopCashWrites` to close intake. This transition is one-way. The journal remains locked during compensation. A fresh client sees `ledger-returning` until the reviewed return finishes. Close the run, resume rollback, then use the recovery process below. The final transaction removes the journal alongside the legacy lock and creates the retirement receipt. The journal fits in one demo document. A longer session requires a bounded storage and review strategy before deployment.
+
+### Unmatched account recovery
+
+For the emulator, pass a complete list of `returnChoices` as the fourth argument to `dryRunCash` and in the isolated reviewer's options. Each row names a ledger `id` and a unique account book `target`. To create an opening entry, also provide `create` with a name, type and group. The approved statement supplies the date and opening amount. Existing account IDs cannot be redirected. No account is chosen by name or balance. A missing book requires explicit openings for all accounts.
+
+The reviewer rebuilds the mapping in statement order and seals it in the manifest. Changing a destination changes the review ID while retaining the source run ID. The session keeps ledger IDs in its journal. It translates transfer references only in the proposed book. New openings are included with recovered activity and remain subject to review before release. A clean rollback without new activity leaves the original book alone. Unrelated accounts retain their original events.
+
+### Returning with later transfers
+
+The demo opens the shadow accounts before locking the legacy profile. The lock prevents adding accounts. After leaving preview, independent transfers can arrive during compensation. Once compensation finishes, use `prepareLegacyReturn` with the original backup. The repository rebuilds history in revision order, excludes imported transfers and their compensations, and appends independent transfers and reversals to a proposed copy of the original account book. The copy is a private, unencrypted profile backup.
+
+Check the proposed events and reopen the exported JSON with `releaseLegacy` alongside the original backup. When activity exists, the client compares the complete candidate data with the reopened copy, checks import capacity, and verifies every account revision inside the transaction. An intervening change requires a new review even if balances return to the same values. The account book update, new timestamp, return receipt and lock removal commit together. The receipt retires this demo ledger and lets a retry recognize the completed run. The original ledger remains available for inspection.
+
+The demo supports INR transfers with matching or explicitly mapped accounts. It stops for incompatible books and identifier collisions. Reconciliation and review are client checks. Candidate rules enforce ownership, completion, field scope and retirement. A trusted review service and a strategy for another migration after retirement remain open.
+
+Recovered transfers retain one ID. The existing `date` is the debit day. An optional `creditDate` records a different receiving day. Either leg may post first. Each account uses its own posting date for opening checks, history, search and statement reconciliation. A reversal posts to both accounts on the same day, on or after the later posting. Older clients with strict event validation reject the extra field. Keep recovery isolated until all readers support it. Same-day transfers retain the original field set.
+
 ## Capacity and failure behavior
 
 These are planning envelopes from public documentation, not measurements from the owner's project. Check current plans again before deployment. No new service has been activated.
@@ -196,4 +237,4 @@ Current manual prices and [MFapi.in](https://www.mfapi.in/) fund lookup remain. 
 - India equities and ETFs need an entitled feed. [NSE real-time data](https://www.nseindia.com/market-data/real-time-data-subscription) is a subscription offering. Keep manual and broker-statement values available for NSE and BSE. Check symbol resolution, splits and closing dates before enabling refresh.
 - For international data, [Alpha Vantage](https://www.alphavantage.co/support/) describes 25 requests per day for the standard free allowance on most datasets. A 40-symbol watchlist at one call per symbol already exceeds this. Validate exchange coverage and rights per endpoint. Avoid promising continuous prices.
 - [ECB reference rates](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) are a candidate for dated EUR cross-rates. Store observation dates and show non-trading-day gaps. Support manual FX values for unsupported currencies. Treat these as reference observations.
-- Metals, crypto and other markets stay manual until terms, attribution, refresh rates and fallback coverage are verified. No new provider has been enabled.
+- [Twelve Data](https://twelvedata.com/docs/market-data/quote) is optional for on-demand INR and USD stock quotes. A user supplies a key in the price dialog. [Setup and verification limits](../INTEGRATIONS.md#stock-quotes) apply. No credentials are bundled. Metals, crypto and other markets stay manual.

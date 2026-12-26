@@ -3,6 +3,9 @@ import { Blob as NodeBlob } from "buffer";
 import { makeBackup } from "./archive";
 import { reviewRestore } from "./restore";
 import { recordPayment } from "../wealth/payments";
+import { recordAction, recordTrade } from "../wealth/trades";
+import { makePlan, setInstalment } from "../wealth/monthlyPlans";
+import { withTradeCash } from "../accounts/tradeCash";
 
 global.Blob = NodeBlob;
 const row = { id: 1, name: "Test", date: "2024-02-29", amount: 100 };
@@ -29,6 +32,55 @@ test.each([{ expenses: [row, row] }, { expenses: [{ ...row, date: "2024-02-30" }
 ])("blocks unsafe input %#", async patch => { await expect(review(patch)).rejects.toThrow(); });
 test("rejects a different owner", async () => { await expect(review({}, "other")).rejects.toThrow(); });
 
+test.each(["fd", "mutual_funds"])("monthly %s history must reproduce saved values", async typeId => {
+  const plan = makePlan(null, { name: "Plan", typeId, currency: "INR", amount: "100", start: row.date, months: "12", rate: "8" });
+  const asset = setInstalment({ ...plan, id: "a" }, 0, { date: row.date, amount: "100", units: "2.5", nav: "44" });
+  expect((await review({ assets: [asset] })).patch.assets).toEqual([asset]);
+  await expect(review({ assets: [{ ...asset, invested: 110 }] })).rejects.toThrow();
+  await expect(review({ assets: [{ ...asset, monthlyPlan: { ...asset.monthlyPlan, payments: [] } }] })).rejects.toThrow();
+});
+
+test("stock trades replay to the saved balances before restoration", async () => {
+  const stock = recordTrade(null, { id: "t1", name: "Example", currency: "INR", date: row.date,
+    kind: "buy", quantity: "2.25", price: "10", fee: "0.05" });
+  expect((await review({ assets: [stock] })).patch.assets).toEqual([stock]);
+  const quoted = { ...stock, quoteListing: "NSE:TEST", priceSource: "twelvedata" };
+  expect((await review({ assets: [quoted] })).patch.assets).toEqual([quoted]);
+  await expect(review({ assets: [{ ...quoted, quoteListing: "NYSE:TEST" }] })).rejects.toThrow();
+  const sale = recordTrade(stock, { id: "s1", kind: "sell", date: row.date, currency: "INR",
+    quantity: "1", price: "12", fee: "0.03" });
+  expect((await review({ assets: [sale] })).patch.assets).toEqual([sale]);
+  const altered = { ...sale, trades: [sale.trades[0], { ...sale.trades[1], feeMinor: 4 }] };
+  await expect(review({ assets: [altered] })).rejects.toThrow();
+  for (const patch of [{ invested: 20 }, { shares: 3 }, { value: 50 }, { currency: "USD" },
+    { trades: [...stock.trades, ...stock.trades] }, { trades: [{ ...stock.trades[0], grossMinor: 1 }] }]) {
+    await expect(review({ assets: [{ ...stock, ...patch }] })).rejects.toThrow();
+  }
+});
+
+test("restore requires active cash postings to match the original stock execution", async () => {
+  const stock = recordTrade(null, { id: "b", name: "Demo", currency: "INR", date: row.date,
+    kind: "buy", quantity: "2", price: "10", fee: "0.05" });
+  const accountBook = { version: 1, events: [{ id: "cash", kind: "open", date: row.date, currency: "INR",
+    name: "Daily", type: "Cash", group: "", value: 10000 }] };
+  const current = makeBackup("owner", { ...base, accountBook });
+  const batch = withTradeCash({ changes: new Map(), additions: [stock] }, accountBook, { INR: "cash" });
+  const uploaded = { ...base, assets: [stock], accountBook: batch.accountBook };
+  const restore = async data => reviewRestore(await makeBackup("owner", data).file.text(), current);
+  expect((await restore(uploaded)).details[1].accounts).toEqual(["Daily INR 79.95"]);
+  const split = recordAction(stock, { id: "split", kind: "split", count: "2", per: "1", currency: "INR",
+    date: row.date, market: "5" });
+  const bonus = recordAction(split, { id: "bonus", kind: "bonus", count: "1", per: "2", currency: "INR",
+    date: row.date, market: "4" });
+  const restoreActions = assets => restore({ ...uploaded, assets });
+  expect((await restoreActions([bonus])).patch.assets).toEqual([bonus]);
+  const corrupt = bonus.trades.map(t => t.kind === "bonus" ? { ...t, count: "2" } : t);
+  await expect(restoreActions([{ ...bonus, trades: corrupt }])).rejects.toThrow();
+  await expect(restore({ ...uploaded, assets: [] })).rejects.toThrow();
+  const events = [...accountBook.events, { ...uploaded.accountBook.events.at(-1), feeMinor: 6, value: -2006 }];
+  await expect(restore({ ...uploaded, accountBook: { version: 1, events } })).rejects.toThrow();
+});
+
 test("loan activity must reconcile with the liability in both directions", async () => {
   const posted = recordPayment({ id: 7, value: 100 }, {
     kind: "payment", date: row.date, id: "p1", principal: "25", interest: "2.50",
@@ -40,12 +92,17 @@ test("loan activity must reconcile with the liability in both directions", async
 
 test("validates nested holding recovery and goal history before restoring either", async () => {
   const holdingImport = { account: "Broker", batchId: "x", importedAt: "2024-02-29T00:00:00.000Z" };
+  holdingImport.report = { currency: "INR", valueMinor: 3000, price: "4.1250", asOf: "2024-02-29" };
   const expected = { id: "x/1", name: "Fund", typeId: "mutual_funds", currency: "INR", value: 30, holdingImport };
   const asset = { ...expected, holdingImport: { ...holdingImport, undo: { version: 1, expected, previous: null } } };
   const savings = { id: "g", date: row.date, currency: "INR", balanceMinor: 100, amountMinor: 20 };
   const goal = { id: "goal", target: 2, savingsEvents: [savings] };
   expect((await review({ assets: [asset], goals: [goal] })).patch.assets).toEqual([asset]);
   await expect(review({ goals: [{ ...goal, savingsEvents: [savings, savings] }] })).rejects.toThrow();
+  for (const bad of [{ price: "0" }, { valueMinor: 1.2 }, { asOf: "2024-02-30" }, { currency: "USD" }, { extra: 1 }]) {
+    const invalid = { ...asset, holdingImport: { ...asset.holdingImport, report: { ...holdingImport.report, ...bad } } };
+    await expect(review({ assets: [invalid] })).rejects.toThrow();
+  }
   asset.holdingImport.undo.previous = { ...expected, value: -1 };
   await expect(review({ assets: [asset] })).rejects.toThrow();
 });

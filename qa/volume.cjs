@@ -54,8 +54,9 @@ async function checkVolume(client, outdir) {
   const plan = await dryRunCash(restored, accounts, choices(restored));
   assert(plan.ready && plan.steps.length === 1999);
   assert.deepEqual(plan.totals, { count: 2000, income: 99900, refund: 100, expense: 24950, transferIn: 2000, transferOut: 2000 });
-  await approve(client, outdir, owner, original, accounts, choices(original));
+  await approve(client, outdir, owner, original, accounts, choices(original), { freezeLegacy: true });
   for (const item of accounts) await ledger.openAccount(db, owner, item.id, item);
+  await ledger.freezeLegacy(db, owner, plan, await backup.file.text());
   const start = Date.now();
   const elapsed = () => Math.round((Date.now() - start) / 1000);
   const other = client(owner);
@@ -73,8 +74,13 @@ async function checkVolume(client, outdir) {
     { completed: 1999, posted: 0, replayed: 0, remaining: 0 });
   const links = await ledger.readSourceLinks(restart, owner, plan.runId);
   assert(compareCashLinks(plan, links).matches);
-  const history = await ledger.readAccountHistory(restart, owner);
+  await ledger.startCashPreview(restart, owner, rerun, await backup.file.text());
+  const { source, history } = await ledger.readCashView(client(owner), owner);
+  assert.equal(source, "ledger");
   assert.deepEqual(history.map(row => [row.revision, row.balanceMinor]), [[1000, 37025], [1000, 39225]]);
+  await ledger.stopCashPreview(other, owner, plan.runId);
+  assert.deepEqual(await ledger.readCashView(restart, owner),
+    { source: "legacy", checking: false, incomes: original.incomes, expenses: original.expenses });
   const day = "2026-03-01";
   await ledger.closeCashRun(restart, owner, plan, day);
   await assert.rejects(ledger.postCashBatch(db, owner, plan, 1), { code: "ledger-closed" });
@@ -94,6 +100,7 @@ async function checkVolume(client, outdir) {
   assert.deepEqual(saved, restored);
   assert.equal(valueWealth(saved.assets, saved.liabilities, "INR", day).netWorth, 4000);
   assert.deepEqual(await ledger.readSourceLinks(fresh, owner, plan.runId), links);
+  await ledger.releaseLegacy(fresh, owner, plan, await backup.file.text());
   console.log("Verified 2,000 source links, 4,000 postings, original backup and opening balances.",
     { backupBytes: backup.file.size, seconds: elapsed() });
 }

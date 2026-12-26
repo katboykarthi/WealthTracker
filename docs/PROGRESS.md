@@ -1,22 +1,100 @@
 # WealthTracker V2 progress
 
+## Automatic prices and account imports
+
+Requested 25 December 2026. Checked against the existing quote dialog, account form and upload paths. See the individual checkboxes for delivery status.
+
+- [x] Prefill new stock prices and revalue saved and imported holdings with [session quotes](INTEGRATIONS.md#automatic-stock-prices).
+- [ ] Verify real provider coverage with an authorized provider account. Managed credentials and exchange-level timestamps remain open.
+- [x] Add [bank account setup](IMPORTS.md#bank-account-setup), masked endings and edit protection for opening balances.
+- [x] Link selected INR statement rows to [saved savings or current accounts](IMPORTS.md#post-a-statement-to-a-saved-account) with balance preview, retry and compensating undo.
+- [x] Open the general statement mapper from an active INR savings or current account with the selected ID prefilled.
+- [x] Read [text-based INR bank PDFs](IMPORTS.md#text-pdf-bank-statements) locally. Check page layout and running balances, then require row selection. See [verification](VERIFICATION.md#account-shortcut-and-pdf-statements).
+- [x] [Link older statement batches](IMPORTS.md#link-an-earlier-statement) to an explicitly selected INR bank account. Review balances and reverse postings while keeping income and expense records.
+- [x] Support semicolon CSV and tab-separated uploads plus additional PDF headings. See [synthetic browser, emulator and unit checks](VERIFICATION.md#historical-statement-links-and-file-formats).
+- [x] [Compare running balances](IMPORTS.md#automatic-running-balances) with bank and broker ledger movements before import. Distinguish the file from the selected subset.
+- [x] Sum [itemized trade charges](IMPORTS.md#itemized-trade-charges) after confirmation and guard against duplicate fees. See [verification](VERIFICATION.md#running-balances-and-itemized-trade-charges).
+- [x] Add [mapped Angel One reports](IMPORTS.md#map-bank-and-angel-one-reports) for INR equity executions, holdings updates and read-only cash ledgers. Check matching snapshots and broker trades for overlap.
+- [x] Add manual INR bank statement mapping, [optional on-device suggestions](IMPORTS.md#optional-on-device-suggestions), consent and rejection tests.
+- [x] Exercise synthetic imports, repeat uploads, overlap protection, cancellation and undo in [browser checks](VERIFICATION.md#mapped-reports).
+- [x] Preserve the [reported value, price and date](IMPORTS.md#original-holding-prices) for new stock and fund imports across session quotes and saved updates.
+- [x] Connect Antigravity’s 2026 Wrapped to [annual cash flow and snapshots](INTEGRATIONS.md#2026-wrapped) in Money → Insights.
+- [x] Support combined date-time values, `Date & Time` headings and `Dr.`/`Cr.` markers across bank, PDF and mapped Angel One imports, and clarify explicit `BSE:INFY` listing guidance. See [verification](VERIFICATION.md#date-time-and-drcr-import-support-explicit-bse-listing-guidance).
+- [x] Integrate quote timing, post-close hourly INR refresh, exchange-timezone quote date validation, extra import aliases and `dev/antigravity-ui` (`d7f9a8c`). See [verification](VERIFICATION.md#quote-timing-exchange-timezone-dates-codex-and-ui-integration).
+- [ ] Verify additional brokerage exports and real on-device inference.
+
 Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §41. The summary roadmap groups phases 3 and 4 together. Keep this file updated in each implementation session.
+
+## Dividend returns and monthly income · 25 December 2026
+
+- [x] [Link dividends](INTEGRATIONS.md#dividend-returns-and-monthly-income) to a stock in the same currency. Compare returns with and without receipts in both stock reports. Keep unlinked income separate.
+- [x] Show monthly dividends, interest and the investment income share of reported income by currency and period. [Verification](VERIFICATION.md#dividend-returns-and-monthly-income) covers payment dates and eligibility.
+
+## Combined portfolio performance · 25 December 2026
+
+- [x] Fetch [USD/INR rates](INTEGRATIONS.md#usd-and-inr-rates) automatically for Net Worth. Preserve manual overrides and show constant-rate gain with cost coverage.
+- [x] Calculate [combined stock returns](VERIFICATION.md#combined-portfolio-performance) in INR using dated rates. Expose the effective rate dates and the excluded positions. Interest and actual broker FX costs remain outside this calculation.
+
+## Performance and price updates · 25 December 2026
+
+- [x] Show [stock XIRR and CAGR](VERIFICATION.md#stock-returns-and-price-updates) with date and coverage checks. Keep INR and USD separate and distinguish realized sales from open positions.
+- [x] Review and save a batch of manual stock prices and fund NAVs. Fetch dated NAVs for eligible INR funds on demand using only scheme codes.
+- [x] Fetch [stock quotes](INTEGRATIONS.md#stock-quotes) on demand for mapped INR and USD listings, then review before saving. Provider coverage depends on the key. No scheduled refresh runs.
+- [x] [Preview rebalancing](VERIFICATION.md#stock-quotes-and-rebalancing) using new contributions alone or full adjustments in one currency at a time.
+- [x] Verify public demo quotes through the price dialog for NSE, BSE and Nasdaq. NYSE and personal plan entitlements remain unverified. The return calculation excludes unlinked income and positions without complete trade dates.
+
+## Portfolio and local integration · 25 December 2026
+
+- [x] Record and correct [stock splits and bonus shares](IMPORTS.md#splits-and-bonus-shares) in INR and USD, keeping cash unchanged. [Verification](VERIFICATION.md#stock-actions-and-portfolio-reports) includes partial sales, corrections and restore.
+- [x] Export a [portfolio snapshot](INTEGRATIONS.md#portfolio-totals) for one currency with a separate read-only MCP scope.
+
+## Investment income · 25 December 2026
+
+- [x] Record [dividends and interest](VERIFICATION.md#dividends-and-interest) with the payment date. Review INR and USD separately by period and source, filter the list by payment type and classify existing statement credits in place.
+
+## Stock trades · 25 December 2026
+
+- [x] Record manual INR and USD stock purchases and sales. Include fees, match fractional shares in first-in, first-out order and keep realized gains separate from changes in market value. [Verification](VERIFICATION.md#stock-trades) covers partial sales, closed positions, import protection, backup review and concurrent edits.
+- [x] Import [standard broker executions](IMPORTS.md#stock-trades) from CSV, XLS and XLSX. Link matching manual trades, reject conflicting references and preview FIFO results. [Verification](VERIFICATION.md#broker-trade-imports) covers two currencies, offline retry and replay from another client.
+- [x] [Post stock trade cash](VERIFICATION.md#stock-trade-cash-postings) to a selected INR or USD account. Save holdings and cash together, reconcile active links during restore and support cash-only reversals.
+- [x] [Correct manual trades and undo broker imports](VERIFICATION.md#trade-corrections-and-import-undo). Keep matched manual trades, recalculate FIFO gains and reverse linked cash once.
+- [ ] Confirm older clients can read trade postings and stock actions before release. Broker-specific formats, automatic actions and fractional cash settlements remain open. Holdings reports supply opening balances only.
+
+## Account currencies and exchange rates · 25 December 2026
+
+- [x] Show separate active balances by currency. Cross-currency transfers can record a manual rate, date and source. Keep the actual credited amount, the rounded quote and the exact rounding difference. See [verification](VERIFICATION.md#account-currencies-and-exchange-rates).
+- [x] Focus income, expenses, monthly budgets, recurring items and new accounts on INR and USD. Both currencies are available from the first entry. Cash reporting and planning share the selection during a session. Existing records in other currencies remain accessible.
+- [x] Show [combined INR and USD net worth](VERIFICATION.md#combined-inr-and-usd-net-worth) using a dated manual rate. Keep the original balances visible and snapshots in INR.
+- [ ] Confirm older client compatibility before releasing the optional transfer quote field. Additional currency precision work is deferred per owner preference.
+
+Repeatable migration runs and a trusted migration review service are deferred at the owner's request. Production cutover remains pending.
 
 ## Dependency remediation · 24 December 2026
 
 - [x] Replace react-scripts with Vite and separate Jest and ESLint tooling. Root, QA and integrations audits now report zero findings. Verification and Pages builds fail on low or higher findings.
 - [ ] Track ESLint 10 compatibility in the React lint plugins and remove Jest dependency overrides when upstream ranges include fixes. See [verification](VERIFICATION.md#dependency-remediation).
 
+## Migration rehearsal · 24 December 2026
+
+- [x] Verify saved tracker data from a fresh owner client in the demo emulator. Guard reviewed migrations with a [legacy write lock](architecture/0001-backend.md#legacy-profile-write-lock-in-the-demo) through interrupted rollback.
+- [ ] Confirm [live persistence after reload and sign-in](BACKUP.md#check-persistence-after-sign-in). Existing-account login was confirmed separately. The demo lock has no effect on production.
+- [x] Rehearse the [per-profile cash read switch](architecture/0001-backend.md#read-only-cash-preview) in the demo. Both stores stay read-only during verification and preview.
+- [x] Export and reconcile [independent transfers after rollback](architecture/0001-backend.md#returning-with-later-transfers) in the demo. Verify the recovered book from a fresh client and retry without duplicating events.
+- [x] Recover INR transfers with different debit and credit dates in the demo, including month boundaries. Keep one transfer ID and reconcile each account on its own posting day.
+- [x] Rehearse a [writable transfer session](architecture/0001-backend.md#writable-transfer-session) in the demo with paired INR postings, reversal, restart, journal verification and a reviewed return.
+- [x] Rehearse [unmatched account recovery](architecture/0001-backend.md#unmatched-account-recovery) with explicit destinations, new opening entries and preservation of other accounts.
+- [ ] Verify client compatibility before enabling cross-day recovery. New ledger accounts and other ledger entry types remain outside the writable session.
+
 ## Phase checklist
 
 - [x] 1. Discovery and risk reduction. Audit source, public documentation, architecture, build, calculations and visual baseline.
 - [ ] 2. Foundation (core implemented). Complete the remaining controls and migrate legacy components and page-local icons.
-- [ ] 3. Application shell (implemented in synthetic sessions). Chrome covers Back, Forward, dialog handling and zoom. Firefox covers selection interactions. Real sign-in, device accessibility and broader engine checks remain open.
+- [ ] 3. Application shell (implemented in synthetic sessions). Chrome covers Back, Forward, dialog handling and zoom. Firefox covers selection interactions. The owner confirmed existing-account sign-in on Pages. Device accessibility and broader engine checks remain open.
 - [ ] 4. Existing screens. Shared controls cover the ten original routes and the new Accounts route. Physical devices and assistive technology still need verification.
 - [ ] 5. Financial expansion. Saved accounts, paired transfers, cash links, history, budgets, recurring templates, actual loan activity and [reviewed restore](BACKUP.md#restore-reviewed-records) are implemented. Production rules, separate ledger migration, [remaining portfolio and cash features](AUDIT.md#separate-financial-work-still-open), automation and sharing remain open.
-- [ ] 6. Advanced integrations. A scoped offline shell, monthly export, read-only MCP server and local model adapter have isolated verification. See [local setup](INTEGRATIONS.md). Live provider and device checks remain open.
+- [ ] 6. Advanced integrations. A scoped offline shell, monthly and portfolio exports, read-only MCP server and local model adapter have isolated verification. See [local setup](INTEGRATIONS.md). Live provider and device checks remain open.
 - [ ] 7. Quality. Cleanup, security, accessibility, visual coverage and performance.
-- [ ] 8. Release. Production build passed locally. [Draft PR #4](https://github.com/katboykarthi/WealthTracker/pull/4) targets main. Confirm hosted checks, production rules and sign-in before merge, deployment and live rollback verification.
+- [ ] 8. Release. [PR #4](https://github.com/katboykarthi/WealthTracker/pull/4) merged and deployed. Existing-account login confirmed by the owner. Verify live persistence and release rollback before closing this phase.
 
 ## 2026-12-23
 
@@ -209,6 +287,17 @@ Verified the unshipped fixture with the production build, integration tests and 
 
 ### Hosted checks
 
-The first [PR run](https://github.com/katboykarthi/WealthTracker/actions/runs/51632965951) used npm 10.9.9 and stopped at installation because the lockfile omitted the YAML 2 peer required by the nested PostCSS config loader. Regenerating that entry with the runner's npm version passed clean-install dry runs with npm 10.9.9 and 11.9.0. Pages now uses the same Node major and locked install, checks the source before building and only publishes main. Check the newest run on [PR #4](https://github.com/katboykarthi/WealthTracker/pull/4/checks) before release. The Firebase CLI could not authenticate for project verification. Production rules and sign-in remain unverified.
+The first [PR run](https://github.com/katboykarthi/WealthTracker/actions/runs/51632965951) used npm 10.9.9 and stopped at installation because the lockfile omitted the YAML 2 peer required by the nested PostCSS config loader. Regenerating that entry with the runner's npm version passed clean-install dry runs with npm 10.9.9 and 11.9.0. Pages now uses the same Node major and locked install, checks the source before building and only publishes main. Check the newest run on [PR #4](https://github.com/katboykarthi/WealthTracker/pull/4/checks) before release. The initial CLI check failed. A subsequent check confirmed owner-only access for legacy profiles. Separate ledger deployment remains pending.
 
-Phases 2–7 have partial implementations. Release verification is underway. The V2 changes have not been merged into main or published to production.
+Phases 2–7 have partial implementations. Release verification is underway. The [Pages deployment](https://github.com/katboykarthi/WealthTracker/actions/runs/51636451396) published main at `21749e4`. The public files matched the deployment and the owner confirmed successful login on 24 December 2026.
+
+
+## Parallel work and monthly investments
+
+- [x] Establish [branch ownership](AGENT_COORDINATION.md) and [monthly investment interfaces](UI_CONTRACTS.md). See [UI review](UI_PROGRESS.md) for pending work.
+- [x] Add recurring deposit and SIP schedules, actual payment corrections, valuation and backup validation in 0c4e208.
+- [ ] Complete independent UI review. Phases 2 through 8 retain their existing open checks.
+
+- [x] Show the full recorded amount outside the instalment selector on narrow screens. Protect paid slots when editing a plan.
+
+- [x] Integrate Codex monthly payment changes and Antigravity work through 0820422. See [combined verification](VERIFICATION.md#parallel-integration-7b033c5). Keep independent visual review and remaining feature work open.

@@ -1,12 +1,16 @@
 import { collection, doc, documentId, getDocFromServer, getDocsFromServer, increment, limit, orderBy, query,
   runTransaction, serverTimestamp, startAfter, where } from "firebase/firestore";
-import { rebuildAccountHistory } from "../../features/accounts/history";
+import { rebuildLedger } from "../../features/accounts/history";
+import { proposedBook, recoveryEvent, returnBook, verifiedActivity, verifyReturnAccounts } from "../../features/accounts/returnBook";
+import { readBook } from "../../features/accounts/book";
+import { checkImportCapacity } from "./capacity";
 import { calendarDay, ledgerId } from "../../features/accounts/identity";
-import { auditCashProgress, pendingCashGroups, sameLink, stepsPerPage } from "../../features/accounts/migration";
+import { auditCashProgress, compareCashLinks, pendingCashGroups, sameLink, stepsPerPage } from "../../features/accounts/migration";
 import { cashCorrection, cashKey, rollbackSteps } from "../../features/accounts/rollback";
 import { projectedBalances, reversal, validateTransfer } from "../../features/accounts/transfers";
 import { equal } from "./equal";
 import { readTracker } from "./profile";
+import { makeBackup, readBackup } from "../../features/backup/archive";
 
 // Exercised by the isolated emulator only. No workspace calls this repository.
 function profileRef(db, owner) {
@@ -63,7 +67,7 @@ export async function openAccount(db, owner, id, { name, currency, scale, opened
   });
 }
 
-export async function postTransfer(db, owner, id, input) {
+export async function postTransfer(db, owner, id, input, sessionRun) {
   const transfer = { ...input };
   validateTransfer(id, transfer);
   const fields = ["from", "to", "amountMinor", "currency", "scale", "debitDate", "creditDate",
@@ -79,6 +83,22 @@ export async function postTransfer(db, owner, id, input) {
       if (!equal(saved, { ...transfer, createdAt: saved.createdAt })) conflict();
       return null;
     }
+    let journal;
+    if (sessionRun !== undefined) {
+      const ref = reference(db, owner, "locks", "preview");
+      const marker = (await tx.get(ref)).data();
+      if (marker?.stage !== "writing" || marker.runId !== sessionRun) conflict();
+      if (transfer.reversalOf !== null && !marker.events.some(event => event.id === transfer.reversalOf)) conflict();
+      const profile = await tx.get(doc(db, "wealthtrackerUsers", owner));
+      const original = profile.data();
+      const events = [...marker.events, recoveryEvent({ id, event: transfer })];
+      const header = (await tx.get(reference(db, owner, "manifests", sessionRun))).data();
+      const accountBook = proposedBook(original.accountBook, events, header.destinations);
+      readBook(accountBook);
+      checkImportCapacity(profile.ref.path, original, { accountBook });
+      checkImportCapacity(ref.path, marker, { events });
+      journal = () => tx.update(ref, { events });
+    }
     if (transfer.reversalOf !== null) {
       const original = await tx.get(reference(db, owner, "transfers", transfer.reversalOf));
       if (!original.exists() || !equal(transfer, reversal(original.id, original.data(), transfer.debitDate,
@@ -88,6 +108,7 @@ export async function postTransfer(db, owner, id, input) {
     if (!a.exists() || !b.exists()) throw Error("Missing transfer account");
     const [debit, credit] = projectedBalances(id, transfer, a.data(), b.data());
     return () => {
+      journal?.();
       tx.set(ref, { ...transfer, createdAt: serverTimestamp() });
       tx.update(source, debit);
       tx.update(target, credit);
@@ -117,18 +138,201 @@ export async function readSourceLinks(db, owner, runId) {
 // Every posting increments the affected account revisions. Compare the
 // complete sets on both sides of the paged reads before returning a report.
 export async function readAccountHistory(db, owner, pageSize = 100) {
+  return (await readHistorySnapshot(db, owner, pageSize)).history;
+}
+
+async function readHistorySnapshot(db, owner, pageSize = 100) {
   if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) throw Error("Invalid history page size");
   const profile = profileRef(db, owner);
   const read = group => readPages(collection(profile, group), pageSize);
   const accounts = await read("accounts");
   const [sources, transfers, corrections] = await Promise.all(["sources", "transfers", "corrections"].map(read));
   if (!equal(accounts, await read("accounts"))) conflict();
-  return rebuildAccountHistory({ accounts, sources, transfers, corrections });
+  return { sources, ...rebuildLedger({ accounts, sources, transfers, corrections }) };
 }
 
 function verifyManifest(plan, header) {
   if (!header || header.reviewId !== plan.reviewId || header.stepCount !== plan.steps.length ||
-      header.sourceCount !== plan.totals.count) conflict();
+      header.sourceCount !== plan.totals.count || !equal(header.destinations, plan.destinations)) conflict();
+}
+
+// Only for reviewed demo runs. Keep the original profile intact through the
+// entire rehearsal, including interruption, compensation and a fresh login.
+async function changeLegacyLock(db, owner, plan, backupText, action, reviewedText) {
+  if (!plan.ready || !cashKey(plan.runId)) throw Error("Invalid cash plan");
+  const lock = reference(db, owner, "locks", "legacy");
+  const returned = reference(db, owner, "locks", "returned");
+  const backup = readBackup(backupText, owner);
+  const release = action !== "freeze";
+  // Account creation is blocked by the legacy lock. Verify the revision of
+  // every account in the commit so even a later zero-net transfer is noticed.
+  const snapshot = release && (await getDocFromServer(lock)).exists()
+    ? await readHistorySnapshot(db, owner) : null;
+  return runTransaction(db, async tx => {
+    const held = (await tx.get(lock)).data();
+    if (held && held.runId !== plan.runId) conflict();
+    if (release && !held) {
+      if (action === "prepare") conflict();
+      const receipt = (await tx.get(returned)).data();
+      if (receipt && receipt.runId !== plan.runId) conflict();
+      return receipt ? "replayed" : "cancelled";
+    }
+    const legacy = await tx.get(doc(db, "wealthtrackerUsers", owner));
+    if (!legacy.exists() || !equal(backup, makeBackup(owner, legacy.data()).data) ||
+        !plan.locate(readTracker(legacy.data()))) {
+      throw Object.assign(Error("Profile differs from reviewed backup"), { code: "source-conflict" });
+    }
+    const header = (await tx.get(reference(db, owner, "manifests", plan.runId))).data();
+    verifyManifest(plan, header);
+    if (header.freezeLegacy !== true) conflict();
+    if (header.destinations) verifyReturnAccounts(legacy.data().accountBook, plan.statements, header.destinations);
+    if (release) {
+      const progress = (await tx.get(reference(db, owner, "checkpoints", plan.runId))).data();
+      if (!snapshot || !auditCashProgress(plan, snapshot.sources, progress)) conflict();
+      if (progress.completed > 0) {
+        const reverse = (await tx.get(reference(db, owner, "reverse", plan.runId))).data();
+        if (reverse?.count !== progress.completed) conflict();
+      } else if (snapshot.independent.length) conflict();
+      for (const row of snapshot.history) {
+        const saved = (await tx.get(reference(db, owner, "accounts", row.id))).data();
+        if (saved.revision !== row.revision) conflict();
+      }
+      const preview = reference(db, owner, "locks", "preview");
+      const marker = (await tx.get(preview)).data();
+      if (marker && (marker.stage !== "returning" || marker.runId !== plan.runId)) conflict();
+      const original = legacy.data();
+      const independent = marker ? verifiedActivity(snapshot.independent, marker.events) : snapshot.independent;
+      const accountBook = returnBook(original.accountBook, { ...snapshot, independent }, header.destinations);
+      const patch = snapshot.independent.length ? { accountBook } : {};
+      if (snapshot.independent.length) checkImportCapacity(legacy.ref.path, original, patch);
+      const candidate = makeBackup(owner, { ...original, ...patch });
+      if (action === "prepare") return { file: candidate.file, events: snapshot.independent.length };
+      if (snapshot.independent.length) {
+        if (!reviewedText || !equal(readBackup(reviewedText, owner), candidate.data)) conflict();
+        tx.update(legacy.ref, { ...patch, updatedAt: serverTimestamp() });
+      }
+      if (progress.completed) tx.set(returned, { runId: plan.runId, createdAt: serverTimestamp() });
+      if (marker) tx.delete(preview);
+      tx.delete(lock);
+      return progress.completed ? "returned" : "cancelled";
+    } else if (!held) {
+      tx.set(lock, { runId: plan.runId });
+    }
+  });
+}
+
+export function freezeLegacy(db, owner, plan, backupText) {
+  return changeLegacyLock(db, owner, plan, backupText, "freeze");
+}
+
+export function prepareLegacyReturn(db, owner, plan, backupText) {
+  return changeLegacyLock(db, owner, plan, backupText, "prepare");
+}
+
+export function releaseLegacy(db, owner, plan, backupText, reviewedText) {
+  return changeLegacyLock(db, owner, plan, backupText, "release", reviewedText);
+}
+
+function checkPreview(snapshot, runId, journal = []) {
+  const { history, sources } = snapshot;
+  verifiedActivity(snapshot.independent, journal);
+  if (!sources.length || sources.some(row => row.data.runId !== runId) ||
+      history.reduce((sum, row) => sum + row.revision, 0) !== sources.length + 2 * journal.length) conflict();
+}
+
+// Pause ledger writes before paging. An interrupted check still routes to
+// legacy. The server timestamp distinguishes a restarted preview of the same run.
+export async function startCashPreview(db, owner, plan, backupText) {
+  const ref = reference(db, owner, "locks", "preview");
+  const backup = readBackup(backupText, owner);
+  await runTransaction(db, async tx => {
+    const marker = (await tx.get(ref)).data();
+    if (marker && (marker.runId !== plan.runId || marker.stage)) conflict();
+    const lock = (await tx.get(reference(db, owner, "locks", "legacy"))).data();
+    if (!plan.ready || lock?.runId !== plan.runId) conflict();
+    const profile = (await tx.get(doc(db, "wealthtrackerUsers", owner))).data();
+    if (!equal(backup, makeBackup(owner, profile).data) || !plan.locate(readTracker(profile))) conflict();
+    const header = (await tx.get(reference(db, owner, "manifests", plan.runId))).data();
+    verifyManifest(plan, header);
+    const progress = (await tx.get(reference(db, owner, "checkpoints", plan.runId))).data();
+    if (progress.completed !== header.stepCount) conflict();
+    if (!marker) tx.set(ref, { runId: plan.runId, startedAt: serverTimestamp(), active: false });
+  });
+  const marker = (await getDocFromServer(ref)).data();
+  if (marker?.runId !== plan.runId) conflict();
+  const snapshot = await readHistorySnapshot(db, owner);
+  checkPreview(snapshot, plan.runId);
+  if (!compareCashLinks(plan, snapshot.sources).matches ||
+      snapshot.history.length !== plan.statements.length ||
+      snapshot.history.some((row, i) => {
+        const expected = plan.statements[i];
+        return row.id !== expected.id || row.openedOn !== expected.openedOn ||
+          row.openingMinor !== expected.openingMinor || row.balanceMinor !== expected.closingMinor;
+      })) conflict();
+  await runTransaction(db, async tx => {
+    if (!equal(marker, (await tx.get(ref)).data())) conflict();
+    if (!marker.active) tx.update(ref, { active: true });
+  });
+}
+
+// One writable interval per guarded run. Check the recovery destination
+// before opening it and retain the journal through the entire return.
+export async function startCashWrites(db, owner, plan, backupText) {
+  const ref = reference(db, owner, "locks", "preview");
+  const marker = (await getDocFromServer(ref)).data();
+  if (!marker?.active || marker.runId !== plan.runId || marker.stage === "returning") conflict();
+  const backup = readBackup(backupText, owner);
+  verifyReturnAccounts(backup.accountBook, plan.statements, plan.destinations);
+  if (!marker.stage) await startCashPreview(db, owner, plan, backupText);
+  await runTransaction(db, async tx => {
+    const current = (await tx.get(ref)).data();
+    if (!equal(current, marker)) conflict();
+    const legacy = (await tx.get(doc(db, "wealthtrackerUsers", owner))).data();
+    if (!equal(backup, makeBackup(owner, legacy).data)) conflict();
+    verifyManifest(plan, (await tx.get(reference(db, owner, "manifests", plan.runId))).data());
+    if (!marker.stage) {
+      const accountBook = proposedBook(legacy.accountBook, [], plan.destinations);
+      checkImportCapacity("wealthtrackerUsers/" + owner, legacy, { accountBook });
+      tx.update(ref, { stage: "writing", events: [] });
+    }
+  });
+}
+
+export async function stopCashWrites(db, owner, runId) {
+  const ref = reference(db, owner, "locks", "preview");
+  return runTransaction(db, async tx => {
+    const marker = (await tx.get(ref)).data();
+    if (!marker?.stage || marker.runId !== runId) conflict();
+    if (marker.stage === "writing") tx.update(ref, { stage: "returning" });
+    return marker.events.length;
+  });
+}
+
+export async function readCashView(db, owner) {
+  const ref = reference(db, owner, "locks", "preview");
+  const marker = (await getDocFromServer(ref)).data();
+  if (marker?.stage === "returning") throw Object.assign(Error("Ledger recovery pending"), { code: "ledger-returning" });
+  if (!marker?.active) {
+    const profile = await getDocFromServer(doc(db, "wealthtrackerUsers", owner));
+    if (!profile.exists()) throw Error("Missing profile");
+    const { incomes, expenses } = readTracker(profile.data());
+    if (!equal(marker, (await getDocFromServer(ref)).data())) conflict();
+    return { source: "legacy", incomes, expenses, checking: Boolean(marker) };
+  }
+  const snapshot = await readHistorySnapshot(db, owner);
+  checkPreview(snapshot, marker.runId, marker.events);
+  if (!equal(marker, (await getDocFromServer(ref)).data())) conflict();
+  return { source: "ledger", history: snapshot.history, runId: marker.runId, writable: marker.stage === "writing" };
+}
+
+export async function stopCashPreview(db, owner, runId) {
+  const ref = reference(db, owner, "locks", "preview");
+  await runTransaction(db, async tx => {
+    const marker = (await tx.get(ref)).data();
+    if (!marker) return;
+    if (marker.runId !== runId || marker.stage) conflict();
+    tx.delete(ref);
+  });
 }
 
 async function checkCashRun(tx, db, owner, plan) {

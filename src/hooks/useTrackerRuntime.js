@@ -1,3 +1,4 @@
+import { useStockSession } from "../features/wealth/useStockSession";
 import { useCallback, useMemo } from "react";
 import { selectCash } from "../features/money/cashFlow";
 import { useIsMobile } from "./useWindowSize";
@@ -27,12 +28,16 @@ export function useTrackerRuntime() {
     setExpenses,
     cashCurrency,
     setCashCurrency,
+    portfolioRate,
+    setPortfolioRate,
     goals,
     setGoals,
     snapshots,
     setSnapshots,
     activeNav,
     dashboardTab,
+    statementAccountId,
+    openStatement,
     setActiveNav,
     sectionSelection,
     setSectionSelection,
@@ -42,42 +47,6 @@ export function useTrackerRuntime() {
     setHeaderScrolled,
     resetTrackerState,
   } = useTrackerState();
-
-  const cash = useMemo(() => ({
-    ...selectCash(incomes, expenses, cashCurrency), setCurrency: setCashCurrency,
-  }), [incomes, expenses, cashCurrency, setCashCurrency]);
-
-  const {
-    wealth,
-    addAsset,
-    updateAsset,
-    deleteAsset,
-    addLiability,
-    updateLiability,
-    deleteLiability,
-    addIncome,
-    updateIncome,
-    deleteIncome,
-    addExpense,
-    updateExpense,
-    deleteExpense,
-    undoStatement,
-    takeSnapshot,
-    openAssetComposer,
-  } = useTrackerActions({
-    currency,
-    assets,
-    liabilities,
-    setAssets,
-    setLiabilities,
-    setIncomes,
-    setExpenses,
-    setGoals,
-    setSnapshots,
-    setActiveNav,
-    setAssetComposerRequest,
-    pushToast,
-  });
 
   const {
     allocation,
@@ -114,6 +83,45 @@ export function useTrackerRuntime() {
     resetTrackerState,
   });
 
+  const stockSession = useStockSession(cloudHydrated && phase === "app" ? authUser?.uid : null, assets, currency);
+
+  const {
+    wealth,
+    addAsset,
+    updateAsset,
+    deleteAsset,
+    addLiability,
+    updateLiability,
+    deleteLiability,
+    addIncome,
+    updateIncome,
+    deleteIncome,
+    addExpense,
+    updateExpense,
+    deleteExpense,
+    undoStatement,
+    takeSnapshot,
+    openAssetComposer,
+  } = useTrackerActions({
+    prices: stockSession.prices,
+    currency,
+    assets,
+    liabilities,
+    setAssets,
+    setLiabilities,
+    setIncomes,
+    setExpenses,
+    setGoals,
+    setSnapshots,
+    setActiveNav,
+    setAssetComposerRequest,
+    pushToast,
+  });
+
+  const cash = useMemo(() => ({
+    ...selectCash(incomes, expenses, cashCurrency, accountBook), setCurrency: setCashCurrency,
+  }), [incomes, expenses, cashCurrency, accountBook, setCashCurrency]);
+
   const {
     navSections,
     activeSection,
@@ -142,9 +150,11 @@ export function useTrackerRuntime() {
     : null;
 
   return {
+    stockSession,
     isMobile,
     currency,
     cash,
+    portfolioFx: { quote: portfolioRate, setQuote: setPortfolioRate },
     allocation,
     toast,
     pushToast,
@@ -159,6 +169,8 @@ export function useTrackerRuntime() {
     snapshots,
     activeNav,
     dashboardTab,
+    statementAccountId,
+    openStatement,
     setActiveNav,
     assetComposerRequest,
     setAssetComposerRequest,

@@ -23,7 +23,7 @@
 }
 .wt-sync-review h3 { font: var(--type-title); margin: 0; }
 .wt-sync-compare { border-block-start: 1px solid var(--md-sys-color-outline-variant); padding-block-start: var(--space-3); }
-.wt-sync-review summary { cursor: pointer; font: var(--type-label); padding-block: var(--space-4); }
+.wt-sync-review summary { cursor: pointer; min-block-size: var(--target); font: var(--type-label); padding-block: var(--space-4); }
 .wt-sync-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: var(--space-2); }
 .wt-sync-version {
   background: var(--md-sys-color-surface-container-high);

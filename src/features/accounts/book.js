@@ -2,10 +2,11 @@ import { calendarDay, ledgerId } from "./identity";
 import { cashUnit } from "../money/cashFlow";
 import { equal } from "../../services/database/equal";
 import { parsePaise } from "../../utils/amounts";
+import { quote, scales } from "./fx";
 
 export const types = ["Savings", "Current", "Cash", "Wallet", "Credit card", "Investment", "Brokerage",
   "Foreign currency", "Custom"];
-export const scales = Object.freeze({ INR: 2, USD: 2, EUR: 2, GBP: 2, AED: 2, SGD: 2, AUD: 2, CAD: 2, JPY: 0, KWD: 3 });
+export { scales };
 export const emptyBook = Object.freeze({ version: 1, events: Object.freeze([]) });
 
 function requireValue(condition, message = "Invalid account history.") {
@@ -69,11 +70,21 @@ export function availableCash(profile) {
   return result;
 }
 
+export function earliestReversalDay(event) {
+  return event.kind === "transfer" && event.creditDate > event.date ? event.creditDate : event.date;
+}
+
+export function tradeAmount(side, gross, fee) {
+  requireValue(["buy", "sell"].includes(side) && amount(gross) > 0 && amount(fee) >= 0);
+  return amount((side === "buy" ? -gross : gross) - fee);
+}
+
 export function readBook(book = emptyBook) {
   requireValue(book && fields(book, ["version", "events"]) && book.version === 1 && Array.isArray(book.events));
   const accounts = new Map();
   const events = new Map();
   const linked = new Map();
+  const tradeLinks = new Map();
   const undone = new Set();
   const budgets = new Map();
   const templates = new Map();
@@ -82,15 +93,15 @@ export function readBook(book = emptyBook) {
     requireValue(event && ledgerId(event.id) && !events.has(event.id) && calendarDay(event.date));
     const { id, kind, date, account, value, currency, group, name, type } = event;
     const exact = (...keys) => requireValue(fields(event, ["kind", "id", "date", ...keys]));
-    const active = key => {
+    const active = (key, postingDate = date) => {
       const row = accounts.get(key);
-      requireValue(row && !row.archived && date >= row.date, "Choose an active account open on this date.");
+      requireValue(row && !row.archived && postingDate >= row.date, "Choose an active account open on this date.");
       return row;
     };
-    function post(key, delta) {
-      const row = active(key);
+    function post(key, delta, postingDate = date) {
+      const row = active(key, postingDate);
       row.balance = amount(row.balance + amount(delta));
-      row.history.push({ event, delta, balance: row.balance });
+      row.history.push({ event, postingDate, delta, balance: row.balance });
     }
     switch (kind) {
       case "open":
@@ -121,14 +132,35 @@ export function readBook(book = emptyBook) {
         break;
       }
       case "transfer": {
-        exact("account", "to", "value", "received", "note");
+        const dated = Object.hasOwn(event, "creditDate");
+        const quoted = Object.hasOwn(event, "fx");
+        exact("account", "to", "value", "received", "note", ...(dated ? ["creditDate"] : []), ...(quoted ? ["fx"] : []));
+        const creditDate = dated ? event.creditDate : date;
+        requireValue(calendarDay(creditDate), "Check the date the transfer was credited.");
         const source = active(account);
-        const target = active(event.to);
+        const target = active(event.to, creditDate);
         requireValue(account !== event.to && amount(value) > 0 && amount(event.received) > 0 &&
           (source.currency !== target.currency || value === event.received) && label(event.note, true),
         "Choose two different accounts and positive amounts.");
+        if (quoted) {
+          const fx = event.fx;
+          requireValue(fx && equal(fx, quote(value, source.currency, target.currency,
+            fx.rate, fx.source, fx.date, earliestReversalDay(event))), "Check the saved exchange rate and rounding.");
+        }
         post(account, -value);
-        post(event.to, event.received);
+        post(event.to, event.received, creditDate);
+        break;
+      }
+      case "trade": {
+        exact("account", "assetId", "name", "side", "grossMinor", "feeMinor", "value", "currency");
+        requireValue((Number.isSafeInteger(event.assetId) ||
+          (typeof event.assetId === "string" && event.assetId.trim())) &&
+          typeof name === "string" && name.trim() && name.length <= 255 &&
+          ["INR", "USD"].includes(currency) && active(account).currency === currency &&
+          value === tradeAmount(event.side, event.grossMinor, event.feeMinor),
+        "Check the stock trade and account currency.");
+        post(account, value);
+        tradeLinks.set(id, event);
         break;
       }
       case "adjust":
@@ -139,7 +171,7 @@ export function readBook(book = emptyBook) {
       case "check": {
         exact("account", "value");
         const row = active(account);
-        const asOf = row.history.reduce((sum, item) => item.event.date <= date ? amount(sum + item.delta) : sum, 0);
+        const asOf = row.history.reduce((sum, item) => item.postingDate <= date ? amount(sum + item.delta) : sum, 0);
         requireValue(amount(value) === asOf, "Statement differs. Balance on that day was " + display(asOf, row.currency) + ".");
         post(account, 0);
         break;
@@ -158,13 +190,14 @@ export function readBook(book = emptyBook) {
       case "undo": {
         exact("original");
         const prior = events.get(event.original);
-        requireValue(prior && ["adjust", "transfer", "link"].includes(prior.kind) && !undone.has(prior.id) &&
-          date >= prior.date, "This entry cannot be reversed on that date.");
+        requireValue(prior && ["adjust", "transfer", "link", "trade"].includes(prior.kind) && !undone.has(prior.id) &&
+          date >= earliestReversalDay(prior), "This entry cannot be reversed on that date.");
         if (prior.kind === "transfer") {
           post(prior.account, prior.value);
           post(prior.to, -prior.received);
-        } else post(prior.account, -prior.value);
+        } else post(prior.account, prior.value === 0 ? 0 : -prior.value);
         if (prior.kind === "link") linked.delete(prior.key);
+        if (prior.kind === "trade") tradeLinks.delete(prior.id);
         undone.add(prior.id);
         break;
       }
@@ -195,7 +228,7 @@ export function readBook(book = emptyBook) {
     }
     events.set(id, event);
   }
-  return { accounts, linked, undone, budgets, templates, posted };
+  return { accounts, linked, tradeLinks, undone, budgets, templates, posted };
 }
 
 export function matchesSource(event, sources) {
@@ -204,6 +237,7 @@ export function matchesSource(event, sources) {
 }
 
 export function bookPatch(profile, event) {
+  requireValue(event.kind !== "trade", "Save stock cash entries together with the trade.");
   const book = profile.accountBook === undefined ? emptyBook : profile.accountBook;
   const before = readBook(book);
   const existing = book.events.find(item => item.id === event.id);

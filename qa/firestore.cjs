@@ -24,6 +24,10 @@ buildSync({
     imports: path.join(root, "src/features/imports/patch.js"),
     contributions: path.join(root, "src/features/goals/contributions.js"),
     cash: path.join(root, "src/features/money/cashFlow.js"),
+    records: path.join(root, "src/features/money/records.js"),
+    accounts: path.join(root, "src/features/accounts/book.js"),
+    bankSetup: path.join(root, "src/features/accounts/bankAccount.js"),
+    statementRows: path.join(root, "src/features/imports/statement.js"),
     archive: path.join(root, "src/features/backup/archive.js"),
     ledger: path.join(root, "src/services/database/ledger.js"),
     transfers: path.join(root, "src/features/accounts/transfers.js"),
@@ -31,6 +35,13 @@ buildSync({
     migration: path.join(root, "src/features/accounts/migration.js"),
     balances: path.join(root, "src/features/accounts/reconcile.js"),
     valuation: path.join(root, "src/features/wealth/valuation.js"),
+    performance: path.join(root, "src/features/wealth/performance.js"),
+    plans: path.join(root, "src/features/wealth/monthlyPlans.js"),
+    updates: path.join(root, "src/features/wealth/priceUpdates.js"),
+    quotes: path.join(root, "src/features/wealth/stockQuotes.js"),
+    trades: path.join(root, "src/features/wealth/trades.js"),
+    tradeCash: path.join(root, "src/features/accounts/tradeCash.js"),
+    broker: path.join(root, "src/features/imports/broker.js"),
   },
   bundle: true, packages: "external", platform: "node", outdir, outExtension: { ".js": ".cjs" },
 });
@@ -40,7 +51,7 @@ const { buildReview, resolveReview } = require(path.join(outdir, "reconcile.cjs"
 const { holdingsBatch } = require(path.join(outdir, "holdings.cjs"));
 const { importPatch } = require(path.join(outdir, "imports.cjs"));
 const { adjustGoal } = require(path.join(outdir, "contributions.cjs"));
-const { cashTotals } = require(path.join(outdir, "cash.cjs"));
+const { cashTotals, investmentIncome } = require(path.join(outdir, "cash.cjs"));
 const { readBackup, makeBackup, compareBackup } = require(path.join(outdir, "archive.cjs"));
 const apps = [];
 function client(uid, claims = {}) {
@@ -57,6 +68,7 @@ async function run() {
   if (process.argv.includes("--volume")) return require("./volume.cjs").checkVolume(client, outdir);
   const alice = client("alice");
   await require("./restore.cjs")(client, outdir);
+  await require("./legacy-lock.cjs")(client, outdir);
   const { saveBookEvent } = require(path.join(outdir, "book.cjs"));
   const bookRef = ref(client("accounts"), "accounts");
   const emptyProfile = { accountBook: { version: 1, events: [] } };
@@ -68,6 +80,97 @@ async function run() {
   const savedBook = await saveBookEvent(bookRef.firestore, bookRef, emptyProfile, opening, () => true);
   assert.deepEqual(await saveBookEvent(bookRef.firestore, bookRef, emptyProfile, opening, () => true), savedBook);
   assert.deepEqual((await getDocFromServer(ref(client("accounts"), "accounts"))).data().accountBook.events, [opening]);
+  const { buildCashRecord } = require(path.join(outdir, "records.cjs"));
+  const { availableCash, readBook } = require(path.join(outdir, "accounts.cjs"));
+  const payment = buildCashRecord({ name: "Example deposit", amount: "2.35", paidOn: "2024-02-29",
+    currency: "INR", incomeType: "interest", notes: "" }).entry;
+  const receipts = { ...savedBook, incomes: [payment] };
+  await updateDoc(bookRef, { incomes: receipts.incomes });
+  const link = { kind: "link", id: "receipt", account: opening.id, ...[...availableCash(receipts).values()][0] };
+  const post = () => saveBookEvent(bookRef.firestore, bookRef, receipts, link, () => true);
+  assert.deepEqual(await post(), await post());
+  const paymentFile = makeBackup("accounts", (await getDocFromServer(bookRef)).data());
+  const fromBackup = readBackup(await paymentFile.file.text(), "accounts");
+  assert.equal(readBook(fromBackup.accountBook).accounts.get(opening.id).balance, 335);
+  assert.equal(investmentIncome(fromBackup.incomes, "INR").interest, 2.35);
+  console.log("Passed interest posting, retry and backup checks.");
+  const { bankEvent, bankDetails } = require(path.join(outdir, "bankSetup.cjs"));
+  const bankRef = ref(client("bank-owner"), "bank-owner");
+  await setDoc(bankRef, { phase: "app" });
+  const bankInput = { bankName: "Sample Bank", nickname: "Daily", lastFour: "0012", currency: "INR",
+    balanceDate: "2024-01-01", openingBalance: "250.25", accountType: "savings" };
+  const bankOpening = { id: "bank-one", ...bankEvent(bankInput, "2024-01-02").data };
+  const saveBank = () => saveBookEvent(bankRef.firestore, bankRef, emptyProfile, bankOpening, () => true);
+  assert.deepEqual(await saveBank(), await saveBank());
+  const bankProfile = (await getDocFromServer(ref(client("bank-owner"), "bank-owner"))).data();
+  const restoredBank = readBackup(await makeBackup("bank-owner", bankProfile).file.text(), "bank-owner");
+  assert.equal(restoredBank.accountBook.events.length, 1);
+  assert.deepEqual(bankDetails(readBook(restoredBank.accountBook).accounts.get("bank-one")), bankInput);
+  console.log("Passed bank opening, retry, second device and backup checks.");
+  const { statementBatch } = require(path.join(outdir, "statementRows.cjs"));
+  const bankBase = { ...readTracker(bankProfile), accountBook: bankProfile.accountBook };
+  const statementRows = [
+    { name: "Deposit", line: 2, reference: "credit", minor: 1000, date: "2024-01-02", occurrence: 1 },
+    { name: "Coffee", line: 3, reference: "debit", minor: -215, date: "2024-01-03", occurrence: 1 },
+  ];
+  const linkedBatch = id => importPatch(bankBase, { ...statementBatch(statementRows, "Daily", id),
+    batchId: id, reviewedBook: bankBase.accountBook, accountId: "bank-one" });
+  const bankChanges = linkedBatch("bank-file");
+  const postStatement = (baseline, patch) =>
+    writeChanges(bankRef.firestore, bankRef, baseline, patch, () => true, { importing: true });
+  await assert.rejects(postStatement(bankBase, { ...bankChanges, expenses: [] }));
+  await postStatement(bankBase, bankChanges);
+  await postStatement(bankBase, bankChanges);
+  await assert.rejects(postStatement(bankBase, linkedBatch("competing-file")), { code: "tracker-conflict" });
+  const getBank = async () => (await getDocFromServer(ref(client("bank-owner"), "bank-owner"))).data();
+  const postedStatement = await getBank();
+  assert.equal(readBook(postedStatement.accountBook).accounts.get("bank-one").balance, 25810);
+  assert.deepEqual(postedStatement.incomes, bankChanges.incomes);
+  assert.deepEqual(postedStatement.expenses, bankChanges.expenses);
+  const undoFile = importPatch(postedStatement, { undoStatement: "bank-file", reviewedBook: postedStatement.accountBook });
+  await postStatement(postedStatement, undoFile);
+  await postStatement(postedStatement, undoFile);
+  const undoneFile = await getBank();
+  assert.equal(readBook(undoneFile.accountBook).accounts.get("bank-one").balance, 25025);
+  assert.deepEqual([undoneFile.incomes, undoneFile.expenses], [[], []]);
+  console.log("Passed linked statement atomicity, exact retry, conflict and compensating undo.");
+  const earlier = importPatch(undoneFile, statementBatch(statementRows, "Old nickname", "earlier"));
+  await postStatement(undoneFile, earlier);
+  const historical = await getBank();
+  const linkEarlier = (data, reverse, operationId) => importPatch(data, {
+    reviewedBook: data.accountBook, reviewedIncomes: data.incomes, reviewedExpenses: data.expenses,
+    linkStatement: { batchId: "earlier", accountId: "bank-one", reverse, operationId,
+      keys: [JSON.stringify(["incomes", "earlier/2"]), JSON.stringify(["expenses", "earlier/3"])] },
+  });
+  const linkedEarlier = linkEarlier(historical, false, "post");
+  await assert.rejects(postStatement(historical, { ...linkedEarlier, incomes: [] }));
+  await postStatement(historical, linkedEarlier);
+  await postStatement(historical, linkedEarlier);
+  await assert.rejects(postStatement(historical, linkEarlier(historical, false, "race")), { code: "tracker-conflict" });
+  const checkedEarlier = await getBank();
+  assert.equal(readBook(checkedEarlier.accountBook).accounts.get("bank-one").balance, 25810);
+  const reversedEarlier = linkEarlier(checkedEarlier, true, "reverse");
+  await postStatement(checkedEarlier, reversedEarlier);
+  await postStatement(checkedEarlier, reversedEarlier);
+  const unlinked = await getBank();
+  assert.deepEqual(unlinked.incomes, historical.incomes);
+  assert.deepEqual(unlinked.expenses, historical.expenses);
+  assert.equal(readBook(unlinked.accountBook).accounts.get("bank-one").balance, 25025);
+  console.log("Passed bulk statement linking, exact retries, competing save and link-only reversal.");
+  const fxRef = ref(client("fx-owner"), "fx-owner");
+  const fxBase = { accountBook: { version: 1, events: [
+    { ...opening, name: "Daily", currency: "USD", value: 20000 },
+    { ...opening, name: "Travel", id: "travel", currency: "KWD", value: 0 },
+  ] } };
+  await setDoc(fxRef, fxBase);
+  const transfer = { kind: "transfer", id: "convert", date: "2024-03-01", account: "daily", to: "travel",
+    value: 1005, received: 3111, note: "", fx: { from: "USD", to: "KWD", rate: "0.31",
+      source: "Example bank", date: "2024-02-29", quotedMinor: 3116, residual: "0.0005" } };
+  const fxSaved = await saveBookEvent(fxRef.firestore, fxRef, fxBase, transfer, () => true);
+  assert.deepEqual(await saveBookEvent(fxRef.firestore, fxRef, fxBase, transfer, () => true), fxSaved);
+  const fxProfile = (await getDocFromServer(ref(client("fx-owner"), "fx-owner"))).data();
+  const fxText = await makeBackup("fx-owner", fxProfile).file.text();
+  assert.deepEqual(readBackup(fxText, "fx-owner").accountBook.events, [...fxBase.accountBook.events, transfer]);
   await assert.rejects(saveBookEvent(bookRef.firestore, bookRef, emptyProfile,
     { ...opening, name: "Other", id: "second" }, () => true), { code: "book-stale" });
   const otherDevice = client("alice");
@@ -142,6 +245,149 @@ async function run() {
   assert.deepEqual(final.snapshots, [snapshot]);
   console.log("Passed fractional holding, snapshot and atomic linked goal deletion checks.");
 
+  const { recordTrade, recordAction, stockHistory, correctTrade } = require(path.join(outdir, "trades.cjs"));
+  const purchase = { id: "b1", currency: "USD", date: "2024-01-10", kind: "buy",
+    quantity: "2.5", price: "10", fee: "0.50", name: "Example" };
+  const bought = recordTrade(null, purchase);
+  await write(alice, final, { assets: [bought] });
+  const beforeSale = await read(otherDevice);
+  const sold = recordTrade(beforeSale.assets[0], { ...purchase, id: "s1", kind: "sell",
+    quantity: "1", price: "15", fee: "0.25" });
+  await write(otherDevice, beforeSale, { assets: [sold] });
+  await assert.rejects(write(alice, beforeSale, { assets: [] }), { code: "tracker-conflict" });
+  const afterSale = await read(client("alice"));
+  assert.deepEqual(afterSale.assets, [sold]);
+  assert.equal(stockHistory(afterSale.assets[0]).realized, 455);
+  const { parseBrokerFile, reviewBroker, brokerBatch } = require(path.join(outdir, "broker.cjs"));
+  const executions = await parseBrokerFile({ name: "test.csv", text: async () => [
+    "Trade ID,Date,Stock,Currency,Side,Shares,Price,Fees",
+    "B1,2024-01-10,Example,USD,Buy,2.5,10,0.50",
+    "S1,2024-01-10,Example,USD,Sell,1,15,0.25",
+    "B2,2024-01-12,Sample,INR,Buy,3,100,1",
+  ].join("\n") });
+  const reviewed = reviewBroker(executions, afterSale.assets, "Broker");
+  const brokerPatch = importPatch(afterSale, brokerBatch(reviewed, "Broker", "batch-1"));
+  const publishTrades = () => writeChanges(alice, own, afterSale, brokerPatch, () => true, { importing: true });
+  await publishTrades();
+  await publishTrades();
+  const reconciled = await read(client("alice"));
+  assert.equal(reconciled.assets.length, 2);
+  assert.equal(reconciled.assets[0].trades.length, 2);
+  assert.equal(stockHistory(reconciled.assets[0]).realized, 455);
+  assert.equal(stockHistory(reconciled.assets[1]).cost, 30100);
+  assert(reviewBroker(executions, reconciled.assets, "Broker").every(row => row.error === "Already imported."));
+  await assert.rejects(write(otherDevice, afterSale, { assets: [bought] }), { code: "tracker-conflict" });
+  await write(alice, reconciled, { assets: [] });
+  console.log("Passed broker fill matching, atomic retry and fresh client reimport checks.");
+
+  const { withTradeCash } = require(path.join(outdir, "tradeCash.cjs"));
+  const settlementDb = client("trade-owner");
+  const cashDoc = ref(settlementDb, "trade-owner");
+  const cashBook = { version: 1, events: [{ ...opening, currency: "USD", value: 20000 }] };
+  const startTrades = { assets: [], incomes: [], accountBook: cashBook };
+  await setDoc(cashDoc, { phase: "app", ...startTrades });
+  const purchasePatch = importPatch(startTrades, withTradeCash({ changes: new Map(), additions: [bought] },
+    cashBook, { USD: opening.id }));
+  const settle = (base, patch) => writeChanges(settlementDb, cashDoc, base, patch, () => true, { importing: true });
+  await settle(startTrades, purchasePatch);
+  await settle(startTrades, purchasePatch);
+  const readCash = async () => (await getDocFromServer(ref(client("trade-owner"), "trade-owner"))).data();
+  const paid = await readCash();
+  assert.equal(paid.accountBook.events.length, 2);
+  assert.equal(paid.accountBook.events[1].value, -2550);
+  assert.deepEqual(paid.assets, [bought]);
+  const salePatch = importPatch(paid, withTradeCash({ changes: new Map([[paid.assets[0], sold]]), additions: [] },
+    paid.accountBook, { USD: opening.id }));
+  await assert.rejects(settle(paid, { assets: [] }), { code: "book-invalid" });
+  const correction = { kind: "adjust", id: "correction", account: opening.id, date: purchase.date, value: 1, note: "Check" };
+  await saveBookEvent(settlementDb, cashDoc, paid, correction, () => true);
+  await assert.rejects(settle(paid, salePatch), { code: "tracker-conflict" });
+  const latestCash = await readCash();
+  assert.deepEqual(latestCash.assets, [bought]);
+  const retrySale = importPatch(latestCash, withTradeCash({ changes: new Map([[latestCash.assets[0], sold]]), additions: [] },
+    latestCash.accountBook, { USD: opening.id }));
+  await settle(latestCash, retrySale);
+  const credited = await readCash();
+  assert.equal(credited.accountBook.events.at(-1).value, 1475);
+  assert.deepEqual(credited.assets, [sold]);
+  const corrected = correctTrade(credited.assets[0], "s1", { ...purchase, id: "new-sale",
+    kind: "sell", quantity: "1", price: "16", fee: "0.25" });
+  const correctionPatch = importPatch(credited, withTradeCash({ reverseTrades: "correct",
+    changes: new Map([[credited.assets[0], corrected]]), additions: [] }, credited.accountBook, { USD: opening.id }));
+  await settle(credited, correctionPatch);
+  await settle(credited, correctionPatch);
+  const amended = await readCash();
+  assert.equal(amended.accountBook.events.at(-2).original, "s1");
+  assert.equal(amended.accountBook.events.at(-1).value, 1575);
+  assert.equal(amended.assets[0].realizedMinor, 555);
+  const split = recordAction(amended.assets[0], { kind: "split", id: "split", count: "2", per: "1",
+    currency: "USD", market: "5", date: "2024-02-01" });
+  const adjusted = recordAction(split, { kind: "bonus", id: "bonus", count: "1", per: "3",
+    currency: "USD", market: "4", date: "2024-03-01" });
+  await settle(amended, { assets: [adjusted] });
+  await settle(amended, { assets: [adjusted] });
+  const afterActions = await readCash();
+  assert.deepEqual(afterActions.accountBook, amended.accountBook);
+  const replayed = stockHistory(afterActions.assets[0]);
+  assert.deepEqual([replayed.shares.toFixed(), replayed.cost, replayed.realized], ["4", 1530, 555]);
+  console.log("Passed split and bonus replay with unchanged cash postings.");
+  const { updatePrice } = require(path.join(outdir, "updates.cjs"));
+  const { valueWealth: project } = require(path.join(outdir, "valuation.cjs"));
+  const [holding] = project(afterActions.assets, [], "USD").assets;
+  const revalued = updatePrice(holding, { price: "6.50" });
+  const prices = importPatch(afterActions, { changes: new Map([[holding.record, revalued]]), additions: [] });
+  await settle(afterActions, prices);
+  await settle(afterActions, prices);
+  const afterPrices = await readCash();
+  assert.deepEqual(afterPrices.accountBook, afterActions.accountBook);
+  assert.deepEqual(afterPrices.assets[0].trades, adjusted.trades);
+  assert.equal(afterPrices.assets[0].value, 26);
+  assert.equal(stockHistory(afterPrices.assets[0]).realized, 555);
+  const { stockProvider } = require(path.join(outdir, "quotes.cjs"));
+  const market = stockProvider(async () => ({ ok: true, json: async () => ({
+    symbol: "EXAMPLE", exchange: "NASDAQ", currency: "USD", close: "7.25", datetime: revalued.priceAsOf,
+  }) }));
+  const quote = await market("NASDAQ:EXAMPLE", "USD", "fixture-only");
+  const marked = updatePrice(project(afterPrices.assets, [], "USD").assets[0], quote);
+  await settle(afterPrices, { assets: [marked] });
+  const savedQuote = await readCash();
+  assert.equal(savedQuote.assets[0].quoteListing, "NASDAQ:EXAMPLE");
+  assert.equal(savedQuote.assets[0].value, 29);
+  assert.deepEqual(savedQuote.accountBook, afterPrices.accountBook);
+  assert.deepEqual(savedQuote.assets[0].trades, adjusted.trades);
+  assert(!JSON.stringify(savedQuote).includes("fixture-only"));
+  console.log("Passed stock quote persistence without key or account changes.");
+  const { stockPerformance } = require(path.join(outdir, "performance.cjs"));
+  const dividend = buildCashRecord({ name: "Example credit", amount: "1.25", paidOn: "2024-02-29",
+    currency: "USD", incomeType: "dividend", linkedAssetId: marked.id, holdings: savedQuote.assets, notes: "" }).entry;
+  await writeChanges(settlementDb, cashDoc, savedQuote, { incomes: [dividend] }, () => true);
+  const withIncome = await readCash();
+  assert.deepEqual(withIncome.accountBook, savedQuote.accountBook);
+  assert.deepEqual(withIncome.assets, savedQuote.assets);
+  const dividendFile = makeBackup("trade-owner", withIncome);
+  const restoredDividend = readBackup(await dividendFile.file.text(), "trade-owner");
+  const holdingsWithDividend = project(restoredDividend.assets, [], "USD").holdings;
+  const performance = stockPerformance(holdingsWithDividend, "USD", undefined, restoredDividend.incomes);
+  assert.equal(performance.dividends, 1);
+  assert.equal(performance.rows[0].flows.find(flow => flow.dividend).amount, 125);
+  console.log("Passed dividend link persistence, backup and unchanged trades and cash.");
+  const { makePlan, setInstalment, validateMonthlyPlan } = require(path.join(outdir, "plans.cjs"));
+  const planRows = ["fd", "mutual_funds"].map(typeId => {
+    const plan = makePlan(null, { name: "Series", typeId, currency: typeId === "fd" ? "INR" : "USD",
+      amount: "100", rate: "8", start: "2024-01-31", months: "3" });
+    return setInstalment({ ...plan, id: typeId }, 1, { date: "2024-02-29", amount: "99.75", units: "2.5", nav: "44" });
+  });
+  await writeChanges(settlementDb, cashDoc, withIncome, { assets: [...withIncome.assets, ...planRows] }, () => true);
+  const withPlans = await readCash();
+  assert.deepEqual(withPlans.accountBook, withIncome.accountBook);
+  assert.deepEqual(withPlans.assets.slice(-2), planRows);
+  for (const plan of withPlans.assets.slice(-2)) assert.equal(validateMonthlyPlan(plan), true);
+  console.log("Passed recurring deposit and SIP persistence with unchanged cash.");
+  console.log("Passed reviewed price update, retry and unchanged trade history.");
+  await denied(updateDoc(ref(bob, "trade-owner"), { accountBook: cashBook, assets: [] }));
+  console.log("Passed atomic trade cash posting, replay, competing balance and owner isolation checks.");
+  console.log("Passed cross-device stock trade replay and stale edit checks.");
+
   const mixed = {
     assets: Array.from({ length: 350 }, (_, i) => ({ ...position, id: "lot-" + i, name: "Synthetic stock " + i,
       holdingImport: { batchId: "00000000-0000-4000-8000-000000000000", importedAt: "2026-12-23T16:15:00.000Z", account: "Broker" } })),
@@ -203,12 +449,14 @@ async function run() {
   await updateDoc(demo, { assets: [original], goals: [goal] });
   const prior = (await getDocFromServer(demo)).data();
   const holdings = holdingsBatch([
-    { line: 2, existing: prior.assets[0], name: "Revalued", typeId: "stocks", minor: 825 },
+    { line: 2, existing: prior.assets[0], name: "Revalued", typeId: "stocks", minor: 825, cmp: "4.125", asOf: "2024-01-02" },
     { line: 3, name: "New holding", typeId: "cash", minor: 475 },
   ], "Broker", "standard", "example");
   const commit = (base, patch) => writeChanges(bob, demo, base, patch, () => true, { importing: true });
   await commit(prior, importPatch(prior, holdings));
   const imported = (await getDocFromServer(alternate)).data();
+  assert.deepEqual(imported.assets.find(row => row.name === "Revalued").holdingImport.report,
+    { currency: "INR", valueMinor: 825, price: "4.125", asOf: "2024-01-02" });
   const undo = state => importPatch(state,
     { undoHoldings: "example", selected: state.assets, reviewedGoals: state.goals });
   const late = { ...goal, id: 8, linkedAssetId: "example/3", manualCurrent: 2 };

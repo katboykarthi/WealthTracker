@@ -1,8 +1,11 @@
+import { checkStatementPatch } from "../../features/imports/statementPosting";
 import { runTransaction, serverTimestamp } from "firebase/firestore";
 import { equal } from "./equal";
 import { validTargets } from "../../features/allocation/targets";
 import { linkChanged } from "../../features/goals/progress";
 import { checkImportCapacity } from "./capacity";
+import { readBook } from "../../features/accounts/book";
+import { checkTradeAppend, checkTradeLinks } from "../../features/accounts/tradeCash";
 
 const groups = ["assets", "liabilities", "incomes", "expenses", "goals", "snapshots"];
 
@@ -28,6 +31,9 @@ export async function writeChanges(db, ref, baseline, changes, active, { importi
     const raw = snapshot.data();
     const tracker = readTracker(raw);
     const current = { ...tracker, allocationTargets: raw.allocationTargets };
+    const settling = importing && changes.assets && Object.hasOwn(changes, "accountBook");
+    const posting = importing && !changes.assets && Object.hasOwn(changes, "accountBook");
+    if (settling || posting) current.accountBook = raw.accountBook;
     function conflict(key) {
       throw Object.assign(Error("The saved data changed"), {
         code: "tracker-conflict", field: key, latest: current[key],
@@ -36,6 +42,20 @@ export async function writeChanges(db, ref, baseline, changes, active, { importi
       });
     }
     const patch = {};
+    if (posting) {
+      const fields = ["accountBook", "incomes", "expenses"];
+      if (fields.every(field => equal(current[field], changes[field]))) return;
+      for (const field of fields) if (!equal(current[field], baseline[field])) conflict(field);
+      checkStatementPatch(current, changes);
+    }
+    if (settling) {
+      // Accept an exact retry or the full reviewed baseline. Never complete
+      // one side of a mixed result from an unrelated write.
+      if (equal(current.assets, changes.assets) && equal(current.accountBook, changes.accountBook)) return;
+      if (!equal(current.accountBook, baseline.accountBook)) conflict("accountBook");
+      if (!equal(current.assets, baseline.assets)) conflict("assets");
+      checkTradeAppend(current.accountBook, changes.accountBook, current.assets, changes.assets);
+    }
     for (const [key, value] of Object.entries(changes)) {
       if (!Object.hasOwn(current, key)) throw Error("Unknown tracker field");
       if (equal(current[key], value)) continue;
@@ -49,6 +69,9 @@ export async function writeChanges(db, ref, baseline, changes, active, { importi
     if (patch.goals && !changes.assets &&
         patch.goals.some(goal => linkChanged(goal, baseline.assets, current.assets))) conflict("assets");
     if (!Object.keys(patch).length) return;
+    if (!settling && patch.assets && raw.accountBook?.events?.some?.(event => event?.kind === "trade")) {
+      checkTradeLinks(patch.assets, readBook(raw.accountBook));
+    }
     if (importing || reviewing) checkImportCapacity(ref.path ?? ref, raw, patch);
     transaction.update(ref, { ...patch, updatedAt: serverTimestamp() });
   });

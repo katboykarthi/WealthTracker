@@ -1,3 +1,5 @@
+import { updatePrice } from "../wealth/priceUpdates";
+import { priceInfo } from "../wealth/prices";
 import * as XLSX from "xlsx";
 import { parseAngelOneHoldingsFile, parseHoldingRows } from "../../services/angelOneImportService";
 import { holdingsBatch, reviewHoldings } from "./holdings";
@@ -17,6 +19,36 @@ const review = (assets, mode = "update", data = rows) => reviewHoldings(data, as
 const batch = selected => holdingsBatch(selected, account, "angelone", "batch", time);
 const existing = { id: 42, name: "Previous name", typeId: "stocks", isin: sample[6], value: 55,
   notes: "Keep", priceUpdatedAt: time, holdingImport: { account, batchId: "prior" } };
+
+test("reported unit price and date survive repricing without inventing missing observations", () => {
+  const records = parseHoldingRows([[...header, "LTP", "As on"], [...sample, "2491.5000", "29-Feb-24"],
+    [...sample, 1, "31-Feb-24"], [...sample, 1, "2024-03-02"]], false, false, "2024-03-01");
+  expect(records.slice(1).every(row => row.error === "Check report date")).toBe(true);
+  const [record] = batch(review([], "append", [records[0]])).additions;
+  expect(priceInfo(record, "2024-03-01")).toMatchObject({ day: "2024-02-29", review: false });
+  const row = { ...record, record, costMinor: 101 };
+  const quote = { code: "NSE:ABC", currency: "INR", price: "2700", observation: {
+    priceSource: "twelvedata", priceAsOf: "2024-02-28", priceUpdatedAt: time } };
+  expect(() => updatePrice(row, quote)).toThrow(/newer/);
+  quote.observation.priceAsOf = "2024-03-01";
+  const prices = { quotes: new Map([["NSE:ABC", { quote }]]) };
+  const [marked] = valueWealth([{ ...record, exchange: "NSE" }], [], "INR", "2024-03-01", prices).holdings;
+  expect(marked.value).toBe(1350);
+  expect(marked.record.value).toBe(1245.75);
+  expect(marked.holdingImport.report.price).toBe("2491.5000");
+  const changed = updatePrice(row, quote);
+  expect(changed).toMatchObject({ cmp: 2700, value: 1350, holdingImport: { report: {
+    price: "2491.5000", valueMinor: 124575, currency: "INR", asOf: "2024-02-29" } } });
+  expect(priceInfo(changed, "2024-03-01").day).toBe("2024-03-01");
+  expect(batch(review([])).additions[0].holdingImport.report).toEqual({ currency: "INR", valueMinor: 124575 });
+});
+
+test("statement updates cannot overwrite active trade lots", () => {
+  const tracked = { ...existing, trades: [{ kind: "buy" }] };
+  expect(review([tracked])[0].error).toMatch(/trade history/);
+  expect(() => batch([{ ...rows[0], existing: tracked }])).toThrow();
+  expect(review([tracked], "append")[0]).toMatchObject({ duplicate: true, existing: null });
+});
 
 test("only explicit columns determine valuation and summary labels must match in full", () => {
   const records = parseHoldingRows([header, sample, ["", "Grand Total", "", "123.45"]]);
@@ -162,7 +194,8 @@ test("a later import keeps a single recovery step and its storage cost counts ag
   for (let i = 0; i < 20; i++) {
     asset = holdingsBatch(review([asset]), account, "angelone", "batch-" + i, time).changes.get(asset);
   }
-  expect(asset.holdingImport.undo.previous.holdingImport).toEqual({ batchId: "batch-18", account, importedAt: time });
+  expect(asset.holdingImport.undo.previous.holdingImport).toEqual({ batchId: "batch-18", account, importedAt: time,
+    report: { currency: "INR", valueMinor: 124575 } });
   expect(JSON.stringify(asset).match(/"undo"/g)).toHaveLength(1);
   const path = "wealthtrackerUsers/test";
   const lean = { assets: [asset.holdingImport.undo.expected], updatedAt: new Date() };

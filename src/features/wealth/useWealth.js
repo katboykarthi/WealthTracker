@@ -3,7 +3,7 @@ import { localDay } from "./calendar";
 import { valueWealth } from "./valuation";
 
 // Refresh daily estimates even when the same tab stays open overnight.
-export function useWealth(assets, liabilities, currency) {
+export function useWealth(assets, liabilities, currency, prices) {
   const [day, setDay] = useState(localDay);
   useEffect(() => {
     let timer;
@@ -23,5 +23,5 @@ export function useWealth(assets, liabilities, currency) {
       clearTimeout(timer);
     };
   }, []);
-  return useMemo(() => valueWealth(assets, liabilities, currency, day), [assets, liabilities, currency, day]);
+  return useMemo(() => valueWealth(assets, liabilities, currency, day, prices), [assets, liabilities, currency, day, prices]);
 }

@@ -1,5 +1,254 @@
 # Baseline and verification
 
+## Quote timing, exchange-timezone dates, Codex and UI integration
+
+Merged `dev/antigravity-ui` (`d7f9a8c`) cleanly and reconciled the uncommitted work from `D:\Projects\WealthTracker-codex` onto `rebuild/wealthtracker-v2` while keeping the `e9a64e5` parser guards and BSE listing guidance.
+
+- Added `quoteTiming()` (`end of day` for INR, `may be delayed` for USD), `last_quote_at` validation against the exchange calendar day, same-day ordering checks, post-close INR refresh window (`15:30–18:30 IST`) and hourly INR timer gating.
+- Fixed the `TZ=America/Los_Angeles` CI failure in `useStockSession.test.js` by validating Twelve Data quote dates against the exchange timezone (`exchangeDay`: `Asia/Kolkata` for INR, `America/New_York` for USD) instead of device `localDay()` across `stockQuotes.js`, `priceUpdates.js`, `PriceUpdateDialog.jsx` and `valuation.js`, and updated `useStockSession.test.js` for the post-close hourly INR window.
+- Added `statementDay` optional `format` argument, restricted `Z` suffixes to ISO dates, added `Withdrawal (Dr.)`/`Deposit (Cr.)` column normalization and extra report/header aliases while preserving leading `Dr.`/`Cr.`, ISO offsets, `a.m.`/`p.m.`, `-0` normalization and credit-column `Dr.` guards.
+- Aligned `qa/finance.cjs`'s browser clock to midday `America/New_York` (`page.clock.install` + `resume`) so manual local edits and mocked NASDAQ quote dates agree in any host timezone.
+- Verified: `npm run lint` passed; `TZ=Asia/Kolkata` and `TZ=America/Los_Angeles` full Jest suites each passed (72 suites, 883 tests); `npm --prefix integrations test` passed (2/2); `node qa/reconcile.cjs` passed; external production build and `node qa/pwa.cjs` passed (existing `main` chunk warning: `1,434.95 kB`); `npm audit --audit-level=low` reported 0 vulnerabilities in root, `integrations` and `qa` (unchanged lockfiles).
+- Chrome QA: `accounts` (42 scans), `selection` (18 scans), `controls` (20 scans), `navigation` (8 scans), `sync` (46 scans), `finance` (139 scans, after `qa/finance.cjs` clock alignment) and `imports` all passed. Visually inspected `320-AutomaticPrices.png` and `1440-AutomaticPrices.png`. The 8-width default visual loop and Firestore emulator suite were not re-run in this slice. Note: `D:\Projects\WealthTracker-codex`'s uncommitted tree was left untouched.
+
+## Date-time and Dr./Cr. import support, explicit BSE listing guidance
+
+Continued from `16710fd`. Updated `statementDay`, `statementAmount`, `amountDirection`, bank statement CSV/XLS/XLSX column matching, mapped report date handling (`mdy` before time suffixes and `Date & Time` headings) and PDF date headings so bank and Angel One rows with combined date-time values or `Dr.`/`Cr.` markers parse deterministically without device timezone shifts. Kept `validListing` explicit in `src/features/wealth/stockQuotes.js` and documented that the BSE trial succeeded with `BSE:INFY` and failed on the numeric scrip code (also clarifying the caption in `PriceUpdateDialog.jsx`).
+
+- Lint passed (`npm run lint`).
+- Full Jest suite passed (71 suites, 871 tests; `statement.test.js` re-run after tightening the split-column conflict assertion: 60/60 passed).
+- Targeted import tests passed under `TZ=America/Los_Angeles` (5 suites, 110 tests).
+- Production build and offline shell script passed with an external `BUILD_PATH`. Vite retained the existing large chunk warning (`main` 1,432.57 kB).
+- Chrome QA checks passed for imports (`node qa/visual-check.cjs --imports`) and finance (`node qa/visual-check.cjs --finance`, 139 scans). Inspected `320-StockQuote.png` and `1440-StockQuote.png` under `artifacts/v2/finance` (Review prices step).
+- Remaining gaps: `validListing` still allows numeric strings (existing `BSE:500001` assertion in `stockQuotes.test.js` was preserved); the edit-mode `Fetch stock quotes` caption itself is not captured in `StockQuote.png` screenshots. Real brokerage exports, Firestore emulator checks (no profile schema changed) and live provider requests were not run in this slice.
+
+## Original holding prices and annual recap
+
+Integrated Antigravity through `fb0e1c5`. Lint, 837 tests in 71 suites, 139 finance browser scans, the demo Firestore suite, a temporary production build and the offline shell checks passed. The existing main bundle size warning remains.
+
+- An imported INR position of ₹1,245.75 at ₹2,491.5000 per share rejected an older price. A newer synthetic quote of ₹2,700 valued the half share at ₹1,350, leaving the original report intact for both session display and saved updates. Tests covered missing and invalid dates, mapped month-first dates, backup validation and single-step recovery. The emulator read the report back on a second client and exercised undo.
+- Synthetic Chrome checks at 320, 390 and 1440 pixels covered an XLSX update with a reported unit price of ₹111.03125, the report date, the current unit price and undo. The annual recap opened with amounts hidden. With the seeded 2026 salary and groceries plus three imported records, expenses were ₹2,406.54 and net cash flow was +₹22,594.96. The missing snapshot history showed no trend.
+- Unit checks covered currency separation, transfers, refunds, incomplete totals, missing income, same-day snapshots, current holdings and linked goals. Screenshots are local under `artifacts/v2/imports`. No live credentials, provider requests or personal statements were used.
+
+## Running balances and itemized trade charges
+
+Integrated Antigravity controls through aa0dad0. Lint, 828 unit tests in 69 suites, 20 control scans, 46 sync scans, the temporary production build and offline shell checks passed. The existing main chunk size warning remains.
+
+Synthetic XLS and XLSX checks covered overdrafts, zero balances, opening and closing labels, reverse order, missing data, ambiguous same-day order and discrepancies as small as one paise. Separate tests covered total-fee precedence, explicit component confirmation, duplicate charge aliases, GST overlap and unavailable fee values. No profile fields changed. The full visual and Firestore emulator suites were outside this targeted run.
+
+In Chrome at 320px, 390px and 1440px, changing the selection affected the closing balance calculation while the file check stayed unchanged. An expected ₹8.95 against a reported ₹8.96 identified row 3 and left the selection empty. A synthetic trade required confirmation before combining ₹1.01 brokerage, ₹0.20 STT and ₹0.04 GST into ₹1.25. A broker cash ledger was checked without posting any movement. No live statements or provider data were used.
+
+## Historical statement links and file formats
+
+Lint, 811 unit tests in 68 suites, the external production build, offline shell checks and 46 Chrome account and sync scans passed. The existing large JavaScript chunk warning remains. The separate import suite covers 320px, 390px and 1440px.
+
+The browser checks imported a synthetic TSV under a nickname. At 320px and 1440px, the account and records started unselected. Cancel discarded the review. Selecting two eligible entries moved the projected INR balance from 250.25 to 258.10. The saved entries could not be posted again. Reversing both links restored the balance without modifying either cash collection. The mobile and desktop screenshots were inspected.
+
+The isolated demo Firestore suite passed, including exact retries, competing writes, a rejected cash-list change and link-only reversals verified from a second client. Unit tests covered typed IDs, opening dates, repeated transactions, account eligibility, mixed destinations, modified postings, signed amounts, semicolon and tab separators, escaped quotes, multiline fields and additional PDF headings. Only synthetic records were used. The full visual suite was outside this targeted run.
+
+## Account shortcut and PDF statements
+
+Lint, 803 tests in 66 suites, an external production build and the offline shell test passed. The shell cache includes the PDF worker. The existing main chunk size warning remains.
+
+The synthetic two-page fixture was generated with ReportLab and visually checked after rendering both pages. Chrome checked the selected INR account at 320px and 1440px. Neither entry was checked initially. Selecting a credit of 10 and a debit of 2.15 changed the preview from 250.25 to 258.10. Uploading the equivalent CSV detected two possible duplicates. Undo reversed both postings. The import suite at 320px, 390px and 1440px covered invalid PDF recovery, cancellation and clearing selections after changing the nickname.
+
+Unit tests covered reverse order, page boundaries, misaligned amounts, conflicting balances, missing headings, empty pages, wrapped text and unsupported currencies. No real account data was used. No profile format changed. The full visual and Firestore emulator suites were outside this targeted run.
+
+## Mapped reports
+
+The Codex branch incorporated Antigravity's import components through 52c5090. Lint passed, 791 tests passed in 65 suites, and the production build passed in a new temporary directory. The existing main chunk size warning remains. The targeted Chrome import checks and 42 sync scans passed.
+
+- Reviewed the mapping screen at 320px (black), 390px (light) and 1440px (dark). Synthetic CSV checks covered a preamble, a missing description mapping, correction, manual review and cancel. The bank review includes a closing-balance comparison.
+- A synthetic trade was mapped with an explicitly requested mock model suggestion. The suggestion was rejected, corrected manually and saved through the stock review. Reuploading blocked the duplicate. A matching holdings snapshot was blocked. Undo removed the new holding. Reviewing the cash ledger created no import history.
+- Tests also covered date order, the Excel 1904 epoch, missing fees, non-INR and non-equity data, repeated references, ambiguous columns, conflicting signs, consent, missing model availability, untrusted header text and invalid model output.
+
+No live statements or broker accounts were used. Real on-device inference, additional Angel One layouts and real provider coverage remain unverified. The mapping layer reuses the existing save and undo formats. This run targeted import and sync workflows and did not rerun the full visual or Firestore emulator suites.
+
+## Linked bank statements
+
+The full bank setup browser run at 9666e75 passed all eight widths. After adding account-linked uploads, the Codex checkout passed lint, 770 tests in 62 suites, an external build, 42 sync scans and the separate import suite. The main JavaScript chunk still exceeds the warning threshold.
+
+The synthetic INR account started at 250.25. A credit of 10 and debit of 2.15 produced a preview of 258.10. At 320px and 1440px the repeat upload left both rows unchecked. Undo removed the batch and appended two reversals. Checked the full masked destination in the 320px review.
+
+The demo Firestore test verified paired cash records and postings, identical retries, a competing submission, rejection of an incomplete patch and a confirmed balance of 250.25 after undo. No live bank or brokerage data was used.
+
+
+## Bank account setup
+
+The pricing integration at fbd2443 passed the entire Chrome suite at eight widths. The account changes then passed lint, 767 tests in 61 suites, the external build and 40 Chrome sync scans. Synthetic accounts were created, renamed and reconciled at 320px and 1440px. Tests covered two accounts at one bank, leading zeros, duplicate nicknames, invalid inputs, three-decimal amounts and mismatched statements.
+
+The full demo Firestore suite passed on isolated loopback port 8193 because 8189 was occupied. The new bank test checked replay after a lost response, second-device read and a backup round trip. No production data was used.
+
+
+## Automatic stock pricing
+
+The Codex checkout passed lint, 740 unit tests in 58 suites, the external-directory build, 139 Chrome finance scans and the demo Firestore suite. The production build still reports a large JavaScript chunk.
+
+At 320, 390 and 1440 pixels the mock quote changed 1.5 shares from USD 23.25 to USD 27. Pausing the listing or disabling the session restored USD 23.25. A new NSE listing filled 27.25 and accepted a manual edit. Tests cover missed or delayed responses, key isolation across owners, cancellation, duplicate listings, rate limits and a retained prior quote.
+
+No live key, broker account or paid feed was used. Provider entitlement, real-time status and network availability remain unverified.
+
+
+## Dividend returns and monthly income
+
+25 December 2026. Chrome at 320, 390 and 1440 pixels rejected a payment before the purchase, saved a USD 1.25 dividend dated 29 February 2024 and reopened its stock link. The monthly report showed the payment once. Switching off dividends changed the stock XIRR and removed the payment date from the combined report’s FX details. Reviewed the narrow layouts. All 124 finance scans passed.
+
+Unit tests cover exact ID types, duplicate IDs, currency mismatch, invalid dates, unlinked and reclassified credits, a dividend after selling all shares, historical conversion and mixed dividend and interest totals. For dividends between purchases, the solver accepts additional sign changes when all proper cumulative prefixes are nonpositive and all proper suffixes are nonnegative. These bounds guarantee uniqueness. Other multiple-sign-change cases remain unavailable even if a unique root might exist.
+
+The demo Firestore suite verified a saved dividend and its original stock ID after a backup round trip, with unchanged account history and holdings. Lint, all 644 tests in both Asia/Kolkata and America/Los_Angeles, the external production build and PWA offline/update checks passed. Vite retained its chunk-size warning.
+
+## Combined portfolio performance
+
+25 December 2026. Chrome loaded the actual Net Worth panel and combined returns dialog with synthetic INR and USD trades. The [Frankfurter ECB endpoints](INTEGRATIONS.md#usd-and-inr-rates) returned a latest rate dated 24 December and history starting 13 January 2000. A purchase on 1 January 2022 and sale on 1 January 2023 used 74.368 from 31 December 2021 and 82.67 from 30 December 2022. Both positions went from 100 to 120 per share in their own currencies. Their combined INR XIRR and CAGR were 33.22%. No real account or API key was used.
+
+The isolated finance run passed 121 scans, including automatic conversion, failed refresh with a retained rate, manual override, clearing, offline history retry and expandable rate details. Reviewed narrow screenshots of both views. Unit cases cover coverage counts, mixed currencies, same-day rounding, unsafe amounts, rejected responses and the seven-day lookback limit.
+
+Lint, all 638 tests in both Asia/Kolkata and America/Los_Angeles, the external-directory production build and PWA offline/update checks passed. Vite retained its chunk-size warning. No account storage or profile schema changed.
+
+## Stock quotes and rebalancing
+
+25 December 2026. **Plan → Allocation → Preview rebalancing** applies the current targets to the selected currency’s holdings plus any new cash. The full preview calculates each exact gap, including differences inside the comparison table’s half-point tolerance. **Add new cash only** divides the contribution in proportion to positive gaps without reducing any position. Both stages distribute rounding remainders in whole paise or cents, breaking ties in category order. The calculator does not model taxes, fees, trading restrictions or whole-share constraints. It writes no records.
+
+Chrome used [Twelve Data trial access](https://support.twelvedata.com/en/articles/5335783-trial) with synthetic holdings in the actual price dialog. The public [NSE](https://twelvedata.com/exchanges/XNSE) and [BSE](https://twelvedata.com/exchanges/XBOM) INFY examples and Nasdaq AAPL returned observations dated 24 December. Each saved object retained 1.5 shares and its original cost, with no key. No personal data or credentials were used. NYSE access and broader provider coverage remain unverified. See [stock quote setup](INTEGRATIONS.md#stock-quotes).
+
+The isolated Firestore suite saved an exchange-qualified quote, checked a USD 29 value and confirmed unchanged cash and trades. Unit cases cover rate limits, mismatched quotes, invalid listings, backup validation, signed category changes and rounding through the safe integer limit.
+
+Lint, 624 tests in both Asia/Kolkata and America/Los_Angeles, the demo Firestore suite, production build and offline update checks passed. Vite retained its chunk-size warning. An additional 5,000 synthetic plans matched the contribution and target totals. Chrome verified quote lookup at 320, 390 and 1440 pixels. The finance run stopped at the USD allocation check when a text selector matched two rows. After narrowing the selector, the focused rerun passed all 21 allocation scans, including both currencies.
+
+## Stock returns and price updates
+
+25 December 2026. **Wealth → Assets → Performance** shows dated stock positions for the selected currency. Purchases include fees and sales use proceeds after fees. Splits and bonuses add no cash flows. Open positions contribute their saved value today if the price is dated, no more than seven days old and at least as recent as the latest activity. Closed positions use the sale proceeds. Undated opening lots, broken histories and stale open positions are excluded from combined cash flows. Dividends and interest have no verified stock link and are excluded.
+
+Combine cash flows by calendar day in integer hundredths. [XIRR](https://support.microsoft.com/en-us/excel/functions/xirr-function) uses actual days divided by 365. Solve for zero discounted value by bisection in log(1 + rate) from −25 to 25. A result requires negative flows followed by positive flows. Suppress ambiguous sign patterns, unsafe totals and out-of-range results. For two nonzero net dates, [CAGR](https://support.microsoft.com/en-gb/excel/calculate-a-compound-annual-growth-rate-cagr-in-excel) is the ratio of ending proceeds to initial outlay raised to 365 divided by elapsed days, less one. Combined rates use pooled cash flows. Short periods are labeled.
+
+**Update prices** accepts current manual prices for open INR and USD stocks and mutual funds. **Fetch fund NAVs** sends eligible INR scheme codes to [MFapi.in](https://www.mfapi.in/docs/) on request. It checks the scheme, positive NAV and observation date. Each distinct blank scheme is requested once per batch with an eight-second timeout, a 15-minute in-memory cache and cooldown on HTTP 429. Review prices and values before saving. Blank fields preserve existing prices.
+
+The irregular XIRR example matched 0.373362535 to eight decimal places. Chrome at 320, 390 and 1440 pixels retried a manual price update after an offline failure. The remaining 1.5 shares reached USD 21 with realized gain unchanged at USD 4.55. The 320-pixel fund check used a synthetic NAV. A separate Chrome check verified duplicate scheme handling, skipping an older observation and a one-year 10% return. Chrome also retrieved a dated NAV using the provider’s public example scheme 125497. No personal holdings were sent.
+
+Lint, 609 tests in Asia/Kolkata and America/Los_Angeles, 111 browser finance scans, the demo Firestore suite, production build and offline update checks passed. Vite retained the warning about chunks over 500 kB.
+
+## Stock actions and portfolio reports
+
+25 December 2026. Chrome at 320 and 1440 pixels split 2 shares into 4, applied a 1 for 2 bonus and then corrected that bonus to 1 for 4. The account book stayed unchanged. The reviewed export contained 5 shares’ aggregate value of USD 17.50, cost of USD 20.50 and unrealized loss of USD 3.00. The downloaded JSON omitted names, quantities and trades.
+
+The demo Firestore suite retried a split and bonus after a partial sale. Reloading showed 4 shares, USD 15.30 remaining cost and USD 5.55 realized gain with identical account entries. Backup review accepted the matching INR history and rejected a changed ratio. Local MCP client tests checked scope isolation, immutable snapshots, wrong-file rejection, extra fields, totals and counts.
+
+Lint, 601 tests in both Asia/Kolkata and America/Los_Angeles, 38 sync scans, the demo Firestore suite, integration tests, production build and offline update checks passed. Vite retained the warning about chunks over 500 kB.
+
+## Dividends and interest
+
+25 December 2026. In **Money → Income**, enter the amount received and choose Dividend or Interest. If a statement already contains the payment, edit that entry to set the type. Use **Accounts → Link record** if the payment should also update an account balance.
+
+The investment subtotal is part of income. It sums the selected period’s receipts in paise or cents, excludes transfers and refunds, and groups identical trimmed source names. INR and USD stay separate. An invalid amount makes the affected total unavailable. The payment filter changes the list only. Stock cost basis and realized gains stay unchanged.
+
+Chrome at 320, 390 and 1440 pixels covered reclassifying an INR credit, saving a USD 12.35 dividend dated 29 February 2024 and filtering by month, currency and payment type. In the demo Firestore test, retrying a link to INR 2.35 of interest left the INR 1.00 opening balance at INR 3.35. The backup retained both the income type and the link.
+
+Lint, all 587 tests in Asia/Kolkata and America/Los_Angeles, 104 browser finance scans, the demo Firestore suite, the production build and offline update checks passed. Vite retained its warning about chunks over 500 kB.
+
+## Trade corrections and import undo
+
+25 December 2026. Chrome at 320 and 1440 pixels undid a stock import after the sale cash entry had already been reversed. The matched manual purchase remained at 2.5 shares. Correcting it to 2 shares at USD 10 with USD 0.50 in fees restored USD 5.00 to the cash balance. The demo Firestore suite confirmed that retrying a linked sale correction produced one reversal and one replacement.
+
+Tests cover FIFO recalculation, overselling, imported fills, matched manual entries, prior cash reversals, opening valuations, price changes and linked goals. New broker imports keep the original opening valuation fields for exact restoration when the market price is unchanged.
+
+Lint, all 581 tests in both Asia/Kolkata and America/Los_Angeles, 32 browser sync scans, the demo Firestore suite, production build and offline update checks passed. Vite retained its warning about chunks over 500 kB.
+
+## Stock trade cash postings
+
+25 December 2026. Choose an active cash account when recording a purchase or sale, or one account per currency during broker review. The default leaves cash unchanged. New executions post on the trade date. Balances may go negative, with a warning in the preview. Each posting uses its trade ID and stores the stock ID, gross amount, fees and net movement. Income, expenses and the cash budget stay separate. A matched manual trade and an opening lot never trigger a second posting.
+
+Chrome recorded a 2.5-share purchase at USD 10 plus USD 0.50 fees after an offline retry. Cash moved from USD 200.00 to USD 174.50. Importing the same buy and a sale for USD 15 less USD 0.25 fees moved cash to USD 189.25 with exactly two postings. Deletion was blocked while cash entries remained active. Reversing the sale’s cash entry retained 1.5 shares. Inspected both 320 and 1440 pixel layouts.
+
+The demo Firestore suite replayed a linked purchase, rejected a sale after another device changed the balance and saved the refreshed sale atomically. A different owner could not change either record. The account book still uses version 1. Earlier clients with strict event validation can reject the new trade event, so release compatibility remains open.
+
+Lint, 577 tests in each of Asia/Kolkata and America/Los_Angeles, 28 sync scans, import checks, the demo Firestore suite, the production build and offline/update checks passed. Backup review rejected missing trades and altered settlement fees. Vite still reports a bundle above 500 kB.
+
+## Broker trade imports
+
+25 December 2026. Chrome downloaded the [CSV template](IMPORTS.md#stock-trades) and reviewed a synthetic mixed INR and USD file at 320, 390 and 1440 pixels in black, light and dark themes. The review linked an existing USD purchase by ID without adding shares, recorded a sale of one share, added a new INR holding and excluded an invalid date. An offline retry reused the selected batch. Reimport recognized all three saved IDs. The review showed 1.5 shares, USD 15.30 remaining cost and USD 4.55 realized gain for Oak and INR 301.00 cost for Pine.
+
+The demo Firestore suite linked manual trades, wrote both currencies together, retried the same save, rejected a stale edit and checked reimport from a fresh owner client. Tests covered XLS and XLSX date cells, fractional quantities, leading zeroes, duplicate IDs, manual mismatches, same-day ordering, overselling, backup review and ignored client codes. Lint, 572 tests in each of Asia/Kolkata and America/Los_Angeles, import checks, production build and offline/update checks passed. Vite still warns about bundle size. No broker-specific export or real statement was used.
+
+## Stock trades
+
+25 December 2026. In Wealth → Assets, use **Buy stock** for a new INR or USD position. Use **Trades** on an existing stock for later purchases and sales. A pre-existing position needs shares, a known cost and a market price. Its recorded cost takes precedence over the average price. The opening lot has no assumed purchase date. Enter trades in date order, with same-day trades in execution order. The first purchase sets the initial price. Later trades keep the saved market price until it is edited.
+
+FIFO allocates acquisition fees to the purchased shares. Each partial sale takes the difference between cumulative rounded costs before and after the sale. This preserves the original cost down to the last cent or paisa. Sale fees reduce proceeds. The Assets summary tracks gains on shares still held. Closed stocks retain their trades at zero shares. Cash posting is optional and income reports remain separate.
+
+Chrome bought 2.5 shares at USD 10 with USD 0.50 in fees, blocked a sale of three shares, then sold one at USD 15 with a USD 0.25 fee. Net proceeds of USD 14.75 less USD 10.20 in cost produced a USD 4.55 realized gain. Repricing the 1.5 remaining shares to USD 12 changed the holding value to USD 18 and preserved the USD 15.30 cost and realized gain.
+
+Tests cover multiple lots, tiny fractional remainders, losses, full sale and reopening, retries, mismatched balances, altered sale fees during restore and blocked holdings updates. Trade history is stored with the asset under the existing profile size limit. Confirm client compatibility before release. Earlier clients may allow edits that bypass trade reconciliation.
+
+Lint, 565 tests in each of Asia/Kolkata and America/Los_Angeles, 98 finance scans, import checks, the demo Firestore suite, the production build and offline/update checks passed. A fresh owner client read the partial sale after a competing stale edit was rejected. Inspected the review at 320, 390 and 1440 pixels. Vite still reports a bundle above 500 kB.
+
+## Combined INR and USD net worth
+
+25 December 2026. Open Wealth → Net Worth with a USD asset or liability. Use Set exchange rate to enter rupees per dollar, the date and the source. Older rates are marked as historical. The quote follows navigation and clears on reload, sign-out or user change. Estimates use portfolio assets and liabilities. Account book balances stay separate to avoid double counting.
+
+With a synthetic rate of INR 82.5 per USD, INR 10,825.00 and USD 939.00 in native net worth produced combined estimates of INR 88,292.50 and USD 1,070.22. The calculation converts foreign assets and liabilities separately, rounding each subtotal half up to hundredths before subtraction. It uses the exact inverse for the USD view. Invalid balances and overflow block both estimates. Snapshots retain only the original INR valuation.
+
+Tests cover legacy untagged records, other currencies, projected deposits, negative net worth, precision boundaries, invalid rates and user changes. Chrome exercises applying the rate with Enter, navigating away and back, editing and clearing the quote, and checking the existing snapshot.
+
+Lint, 545 tests in each of Asia/Kolkata and America/Los_Angeles, 89 finance scans, 24 sync scans, the production build and offline/update checks passed. Inspected the combined totals in black at 320 pixels, light at 390 and dark at 1440. Vite still reports a bundle above 500 kB.
+
+## INR and USD cash flow · 25 December 2026
+
+Chrome started with INR expenses only at 320 and 1440 pixels. The first USD income and expense carried the selected currency through Insights and Accounts. USD 105.45 income and USD 20.15 spending left USD 85.30 net and USD 29.85 available against a USD 50 budget. The USD export matched to the cent. Switching to INR restored INR 185 spending without the USD budget. Both layouts were inspected.
+
+Lint, 531 tests in each of Asia/Kolkata and America/Los_Angeles, 24 sync scans, 83 finance scans, the demo Firestore suite, the production build and Chrome offline/update checks passed. Vite still warns about the main bundle size. INR remains the session default. The two currencies are reported separately without automatic conversion.
+
+## Account currencies and exchange rates
+
+25 December 2026. Accounts displays separate totals for active currencies. For a cross-currency transfer enter the amounts sent and received. Optionally enter the receiving currency per one sending unit, its source and date. The transfer stores the decimal rate string and rounds the exact product half up to the receiving currency's precision. The rounding difference is the rounded quote minus the exact product. Received minus quote is shown separately. Only actual amounts affect balances. Reversals use the original amounts.
+
+The synthetic USD 10.05 transfer at 0.31 KWD per USD produced an exact quote of KWD 3.1155 and a rounded quote of KWD 3.116. The actual KWD 3.111 credit differed by −0.005. Chrome verified a destination change cleared the old input, history search found the rate source and reversal restored both totals. Inspected 320 and 1440 pixel captures. The demo Firestore suite verified save, retry, fresh read and backup round trip.
+
+Lint, 529 tests per time zone (Asia/Kolkata and America/Los_Angeles), 22 sync scans, an external production build and Chrome offline/update checks passed. The main bundle warning remains. Pre-existing transfers retain their original format. Older clients with strict event validation cannot read the new optional `fx` field. No production deployment or live rates were used.
+
+## Unmatched account recovery · 25 December 2026
+
+In the demo Firestore suite the reviewer approved the same choices in reverse order. Changing the destination or editing the sealed manifest failed. Recovery linked one ledger account to an existing book ID, created one approved opening and preserved the unrelated account. Two cross-day transfers and one reversal survived restart and retry. Exact-ID recovery still passed.
+
+Lint and 519 tests in each of Asia/Kolkata and America/Los_Angeles passed. Unit cases included an absent book, incomplete choices, duplicate destinations, conflicting IDs, duplicate names and changed opening amounts. The production build passed with the existing bundle size warning. Chrome offline and update checks passed. No live profile or deployed rules changed.
+
+## Writable transfer session · 25 December 2026
+
+Two emulator clients attempted distinct transfers from the same account revisions. One committed and the other received a ledger conflict. A fresh client verified the balances. The session rejected writes outside the journal, a conflicting event ID, early preview deletion, late transfers and reopening after closure. Retrying an accepted transfer returned its existing result.
+
+Rollback resumed from a fresh client. Reads stayed paused during return. The reviewed copy preserved two cross-day INR transfers and one reversal in commit order. A missing or stale copy blocked release. Final readback and retry confirmed the book had no duplicate entries.
+
+Lint and 515 tests in each of Asia/Kolkata and America/Los_Angeles passed. The external production build and Chrome offline/update checks passed with the existing bundle size warning. The writable session is isolated to the demo project. Production rules and data were unchanged.
+
+## Cross-day transfer recovery · 25 December 2026
+
+The Firestore emulator returned a March 31 debit and April 1 credit to the original book, then recovered another cross-day transfer and reversal. A fresh client verified both dates, the unchanged profile fields and a retry without duplicates. Unit checks covered credit-first ordering, account opening dates, month-end statements and the earliest valid reversal day.
+
+Lint and 513 tests passed in each of Asia/Kolkata and America/Los_Angeles. The external production build passed with the existing bundle size warning. Chrome passed offline and update checks and 20 sync scans. The 320 and 1440 pixel account fixtures verified date search, reversal eligibility and restored balance. Both captures were inspected. Recovery remains demo-only because older clients do not accept the optional credit date.
+
+## Recovered transfer activity · 24 December 2026
+
+The demo emulator posted a transfer during interrupted compensation. After a first export, another transfer and its reversal left balances unchanged. The repository rejected the missing and stale copies. A fresh client reopened the reviewed export, restored the three events in revision order, and verified every profile field except the server timestamp. Retrying returned the original receipt without duplicate entries. The retired ledger rejected another transfer.
+
+The separate 162-second volume run verified 2,000 source links, 4,000 postings, the unchanged backup and opening balances. Lint, 511 tests in each of Asia/Kolkata and America/Los_Angeles, the external production build and Chrome offline/update checks passed. The main bundle size warning remains. This rehearsal used only the demo project and supports same-day INR transfers between matched accounts.
+
+## Read-only ledger switch · 24 December 2026
+
+The demo Firestore suite rejected an incomplete checkpoint, kept legacy rows visible after an interrupted check, resumed activation on a second client, and blocked changes to both stores and rollback during preview. A fresh client read the ledger, then another client returned to legacy. The 170-second volume rehearsal checked the two closing balances, matched all 2,000 original rows on return, resumed compensation after five steps and verified 4,000 postings, the backup and opening balances.
+
+Lint and 507 tests in each of Asia/Kolkata and America/Los_Angeles passed, including missing profiles, failed pages, changed routing and a restart during reads. An external production build and Chrome offline/update checks passed with the existing large bundle warning. This covers read-only switching in the emulator. Production persistence and recovery after new ledger writes remain open.
+
+## Guarded migration rehearsal · 24 December 2026
+
+The demo Firestore suite verified fresh owner reads after saves, blocked writes from another session, refused combined lock changes and legacy edits, rejected stale backups and refused early release during partial rollback. A fresh client completed compensation, released the lock and saved a change visible on another client. The guarded volume run took 176 seconds for 1,999 steps with a restart after five rollback steps. It verified 2,000 links, 4,000 postings, opening balances and the unchanged profile against the backup before release.
+
+Lint, 502 tests per time zone (Asia/Kolkata and America/Los_Angeles), an external production build and Chrome offline/update checks passed. The large bundle warning remains. No live writes, authentication tests or rule deployment were performed in this rehearsal.
+
+## Live release and recovery rehearsal · 24 December 2026
+
+After `git fetch origin`, run `node qa/pages.cjs`. Pages commit `1d89f73` identified main `21749e4`. Ten public files matched byte for byte. The owner confirmed existing-account login. Live writes, persistence after reload and production rollback were not tested.
+
+The demo Firestore suite passed restore, stale review rejection and reversal. The CLI left its emulator running on 127.0.0.1 port 8189. After confirming the demo project and rules, the volume test reused that instance. It completed in 175 seconds, resumed rollback after five steps and verified 2,000 source links, 4,000 postings, opening balances and the original 127,499-byte backup. No production data was used.
+
 ## Dependency remediation
 
 24 December 2026. The former root audit count of 40 fell to zero after removing react-scripts and overriding vulnerable glob, minimatch and parse5 ranges in the test stack. QA and integrations also reported zero. Recheck these major-version overrides on Jest and jsdom upgrades. npm warned about unsupported ESLint 9 (the React plugin accepts through 9) and deprecated whatwg-encoding. Audit results cover known advisories only.
@@ -324,3 +573,18 @@ The emulator tests cover individual transaction failures and resuming a partiall
 4. For a faulty frontend release, stop publication and revert the release through a reviewed commit on main. Rebuild from the last verified source with the same environment and workflow. Check the published revision and repeat smoke tests. Do not restore old generated files over local changes. If a data migration has happened, isolate writes, reconcile new entries and follow the [migration rollback boundary](architecture/0001-backend.md#migration-and-rollback-boundary) separately.
 
 Firebase changes in this phase cover application code, tests and isolated emulator fixtures. No production data or rules were modified and no database rollback is needed.
+
+
+## Monthly investments (0c4e208)
+
+Lint passed. Jest passed 662 tests in 43 suites including month ends, actual payment dates, corrections, NAV history and restore validation. The external-directory production build completed with a chunk size warning. The demo Firestore emulator suite exited successfully. No production migration or release.
+
+## Monthly instalment display
+
+The core finance suite passed 136 scans. Checked the corrected 320px SIP screenshot. The selector shows date and status with the full recorded payment below. All 17 monthly plan tests passed, including edits after two missed instalments.
+
+## Parallel integration 7b033c5
+
+Chrome completed with zero report errors across eight widths from 320 to 1920. The run covered 42 account, 18 selection, 20 control, 8 navigation, 38 sync and 136 finance scans. Confirmed the 320px deposit screenshot shows the complete recorded amount. History checks wait for the scroll event before keyboard navigation. Dialog measurements wait for the opening animation. The 180px restoration and viewport bounds assertions remain in place.
+
+Lint and 725 tests in 56 suites passed. The production build passed with the existing chunk size warning. The build and browser run used the same app code as 7b033c5. The last merge added tests and documentation only. Independent forced-colors review remains open.

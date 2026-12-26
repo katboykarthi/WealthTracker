@@ -1,4 +1,5 @@
 import { equal } from "../../services/database/equal";
+import { reviewDestinations } from "./returnBook";
 import { calendarDay } from "./identity";
 import { reviewAccountMapping, sourceKey, transferFromPair } from "./mapping";
 
@@ -100,7 +101,7 @@ export async function recoverCashDecisions(profile, stored) {
 
 // The shadow accounts must start at the independently supplied opening
 // balances. Order by posting day and typed key, independent of input order.
-export async function dryRunCash(profile, accounts, decisions) {
+export async function dryRunCash(profile, accounts, decisions, returnChoices) {
   const review = reviewAccountMapping(profile, accounts, decisions);
   if (!review.ready) return { ready: false, review, steps: [] };
   const records = indexRows(profile);
@@ -157,18 +158,23 @@ export async function dryRunCash(profile, accounts, decisions) {
   // ID binds the exact decisions, versions, statement periods and balances.
   statements.sort((a, b) => a.id < b.id ? -1 : 1);
   const approved = steps.map(step => step.links.map(({ key, data }) => [key, data]));
-  const reviewId = await digest(JSON.stringify(["cash-v1", statements, approved]));
+  const destinations = returnChoices === undefined ? undefined :
+    reviewDestinations(profile.accountBook, statements, returnChoices);
+  const reviewId = await digest(JSON.stringify(destinations
+    ? ["cash-v2", statements, approved, destinations] : ["cash-v1", statements, approved]));
   return Object.freeze({ ready: true, runId, reviewId, review, steps: Object.freeze(steps), locate: current => positions(records, current),
+    ...(destinations && { destinations }), statements: Object.freeze(statements.map(row => Object.freeze(row))),
     totals: Object.freeze(totals(review.entries)) });
 }
 
-// Sealed in one batch by the isolated reviewer fixture. Only fingerprints
-// and the fields needed to authorize postings leave the reviewed plan.
+// Sealed in one batch by the isolated reviewer fixture. Optional recovery
+// destinations include only the approved IDs and requested opening entries.
 export const stepsPerPage = 50;
 
 export function cashManifest(plan) {
   if (!plan.ready || !plan.steps.length) throw Error("Nothing reviewed for migration");
   const header = { reviewId: plan.reviewId, stepCount: plan.steps.length, sourceCount: plan.totals.count };
+  if (plan.destinations) header.destinations = plan.destinations;
   const pages = [];
   for (const [i, step] of plan.steps.entries()) {
     if (i % stepsPerPage === 0) pages.push({ reviewId: plan.reviewId, entries: {} });

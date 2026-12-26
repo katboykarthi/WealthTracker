@@ -13,7 +13,10 @@ export function importHistory(incomes, expenses, assets) {
   }
   for (const row of incomes) include(row.statement, "statement");
   for (const row of expenses) include(row.statement, "statement");
-  for (const row of assets) include(row.holdingImport, "holdings");
+  for (const row of assets) {
+    include(row.holdingImport, "holdings");
+    if (Array.isArray(row.trades)) for (const trade of row.trades) include(trade?.broker, "trades");
+  }
   return [...batches.values()].sort((a, b) => b.importedAt.localeCompare(a.importedAt));
 }
 

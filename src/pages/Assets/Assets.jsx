@@ -1,3 +1,4 @@
+import { AutomaticPrices } from "../../features/wealth/AutomaticPrices";
 import { useEffect, useState } from "react";
 import { ASSET_TYPES } from "../../constants";
 import { AddAssetForm } from "../../components/forms/AssetForms";
@@ -6,10 +7,18 @@ import { EmptyState, FinancePage, Meter, Summary } from "../../design-system/com
 import { BottomSheet, Modal } from "../../design-system/components/Modal";
 import { RecordBrowser, recordSorts } from "../../design-system/components/Records";
 import { formatBalance } from "../../utils/formatting";
-import { assetSummary } from "../../features/wealth/valuation";
+import { assetSummary, portfolioReport } from "../../features/wealth/valuation";
+import PortfolioExport from "../../features/wealth/PortfolioExport";
+import StockReturnsDialog, { CombinedReturnsDialog } from "../../features/wealth/StockReturnsDialog";
+import PriceUpdateDialog from "../../features/wealth/PriceUpdateDialog";
+import { priceCandidates } from "../../features/wealth/priceUpdates";
 import { holdingFilters } from "../../features/wealth/holdingFilters";
 import { useCurrencyView } from "../../features/wealth/CurrencyView";
 import { linkCandidates } from "../../features/goals/progress";
+import { TradeDialog, TrackedStockEditor } from "../../features/wealth/TradeDialog";
+import { InstalmentsDialog, PlanDialog } from "../../features/wealth/MonthlyPlanDialog";
+import { display } from "../../features/accounts/book";
+import { useTradeAccounts } from "../../features/accounts/TradeAccounts";
 import "./assets.css";
 
 const symbols = {
@@ -31,7 +40,7 @@ function quantity(asset) {
   const grams = asset.holdingType === "physical" || (asset.weightGrams != null && asset.units == null);
   const qty = grams ? asset.weightGrams : asset.shares ?? asset.units ?? asset.quantity;
   if (qty == null) return "—";
-  const unit = asset.shares != null ? "shares" : grams ? "g" : "units";
+  const unit = asset.shares != null ? (String(qty) === "1" ? "share" : "shares") : grams ? "g" : "units";
   return qty.toLocaleString("en-IN", { maximumFractionDigits: 18 }) + " " + unit;
 }
 
@@ -39,12 +48,28 @@ function returnLabel(gain, cost) {
   return cost > 0 ? (gain > 0 ? "+" : "") + (gain / cost * 100).toFixed(2) + "%" : "No cost basis";
 }
 
+function ReportDetails({ report, current }) {
+  if (report.currency !== "INR" || !Number.isSafeInteger(report.valueMinor)) return null;
+  return <details className="wt-caption">
+    <summary>Original report</summary>
+    <div>As of {report.asOf || "unknown date"}</div>
+    <div>Unit price {report.price ? "INR " + report.price : "not provided"}</div>
+    <div>Reported value {display(report.valueMinor, "INR")}</div>
+    {current != null && <div>Current unit price INR {current}</div>}
+  </details>;
+}
+
 export default function AssetsPage({
+  book, saveTrades, incomes,
   holdings, goals, currency: primary, onAdd, onUpdate, onDelete, openAssetComposerRequest, onConsumeAssetComposerRequest,
 }) {
   const [editor, setEditor] = useState(null);
-  const { rows: assets, currency, picker } = useCurrencyView(holdings, primary);
+  const accounts = useTradeAccounts(book);
+  const posted = new Set(accounts ? [...accounts.tradeLinks.values()].map(event => event.assetId) : []);
+  const { rows: assets, currency, picker, setCurrency } = useCurrencyView(holdings, primary);
   const { totalAssets: total, cost, gain, covered } = assetSummary(assets);
+  const report = portfolioReport(assets, currency);
+  const prices = priceCandidates(assets);
   const close = () => setEditor(null);
 
   useEffect(() => {
@@ -59,14 +84,24 @@ export default function AssetsPage({
     if (editor.record) {
       const fields = { ...asset };
       delete fields.id;
-      onUpdate({ ...editor.record, ...fields }, editor.record);
+      const next = { ...editor.record, ...fields };
+      if (next.symbol !== editor.record.symbol || next.exchange !== editor.record.exchange) delete next.quoteListing;
+      onUpdate(next, editor.record);
     } else onAdd(asset);
     if (!addAnother) close();
   }
 
   const columns = [
     { label: "Asset", render: a => <>{a.name}<span className="wt-caption">{typeOf(a).label}</span>
-      {a.note && <span className="wt-caption">{a.note}</span>}</> },
+      {a.note && <span className="wt-caption">{a.note}</span>}
+      {a.record.holdingImport?.report && <ReportDetails report={a.record.holdingImport.report} current={a.cmp} />}
+      {a.monthlyPlan && a.amountMinor != null && <div><Button variant="text" aria-label={"Instalments for " + a.name}
+        onClick={() => setEditor({ instalments: true, record: a.record })}>Instalments</Button></div>}
+      {a.trades && Number.isSafeInteger(a.realizedMinor) && ["INR", "USD"].includes(currency) &&
+        <span className="wt-caption">Realized {display(a.realizedMinor || 0, currency)}</span>}
+      {a.typeId === "stocks" && ["INR", "USD"].includes(currency) &&
+        <div><Button variant="text" aria-label={"Trades for " + a.name}
+          onClick={() => setEditor({ trade: true, record: a.record })}>Trades</Button></div>}</> },
     { label: "Quantity", numeric: true, render: quantity },
     { label: "Current value", numeric: true, render: a => formatBalance(a.value, a.currency || currency) },
     { label: "Invested", numeric: true, render: a => formatBalance(a.cost, currency) },
@@ -82,9 +117,13 @@ export default function AssetsPage({
   ];
 
   return (
-    <FinancePage title="Assets" action={<Button icon="add" onClick={() => setEditor({})}>Add asset</Button>}>
+    <FinancePage title="Assets" action={<div className="wt-form-actions">
+      <Button variant="tonal" onClick={() => setEditor({ trade: true })}>Buy stock</Button>
+      <Button icon="add" onClick={() => setEditor({})}>Add asset</Button>
+    </div>}>
       {picker}
-      {currency !== primary && <span className="wt-caption">{currency} holdings are excluded from {primary} net worth. New assets use {primary}.</span>}
+      <AutomaticPrices holdings={holdings} currency={primary} />
+      {currency !== primary && <span className="wt-caption" role="status">{currency} holdings are excluded from {primary} snapshots.</span>}
       {assets.length === 0
         ? <EmptyState icon="wallet" title="No assets yet">Add savings, investments or property to track your wealth.</EmptyState>
         : <>
@@ -96,23 +135,55 @@ export default function AssetsPage({
                 tone: gain == null ? "primary" : gain >= 0 ? "success" : "error",
                 value: formatBalance(gain, currency, true), detail: returnLabel(gain, cost) },
             ]} />
+            {(report || prices.length > 0) && <div className="wt-form-actions">
+              {assets.some(row => row.typeId === "stocks" && row.trades?.length) &&
+                <Button variant="tonal" onClick={() => setEditor({ performance: true })}>Performance</Button>}
+              {holdings.some(row => row.typeId === "stocks" && row.currency === "USD" && row.trades?.length) &&
+                <Button variant="tonal" onClick={() => setEditor({ combined: true })}>Combined stock returns</Button>}
+              {prices.length > 0 && <Button variant="tonal" onClick={() => setEditor({ prices })}>Update prices</Button>}
+              {report && <Button variant="text" onClick={() => setEditor({ report })}>Export portfolio</Button>}
+            </div>}
             {total === null && <span role="alert">Check missing, invalid or out-of-range asset values.</span>}
             {covered < assets.length && <span className="wt-caption">Gain and return include only assets with a known cost.</span>}
             <RecordBrowser key={currency} label="assets" records={assets} sorts={sorts} columns={columns}
+              canDelete={row => !posted.has(row.id)}
               quickFilters={holdingFilters}
               rowKey={row => assets.indexOf(row)} selectionKey={row => row.record}
               describe={a => <>
-                {a.name} · {typeOf(a).label} · {formatBalance(a.value, currency)}
+                {a.name} · {typeOf(a).label} · {formatBalance(a.value, a.currency || currency)}
+                {a.monthlyPlan && <span className="wt-caption">This also deletes the plan’s payment history.</span>}
+                {posted.has(a.id) ? <span role="alert">Reverse the linked cash entries in Accounts before deleting this stock.</span>
+                  : a.record.trades && <span className="wt-caption">This also deletes the stock’s entire trade history.</span>}
                 {goals.filter(goal => linkCandidates(goal, holdings).includes(a)).map((goal, index) =>
                   <span key={index} className="wt-caption">
                     {goal.name} will use its fallback balance of {formatBalance(goal.manualCurrent ?? goal.current ?? 0, primary)}.
                   </span>)}
               </>}
               filter={{ label: "Asset type", options: ASSET_TYPES, value: a => typeOf(a).id }}
-              onEdit={({ record }) => setEditor({ record, typeId: record.typeId || "other" })} onDelete={onDelete} />
+              onEdit={({ record }) => setEditor(record.monthlyPlan ? { record, plan: record.typeId }
+                : { record, typeId: record.typeId || "other" })} onDelete={onDelete} />
           </>}
-      {editor && !editor.typeId && (
+      {editor?.trade && <TradeDialog stock={editor.record} currency={currency} close={close}
+        book={book} accounts={accounts} saveLinked={async (batch, unit) => {
+          await saveTrades(batch);
+          setCurrency(unit);
+          close();
+        }}
+        save={asset => { save(asset); setCurrency(asset.currency); }} />}
+      {editor?.report && <PortfolioExport report={editor.report} close={close} />}
+      {editor?.performance && <StockReturnsDialog holdings={holdings} currency={currency} incomes={incomes} close={close} />}
+      {editor?.combined && <CombinedReturnsDialog holdings={holdings} incomes={incomes} close={close} />}
+      {editor?.prices && <PriceUpdateDialog rows={editor.prices} save={saveTrades} close={close} />}
+      {editor?.plan && <PlanDialog asset={editor.record} typeId={editor.plan}
+        currency={currency === "USD" ? "USD" : "INR"} close={close}
+        save={asset => { save(asset); setCurrency(asset.currency); }} />}
+      {editor?.instalments && <InstalmentsDialog asset={editor.record} save={save} close={close} />}
+      {editor && Object.keys(editor).length === 0 && (
         <BottomSheet title="Choose asset type" wide onDismiss={close}>
+          <div className="wt-form-row">
+            <Button variant="tonal" icon="calendar" onClick={() => setEditor({ plan: "fd" })}>Recurring deposit</Button>
+            <Button variant="tonal" icon="timeline" onClick={() => setEditor({ plan: "mutual_funds" })}>Mutual fund SIP</Button>
+          </div>
           <div className="wt-asset-types">
             {ASSET_TYPES.map(t => (
               <Button key={t.id} icon={symbols[t.id]} variant="tonal" onClick={() => setEditor({ typeId: t.id })}>
@@ -124,8 +195,10 @@ export default function AssetsPage({
       )}
       {editor?.typeId && (
         <Modal title={(editor.record ? "Edit " : "Add ") + typeOf(editor).label} wide onDismiss={close}>
-          <AddAssetForm typeId={editor.typeId} editData={editor.record} onSave={save}
-            onCancel={editor.record ? close : () => setEditor({})} />
+          {editor.record?.trades !== undefined
+            ? <TrackedStockEditor stock={editor.record} save={save} close={close} />
+            : <AddAssetForm typeId={editor.typeId} editData={editor.record} onSave={save}
+              onCancel={editor.record ? close : () => setEditor({})} />}
         </Modal>
       )}
     </FinancePage>

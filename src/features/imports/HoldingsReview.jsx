@@ -33,7 +33,8 @@ export default function HoldingsReview({ rows, mode, assets, standard, onConfirm
         <span>
           <strong>{row.name || "Row " + row.line}</strong>
           <span className="wt-caption">{[ASSET_TYPES.find(item => item.id === row.typeId)?.label,
-            row.isin, row.symbol, row.quantity && "Qty " + row.quantity].filter(Boolean).join(" · ")}</span>
+            row.isin, row.symbol, row.quantity && "Qty " + row.quantity,
+            row.cmp && "Unit price INR " + row.cmp, row.asOf && "As of " + row.asOf].filter(Boolean).join(" · ")}</span>
           <span className="wt-caption">{row.error ? "Row " + row.line + " · " + row.error
             : row.existing ? "Update by " + (row.byIsin ? "ISIN" : "name") + " · " +
               row.existing.name + " · previously " + formatBalance(row.existing.value)

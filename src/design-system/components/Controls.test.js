@@ -1,0 +1,98 @@
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { Progress, Switch, TextField } from "./Controls";
+
+jest.mock("./controls.css", () => ({}));
+jest.mock("../Icon", () => () => null);
+
+let container, root;
+
+beforeEach(() => {
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  container = null;
+  root = null;
+});
+
+function render(node) {
+  act(() => {
+    root.render(node);
+  });
+}
+
+describe("Progress", () => {
+  test.each([
+    [-10, 0],
+    [0, 0],
+    [42.5, 42.5],
+    [100, 100],
+    [150, 100],
+    ["60", 60],
+    [" 25 ", 25],
+    [NaN, 0],
+    [Infinity, 0],
+    [-Infinity, 0],
+    [undefined, 0],
+    [null, 0],
+    ["", 0],
+    ["   ", 0],
+    ["abc", 0],
+    [true, 0],
+    [false, 0],
+  ])("normalizes %p to %p with matching ARIA and bar width", (input, expected) => {
+    render(<Progress label="Allocation" value={input} />);
+    const bar = container.querySelector('[role="progressbar"]');
+    expect(bar.getAttribute("aria-label")).toBe("Allocation");
+    expect(bar.getAttribute("aria-valuemin")).toBe("0");
+    expect(bar.getAttribute("aria-valuemax")).toBe("100");
+    expect(bar.getAttribute("aria-valuenow")).toBe(String(expected));
+    expect(bar.firstElementChild.style.transform).toBe("scaleX(" + expected / 100 + ")");
+  });
+});
+
+describe("Switch", () => {
+  test("wires labelledby, optional describedby and boolean change handler", () => {
+    const onChange = jest.fn();
+    render(<Switch label="Use recorded balance" description="Override estimate" checked={false} onChange={onChange} />);
+    const input = container.querySelector('input[role="switch"]');
+    const title = document.getElementById(input.getAttribute("aria-labelledby"));
+    const hint = document.getElementById(input.getAttribute("aria-describedby"));
+
+    expect(title.textContent).toBe("Use recorded balance");
+    expect(hint.textContent).toBe("Override estimate");
+    expect(input.checked).toBe(false);
+
+    act(() => input.click());
+    expect(onChange).toHaveBeenCalledWith(true);
+
+    render(<Switch label="Disabled switch" checked={false} disabled onChange={onChange} />);
+    const disabledInput = container.querySelector('input[role="switch"]');
+    expect(disabledInput.disabled).toBe(true);
+    expect(disabledInput.hasAttribute("aria-describedby")).toBe(false);
+  });
+});
+
+describe("TextField", () => {
+  test("links hint and alert error via aria-describedby and aria-invalid", () => {
+    render(<TextField label="Name" hint="Up to 12 characters" value="" onChange={() => {}} />);
+    let input = container.querySelector("input");
+    let described = document.getElementById(input.getAttribute("aria-describedby"));
+    expect(input.getAttribute("aria-invalid")).toBe("false");
+    expect(described.textContent).toBe("Up to 12 characters");
+    expect(described.hasAttribute("role")).toBe(false);
+
+    render(<TextField label="Name" hint="Up to 12 characters" error="Too long." value="abcdefghijklm" onChange={() => {}} />);
+    input = container.querySelector("input");
+    described = document.getElementById(input.getAttribute("aria-describedby"));
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(described.textContent).toBe("Too long.");
+    expect(described.getAttribute("role")).toBe("alert");
+  });
+});
