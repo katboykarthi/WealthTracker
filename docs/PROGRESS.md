@@ -113,6 +113,7 @@ Repeatable migration runs and a trusted migration review service are deferred at
 
 - [x] 1. Discovery and risk reduction. Audit source, public documentation, architecture, build, calculations and visual baseline.
 - [ ] 2. Foundation (core implemented). Complete the remaining controls and migrate legacy components and page-local icons.
+  - [x] Both stock pricing key inputs use the shared password field. Session validation errors are linked to the input. Lint, 28 targeted tests and an external build passed with the existing size warning. Browser and emulator checks skipped.
 - [ ] 3. Application shell (implemented in synthetic sessions). Chrome covers Back, Forward, dialog handling and zoom. Firefox covers selection interactions. The owner confirmed existing-account sign-in on Pages. Device accessibility and broader engine checks remain open.
 - [ ] 4. Existing screens. Shared controls cover the ten original routes and the new Accounts route. Physical devices and assistive technology still need verification.
 - [ ] 5. Financial expansion. Saved accounts, paired transfers, cash links, history, budgets, recurring templates, actual loan activity and [reviewed restore](BACKUP.md#restore-reviewed-records) are implemented. Production rules, separate ledger migration, [remaining portfolio and cash features](AUDIT.md#separate-financial-work-still-open), automation and sharing remain open.

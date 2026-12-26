@@ -123,9 +123,8 @@ export default function PriceUpdateDialog({ rows, save, close }) {
           {rows.map((row, i) => row.typeId === "stocks" && <TextField key={i} label={"Listing for " + row.name}
             disabled={fetching} value={listings[i]} autoComplete="off" spellCheck={false} maxLength={38}
             onChange={event => changeListing(i, event.target.value)} />)}
-          <label className="wt-field"><span>Twelve Data API key</span>
-            <input type="password" ref={keyInput} autoComplete="off" disabled={fetching} />
-          </label>
+          <TextField label="Twelve Data API key" type="password" ref={keyInput}
+            autoComplete="off" disabled={fetching} />
           <Button variant="tonal" disabled={fetching || !blankCodes(listings).length}
             onClick={() => loadQuotes(true)}>Fetch stock prices</Button>
         </div>

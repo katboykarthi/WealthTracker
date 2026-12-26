@@ -27,6 +27,14 @@ function render(node) {
   });
 }
 
+test("password fields expose the masked input ref and associate validation errors", () => {
+  const ref = { current: null };
+  render(<TextField label="Session key" type="password" ref={ref} autoComplete="off" error="Check the key" />);
+  expect(ref.current.type).toBe("password");
+  expect(ref.current.autocomplete).toBe("off");
+  expect(ref.current.getAttribute("aria-describedby")).toBe(container.querySelector('[role="alert"]').id);
+});
+
 describe("Progress", () => {
   test.each([
     [-10, 0],
