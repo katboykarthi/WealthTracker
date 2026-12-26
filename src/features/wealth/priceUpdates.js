@@ -47,6 +47,21 @@ export function fundProvider(request) {
 
 export const latestFund = fundProvider((url, options) => fetch(url, options));
 
+// Check the saved observation in its own calendar, independently of the
+// incoming quote. A local edit can be one day ahead of the US exchange.
+export function savedPriceInfo(record, currency, now = new Date()) {
+  const day = record.priceSource === "twelvedata" ? exchangeDay(currency, now) : localDay(now);
+  return priceInfo(record, day);
+}
+
+export function olderQuote(record, currency, quote, now = new Date()) {
+  const saved = savedPriceInfo(record, currency, now)?.day;
+  const previous = quote.observation.priceSource !== "manual" && record.priceSource === "manual" && calendarDay(record.priceAsOf) ? record.priceAsOf : saved;
+  if (previous && quote.observation.priceAsOf < previous) return true;
+  // A fetch timestamp says nothing about when the provider sampled the price.
+  return record.priceSource === "manual" && Boolean(quote.quotedAt) && Date.parse(quote.quotedAt) < Date.parse(record.priceUpdatedAt);
+}
+
 export function updatePrice(row, quote, now = new Date()) {
   const record = row.record;
   const today = localDay(now);
@@ -69,8 +84,9 @@ export function updatePrice(row, quote, now = new Date()) {
     throw Error("Check the scheme and currency.");
   }
   const maxDay = observation.priceSource === "twelvedata" ? exchangeDay(row.currency, now) : today;
-  const previous = priceInfo(record, maxDay)?.day;
-  if (!calendarDay(day) || day > maxDay || (previous && day < previous)) throw Error("Check the quote date. Keep the newer value.");
+  if (!calendarDay(day) || day > maxDay || olderQuote(record, row.currency, { observation, quotedAt: quote.quotedAt }, now)) {
+    throw Error("Check the quote date. Keep the newer value.");
+  }
   if (record.trades) return { ...repriceStock(record, quote.price), ...observation };
   const units = decimal(record.typeId === "stocks" ? record.shares : record.units);
   const value = units && minor(units.times(price));

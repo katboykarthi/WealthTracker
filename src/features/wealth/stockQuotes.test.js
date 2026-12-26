@@ -1,5 +1,6 @@
 import { exchangeDay, listingFor, quoteTiming, stockProvider, validListing } from "./stockQuotes";
-import { updatePrice } from "./priceUpdates";
+import * as calendar from "./calendar";
+import { savedPriceInfo, updatePrice } from "./priceUpdates";
 import { priceInfo } from "./prices";
 import { valueWealth } from "./valuation";
 import { recordTrade } from "./trades";
@@ -57,6 +58,40 @@ test("validates quote dates against the exchange timezone rather than device dat
   expect(updatePrice({ ...stock, record: stock, costMinor: null }, quote, now)).toMatchObject({ priceAsOf: "2025-01-02", value: 31.5 });
   const marked = valueWealth([stock], [], "INR", "2025-01-01", { started: now.getTime(), quotes: new Map([["NSE:DEMO", { quote }]]) }).assets[0];
   expect(marked.note).toContain("2025-01-02 · end of day");
+});
+
+test("an older US quote cannot displace a later local price after a session restart", () => {
+  // Pin the device calendar independently of the timezone running Jest.
+  const now = new Date("2026-12-25T20:30:00Z");
+  jest.useFakeTimers().setSystemTime(now);
+  jest.spyOn(calendar, "localDay").mockReturnValue("2026-12-26");
+  try {
+    const stock = { typeId: "stocks", exchange: "NASDAQ", symbol: "TEST", currency: "USD",
+      shares: 2, cmp: 100, value: 200, priceSource: "manual", priceAsOf: "2026-12-26",
+      priceUpdatedAt: "2026-12-25T20:15:00.000Z" };
+    const quote = { code: "NASDAQ:TEST", price: "90", currency: "USD", observation: {
+      priceSource: "twelvedata", priceAsOf: "2026-12-24", priceUpdatedAt: now.toISOString() } };
+    expect(exchangeDay("USD", now)).toBe("2026-12-25");
+    expect(savedPriceInfo(stock, "USD", now).day).toBe("2026-12-26");
+    expect(() => updatePrice({ ...stock, record: stock }, quote, now)).toThrow(/newer/);
+    const prices = { started: now.getTime(), quotes: new Map([[quote.code, { quote }]]) };
+    const marked = valueWealth([stock], [], "USD", "2026-12-26", prices).assets[0];
+    expect(marked).toMatchObject({ value: 200, cmp: 100, review: true });
+    expect(marked.note).toMatch(/Quote not applied/);
+  } finally {
+    jest.restoreAllMocks();
+  }
+});
+
+test("same-day quotes use the provider observation time, not the later fetch time", () => {
+  const now = new Date("2025-02-05T18:00:00Z");
+  const stock = { typeId: "stocks", currency: "USD", shares: 2, priceSource: "manual",
+    priceAsOf: "2025-02-05", priceUpdatedAt: "2025-02-05T17:15:00Z" };
+  const quote = { currency: "USD", price: "15", code: "NASDAQ:TEST", quotedAt: "2025-02-05T17:14:00Z",
+    observation: { priceSource: "twelvedata", priceAsOf: "2025-02-05", priceUpdatedAt: now.toISOString() } };
+  const row = { ...stock, record: stock, costMinor: null };
+  expect(() => updatePrice(row, quote, now)).toThrow(/newer/);
+  expect(updatePrice(row, { ...quote, quotedAt: "2025-02-05T17:16:00Z" }, now).value).toBe(30);
 });
 
 test("Indian symbols are encoded and never guessed from holding names", async () => {
