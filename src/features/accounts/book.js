@@ -4,6 +4,16 @@ import { equal } from "../../services/database/equal";
 import { parsePaise } from "../../utils/amounts";
 import { quote, scales } from "./fx";
 
+export function planMonthEnd(month) {
+  return new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).toISOString().slice(0, 10);
+}
+
+export function recurringDate(start, month) {
+  const target = month + start.slice(7);
+  const end = planMonthEnd(month);
+  return target > end ? end : target;
+}
+
 export const types = ["Savings", "Current", "Cash", "Wallet", "Credit card", "Investment", "Brokerage",
   "Foreign currency", "Custom"];
 export { scales };

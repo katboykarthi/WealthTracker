@@ -10,7 +10,7 @@ import { cashTotals, cashUnit } from "../money/cashFlow";
 import ReportExport from "../money/ReportExport";
 import { getMonthValueFromEntry } from "../../utils/dateFilters";
 import { localDay } from "../wealth/calendar";
-import { availableCash, display, earliestReversalDay, matchesSource, minor, readBook, scales, types } from "./book";
+import { availableCash, display, earliestReversalDay, matchesSource, minor, planMonthEnd, readBook, recurringDate, scales, types } from "./book";
 import { conversion, currencyBalances, quote } from "./fx";
 
 const titles = {
@@ -168,8 +168,8 @@ function Editor({ action, account, targets, choices, save, close, month, unit })
       {!["link", "archive", "reopen", "edit", "stop"].includes(kind) &&
         <TextField label={kind === "check" ? "Statement date" : "Date"} type="date" name="date"
           min={planning ? start : kind === "undo" ? earliestReversalDay(prior) : kind === "open" ? undefined : account.date}
-          max={planning ? new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).toISOString().slice(0, 10) : today}
-          defaultValue={planning ? start : today} required />}
+          max={planning ? planMonthEnd(month) : today}
+          defaultValue={kind === "repeat" ? recurringDate(prior.date, month) : planning ? start : today} required />}
       {error && <span role="alert" className="wt-loss">{error}</span>}
       <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Confirm and save"}</Button>
     </form>

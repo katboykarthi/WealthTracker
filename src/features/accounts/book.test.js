@@ -1,4 +1,4 @@
-import { availableCash, bookPatch, display, matchesSource, minor, readBook } from "./book";
+import { availableCash, bookPatch, display, matchesSource, minor, readBook, recurringDate } from "./book";
 
 const date = "2024-02-29";
 const a = { kind: "open", id: "a", name: "Daily", type: "Savings", currency: "INR", group: "", date, value: 12 };
@@ -46,6 +46,13 @@ test("links typed IDs once and detects changed, ambiguous or ineligible cash", (
   expect(() => bookPatch({ ...profile, expenses: [row, row] }, event)).toThrow();
   expect(matchesSource(event, availableCash({ expenses: [{ ...row, amount: 2 }] }))).toBe(false);
   expect(matchesSource(event, availableCash({ expenses: [{ ...row, cashTreatment: "transfer" }] }))).toBe(false);
+});
+
+test("recurring dates return to the template day after a short month", () => {
+  const start = "2024-01-31";
+  expect(recurringDate(start, "2024-02")).toBe("2024-02-29");
+  expect(recurringDate(start, "2024-03")).toBe("2024-03-31");
+  expect(recurringDate("2024-01-15", "2024-02")).toBe("2024-02-15");
 });
 
 test("posting a monthly template is atomic and cannot be repeated for the same month", () => {
