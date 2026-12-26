@@ -163,6 +163,12 @@ test("consent precedes model access and the exact sample contains only allowlist
   expect(model.create).toHaveBeenCalledTimes(1);
 });
 
+test("accept a fenced mapping while still validating its columns", async () => {
+  const fenced = json => mockModel("```json\n" + JSON.stringify(json) + "\n```").model;
+  await expect(suggest(fenced({ symbol: 2 }))).resolves.toEqual({ symbol: 2 });
+  await expect(suggest(fenced({ symbol: 1 }))).rejects.toThrow(/Invalid mapping/);
+});
+
 test.each(["invalid", "[]", '{"account":2}', '{"symbol":1}', '{"symbol":99}', '{"symbol":"2"}',
   '{"symbol":2,"reference":2}', '{"__proto__":2}'])("reject unusable model output %s", async answer => {
   const { model, session } = mockModel(answer);

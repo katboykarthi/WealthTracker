@@ -24,7 +24,9 @@ export async function suggestColumns({ consent, sample, signal, model = globalTh
       "Match report fields to column numbers using the hints. Return just a JSON object mapping field IDs to positive integers. Omit uncertain matches and never reuse a column.\n" + sample,
       { signal });
     signal.throwIfAborted();
-    const result = JSON.parse(answer);
+    // Accept a single Markdown code block without extracting JSON from surrounding prose.
+    const block = answer.trim().match(/^`{3}(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n`{3}$/i);
+    const result = JSON.parse(block ? block[1] : answer);
     const { fields, columns } = JSON.parse(sample);
     const used = new Set();
     if (!result || typeof result !== "object" || Array.isArray(result)) throw Error("Invalid mapping.");
