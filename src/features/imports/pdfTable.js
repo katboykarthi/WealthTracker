@@ -4,12 +4,12 @@ import { statementAmount, statementDay } from "./statement";
 const fields = {
   date: /^(?:(?:transaction|txn|posting|trans) )?(?:date|dt)(?: (?:and )?time)?$/,
   name: /^(?:narration|description|particulars|transaction particulars|transaction details|details|remarks)$/,
-  reference: /^(?:chq ref no|ref no|txn id|transaction id|reference(?: no)?|utr|cheque no)$/,
+  reference: /^(?:chq ref no|ref no(?: cheque no)?|txn id|transaction id|reference(?: no)?|utr|cheque no)$/,
   valueDate: /^value (?:dt|date)$/,
   debit: /^(?:debit|withdrawal|dr)(?: amt| amount)?$/,
   credit: /^(?:credit|deposit|cr)(?: amt| amount)?$/,
   amount: /^(?:(?:txn|transaction) )?amount$/,
-  direction: /^(?:dr cr|cr dr|debit credit)$/,
+  direction: /^(?:dr cr|cr dr|debit credit|credit debit)(?: indicator)?$/,
   balance: /^(?:(?:running|closing|available) )?(?:balance|bal)$/,
   currency: /^(?:currency|ccy)$/,
 };
