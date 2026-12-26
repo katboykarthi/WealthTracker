@@ -6,7 +6,7 @@ Public research from 23 December 2026 covered the help center, plan comparison, 
 
 **26 December 2026 | Desktop review complete.** Reviewed 156 distinct 2878 by 1552 PNGs in the local, Git-ignored capture folder under `artifacts/v2/*/web/`. Counts are files, including four alternate views. The public demo, six homepage illustrations and seven Android listing images are separate sources.
 
-The **Observed** column records visible controls and examples. The sequences connect related screens, without assuming every transition succeeded. **Current** means present in WealthTracker source at `8400cf1`. **Next** describes proposals for personal use. Screenshots stay local because they may show account information. Entries prefixed `DUMMY` and the December 2026 Groceries budget are examples. Use fresh synthetic fixtures. Do not turn sample labels, amounts or dates into defaults.
+The **Observed** column records visible controls and examples. The sequences connect related screens, without assuming every transition succeeded. **Current** means present in WealthTracker source at `a655910`. **Next** describes proposals for personal use. Screenshots stay local because they may show account information. Entries prefixed `DUMMY` and the December 2026 Groceries budget are examples. Use fresh synthetic fixtures. Do not turn sample labels, amounts or dates into defaults.
 
 ### Desktop workflow map
 
