@@ -1,5 +1,9 @@
 ﻿# Parallel development
 
+## Phase 5 handoff
+
+Core integrated the ten paths from the Antigravity Phase 5 handoff `fa71d29` against `56d5a82`. The combined version clarifies that the privacy switch hides the whole financial page while navigation stays available. The savings action now includes its visible label in the accessible name. Later icon, gallery and UI progress edits are separate work. Keep the UI-only commit archived and use the combined checkpoint for new work.
+
 ## Phase 4 handoff
 
 The common starting point was `21929a6`. Codex integrated the eight-file Antigravity handoff `artifacts/v2/phase4-ui/phase4-ui-only.patch` with the five [workflow adapters](MASTER_PLAN.md#phase-4---corrections-and-planning-tools). Keep pre-existing formatting edits out of the handoff. The next work should use the combined checkpoint and preserve the archived Phase 3 UI commit.

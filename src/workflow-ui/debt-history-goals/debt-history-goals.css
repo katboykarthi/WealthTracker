@@ -133,20 +133,20 @@
   opacity: .9;
 }
 
-/* Modal renders on surface-container; separate inner cards and unselected rows cleanly. */
-.wt-modal .wt-dhg-card {
+/* Modal renders on surface-container; :where() preserves forced-colors borders. */
+:where(.wt-modal) .wt-dhg-card {
   background: var(--md-sys-color-surface-container-low);
   border: 1px solid var(--md-sys-color-outline-variant);
 }
-.wt-modal .wt-dhg-metric {
+:where(.wt-modal) .wt-dhg-metric {
   background: var(--md-sys-color-surface-container);
   border: 1px solid var(--md-sys-color-outline-variant);
 }
-.wt-modal .wt-ler-option:not([data-selected="true"]):not([data-disabled="true"]) {
+:where(.wt-modal) .wt-ler-option:not([data-selected="true"]):not([data-disabled="true"]) {
   background: var(--md-sys-color-surface-container-low);
   border: 1px solid var(--md-sys-color-outline-variant);
 }
-.wt-modal .wt-ler-option:hover:not([data-selected="true"]):not([data-disabled="true"]) {
+:where(.wt-modal) .wt-ler-option:hover:not([data-selected="true"]):not([data-disabled="true"]) {
   background: var(--md-sys-color-surface-container-high);
 }
 
@@ -234,13 +234,18 @@
 @media (forced-colors: active) {
   .wt-dhg-card,
   .wt-dhg-metric,
-  .wt-ler-option {
+  .wt-ler-option,
+  :where(.wt-modal) .wt-dhg-card,
+  :where(.wt-modal) .wt-dhg-metric,
+  :where(.wt-modal) .wt-ler-option:not([data-selected="true"]):not([data-disabled="true"]) {
     border: 1px solid CanvasText;
   }
   .wt-ler-option[data-disabled="true"] {
+    border-color: CanvasText;
     border-style: dashed;
   }
   .wt-ler-option[data-selected="true"] {
+    border-color: CanvasText;
     border-width: 2px;
   }
   .wt-ler-radio {

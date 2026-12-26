@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { Button } from "../../design-system/components/Controls";
 import { DASHBOARD_TABS } from "../../constants/navigation";
 import { OverlayHistory } from "../../design-system/components/OverlayHistory";
 import { createWorkspaceHistory } from "../../features/navigation/workspaceHistory";
@@ -24,6 +25,17 @@ export default function AppWorkspace({
   renderedPage,
   toast,
 }) {
+  const [privateView, setPrivateView] = useState(() => {
+    try { return localStorage.getItem("wealthtracker.privacy") === "hidden"; } catch { return false; }
+  });
+  const [temporary, setTemporary] = useState(false);
+  function changePrivacy(hidden) {
+    setPrivateView(hidden);
+    try {
+      localStorage.setItem("wealthtracker.privacy", hidden ? "hidden" : "visible");
+      setTemporary(false);
+    } catch { setTemporary(true); }
+  }
   const page = activeSectionItems.find(item => item.id === activeNav)?.label;
   const view = activeNav === "dashboard" && DASHBOARD_TABS.find(tab => tab.id === dashboardTab)?.label;
   const title = [view, page, "WealthTracker"].filter(Boolean).join(" - ");
@@ -74,6 +86,7 @@ export default function AppWorkspace({
         isMobile={isMobile}
         topBar={(
           <TopNavbar
+            privacy={{ privateView, changePrivacy, temporary }}
             isMobile={isMobile}
             headerScrolled={headerScrolled}
             onDashboardClick={() => setActiveNav("dashboard")}
@@ -95,10 +108,15 @@ export default function AppWorkspace({
           />
         )}
       >
-        {renderedPage}
+        {privateView && <section className="wt-finance-panel">
+          <h2>Financial details hidden</h2>
+          <p>Anyone using this screen can reveal the current page.</p>
+          <Button onClick={() => changePrivacy(false)}>Show financial details</Button>
+        </section>}
+        <div style={{ display: privateView ? "none" : "contents" }}>{renderedPage}</div>
       </PageContainer>
 
-      {toast && (
+      {!privateView && toast && (
         <ToastStack>
           <ToastChip role={toast.type === "error" ? "alert" : "status"} $type={toast.type}>{toast.message}</ToastChip>
         </ToastStack>

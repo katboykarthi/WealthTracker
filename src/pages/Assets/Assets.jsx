@@ -4,6 +4,7 @@ import { StockDividendDialog } from "../../features/money/CashRecords";
 import { dividendStocks, linkedDividends } from "../../features/money/dividends";
 import { AutomaticPrices } from "../../features/wealth/AutomaticPrices";
 import { useEffect, useState } from "react";
+import { ValuationReview } from "../../features/wealth/ValuationReview";
 import { PortfolioBatchDialog } from "../../features/imports/PortfolioBatchDialog";
 import { AssetTypeChooserPanel } from "../../workflow-ui/planning-tools/AssetTypeChooserPanel";
 import { ASSET_TYPES } from "../../constants";
@@ -163,6 +164,8 @@ export default function AssetsPage({
               {holdings.some(row => row.typeId === "stocks" && row.currency === "USD" && row.trades?.length) &&
                 <Button variant="tonal" onClick={() => setEditor({ combined: true })}>Combined stock returns</Button>}
               {prices.length > 0 && <Button variant="tonal" onClick={() => setEditor({ prices })}>Update prices</Button>}
+              {assets.some(row => ["epf", "gold", "real_estate"].includes(row.typeId)) &&
+                <Button variant="tonal" onClick={() => setEditor({ valuations: true })}>Review valuations</Button>}
               {report && <Button variant="text" onClick={() => setEditor({ report })}>Export portfolio</Button>}
             </div>}
             {total === null && <span role="alert">Check missing, invalid or out-of-range asset values.</span>}
@@ -192,6 +195,8 @@ export default function AssetsPage({
           close();
         }}
         save={asset => { save(asset); setCurrency(asset.currency); }} />}
+      {editor?.valuations && <ValuationReview assets={assets} close={close}
+        edit={record => setEditor({ record, typeId: record.typeId })} />}
       {editor?.batch && <PortfolioBatchDialog {...{ holdings, incomes, currency, close }} save={saveTrades} />}
       {editor?.report && <PortfolioExport report={editor.report} close={close} />}
       {editor?.dividend && <StockDividendDialog stock={editor.dividend}

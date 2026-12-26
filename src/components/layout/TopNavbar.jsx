@@ -16,12 +16,12 @@ const Title = styled.span({ font: "var(--type-title)", fontWeight: 760, letterSp
 const Actions = styled.div({ display: "inline-flex", alignItems: "center", gap: 8 });
 const TextAction = styled.button(({ $mobile }) => ({ minBlockSize: "var(--target)", padding: $mobile ? 0 : "0 16px", inlineSize: $mobile ? "var(--target)" : "auto", border: "none", borderRadius: 24, background: "transparent", color: "var(--md-sys-color-on-surface-variant)", font: "var(--type-label)", fontWeight: 700, transition: "transform var(--motion-press-curve, var(--motion-fast)), background var(--motion-effect), color var(--motion-effect)", "&:hover": { background: "var(--md-sys-color-error-container)", color: "var(--md-sys-color-on-error-container)" } }));
 
-export default function TopNavbar({ isMobile, headerScrolled, onDashboardClick, onSignOut }) {
+export default function TopNavbar({ privacy, isMobile, headerScrolled, onDashboardClick, onSignOut }) {
   return (
     <Header $isMobile={isMobile} $scrolled={headerScrolled}>
       <Brand type="button" onClick={onDashboardClick} aria-label="WealthTracker dashboard"><Mark aria-hidden="true"><Icon name="wallet" /></Mark><Title $isMobile={isMobile}>WealthTracker</Title></Brand>
       <Actions>
-        <ThemePicker />
+        <ThemePicker privacy={privacy} />
         <TextAction type="button" $mobile={isMobile} aria-label="Sign out" title="Sign out" onClick={onSignOut}>{isMobile ? <Icon name="logout" /> : "Sign out"}</TextAction>
       </Actions>
     </Header>

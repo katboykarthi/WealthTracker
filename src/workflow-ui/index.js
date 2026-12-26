@@ -56,3 +56,9 @@ export { BatchActivityReviewPanel } from "./planning-tools/BatchActivityReviewPa
 export { GeographyExposurePanel } from "./planning-tools/GeographyExposurePanel";
 export { ScenarioEstimatePanel } from "./planning-tools/ScenarioEstimatePanel";
 export { AssetTypeChooserPanel } from "./planning-tools/AssetTypeChooserPanel";
+
+// Phase 5 (optional P2 specialist assets, preferences & help) presentation-only exports
+export { LongTermSavingsCard } from "./specialist-assets/LongTermSavingsCard";
+export { ValuationBasisPanel } from "./specialist-assets/ValuationBasisPanel";
+export { PreferencesAndChannelsPanel } from "./specialist-assets/PreferencesAndChannelsPanel";
+export { HelpAndInstallPanel } from "./specialist-assets/HelpAndInstallPanel";

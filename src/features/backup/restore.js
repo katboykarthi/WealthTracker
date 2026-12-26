@@ -1,3 +1,4 @@
+import { regions } from "../wealth/geography";
 import { loanMatches } from "../wealth/loanExpenseReview";
 import { validPastSnapshot } from "../wealth/historyPreview";
 import { equal } from "../../services/database/equal";
@@ -43,7 +44,14 @@ function validateRow(group, row, nested = false) {
   check(typeof unit === "string" && Object.hasOwn(scales, unit));
   for (const [key, value] of Object.entries(row)) {
     if (key === "id" || key === "currency") continue;
-    if (group === "assets" && key === "quoteListing") check(row.typeId === "stocks" && validListing(value, unit));
+    if (group === "assets" && key === "exposureRegion") check(regions.includes(value));
+    else if (group === "assets" && key === "metalType") check(row.typeId === "gold" && typeof value === "string");
+    else if (group === "assets" && key === "purityPercent") check(row.typeId === "gold" && typeof value === "string" &&
+      (value === "" || (/^\d{1,3}(?:\.\d{1,4})?$/.test(value) && Number(value) > 0 && Number(value) <= 100)));
+    else if (group === "assets" && ["paidThrough", "valuationDate"].includes(key)) {
+      check(["epf", "real_estate", "gold"].includes(row.typeId) && (value === "" || calendarDay(value)));
+    }
+    else if (group === "assets" && key === "quoteListing") check(row.typeId === "stocks" && validListing(value, unit));
     else if (key === "categoryId") check(["incomes", "expenses"].includes(group) && typeof value === "string");
     else if (textFields.has(key)) check(typeof value === "string");
     else if (amounts.has(key)) {

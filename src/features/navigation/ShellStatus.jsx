@@ -1,7 +1,11 @@
-import { useEffect, useState } from "react";
+import { createContext, useEffect, useState } from "react";
 import { Button } from "../../design-system/components/Controls";
 
-export default function ShellStatus() {
+export const ShellContext = createContext({});
+
+export default function ShellStatus({ children }) {
+  const [installed, setInstalled] = useState(() =>
+    Boolean(window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone));
   const [online, setOnline] = useState(navigator.onLine);
   const [waiting, setWaiting] = useState(null);
   const [install, setInstall] = useState(null);
@@ -12,6 +16,8 @@ export default function ShellStatus() {
       event.preventDefault();
       setInstall(event);
     };
+    const complete = () => { setInstalled(true); setInstall(null); };
+    window.addEventListener("appinstalled", complete);
     window.addEventListener("offline", connection);
     window.addEventListener("online", connection);
     window.addEventListener("beforeinstallprompt", prompt);
@@ -34,12 +40,13 @@ export default function ShellStatus() {
     }
     return () => {
       active = false;
+      window.removeEventListener("appinstalled", complete);
       window.removeEventListener("offline", connection);
       window.removeEventListener("online", connection);
       window.removeEventListener("beforeinstallprompt", prompt);
     };
   }, []);
-  if (online && (hidden || (!waiting && !install))) return null;
+  const show = !online || (!hidden && (waiting || install));
   function accept() {
     if (waiting) {
       if (!window.confirm("Reload for the update? Finish saving changes first.")) return;
@@ -50,12 +57,16 @@ export default function ShellStatus() {
       setInstall(null);
     }
   }
-  return <aside role="status" style={{ position: "fixed", insetInline: "1rem", insetBlockEnd: "6rem",
+  const controls = { installed, installable: Boolean(install && !waiting), updateReady: Boolean(waiting),
+    disabled: !online, onInstall: install && !waiting ? accept : undefined,
+    onDismissInstall: () => { setInstall(null); setHidden(true); },
+    onApplyUpdate: waiting && online ? accept : undefined };
+  return <ShellContext.Provider value={controls}>{children}{show && <aside role="status" style={{ position: "fixed", insetInline: "1rem", insetBlockEnd: "6rem",
     zIndex: 250, marginInline: "auto", maxInlineSize: "30rem", padding: "1rem", borderRadius: "1rem",
     background: "var(--md-sys-color-inverse-surface, #2d312c)", color: "var(--md-sys-color-inverse-on-surface, #f1f1eb)" }}>
     {!online ? "Offline. Reconnect to load and save financial records." : <div className="wt-form-row">
       <Button onClick={accept}>{waiting ? "Update available" : "Install WealthTracker"}</Button>
       <Button variant="tonal" onClick={() => setHidden(true)}>Later</Button>
     </div>}
-  </aside>;
+  </aside>}</ShellContext.Provider>;
 }

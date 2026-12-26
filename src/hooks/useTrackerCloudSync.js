@@ -319,7 +319,12 @@ export function useTrackerCloudSync({
       const active = () => sessionRef.current === session && !session.unsaved &&
         session.saved.incomes === incomes && session.saved.expenses === expenses;
       if (!active()) throw Error("Session changed");
-      const patch = await saveMoneyPlan(db, session.ref, { moneyPlan, incomes, expenses }, action, active);
+      if (action.type === "setContributions" && (session.saved.assets !== assets ||
+          action.reviewedPlan !== moneyPlan || action.records.length !== assets.length ||
+          action.records.some((row, index) => row !== assets[index]))) {
+        throw Object.assign(Error("Review changed"), { code: "plan-stale" });
+      }
+      const patch = await saveMoneyPlan(db, session.ref, { moneyPlan, incomes, expenses, assets }, action, active);
       if (!active()) throw Error("Session changed");
       if (patch.moneyPlan) {
         session.moneyPlan = patch.moneyPlan;

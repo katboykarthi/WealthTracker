@@ -141,10 +141,15 @@
   .wt-pr-card,
   .wt-pr-metric,
   .wt-pr-row,
-  .wt-pr-dl > div {
+  .wt-pr-dl > div,
+  :where(.wt-modal) .wt-pr-card,
+  :where(.wt-modal) .wt-pr-row:not([data-ineligible="true"]),
+  :where(.wt-modal) .wt-pr-metric,
+  :where(.wt-modal) .wt-pr-dl > div {
     border: 1px solid CanvasText;
   }
   .wt-pr-row[data-ineligible="true"] {
+    border-color: CanvasText;
     border-style: dashed;
   }
 }

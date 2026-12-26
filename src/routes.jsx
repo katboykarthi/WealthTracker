@@ -135,6 +135,7 @@ export function renderAppRoute(props) {
     case "allocation":
       return (
         <AssetAllocation
+          saveRegions={saveImport} moneyPlan={cash.moneyPlan} savePlan={cash.savePlan}
           assets={wealth.holdings}
           currency={currency}
           allocation={allocation}

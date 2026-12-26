@@ -49,6 +49,7 @@ export function saveMoneyPlan(db, ref, baseline, action, active) {
     if (!active() || !snapshot.exists()) stale();
     const raw = snapshot.data();
     const plan = readPlan(raw.moneyPlan);
+    if (action.type === "setContributions" && !equal(raw.assets ?? [], baseline.assets)) stale();
     if (!assigning && equal(plan, patch.moneyPlan)) return patch;
     if (!equal(plan, baseline.moneyPlan)) stale();
     if (assigning) {

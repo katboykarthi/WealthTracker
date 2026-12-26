@@ -175,6 +175,41 @@ async function checkLoanMatch(alice) {
   assert.deepEqual((await getDocFromServer(target)).data().expenses, []);
 }
 
+async function checkContributionPlan(alice) {
+  const { saveMoneyPlan } = require(path.join(outdir, "moneyPlan.cjs"));
+  const { emptyPlan } = require(path.join(outdir, "plan.cjs"));
+  const target = ref(client("contribution-owner"), "contribution-owner");
+  const assets = [{ id: 0, name: "Wallet", typeId: "cash", currency: "INR", value: 100 }];
+  const base = { phase: "app", assets, incomes: [], expenses: [] };
+  await setDoc(target, base);
+  const read = async () => (await getDocFromServer(target)).data();
+  const tagged = [{ ...assets[0], exposureRegion: "Asia" }];
+  const action = { type: "setContributions", currency: "INR", rows: [
+    { assetId: 0, currency: "INR", amountMinor: 1000, name: "Wallet" },
+    { assetId: null, currency: "INR", amountMinor: 2000, name: "Fund" },
+  ] };
+  const save = (before, change) => saveMoneyPlan(target.firestore, target, before, change, () => true);
+  await writeChanges(target.firestore, target, base, { assets: tagged }, () => true, { importing: true });
+  await assert.rejects(save({ ...base, moneyPlan: emptyPlan }, action), { code: "plan-stale" });
+  const current = { ...base, assets: tagged, moneyPlan: emptyPlan };
+  const patch = await save(current, action);
+  assert.deepEqual(await save(current, action), patch);
+  await denied(updateDoc(ref(alice, "contribution-owner"), patch));
+  await denied(updateDoc(target, { moneyPlan: { ...emptyPlan, contributions: "invalid" } }));
+  await assert.rejects(save(current, { ...action, rows: [] }), { code: "plan-stale" });
+  const saved = await read();
+  assert.deepEqual(saved.assets, tagged);
+  assert.deepEqual(saved.incomes, []);
+  assert.deepEqual(saved.expenses, []);
+  assert.equal(saved.accountBook, undefined);
+  assert.deepEqual(saved.moneyPlan.contributions, action.rows);
+  const backup = readBackup(await makeBackup("contribution-owner", saved).file.text(), "contribution-owner");
+  assert.deepEqual(backup.moneyPlan, saved.moneyPlan);
+  await save(saved, { ...action, rows: [] });
+  assert.deepEqual((await read()).moneyPlan.contributions, []);
+  console.log("Verified saved regions, owner limits, stale plan, exact replay, recovery and clearing.");
+}
+
 async function checkMoneyPlan(alice) {
   const { saveMoneyPlan } = require(path.join(outdir, "moneyPlan.cjs"));
   const { emptyPlan } = require(path.join(outdir, "plan.cjs"));
@@ -232,6 +267,7 @@ async function run() {
   await require("./legacy-lock.cjs")(client, outdir);
   const { saveBookEvent } = require(path.join(outdir, "book.cjs"));
   await checkMoneyPlan(alice);
+  await checkContributionPlan(alice);
   await checkLoanMatch(alice);
   await checkTransferCorrection(alice);
   const bookRef = ref(client("accounts"), "accounts");

@@ -452,7 +452,8 @@ service cloud.firestore {
           d.get("incomes", []) is list && d.get("expenses", []) is list &&
           d.get("goals", []) is list && d.get("snapshots", []) is list &&
           (!("moneyPlan" in d) || (d.moneyPlan is map && d.moneyPlan.version == 1 &&
-            d.moneyPlan.keys().hasOnly(["version", "categories", "limits", "rules", "skips"]) &&
+            d.moneyPlan.keys().hasOnly(["version", "categories", "limits", "rules", "skips", "contributions"]) &&
+            (!("contributions" in d.moneyPlan) || d.moneyPlan.contributions is list) &&
             d.moneyPlan.categories is list && d.moneyPlan.limits is list &&
             d.moneyPlan.rules is list && d.moneyPlan.skips is list)) &&
           (!("accountBook" in d) || (d.accountBook is map && d.accountBook.version == 1 &&

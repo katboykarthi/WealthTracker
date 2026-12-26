@@ -1,3 +1,4 @@
+import { validateContributions } from "../allocation/contributions";
 import { calendarDay, ledgerId } from "../accounts/identity";
 import { scales } from "../accounts/fx";
 
@@ -36,7 +37,9 @@ export function limitKey({ month, currency, categoryId }) {
 }
 
 export function readPlan(plan = emptyPlan) {
-  shape(plan, ["version", "categories", "limits", "rules", "skips"]);
+  const hasContributions = plan && Object.hasOwn(plan, "contributions");
+  shape(plan, ["version", "categories", "limits", "rules", "skips", ...(hasContributions ? ["contributions"] : [])]);
+  if (hasContributions) validateContributions(plan.contributions);
   check(plan.version === 1 && [plan.categories, plan.limits, plan.rules, plan.skips].every(Array.isArray));
   const categories = new Map();
   const names = new Set();
@@ -80,6 +83,11 @@ export function changePlan(plan, action) {
   const category = plan.categories.find(item => item.id === id);
   let patch;
   switch (type) {
+    case "setContributions":
+      check(["INR", "USD"].includes(action.currency) && Array.isArray(action.rows) &&
+        action.rows.every(row => row?.currency === action.currency));
+      patch = { contributions: [...(plan.contributions ?? []).filter(row => row.currency !== action.currency), ...action.rows] };
+      break;
     case "create":
       patch = { categories: [...plan.categories, { id, kind: action.kind, name: clean(action.name), archived: false,
         icon: action.icon ?? "category", colorToken: action.colorToken ?? "primary" }] };

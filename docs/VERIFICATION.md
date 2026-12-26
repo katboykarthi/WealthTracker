@@ -1,5 +1,16 @@
 # Baseline and verification
 
+## Phase 5 verification
+
+The combined checkpoint starts from `56d5a82` and includes the UI work from `fa71d29`. Checks used synthetic records and local services.
+
+- Core ran 125 targeted tests in 14 suites in both Asia/Kolkata and America/Los_Angeles. The demo Firestore emulator covered region saves, owner restrictions, stale monthly plans, replay, recovery and clearing.
+- Combined lint, 1,023 tests in 101 suites, two local integration tests, reconciliation, production build and shell generation passed. The external build produced a 1,667 kB main bundle before gzip and a chunk size warning.
+- Eight browser navigation scans passed across 320, 390, 768 and 1440 px. The first finance run flagged a savings action whose accessible name omitted the visible wording. The combined component and test now use the visible wording.
+- All 162 finance scans passed on rerun. Core and integration each passed 90 browser sync scans using synthetic data, including region persistence, monthly splits and repeat submission after a lost response.
+
+Production rules, compatibility with older clients, real device installation and assistive technology remain unverified. The privacy setting only conceals the financial page visually. Check the deployed rule envelope and reader compatibility before enabling monthly plans for existing users.
+
 ## Phase 4 verification
 
 Combined on dev/integration from `21929a6`. The eight-file UI handoff was applied separately from Core. No production credentials, live records, tracked builds or deployment targets were used.

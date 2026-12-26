@@ -1,5 +1,24 @@
 # UI contracts
 
+## Phase 5 saved plans and device settings
+
+This section supersedes Phase 4 preview-only geography. Core owns the pages, editors, data operations, shell integration, QA and hooks. Antigravity owns `src/workflow-ui/specialist-assets/`, its presentation tests, shared UI styles and UI progress.
+
+### Monthly contributions
+
+[ContributionDialog](../src/pages/Allocation/ContributionDialog.jsx) reviews a list of `{ currency, assetId, name, amountMinor }` in optional `moneyPlan.contributions`. Each entry is an INR or USD monthly target with a positive integer amount in hundredths. Null assetId denotes a custom instrument. A linked row retains its typed ID, including numeric zero. Require unique IDs, distinct custom names, a valid currency and a safe aggregate. An unavailable holding requires replacement or removal. A preview lists the monthly sum and rounded shares. Empty confirmation removes only the chosen currency.
+
+The `setContributions` action compares original records and the reviewed plan before writing. The [transaction](../src/services/database/moneyPlan.js) detects changed holdings and competing plan edits and accepts identical retries. Offline, stale and pending reviews cannot submit. Older plans with no contributions are valid. Backup includes plan rows, and restore retains its requirement for an existing plan before replacing it. Only the demo rule envelope has been updated. Check older clients that enforce an exact list of plan keys before rollout.
+
+### Regions and values
+
+- [Region edits](../src/features/wealth/geography.js) update optional `exposureRegion` on the original asset. Save only the changes for the displayed currency. Clearing removes that field. Block ambiguous IDs and compare the original holding list. Temporary market quotes stay outside the update. Closing without saving discards draft assignments.
+- [Valuation review](../src/features/wealth/ValuationReview.jsx) reads current value separately from invested cost, contribution or purchase date `paidThrough`, and optional `valuationDate`. Retirement entries and property use manually entered values. Record only the owned share of real estate. Physical metal uses grams and a price already adjusted for purity. Optional `purityPercent` is informational, above zero and at most 100. Digital units have no physical purity field. Missing dates and costs remain visible.
+
+### Preferences and help
+
+Appearance includes a privacy switch stored as `wealthtracker.privacy` in local storage on Apply. It hides the financial page and toasts, retains navigation and offers immediate reveal. Anyone using the device can reveal the page. This display setting provides no access control. Storage failures keep the session choice. Channel availability is informational. [ShellStatus](../src/features/navigation/ShellStatus.jsx) supplies install and update controls based on browser events, including cancellation, offline guidance and reload confirmation.
+
 ## Phase 4 corrections and planning
 
 Core owns pages, hooks, domain code in `src/features/`, database operations, QA and their tests. Antigravity owns `src/workflow-ui/`, its tests and styles, and `docs/UI_PROGRESS.md`. The new [planning panels](../src/workflow-ui/planning-tools/) take formatted labels and callbacks. No panel writes user data.

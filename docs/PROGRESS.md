@@ -1,5 +1,15 @@
 # WealthTracker V2 progress
 
+## Phase 5 - Saved allocation plans and asset details
+
+**27 December 2026 | Local implementation.** See [contracts](UI_CONTRACTS.md#phase-5-saved-plans-and-device-settings) and [checks](VERIFICATION.md#phase-5-verification).
+
+- [x] Plan > Allocation saves region assignments and monthly investment splits by currency. Reviewing a split leaves balances and transactions unchanged.
+- [x] Wealth > Assets supports dated values for retirement savings, precious metals and property, with manual review and backup validation.
+- [x] Workspace preferences offer device privacy, channel status, help and installation when supported. Anyone with access can reveal a hidden page.
+- [ ] Before rollout, check deployed rules and older readers against moneyPlan.contributions. Only demo rules were exercised. Verify installation on supported devices.
+- [ ] Next decisions include cash overlap and the scope of insurance tracking. Automatic pricing and outbound delivery remain outside this phase.
+
 ## Phase 4 - Corrections and planning tools
 
 **27 December 2026 | Local implementation complete.** The [five scoped workflows](MASTER_PLAN.md#phase-4---corrections-and-planning-tools) build on `21929a6`. See [combined verification](VERIFICATION.md#phase-4-verification).
@@ -7,7 +17,7 @@
 - [x] Money > Accounts > All transfers > Correct preserves the original transfer, previews all affected balances and saves both events together.
 - [x] Wealth > Assets > Add asset supports grouped search. Batch activity previews ordered trades or dividend receipts for existing stocks in the selected currency.
 - [x] Plan > Allocation opens geographic exposure and ten independent scenario estimates. Geographic assignments last only while the preview is open.
-- [ ] Persistent region tags and a portfolio-wide monthly contribution split remain open. Decide on account inclusion before combining cash holdings and ledger balances. Commercial features, shared profiles and external feedback remain deferred for personal use.
+- [ ] Phase 5 delivered persistent regions and portfolio-wide contributions. Decide on account inclusion before combining cash holdings and ledger balances. Commercial features, shared profiles and external feedback remain deferred for personal use.
 
 ## Phase 3b - Portfolio review panels
 

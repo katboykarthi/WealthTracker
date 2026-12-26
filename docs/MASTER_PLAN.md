@@ -14,6 +14,19 @@ Extend sections 15, 18, 23 and 28 in the following order. These are requested ca
 2. [Bank account setup](IMPORTS.md#bank-account-setup) should let someone track a real savings or current account and reconcile its statement against the ledger.
 3. Accept bank statements and Angel One reports through file upload. Offer [AI-assisted normalization](IMPORTS.md#optional-on-device-suggestions) for unfamiliar layouts with explicit review before saving.
 
+### Phase 5 - Saved allocation plans and asset details
+
+From `56d5a82`, prioritize the personal-use scope below. The [contracts](UI_CONTRACTS.md#phase-5-saved-plans-and-device-settings) and [verification](VERIFICATION.md#phase-5-verification) distinguish local implementation from production readiness.
+
+| Priority | Core | UI | Scope boundary |
+|---|---|---|---|
+| P1 monthly investment plan | Validate typed identities, custom instruments and positive targets. Save a single currency at a time | Review total, weights, edits and removal | Never infer payments |
+| P2 geographic exposure | Save reviewed region fields on original holdings | Keep unknown assignments visible | No inferred geography or conversion |
+| P2 valuation details | Separate historical contributions, cost and valuation dates from market value | Review savings, property and metal bases | No product-specific policy estimates or appraisal service |
+| P2 preferences and help | Persist local display choice and reuse browser install and update events | Show device settings, channel availability and guides | No outbound notification or external feedback collection |
+
+Keep account inclusion and any change to spending classification pending explicit decisions. Review deployed rules and older client compatibility before release.
+
 ### Phase 4 - Corrections and planning tools
 
 From `21929a6`, complete workflow 06 first, then the four personal-use tools in the Phase 4 UI handoff. This sequence takes precedence over the historical rebuild checklist below.

@@ -32,3 +32,27 @@ export function exposure(assets, currency, scope, assignments) {
     })),
   };
 }
+
+export function savedRegions(assets) {
+  const valid = uniqueAssetIds(assets);
+  return new Map(assets.filter(row => valid.has(row.id) && regions.includes(row.exposureRegion))
+    .map(row => [row.id, row.exposureRegion]));
+}
+
+export function regionBatch(assets, currency, choices) {
+  const valid = uniqueAssetIds(assets);
+  const changes = new Map();
+  for (const row of assets) {
+    if (row.currency !== currency || !valid.has(row.id) || !choices.has(row.id)) continue;
+    const value = choices.get(row.id);
+    if (value === (row.exposureRegion ?? "")) continue;
+    if (!row.record || row.record.id !== row.id || (value !== "" && !regions.includes(value))) {
+      throw Error("Review the holding and region before saving.");
+    }
+    const updated = { ...row.record };
+    if (value) updated.exposureRegion = value;
+    else delete updated.exposureRegion;
+    changes.set(row.record, updated);
+  }
+  return { changes, additions: [] };
+}

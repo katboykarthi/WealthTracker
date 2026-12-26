@@ -15,6 +15,28 @@ const prepared = makeBackup("owner", base);
 async function review(patch, uid = "owner") {
   return reviewRestore(await makeBackup(uid, { ...base, ...patch }).file.text(), prepared);
 }
+test("asset review fields round-trip and reject malformed purity and dates", async () => {
+  const metal = { id: 1, name: "Gold", typeId: "gold", metalType: "Gold", holdingType: "physical",
+    weightGrams: 2, pricePerGram: 10, valuationDate: "2024-02-29", purityPercent: "99.9", value: 20 };
+  const assets = [metal, { id: 2, name: "Fund", typeId: "epf", invested: 50, value: 55,
+    paidThrough: "2024-02-28", valuationDate: "2024-03-01" }];
+  expect((await review({ assets })).patch.assets).toEqual(assets);
+  for (const changes of [{ purityPercent: "101" }, { valuationDate: "2023-02-29" }]) {
+    await expect(review({ assets: [{ ...metal, ...changes }] })).rejects.toThrow();
+  }
+});
+
+test("recovery restores region metadata and contribution targets without creating payments", async () => {
+  const assets = [{ id: 0, name: "Wallet", typeId: "cash", currency: "INR", value: 50, exposureRegion: "Asia" }];
+  const rows = [{ currency: "INR", assetId: 0, name: "Wallet", amountMinor: 550 }];
+  const moneyPlan = changePlan(emptyPlan, { type: "setContributions", currency: "INR", rows });
+  const initial = makeBackup("owner", { ...base, moneyPlan: emptyPlan });
+  const after = makeBackup("owner", { ...base, moneyPlan, assets });
+  expect(reviewRestore(await after.file.text(), initial).patch).toEqual({ moneyPlan, assets });
+  expect(reviewRestore(await initial.file.text(), after).patch).toEqual({ moneyPlan: emptyPlan, assets: [] });
+  await expect(review({ assets: [{ ...assets[0], exposureRegion: "Bad" }] })).rejects.toThrow();
+});
+
 test("recovery checks linked expenses against restored payment splits", async () => {
   const loan = recordPayment({ id: 0, name: "Study", value: 200, principal: 200 },
     { id: "p1", kind: "payment", date: row.date, principal: "90", interest: "10" }, row.date);
