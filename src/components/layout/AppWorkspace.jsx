@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { OverlayHistory } from "../../design-system/components/OverlayHistory";
 import { createWorkspaceHistory } from "../../features/navigation/workspaceHistory";
 import Sidebar from "./Sidebar";
@@ -24,6 +24,20 @@ export default function AppWorkspace({
   toast,
 }) {
   const scroll = useRef(null);
+  const focusedSection = useRef(null);
+  // The rail and dock replace each other at the mobile breakpoint.
+  const navigationRef = useCallback(node => {
+    if (focusedSection.current) {
+      const target = [...node.querySelectorAll("[data-section]")].find(
+        button => button.dataset.section === focusedSection.current);
+      (target ?? node.querySelector('[aria-current="page"]'))?.focus();
+      focusedSection.current = null;
+    }
+    return () => {
+      const focused = node.ownerDocument.activeElement;
+      if (node.contains(focused)) focusedSection.current = focused.dataset.section || "toggle";
+    };
+  }, []);
   const [visits] = useState(createWorkspaceHistory);
   useLayoutEffect(() => visits.start(window, scroll.current, setActiveNav), [visits, setActiveNav]);
   useLayoutEffect(() => visits.show(activeNav, dashboardTab), [visits, activeNav, dashboardTab]);
@@ -38,6 +52,7 @@ export default function AppWorkspace({
       }}>Skip to content</SkipLink>
       {!isMobile && (
         <Sidebar
+          navigationRef={navigationRef}
           sections={navSections}
           activeSection={activeSection}
           onNavigateSection={navigateToSection}
@@ -62,6 +77,7 @@ export default function AppWorkspace({
         onScroll={handleMainScroll}
         bottomBar={(
           <BottomTabbar
+            navigationRef={navigationRef}
             isMobile={isMobile}
             sections={navSections}
             activeSection={activeSection}

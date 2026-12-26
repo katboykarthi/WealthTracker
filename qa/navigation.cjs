@@ -65,6 +65,16 @@ async function checkNavigation(context, out, errors, checks) {
       assert(await page.locator("#section-content").evaluate(node => node === document.activeElement));
       assert.equal(await key(), initial);
       assert.equal(page.url(), url);
+      if (width === 1440) {
+        await button("Wealth").focus();
+        for (const size of [390, 1440]) {
+          await page.setViewportSize({ width: size, height: 800 });
+          await page.locator(size === 390 ? "main nav" : "aside nav").waitFor();
+          assert(await button("Wealth").evaluate(node => node === document.activeElement),
+            "Lost focus on Wealth at " + size);
+          assert.equal(await key(), initial);
+        }
+      }
       await tab("Overview").press("ArrowRight");
       const holdings = await key();
       assert.notEqual(holdings, initial);
