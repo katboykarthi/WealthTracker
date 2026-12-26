@@ -1,5 +1,5 @@
-const version = "73559a7819499f35";
-const files = ["index.html","manifest.webmanifest","wallet-192.png","wallet-512.png","wallet-maskable.png","static/media/roboto-flex-latin-wght-normal.CLrrlM-j.woff2","static/css/index.D22b4BNg.css","static/js/main.C1YdNaZh.js","static/js/angelOneImportService.CuuWSxiZ.js","static/js/image.D7KbPQ-p.js","static/js/xlsx.YQ4lDkt_.js"];
+const version = "b98c6c6a2bbcf347";
+const files = ["index.html","manifest.webmanifest","wallet-192.png","wallet-512.png","wallet-maskable.png","static/media/roboto-flex-latin-wght-normal.CLrrlM-j.woff2","static/media/pdf.worker.min.yatZIOMy.mjs","static/css/index.C-dE7qe_.css","static/js/main.Bw909k5S.js","static/js/readStatementPdf.B1UguO58.js","static/js/image.k6MLWf7T.js","static/js/xlsx.YQ4lDkt_.js"];
 // Only the static files in this build can enter this cache. Never write
 // runtime responses, query strings, credentials or auth redirects to it.
 const base = self.registration.scope;
