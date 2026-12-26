@@ -7,10 +7,11 @@ import { Button, SelectField, TextField } from "../../design-system/components/C
 import { EmptyState, FinancePage } from "../../design-system/components/Finance";
 import { Modal } from "../../design-system/components/Modal";
 import { cashTotals, cashUnit } from "../money/cashFlow";
+import StatementExport from "./StatementExport";
 import ReportExport from "../money/ReportExport";
 import { getMonthValueFromEntry } from "../../utils/dateFilters";
 import { localDay } from "../wealth/calendar";
-import { availableCash, cashLabels, display, earliestReversalDay, historyMonth, matchesSource, minor, monthlyTemplates, pendingTotals, planMonthEnd, readBook, recurringDate, scales, statementPreview, types } from "./book";
+import { accountStatement, availableCash, cashLabels, display, earliestReversalDay, historyMonth, matchesSource, minor, monthlyTemplates, pendingTotals, planMonthEnd, readBook, recurringDate, scales, statementPreview, types } from "./book";
 import { conversion, currencyBalances, quote } from "./fx";
 
 const titles = {
@@ -247,6 +248,7 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
   const [action, setAction] = useState(null);
   const [month, setMonth] = useState(localDay().slice(0, 7));
   const unit = scales[cash.currency] === 2 ? cash.currency : "INR";
+  const [statement, setStatement] = useState(null);
   const [period, setPeriod] = useState("");
   const [search, setSearch] = useState("");
   const state = useMemo(() => {
@@ -259,6 +261,17 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
   const totals = currencyBalances(rows);
   const current = state.accounts.get(selected) ?? rows.find(row => !row.archived) ?? rows[0];
   const monthly = current && period ? historyMonth(current, period) : null;
+  function reviewStatement() {
+    setStatement(accountStatement(current, period, event => {
+      if (event.kind === "link") return (matchesSource(event, sources) && labels.get(event.key)) || event.group;
+      if (event.kind === "trade") return event.side + " " + event.name;
+      if (event.kind === "transfer") {
+        const other = state.accounts.get(event.account === current.id ? event.to : event.account);
+        return [other.name, event.note].filter(Boolean).join(" / ");
+      }
+      return event.note || titles[event.kind];
+    }));
+  }
   const targets = rows.filter(row => !row.archived && row !== current);
   const choices = [...sources.values()].filter(row => row && row.currency === current?.currency && row.date >= current.date &&
     !state.linked.has(row.key));
@@ -318,6 +331,8 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
           </>}
           <span className="wt-caption">{monthly.entries.length ? "Search only filters the entries below." : "No entries this month."}</span>
         </div>}
+        {monthly && monthly.opening !== null &&
+          <Button variant="tonal" onClick={reviewStatement}>Review statement export</Button>}
         <TextField label="Find a date, amount, name, reference or note" value={search} onChange={e => setSearch(e.target.value)} />
         {(monthly?.entries ?? current.history).slice().reverse().map(({ event, postingDate, delta, balance }) => {
           const other = event.kind === "transfer" && state.accounts.get(event.account === current.id ? event.to : event.account);
@@ -349,6 +364,7 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
         })}
       </section>}
     <Planning {...{ state, incomes, expenses, month, setMonth, unit, cash, open }} />
+    {statement && <StatementExport report={statement} close={() => setStatement(null)} />}
     {action && <Editor {...{ action, account: current, targets, choices, save, close, month, unit }} />}
   </FinancePage>;
 }

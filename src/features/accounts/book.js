@@ -69,6 +69,23 @@ export function historyMonth(account, month) {
   }
 }
 
+export function accountStatement(account, month, describe) {
+  const { entries, opening, closing, credits, debits, net } = historyMonth(account, month);
+  let balance = amount(opening);
+  // Backdated postings need a fresh running balance. Keep ledger order on the same day.
+  const transactions = entries.filter(item => item.delta && item.event.kind !== "open")
+    .sort((a, b) => a.postingDate.localeCompare(b.postingDate))
+    .map(({ event, postingDate, delta }) => {
+      balance = amount(balance + delta);
+      return { date: postingDate, kind: event.kind, description: describe(event),
+        amountMinor: delta, balanceMinor: balance };
+    });
+  requireValue(balance === closing);
+  return { format: "wealthtracker-statement-v1", account: account.name, month,
+    currency: account.currency, scale: scales[account.currency], openingMinor: opening,
+    creditsMinor: credits, debitsMinor: debits, netMinor: net, closingMinor: closing, transactions };
+}
+
 export function statementPreview(account, date, closing) {
   const { currency } = account;
   const balance = balanceOn(account, date);

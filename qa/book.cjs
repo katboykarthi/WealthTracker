@@ -326,6 +326,13 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await page.getByText("Net movementINR 20.02").waitFor();
       await page.getByText("Closing balanceINR 220.02").waitFor();
       assert.equal(await button("Reverse entry").count(), 0);
+      await button("Review statement export").click();
+      assert(await button("Download statement").isDisabled());
+      await field("Include private transaction details").check();
+      const [statementFile] = await Promise.all([page.waitForEvent("download"), button("Download statement").click()]);
+      const statement = JSON.parse(await fs.readFile(await statementFile.path(), "utf8"));
+      assert.deepEqual(statement.transactions, [{ date: "2024-04-01", kind: "transfer",
+        description: "Cash / Recovered ledger transfer", amountMinor: 2002, balanceMinor: 22002 }]);
       await button("All months").click();
       await search.fill("2024-04-01");
       await page.getByText(/2024-04-01 .*Transfer .*Cash/).waitFor();

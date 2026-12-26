@@ -85,6 +85,8 @@ Verify additional bank and broker layouts. Scanned statements and automatic brok
 
 In **Accounts > Account history**, choose **History month** to see opening and closing balances, credits, debits and net movement. The saved opening balance is excluded from credits and debits. Credits minus debits gives the net movement. A reversal counts as a separate posting on its own date. Each side of a transfer uses its own posting date. Search filters the entries without changing the monthly totals. **All months** clears the month filter.
 
+Choose **Review statement export**, confirm the private details and select **Download statement**. The local JSON includes the account nickname, monthly totals and all balance-changing transactions, even when search hides them. The opening balance appears once. Running balances follow posting dates, with entries on the same day kept in ledger order. Amounts use integer minor units. For example, with `scale` 2, `amountMinor` 2002 means 20.02. Store the file privately. It can include names, bank references and notes.
+
 You can search by transaction name, bank reference or posted amount (for example, `-2.15`). Names and references come from the matching income or expense. Reversed postings keep their reversal label. If the source is missing, ambiguous or no longer matches the posting, use the original record ID.
 
 In Income or Expenses, select the reporting period and currency, then search by bank reference. Press Enter to keep the reference and add a date such as `2026-04-02` to narrow the results. The list and deletion review show the saved reference when available.

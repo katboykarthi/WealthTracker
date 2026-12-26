@@ -1,4 +1,4 @@
-import { availableCash, bookPatch, cashLabels, display, historyMonth, matchesSource, minor, monthlyTemplates, pendingTotals, readBook, recurringDate, statementPreview } from "./book";
+import { accountStatement, availableCash, bookPatch, cashLabels, display, historyMonth, matchesSource, minor, monthlyTemplates, pendingTotals, readBook, recurringDate, statementPreview } from "./book";
 
 const date = "2024-02-29";
 const a = { kind: "open", id: "a", name: "Daily", type: "Savings", currency: "INR", group: "", date, value: 12 };
@@ -29,6 +29,15 @@ test("history uses posting dates for opening, inactive and credit months", () =>
   expect(historyMonth(account, "2024-03")).toEqual({ entries: [], opening: -5, credits: 0, debits: 0, net: 0, closing: -5 });
   expect(historyMonth(account, "2024-04")).toMatchObject({ opening: -5, credits: 1, net: 1, closing: -4,
     entries: [{ postingDate: "2024-04-01" }] });
+});
+
+test("monthly statements replay backdated movements without double counting opening funds", () => {
+  const entry = { kind: "adjust", account: "a", note: "Refund" };
+  const account = state({ ...a, date: "2024-02-01" }, { ...entry, date, id: "later", value: 50 },
+    { ...entry, date: "2024-02-10", id: "earlier", value: -50 }).accounts.get("a");
+  const report = accountStatement(account, "2024-02", event => event.note);
+  expect(report.transactions.map(row => row.balanceMinor)).toEqual([-38, 12]);
+  expect(report.closingMinor).toBe(12);
 });
 
 test("retains history, checks dates, exact closing balances and archive transitions", () => {
