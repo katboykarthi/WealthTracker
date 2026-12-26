@@ -143,6 +143,7 @@ export function renderAppRoute({
         <IncomePage
           holdings={wealth.holdings}
           cash={cash}
+          book={accountBook} saveEvent={saveEvent}
           onAdd={addIncome}
           onUpdate={updateIncome}
           onDelete={deleteIncome}
@@ -153,6 +154,7 @@ export function renderAppRoute({
       return (
         <ExpensesPage
           cash={cash}
+          book={accountBook} saveEvent={saveEvent}
           onAdd={addExpense}
           onUpdate={updateExpense}
           onDelete={deleteExpense}

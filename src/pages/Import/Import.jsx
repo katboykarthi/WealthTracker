@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ImportHistoryPanel } from "../../workflow-ui/imports/ImportHistoryPanel";
 import { Button, ChoiceGroup, FileInput, SelectField } from "../../design-system/components/Controls";
 import { EmptyState, FinancePage } from "../../design-system/components/Finance";
 import { Modal } from "../../design-system/components/Modal";
@@ -39,6 +40,7 @@ function FilePicker({ busy, choose, bank }) {
 }
 
 function History({ batches, incomes, expenses, onUndo, assets, goals, book, onImport, setStatus, busy }) {
+  const [cards, setCards] = useState(false);
   const [linkBatch, setLinkBatch] = useState(null);
   const [undo, setUndo] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -51,6 +53,16 @@ function History({ batches, incomes, expenses, onUndo, assets, goals, book, onIm
   const current = undo && batches.find(batch => batch.kind === "statement" && batch.id === undo.id);
   return (
     <section className="wt-finance-section">
+      {batches.length > 0 && <Button variant="tonal" onClick={() => setCards(!cards)}>
+        {cards ? "Show history table" : "Show history cards"}
+      </Button>}
+      {cards && batches.length > 0 ? <ImportHistoryPanel disabled={busy || saving}
+        batches={batches.map(row => ({
+          ...row, source: row, importedAtLabel: row.importedAt ? new Date(row.importedAt).toLocaleString() : "",
+          canUndo: row.kind !== "holdings" || Boolean(row.hasRecovery),
+        }))}
+        onManageLinks={row => { setStatus(""); setLinkBatch(row.source); }}
+        onRequestUndo={row => { setStatus(""); setProblem(""); setUndo(row.source); }} /> : <>
       <h2>Import history</h2>
       {batches.length ? <>
         <span className="wt-caption">Counts include remaining entries only. Each holding shows its latest import. Older imports may lack recovery data.</span>
@@ -69,6 +81,7 @@ function History({ batches, incomes, expenses, onUndo, assets, goals, book, onIm
           </div> },
         ]} />
       </> : <EmptyState icon="history" title="No imports yet">Reviewed entries will appear here.</EmptyState>}
+      </>}
       {linkBatch && <StatementLinkReview batch={linkBatch} incomes={incomes} expenses={expenses} book={book}
         onDismiss={() => setLinkBatch(null)} onConfirm={async (request, count) => {
           await onImport(request);

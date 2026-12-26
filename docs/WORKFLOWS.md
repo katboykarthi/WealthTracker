@@ -60,6 +60,15 @@ The other ten creation captures cover the main chooser, six category menus and e
 
 The images establish visible states only. Mobile layouts, keyboard and screen-reader behavior, failed saves, persistence, backend math, quote delivery, rule precedence, completed imports, paid workflows and actual permissions remain unverified by these captures. A menu item, confirmation prompt or release note alone cannot establish the result of an action. See the [delivery order](MASTER_PLAN.md#workflow-priorities-after-the-desktop-review), [design direction](DESIGN_SYSTEM.md#designing-from-workflows) and [proposed interaction contracts](UI_CONTRACTS.md#proposed-workflow-contracts).
 
+### Phase 1 implementation update
+
+The map and register retain the original source baseline. See [progress](PROGRESS.md#phase-1---accounts-and-transaction-integrity) for the delivered scope.
+
+- **04** - New income, refunds and expenses can use an exact date and optional account. `src/features/money/CashRecords.jsx` previews the balance and `src/services/database/book.js` commits both records together. Use Accounts for previously saved rows.
+- **02 and 06** - `src/features/accounts/AccountPage.jsx` adds account search and paired transfer history. Correct a transfer by reversing the original once and entering the replacement. Selecting the report exclusion alone moves no funds.
+- **12 and 13** - `src/pages/Import/Import.jsx` offers cards alongside the existing table. Both use the same batch reviews and undo operations. No new file formats are implied.
+- **14 and 36** - `src/features/wealth/AutomaticPrices.jsx` exposes session consent and listing controls. `src/features/backup/BackupPanel.jsx` retains recovery verification and displays errors alongside the review. Real provider and production behavior remain unverified.
+
 ### Desktop gap register
 
 Reviewed 156/156 local PNGs in contact sheets against the existing form notes and source. The numbered rows match [screen contracts](UI_CONTRACTS.md#screen-contracts). Each file has one primary row, even when a menu also belongs to another flow. The local directory still uses its legacy name. Find it with `Resolve-Path artifacts/v2/*/web` and check the count before reuse. The repository ignores all of `/artifacts/`.

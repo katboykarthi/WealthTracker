@@ -48,12 +48,43 @@ import bonds from "@material-symbols/svg-400/rounded/contract.svg";
 import coin from "@material-symbols/svg-400/rounded/currency_bitcoin.svg";
 import shield from "@material-symbols/svg-400/rounded/shield.svg";
 import box from "@material-symbols/svg-400/rounded/inventory_2.svg";
+import warning from "@material-symbols/svg-400/rounded/warning.svg";
+import error from "@material-symbols/svg-400/rounded/error.svg";
+import info from "@material-symbols/svg-400/rounded/info.svg";
+import offline from "@material-symbols/svg-400/rounded/cloud_off.svg";
+import sync from "@material-symbols/svg-400/rounded/sync.svg";
+import undo from "@material-symbols/svg-400/rounded/undo.svg";
+import archive from "@material-symbols/svg-400/rounded/archive.svg";
+import unarchive from "@material-symbols/svg-400/rounded/unarchive.svg";
+import link from "@material-symbols/svg-400/rounded/link.svg";
+import unlink from "@material-symbols/svg-400/rounded/link_off.svg";
+import download from "@material-symbols/svg-400/rounded/download.svg";
+import restore from "@material-symbols/svg-400/rounded/settings_backup_restore.svg";
+import checkCircle from "@material-symbols/svg-400/rounded/check_circle.svg";
+import cancel from "@material-symbols/svg-400/rounded/cancel.svg";
+import pending from "@material-symbols/svg-400/rounded/schedule.svg";
+import category from "@material-symbols/svg-400/rounded/category.svg";
+import payments from "@material-symbols/svg-400/rounded/payments.svg";
+import receipt from "@material-symbols/svg-400/rounded/receipt_long.svg";
+import more from "@material-symbols/svg-400/rounded/more_vert.svg";
+import arrowForward from "@material-symbols/svg-400/rounded/arrow_forward.svg";
+import description from "@material-symbols/svg-400/rounded/description.svg";
+import lock from "@material-symbols/svg-400/rounded/lock.svg";
+import verified from "@material-symbols/svg-400/rounded/verified_user.svg";
+import compare from "@material-symbols/svg-400/rounded/compare_arrows.svg";
+import help from "@material-symbols/svg-400/rounded/help.svg";
+import visibility from "@material-symbols/svg-400/rounded/visibility.svg";
+import visibilityOff from "@material-symbols/svg-400/rounded/visibility_off.svg";
+import refresh from "@material-symbols/svg-400/rounded/refresh.svg";
 
 const symbols = {
   edit, remove, search, calendar, home, metal, bonds, coin, shield, box,
   overview, wealth, money, plan, tools, palette, menu, expand, filter, logout, close, check,
   system, light, dark, amoled, image, type, reset, income, expense, up, down, add, snapshot,
   wallet, card, savings, timeline, target, upload, history,
+  warning, error, info, offline, sync, undo, archive, unarchive, link, unlink, download, restore,
+  checkCircle, cancel, pending, category, payments, receipt, more, arrowForward, description,
+  lock, verified, compare, help, visibility, visibilityOff, refresh,
 };
 const filledSymbols = {
   overview: overviewFilled,

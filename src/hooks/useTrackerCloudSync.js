@@ -259,7 +259,7 @@ export function useTrackerCloudSync({
     return { ...prepared, restore };
   }
 
-  async function saveEvent(event) {
+  async function saveEvent(event, payment) {
     const session = sessionRef.current;
     if (!cloudHydrated || !session?.saved || session.uid !== authUser?.uid || session.importing ||
         session.book !== accountBook) throw Error("Account session unavailable");
@@ -269,7 +269,7 @@ export function useTrackerCloudSync({
       const active = () => sessionRef.current === session && !session.unsaved &&
         session.saved.incomes === incomes && session.saved.expenses === expenses;
       if (!active()) throw Error("Session changed");
-      const result = await saveBookEvent(db, session.ref, { accountBook, incomes, expenses }, event, active);
+      const result = await saveBookEvent(db, session.ref, { accountBook, incomes, expenses }, event, active, payment);
       if (sessionRef.current !== session) return;
       session.book = result.accountBook;
       setAccountBook(result.accountBook);

@@ -1,12 +1,26 @@
 # WealthTracker V2 progress
 
+## Phase 1 - Accounts and transaction integrity
+
+Phase 1 combines Core and Antigravity on `dev/integration` from the documentation checkpoint `1f82067`. See [combined checks](VERIFICATION.md#phase-1-combined-verification).
+
+- [x] Add optional exact dates and a same-currency account choice for new income, expenses and refunds. Keep unlinked entries on the existing path. Use Accounts to link an existing eligible entry.
+- [x] Preview the resulting balance and commit the new row and link in one transaction. Retry with the same identity. Require reversal before changing a posted amount or deleting its source. Preserve the cash record after reversal.
+- [x] Preview both transfer balances. Correct a posted transfer by reversing it and entering a replacement. The existing report-only transfer classification never posts either leg.
+- [x] Exercise lost responses, reload, competing edits, statement reconciliation, backup recovery and denied access with synthetic data. See [Core checks](VERIFICATION.md#phase-1-payment-checks).
+- [x] Connect the searchable account selector, balance preview and retry banner to the cash editor. Keep the submitted draft locked during an uncertain save. Confirm that searching without matches cannot submit the form.
+- [x] Apply the Antigravity handoff on `dev/integration`. Retain selector keyboard and accessible name fixes, merge shared field changes and exclude the separate UI checkout's `qa/finance.cjs` edits.
+- [x] Browse and filter accounts, inspect paired transfers and reverse from history. Switch between import cards and the table without changing the reviewed batch. Manage quote consent and paused listings in the session card. Retain recovery-copy verification during backup errors.
+- [x] Keep the existing specialist editors for bank setup, investment receipts, FX quotes, file mapping, broker matching and restore confirmation. The UI gallery includes alternative forms for future evaluation. Their presence does not imply a second active workflow.
+- [ ] Real provider coverage, on-device inference and production persistence and access checks remain unverified. Keep cash separate from wealth totals until a matching policy is agreed.
+
 ## Personal tracker status - 26 December 2026
 
 The source reviewed for this documentation pass was `1c8b365` on `rebuild/wealthtracker-v2`. It included `origin/main` (`4781756`) and the four [PR follow-up fixes](VERIFICATION.md#pr-5-regression-checks) through `5ccfd8e`. At review start the branch was 34 commits ahead of its remote. These local changes do not establish deployed behavior.
 
 The committed tips of the Codex and integration checkouts (`efcbf23`) and UI checkout (`7fcfd69`) were already included. The separate UI checkout had uncommitted `qa/finance.cjs` edits. They remain outside this review's implementation baseline. The rebuild checkout also had an untracked `.claude/` directory. No parallel worktree was changed.
 
-The [reference review](WORKFLOWS.md#desktop-workflow-map) is complete for the supplied desktop set. The [existing UI slices](UI_PROGRESS.md), Material 3 Expressive changes, Wrapped and cleanup remain in place. The next proposed feature is optional account and payment-date selection in ordinary income and expense forms. This review changes documentation only.
+The [reference review](WORKFLOWS.md#desktop-workflow-map) is complete for the supplied desktop set. The [existing UI slices](UI_PROGRESS.md), Material 3 Expressive changes, Wrapped and cleanup remain in place. That documentation review preceded Phase 1.
 
 Bank accounts, reviewed uploads and Angel One equity imports are available. Automatic prices depend on a supported listing and an active quote session. Use **Wealth > Assets > Update prices** for older holdings missing a listing. Real provider coverage remains unverified.
 
@@ -17,8 +31,8 @@ For the [personal scope](MASTER_PLAN.md#personal-use-takes-priority), treat broa
 ### Desktop checkpoint
 
 - **Done** - Reviewed 156/156 PNGs at contact-sheet scale. [40 workflow groups](WORKFLOWS.md#desktop-gap-register) cover four implemented tasks, 26 partial flows, nine missing flows and one unverified group. Counts refer to source scope, not passing tests. The existing workflow filename and links were already current.
-- **In progress** - Scope review awaits approval. No feature implementation started in this pass. Live persistence, provider coverage, on-device inference and deployed access checks remain unverified.
-- **Next** - After approval, start [payment entry and transfer checks](UI_CONTRACTS.md#payment-acceptance-example). Then establish stable categories before budget detail. Keep account cash outside wealth totals pending an overlap decision.
+- **Done** - Phase 1 local implementation and integrated checks are tracked above.
+- **Next** - Start the next phase with stable category identities before budgets and classification rules. Keep account cash outside wealth totals pending an overlap decision.
 - **Decisions** - Should linking require an explicit payment day even for legacy rows? Should one account replace a matching cash asset in wealth totals or remain ledger-only? Proposed defaults are an explicit day for new links and ledger-only inclusion until a mapping is confirmed.
 
 ## PR #5 fixes · 26 December 2026

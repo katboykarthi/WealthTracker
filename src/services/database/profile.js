@@ -4,7 +4,7 @@ import { equal } from "./equal";
 import { validTargets } from "../../features/allocation/targets";
 import { linkChanged } from "../../features/goals/progress";
 import { checkImportCapacity } from "./capacity";
-import { readBook } from "../../features/accounts/book";
+import { availableCash, matchesSource, readBook } from "../../features/accounts/book";
 import { checkTradeAppend, checkTradeLinks } from "../../features/accounts/tradeCash";
 
 const groups = ["assets", "liabilities", "incomes", "expenses", "goals", "snapshots"];
@@ -69,6 +69,15 @@ export async function writeChanges(db, ref, baseline, changes, active, { importi
     if (patch.goals && !changes.assets &&
         patch.goals.some(goal => linkChanged(goal, baseline.assets, current.assets))) conflict("assets");
     if (!Object.keys(patch).length) return;
+    // Another device may have linked an existing row without changing the cash arrays.
+    // Statement operations validate their own paired reversals above.
+    if (!posting && (patch.incomes || patch.expenses) && raw.accountBook) {
+      const before = availableCash(current);
+      const after = availableCash({ ...current, ...patch });
+      for (const event of readBook(raw.accountBook).linked.values()) {
+        if (patch[event.group] && matchesSource(event, before) && !matchesSource(event, after)) conflict(event.group);
+      }
+    }
     if (!settling && patch.assets && raw.accountBook?.events?.some?.(event => event?.kind === "trade")) {
       checkTradeLinks(patch.assets, readBook(raw.accountBook));
     }

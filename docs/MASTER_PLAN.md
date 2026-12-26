@@ -16,7 +16,7 @@ Extend sections 15, 18, 23 and 28 in the following order. These are requested ca
 
 ### Desktop delivery phases
 
-Use the [gap register](WORKFLOWS.md#desktop-gap-register) for scope and [screen contracts](UI_CONTRACTS.md#screen-contracts) for acceptance. These phases sequence the personal backlog. The current checkpoint ends at review.
+Use the [gap register](WORKFLOWS.md#desktop-gap-register) for scope and [screen contracts](UI_CONTRACTS.md#screen-contracts) for acceptance. These phases sequence the personal backlog. The [Phase 1 checkpoint](PROGRESS.md#phase-1---accounts-and-transaction-integrity) covers local P0 implementation and verification. Production checks remain separate.
 
 | Phase | Core (Codex) | UI (Antigravity) | Exit evidence |
 |---|---|---|---|
@@ -25,7 +25,7 @@ Use the [gap register](WORKFLOWS.md#desktop-gap-register) for scope and [screen 
 | P1 daily use | Establish category identity before rules and limits. Resolve account overlap before valuation. Then match loans, receipts and historical totals | Start with category selection and detail filters, then show valuation sources and history previews | Filtered rows explain totals. Backfill leaves current positions unchanged |
 | P2 optional | Assess specialist inputs, geography and scenario math only on demand | Prototype isolated tools and contextual help with synthetic values | Scenarios leave saved records untouched. Billing stays out of scope. Sharing requires a separate access review |
 
-After approval, Codex shares the agreed contract and synthetic fixtures through the [phase handoff](AGENT_COORDINATION.md#handoff). Antigravity uses them in `dev/antigravity-ui` and works on isolated views while Core implements persistence and adapters. Follow [exclusive paths](UI_CONTRACTS.md#exclusive-edit-paths). Codex combines Core and UI patches on `dev/integration`, runs [checks by change](VERIFICATION.md#personal-use-checks) and records results before advancing rebuild. Preserve dirty worktrees throughout.
+For each phase, Codex shares the agreed contract and synthetic fixtures through the [phase handoff](AGENT_COORDINATION.md#handoff). Antigravity uses them in `dev/antigravity-ui` and works on isolated views while Core implements persistence and adapters. Follow [exclusive paths](UI_CONTRACTS.md#exclusive-edit-paths). Codex combines Core and UI patches on `dev/integration`, runs [checks by change](VERIFICATION.md#personal-use-checks) and records results before advancing rebuild. Preserve dirty worktrees throughout.
 
 ### Workflow priorities after the desktop review
 

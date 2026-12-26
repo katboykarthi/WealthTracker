@@ -37,6 +37,12 @@ These are review criteria for gaps in the [desktop workflow map](WORKFLOWS.md#de
 
 Use synthetic fixtures to check cancellation, a confirmed change, reload and correction for the affected flow. Keep a failed read distinct from an empty list. Refer to [design guidance](DESIGN_SYSTEM.md#designing-from-workflows) for narrow layouts and feedback.
 
+## Implemented Phase 1 boundaries
+
+- `CashRecords` takes `book` and `saveEvent(event, payment?)`. For a new linked payment, Core supplies the same UUID for the source and link, uses `paymentLink` to derive the signed amount and sends the cash row separately. An uncertain acknowledgement locks the reviewed draft until retry or dismissal. Replaying the same pair requires the matching remote state.
+- The selector receives active accounts in the chosen currency and preformatted balances. Clearing the selection keeps the entry in reports only. The preview shows the signed change, projected balance and negative-balance warning. Account cards and transfer history pass stable IDs to the existing editors.
+- Import cards keep their original batch reference for stale checks and reuse the table's review callbacks. Quote controls receive an explicit session flag. Read paused listings only for an active session. Keep the backup comparison and recovery-copy checks mounted when reporting errors.
+
 ## Screen contracts
 
 Proposed review models keyed to the [gap register](WORKFLOWS.md#desktop-gap-register). Adapt existing records at the view boundary. These names do not authorize schema changes. A question mark marks optional input. Use integer minor units with explicit currency for money, decimal quantities, local calendar days and stable identifiers. Preserve absent values. Each row inherits loading, read failure with retry, empty, ready and offline states. For writes also cover dirty, cancelled, pending, rejected with draft retained and confirmed after persistence. Prevent repeat submission. A deferred feature has no enabled action.

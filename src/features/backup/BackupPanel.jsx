@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { Button, FileInput, TextField } from "../../design-system/components/Controls";
+import { RecoveryStatusBanner } from "../../workflow-ui/pricing-recovery/RecoveryStatusBanner";
 import { Checkbox } from "../../design-system/components/Checkbox";
 import { Modal } from "../../design-system/components/Modal";
 import { compareBackup, fileLimit } from "./archive";
@@ -103,7 +104,7 @@ function BackupDialog({ prepared, close }) {
         <FileInput ref={picker} hidden disabled={busy} accept=".json,application/json" aria-label="Backup file"
           onFiles={([file]) => compare(file)} />
         <Button variant="tonal" disabled={busy} onClick={() => picker.current.click()}>Compare JSON</Button>
-        {error && <span role="alert" className="wt-loss">{error}</span>}
+        {error && <RecoveryStatusBanner kind="read_failed" title="Review the backup" message={error} />}
         {report && <div role="status">
           <strong>{report.same ? "All profile fields match." : "The profiles differ. Check record details and settings."}</strong>
           <ul className="wt-delete-list">
@@ -160,7 +161,7 @@ export function BackupPanel({ prepare }) {
     <h2>Profile backup</h2>
     <span className="wt-caption">Review your saved cloud profile before downloading or comparing a JSON backup.</span>
     <Button variant="tonal" aria-disabled={busy} onClick={open}>{busy ? "Reading cloud profile…" : "Prepare backup"}</Button>
-    {error && <span className="wt-loss" role="alert">{error}</span>}
+    {error && <RecoveryStatusBanner kind="read_failed" title="Backup unavailable" message={error} />}
     {prepared && <BackupDialog prepared={prepared} close={() => setPrepared(null)} />}
   </section>;
 }

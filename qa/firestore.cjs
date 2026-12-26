@@ -81,7 +81,7 @@ async function run() {
   assert.deepEqual(await saveBookEvent(bookRef.firestore, bookRef, emptyProfile, opening, () => true), savedBook);
   assert.deepEqual((await getDocFromServer(ref(client("accounts"), "accounts"))).data().accountBook.events, [opening]);
   const { buildCashRecord } = require(path.join(outdir, "records.cjs"));
-  const { availableCash, readBook } = require(path.join(outdir, "accounts.cjs"));
+  const { availableCash, readBook, paymentLink } = require(path.join(outdir, "accounts.cjs"));
   const payment = buildCashRecord({ name: "Example deposit", amount: "2.35", paidOn: "2024-02-29",
     currency: "INR", incomeType: "interest", notes: "" }).entry;
   const receipts = { ...savedBook, incomes: [payment] };
@@ -94,6 +94,21 @@ async function run() {
   assert.equal(readBook(fromBackup.accountBook).accounts.get(opening.id).balance, 335);
   assert.equal(investmentIncome(fromBackup.incomes, "INR").interest, 2.35);
   console.log("Passed interest posting, retry and backup checks.");
+  const expense = { id: "entry", amount: 1.25, currency: "INR", name: "Fare", month: "2024-02", date: "2024-02-29" };
+  const debit = paymentLink("expenses", expense, opening.id, "entry");
+  const paymentBase = { ...await post(), expenses: [] };
+  const pay = () => saveBookEvent(bookRef.firestore, bookRef, paymentBase, debit, () => true, expense);
+  assert.deepEqual(await pay(), await pay());
+  const paymentReload = (await getDocFromServer(bookRef)).data();
+  assert.deepEqual(paymentReload.expenses, [expense]);
+  for (const expenses of [[], [{ ...expense, amount: 2 }]]) {
+    await assert.rejects(writeChanges(bookRef.firestore, bookRef, paymentReload, { expenses }, () => true),
+      { code: "tracker-conflict" });
+  }
+  assert.deepEqual((await getDocFromServer(bookRef)).data().expenses, [expense]);
+  assert.equal(readBook(paymentReload.accountBook).accounts.get(opening.id).balance, 210);
+  await denied(updateDoc(ref(alice, "accounts"), { expenses: [], accountBook: savedBook.accountBook }));
+  console.log("Passed atomic expense, retry, reload and owner checks.");
   const { bankEvent, bankDetails } = require(path.join(outdir, "bankSetup.cjs"));
   const bankRef = ref(client("bank-owner"), "bank-owner");
   await setDoc(bankRef, { phase: "app" });

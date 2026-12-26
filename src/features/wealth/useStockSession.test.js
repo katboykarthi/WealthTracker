@@ -1,10 +1,12 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { QuoteContext, useStockSession } from "./useStockSession";
-import { useStockPrefill } from "./AutomaticPrices";
+import { AutomaticPrices, useStockPrefill } from "./AutomaticPrices";
 
-jest.mock("../../design-system/components/Controls", () => ({}));
-jest.mock("../../design-system/components/Checkbox", () => ({}));
+const mockConsent = jest.fn(() => null);
+jest.mock("../../workflow-ui/pricing-recovery/AutoPriceConsentCard", () => ({
+  AutoPriceConsentCard: props => mockConsent(props),
+}));
 
 const originalFetch = global.fetch;
 const assets = [{ typeId: "stocks", shares: 2, exchange: "NSE", symbol: "DEMO" }];
@@ -36,6 +38,16 @@ afterEach(() => {
   act(() => root.unmount());
   global.fetch = originalFetch;
   jest.useRealTimers();
+});
+
+test("an existing listing does not access pause state or fetch before opt-in", () => {
+  act(() => root.render(<QuoteContext.Provider value={{ session: null }}>
+    <AutomaticPrices holdings={assets} currency="INR" />
+  </QuoteContext.Provider>));
+  expect(mockConsent).toHaveBeenCalledWith(expect.objectContaining({
+    sessionActive: false, status: "off", listings: [], missingListingsCount: 0,
+  }));
+  expect(fetch).not.toHaveBeenCalled();
 });
 
 test("consent is scoped to one owner and foreground refresh respects pauses", async () => {

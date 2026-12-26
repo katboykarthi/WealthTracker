@@ -3,19 +3,37 @@ import { bookPatch, emptyBook } from "../../features/accounts/book";
 import { checkImportCapacity } from "./capacity";
 import { equal } from "./equal";
 
-export function saveBookEvent(db, ref, baseline, event, active) {
+export function saveBookEvent(db, ref, baseline, event, active, payment) {
   return runTransaction(db, async tx => {
     const snapshot = await tx.get(ref);
     if (!active() || !snapshot.exists()) throw Error("Session or profile changed");
     const raw = snapshot.data();
     const saved = raw.accountBook === undefined ? emptyBook : raw.accountBook;
-    const patch = bookPatch(raw, event);
+    let reviewed = raw;
+    let rows;
+    if (payment) {
+      const { group } = event;
+      if (event.kind !== "link" || !["incomes", "expenses"].includes(group) ||
+          event.sourceId !== payment.id || baseline[group].some(row => row.id === payment.id)) {
+        throw Error("Invalid payment link");
+      }
+      // Compare the full row on replay, including fields absent from the ledger.
+      rows = [...baseline[group], payment];
+      const retry = saved.events.some(item => item.id === event.id);
+      if (!equal(raw[group] ?? [], retry ? rows : baseline[group])) {
+        throw Object.assign(Error("Cash records changed"), { code: "book-stale" });
+      }
+      reviewed = { ...raw, [group]: rows };
+    }
+    const patch = bookPatch(reviewed, event);
+    if (payment && patch.accountBook) patch[event.group] = rows;
     // An acknowledged event may have been retried after a lost response.
     // Only accept this when the rest of the book is still the reviewed state.
     const expected = Object.keys(patch).length ? baseline.accountBook
       : { version: 1, events: [...baseline.accountBook.events, event] };
     if (!equal(saved, expected)) throw Object.assign(Error("Account book changed"), { code: "book-stale" });
     const output = { accountBook: patch.accountBook ?? saved };
+    if (payment) output[event.group] = rows;
     if (event.kind === "repeat") {
       const key = saved.events.find(item => item.id === event.template).group;
       const rows = raw[key] ?? [];

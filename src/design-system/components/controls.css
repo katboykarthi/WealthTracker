@@ -106,10 +106,10 @@
   .wt-switch .wt-track { display: none; }
 }
 .wt-overlay:focus-visible + * { outline: 3px solid var(--md-sys-color-primary); outline-offset: 2px; }
-.wt-field { display: grid; gap: var(--space-1); min-width: 0; font: var(--type-label); }
-.wt-field input, .wt-field select {
+.wt-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); min-inline-size: 0; font: var(--type-label); }
+.wt-field input, .wt-field select, .wt-field textarea {
   min-inline-size: 0;
-  width: 100%;
+  inline-size: 100%;
   min-block-size: var(--target);
   padding-inline: var(--space-3);
   border-radius: var(--radius-sm);
@@ -118,7 +118,15 @@
   color: inherit;
   font: var(--type-body);
 }
-.wt-field input[aria-invalid="true"], .wt-field [role="alert"] {
+.wt-field textarea {
+  padding-block: var(--space-2);
+  resize: vertical;
+  min-block-size: calc(var(--target) * 1.5);
+}
+.wt-field input[aria-invalid="true"],
+.wt-field select[aria-invalid="true"],
+.wt-field textarea[aria-invalid="true"],
+.wt-field [role="alert"] {
   border-color: var(--md-sys-color-error);
   color: var(--md-sys-color-error);
 }
@@ -138,7 +146,7 @@
   border-radius: var(--radius-join);
   padding: var(--space-3) 0;
   min-block-size: var(--target);
-  height: 100%;
+  block-size: 100%;
   background: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface-variant);
   font: var(--type-caption);

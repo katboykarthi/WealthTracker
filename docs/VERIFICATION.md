@@ -14,6 +14,42 @@ Choose checks by the change. Historical test counts below record past runs and d
 
 PR verification runs lint, the India unit suite, integration tests, reconciliation, a build and dependency audits. Run **Verify WealthTracker** manually for the additional Los Angeles suite and offline check. Use the full browser matrix for broad UI changes or troubleshooting. Keep real records out of tests.
 
+## Phase 1 combined verification
+
+On `dev/integration` the final wiring covers the payment selector and preview, account list, paired transfer history, import history cards, quote consent and recovery notices. Tests use synthetic data. Live services, production permissions, physical device behavior and real screen readers are outside these results.
+
+- Lint passed. Jest passed 934 tests in 80 suites in each of Asia/Kolkata and America/Los_Angeles. Both local report integration tests passed. Reconciliation detected an omitted leg and reconciled 10,000 transfer pairs after 20,000 replays.
+- Chrome finance checks passed 139 scans. An initial inactive-session error was fixed by reading paused listings only after consent. The regression test renders an existing stock without a session and verifies no lookup occurs.
+- Chrome sync checks passed 54 scans. At 320 and 1440 pixels the browser filters accounts, opens details, reverses a transfer from history, verifies the reversal cannot be repeated and undoes a linked statement through the card view. Backup checks retain comparison, recovery confirmation and restore protections.
+- Chrome import checks passed at 320, 390 and 1440 pixels. The demo Firestore run passed atomic payment, retry, owner isolation, competing edits, statement undo, recovery and migration rollback checks.
+- The external production build and scoped offline shell check passed. Vite warned about large bundles. No deployment was performed.
+
+## Phase 1 UI handoff
+
+The UI patch is now in `dev/integration`. Confirmed all 41 workflow files are present. Only the selector and its tests differ from the UI snapshot to preserve keyboard and accessibility fixes. Shared controls retain the newer input suffix and validation behavior. All 933 tests in 80 suites passed. Lint and the external production build passed with the existing chunk size warning. Earlier browser results below cover the payment integration before the complete component handoff.
+
+## Phase 1 payment integration
+
+In `dev/integration`, the existing income and expense editor now uses the UI selector, preview and recovery banner. The UI checkout is still in progress. Only selected components, test fixtures, icons and narrow upload styling were brought across. The separate `qa/finance.cjs` edits were excluded.
+
+- Lint and the external production build passed with a bundle size warning. Jest passed 915 tests in 75 suites.
+- `npm --prefix qa run check -- --sync` passed 48 browser scans. At 320 and 1440 pixels the synthetic payment check searches by keyboard, closes with Escape, prevents Enter on an empty result, selects the intended account and verifies its projected balance. A simulated offline write leaves the amount locked. Retry creates one expense with the correct source, account and signed amount. A subsequent amount change is blocked until reversal.
+- `npm --prefix qa run check -- --imports` passed the statement and broker checks at 320, 390 and 1440 pixels with the narrow upload layout.
+- Reviewed `320-Payment.png` and `1440-Payment.png` under the ignored `artifacts/v2/sync/` directory. The initial accessibility scan flagged the selector trigger. Keeping its visible content in the accessible name fixed both widths.
+
+## Phase 1 payment checks
+
+Baseline `1f82067` plus pending Core changes. All records used for these checks were synthetic.
+
+- Lint passed. The India run passed 907 tests across 73 suites. The Los Angeles run passed 275 tests across 16 money, account and sync suites. The external production build passed with a chunk size warning. `node qa/reconcile.cjs` reconciled 10,000 pairs after 20,000 replays and detected an omitted leg.
+- `src/hooks/useTrackerCloudSync.test.js` simulates a lost response for income and expense. A changed retry is rejected. An identical retry recovers the saved payment without another write. Sign out and back in to verify the balance, then reverse only the account link.
+- `npm --prefix qa run firestore` passed on the isolated demo project. The new case in `qa/firestore.cjs` checks atomic expense creation, retry, server reload, rejection of an amount change or deletion while linked and denial for another owner. Existing statement, recovery and transfer checks also passed.
+- `npm --prefix qa run check -- --sync` passed 46 scans. The account flow in `qa/book.cjs` checks both transfer balances and a linked expense at 320 and 1440 pixels, including an attempted change to its amount.
+
+The finance browser suite (`npm --prefix qa run check -- --finance`) passed 139 scans after retaining the month editor for existing unlinked rows.
+
+Repeat the browser checks after merging the presentation components. These local checks do not establish production access or provider coverage.
+
 ## PR #5 regression checks
 
 Four previously reproduced failures were retested with synthetic inputs on 26 December 2026.

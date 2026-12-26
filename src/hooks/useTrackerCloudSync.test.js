@@ -1,3 +1,4 @@
+import { paymentLink, readBook } from "../features/accounts/book";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { onAuthStateChanged, signOut } from "firebase/auth";
@@ -116,6 +117,34 @@ test("a competing cash edit refreshes the trade review without publishing either
   await act(() => changeUser(alice));
   expect(state.assets).toEqual([stock]);
   expect(state.accountBook.events).toHaveLength(3);
+});
+
+test.each(["expenses", "incomes"])("new %s payment commits once even after a lost response", async group => {
+  await mount();
+  await act(() => changeUser(alice));
+  await act(() => state.saveEvent({ kind: "open", date: "2024-01-01", id: "cash", name: "Cash",
+    type: "Cash", group: "", currency: "INR", value: 10000 }));
+  const payment = { id: "payment", date: "2024-02-29", month: "2024-02", name: "Example",
+    currency: "INR", amount: 12.5 };
+  const event = paymentLink(group, payment, "cash", payment.id);
+  const transact = runTransaction.getMockImplementation();
+  runTransaction.mockImplementationOnce(async (...args) => {
+    await transact(...args);
+    throw Error("Lost response");
+  });
+  await expect(state.saveEvent(event, payment)).rejects.toThrow("Lost response");
+  expect(Object.keys(applyUpdate.mock.calls[1][1]).sort()).toEqual([group, "accountBook", "updatedAt"].sort());
+  await expect(state.saveEvent(event, { ...payment, name: "Changed" })).rejects.toMatchObject({ code: "book-stale" });
+  await act(() => state.saveEvent(event, payment));
+  expect(applyUpdate).toHaveBeenCalledTimes(2);
+  expect(state[group]).toEqual([payment]);
+  await act(() => changeUser(null));
+  await act(() => changeUser(alice));
+  expect(state[group]).toEqual([payment]);
+  expect(readBook(state.accountBook).accounts.get("cash").balance).toBe(group === "expenses" ? 8750 : 11250);
+  await act(() => state.saveEvent({ kind: "undo", original: event.id, date: payment.date, id: "reverse" }));
+  expect(readBook(state.accountBook).accounts.get("cash").balance).toBe(10000);
+  expect(state[group]).toEqual([payment]);
 });
 
 test("account history persists, stops on a competing change and clears at sign-out", async () => {

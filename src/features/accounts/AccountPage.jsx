@@ -1,3 +1,5 @@
+import { AccountListPanel } from "../../workflow-ui/accounts/AccountListPanel";
+import { TransferHistoryList } from "../../workflow-ui/transfers/TransferHistoryList";
 import { canReceive } from "../imports/statementPosting";
 import AccountSetupForm from "./AccountSetupForm";
 import { bankDetails, bankEvent } from "./bankAccount";
@@ -20,7 +22,21 @@ const titles = {
   budget: "Set budget", template: "New monthly template", stop: "Stop template", repeat: "Post this month",
 };
 
-function ExchangeFields({ sent, from, to, today }) {
+function TransferPreview({ account, destination, sent, received = sent }) {
+  try {
+    const debit = minor(sent, account.currency);
+    const credit = minor(received, destination.currency);
+    if (debit <= 0 || credit <= 0) return null;
+    return <span role="status" className="wt-caption">
+      After transfer: {account.name} {display(account.balance - debit, account.currency)}
+      {" / "}{destination.name} {display(destination.balance + credit, destination.currency)}
+    </span>;
+  } catch {
+    return null;
+  }
+}
+
+function ExchangeFields({ sent, from, to, today, account, destination }) {
   const [rate, setRate] = useState("");
   const [received, setReceived] = useState("");
   let estimate, difference, warning;
@@ -36,6 +52,7 @@ function ExchangeFields({ sent, from, to, today }) {
       value={received} onChange={e => setReceived(e.target.value)} hint="Enter the amount credited to the account." />
     <TextField label={"Exchange rate (" + to + " per " + from + ")"} name="rate" inputMode="decimal"
       maxLength={31} value={rate} onChange={e => setRate(e.target.value)} hint="Optional. Use a rate from your bank or broker." />
+    <TransferPreview account={account} destination={destination} sent={sent} received={received} />
     {rate.trim() && <>
       <TextField label="Rate source" name="rateSource" required maxLength={80} />
       <TextField label="Rate date" name="rateDate" type="date" max={today} required />
@@ -181,8 +198,10 @@ function Editor({ action, account, targets, choices, labels, save, close, month,
           setError("");
         } : undefined}
         hint={kind === "budget" ? "Enter zero to remove this month's limit." : undefined} />}
+      {kind === "transfer" && destination.currency === currency &&
+        <TransferPreview account={account} destination={destination} sent={sent} />}
       {kind === "transfer" && destination.currency !== currency &&
-        <ExchangeFields key={to} sent={sent} from={currency} to={destination.currency} today={today} />}
+        <ExchangeFields account={account} destination={destination} key={to} sent={sent} from={currency} to={destination.currency} today={today} />}
       {["transfer", "adjust"].includes(kind) && <TextField name="note" label={kind === "adjust" ? "Reason" : "Note (optional)"}
         required={kind === "adjust"} maxLength={80} />}
       {kind === "undo" && prior.kind === "trade" && <span>Reverse the cash posting for {prior.name} from {prior.date}.
@@ -256,6 +275,7 @@ function Planning({ state, incomes, expenses, month, setMonth, unit, cash, open 
 }
 
 export default function AccountPage({ book, save, incomes, expenses, cash, openStatement }) {
+  const [overview, setOverview] = useState("");
   const [selected, setSelected] = useState("");
   const [action, setAction] = useState(null);
   const [month, setMonth] = useState(localDay().slice(0, 7));
@@ -284,13 +304,20 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
       return event.note || titles[event.kind];
     }));
   }
+  function choose(id, kind) {
+    setSelected(id);
+    setPeriod("");
+    setSearch("");
+    setOverview("");
+    if (kind) open(kind);
+  }
   const targets = rows.filter(row => !row.archived && row !== current);
   const choices = [...sources.values()].filter(row => row && row.currency === current?.currency && row.date >= current.date &&
     !state.linked.has(row.key));
   const query = search.trim().toLowerCase().replaceAll("\u2212", "-");
   const open = (kind, prior) => setAction({ kind, prior });
   const close = id => {
-    if (id) { setSelected(id); setPeriod(""); }
+    if (id) choose(id);
     setSearch("");
     setAction(null);
   };
@@ -300,15 +327,49 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
   </div>}>
     <span className="wt-caption">These balances are tracked separately from net worth. Link existing income and expenses to
       reflect them here. Choose a cash account when recording or importing stock trades to post the net amounts here.</span>
-    {totals.length > 1 && <section className="wt-finance-panel">
+    {rows.length > 0 && <div className="wt-form-actions">
+      <Button variant="tonal" aria-pressed={overview === "accounts"}
+        onClick={() => setOverview(overview === "accounts" ? "" : "accounts")}>Browse accounts</Button>
+      <Button variant="tonal" aria-pressed={overview === "transfers"}
+        onClick={() => setOverview(overview === "transfers" ? "" : "transfers")}>All transfers</Button>
+    </div>}
+    {overview === "accounts" && <AccountListPanel selectedId={current?.id} note=""
+      accounts={rows.map(row => ({
+        id: row.id, name: row.name, group: row.group, type: row.type, currency: row.currency,
+        archived: row.archived, balanceLabel: display(row.balance, row.currency),
+        openingLabel: display(row.history[0].delta, row.currency), openingDate: row.date,
+        disableTransfer: rows.every(other => other.archived || other.id === row.id),
+        canImportStatement: canReceive(row),
+      }))}
+      currencyTotals={totals.map(row => ({ currency: row.currency, amountLabel: row.amount }))}
+      onSelectAccount={id => choose(id)} onTransfer={id => choose(id, "transfer")}
+      onAdjustBalance={id => choose(id, "adjust")} onReconcile={id => choose(id, "check")}
+      onImportStatement={openStatement} />}
+    {overview === "transfers" && <TransferHistoryList transfers={book.events.filter(event =>
+      event.kind === "transfer").reverse().map(event => {
+        const from = state.accounts.get(event.account);
+        const to = state.accounts.get(event.to);
+        return {
+          id: event.id, fromAccountName: from.name, toAccountName: to.name,
+          debitDate: event.date, creditDate: event.creditDate || event.date,
+          debitAmountLabel: display(-event.value, from.currency), creditAmountLabel: display(event.received, to.currency),
+          status: state.undone.has(event.id) ? "reversed" : "completed", note: event.note,
+          canReverse: !from.archived && !to.archived,
+        };
+      })} onReverseTransfer={id => {
+        const event = book.events.find(row => row.id === id);
+        choose(event.account);
+        open("undo", event);
+      }} />}
+    {!overview && totals.length > 1 && <section className="wt-finance-panel">
       <h2>Active balances by currency</h2>
       <div className="wt-finance-preview">{totals.map(({ currency, amount }) =>
         <div key={currency}>{currency}<strong>{amount}</strong></div>)}</div>
       <span className="wt-caption">Archived accounts are excluded. Transfer rates apply only to the recorded transfer.</span>
     </section>}
-    {!current ? <EmptyState icon="wallet" title="Start with an opening balance">Add an account using a statement or cash count.</EmptyState>
+    {!overview && (!current ? <EmptyState icon="wallet" title="Start with an opening balance">Add an account using a statement or cash count.</EmptyState>
       : <section className="wt-finance-panel">
-        <SelectField label="Account" value={current.id} onChange={e => { setSelected(e.target.value); setSearch(""); setPeriod(""); }}>
+        <SelectField label="Account" value={current.id} onChange={e => choose(e.target.value)}>
           {rows.map(row => <option key={row.id} value={row.id}>
             {row.group && row.group + " · "}{row.name} · {row.currency}{row.archived && " · Archived"}
           </option>)}
@@ -374,7 +435,7 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
               <span role="alert">The linked record changed or is missing. Review this posting and reverse it before relinking.</span>}
           </div>;
         })}
-      </section>}
+      </section>)}
     <Planning {...{ state, incomes, expenses, month, setMonth, unit, cash, open }} />
     {statement && <StatementExport report={statement} close={() => setStatement(null)} />}
     {action && <Editor {...{ action, account: current, targets, choices, labels, save, close, month, unit }} />}

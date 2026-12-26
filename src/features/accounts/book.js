@@ -119,7 +119,7 @@ function fields(row, expected) {
   return Object.keys(row).length === expected.length && expected.every(key => Object.hasOwn(row, key));
 }
 
-function ref(group, id) {
+export function cashKey(group, id) {
   return JSON.stringify([group, id]);
 }
 
@@ -130,7 +130,7 @@ export function availableCash(profile) {
   for (const group of ["incomes", "expenses"]) {
     for (const row of profile[group] ?? []) {
       if (!row || !(Number.isSafeInteger(row.id) || (typeof row.id === "string" && row.id.trim()))) continue;
-      const key = ref(group, row.id);
+      const key = cashKey(group, row.id);
       if (result.has(key)) {
         result.set(key, null);
         continue;
@@ -154,7 +154,7 @@ export function cashLabels(profile, sources) {
   const labels = new Map();
   for (const group of ["incomes", "expenses"]) {
     for (const row of profile[group] ?? []) {
-      const key = ref(group, row?.id);
+      const key = cashKey(group, row?.id);
       if (!sources.get(key)) continue;
       const reference = row.statement?.reference;
       labels.set(key, [row.name, reference && "Ref " + reference].filter(Boolean).join(" / "));
@@ -271,7 +271,7 @@ export function readBook(book = emptyBook) {
       }
       case "link": {
         exact("account", "group", "sourceId", "value", "currency", "refund", "key");
-        const key = ref(group, event.sourceId);
+        const key = cashKey(group, event.sourceId);
         requireValue((Number.isSafeInteger(event.sourceId) || (typeof event.sourceId === "string" && event.sourceId.trim())) &&
           event.key === key && typeof event.refund === "boolean" && currency === active(account).currency &&
           (group === "incomes" ? value > 0 : group === "expenses" && !event.refund && value < 0) && !linked.has(key),
@@ -327,6 +327,13 @@ export function readBook(book = emptyBook) {
 export function matchesSource(event, sources) {
   const { account, id, kind, ...source } = event;
   return equal(sources.get(event.key), source);
+}
+
+// A new payment uses the same signed amounts and typed keys as a later link.
+export function paymentLink(group, entry, account, id) {
+  const source = availableCash({ [group]: [entry] }).get(cashKey(group, entry.id));
+  requireValue(source, "Check the payment amount, date and currency.");
+  return { ...source, kind: "link", account, id };
 }
 
 export function bookPatch(profile, event) {

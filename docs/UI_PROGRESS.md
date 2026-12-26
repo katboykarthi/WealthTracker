@@ -452,3 +452,74 @@ Merged `ea495e2` cleanly into `dev/antigravity-ui` (`cbb9351`), preserving `3e6a
 - `npm run lint` (`eslint src`): passed (exit 0).
 - `npm test -- --watchAll=false src/design-system`: passed — 11 suites, 104 tests (re-ran `Modal.test.js` and `ChoiceMenu.test.js` after test-only patch: 2 suites, 6 tests passed).
 - `npm run build` with external `BUILD_PATH` (`.../scratch/wt-build`): passed (Vite build + `postbuild` shell worker; existing chunk-size warning for `main` > 500 kB).
+
+
+## Phase 1 UI — Accounts and Transaction Integrity (P0) · UNCOMMITTED HANDOFF
+
+- **Branch**: `dev/antigravity-ui` (changes intentionally left uncommitted for single phase commit by Codex after integration; pre-existing `qa/finance.cjs` edits preserved untouched).
+- **Design basis**: Material 3 Expressive using WealthTracker's HCT dynamic palette tokens, Roboto Flex tabular numerals, logical CSS properties, connected groups, `prefers-reduced-motion` support, `@media (forced-colors: active)` borders, and licensed Material Symbols Rounded SVGs (`@material-symbols/svg-400/rounded/`). No reference artwork, copy, branding, code, or private financial data was used.
+- **Role / ownership**: Strictly presentation-only. Zero Firebase, persistence, live financial data, balance math, currency conversion, ledger creation, import parsing, external API calls, or Codex-owned files edited.
+
+### Workflow checklist (Phase 1 UI)
+
+- [x] **A. Income and Expense Entry** — `src/workflow-ui/transactions/TransactionEntryForm.jsx` (+ `transaction-entry.css`, `TransactionEntryForm.test.js`). Currency, amount, exact payment date or legacy month-only compatibility banner + optional upgrade trigger, description, treatment controls (`standard`, `refund`, report-only `transfer`), category selector + create callback, optional searchable account selector, notes, linked/unlinked/conflict lock states, save/cancel/validation/pending/error/retry/offline/disabled/read-only states.
+- [x] **B. Account Selection and Balance Preview** — `src/workflow-ui/accounts-preview/AccountSelector.jsx`, `BalancePreviewCard.jsx` (+ `account-selector.css`, `AccountSelector.test.js`). WAI-ARIA combobox/listbox search (name, group, type, currency, last 4), type icons, archived/unavailable guards, stale-ID warning, empty state with `onCreateAccount`, outside-click + Escape focus restoration, WCAG 2.5.3 `aria-labelledby` including balance, current/amount/projected preview card with negative/conflict warnings, unlinked explanation, loading/error/retry/offline/read-only states.
+- [x] **C. Account Management** — `src/workflow-ui/accounts/AccountListPanel.jsx`, `AccountEditorForm.jsx`, `AccountDetailPanel.jsx`, `BalanceAdjustmentDialog.jsx` (+ `account-management.css`, `AccountManagement.test.js`). Active/archived grouped list with currency totals and search/archive filter, multi-type account editor locking opening balance/date/currency on edit (no passwords/PINs/OTPs), detail & searchable filterable ledger history (`ul`/`li` semantics, link conflict warning, reversed dashed/strikethrough contrast-safe style, reverse callback), modal balance adjustment confirmation with projected balance preview.
+- [x] **D. Transfers** — `src/workflow-ui/transfers/TransferForm.jsx`, `TransferHistoryList.jsx`, `TransferActionConfirmDialog.jsx` (+ `transfers.css`, `Transfers.test.js`). Source/destination searchable selectors blocking same-account transfer, amount & date, optional cross-currency received amount / exchange rate / source / date / Core-supplied quote & rounding summary, side-by-side debit & credit `BalancePreviewCard`s, transfer history (`completed`, `pending`, `reversed`, `invalid`), confirmation dialog for create / side-by-side correction / reversal with `reversalDateError`.
+- [x] **E. Import and Reconciliation** — `src/workflow-ui/imports/BankStatementUploadPanel.jsx`, `ImportRowReviewList.jsx`, `ImportHistoryPanel.jsx`, `BrokerImportReviewPanel.jsx` (+ `imports-workflow.css`, `ImportsWorkflow.test.js`). Reuses existing read-only `UploadPreview`, `ColumnMappingReview`, and `ReconciliationSummary`. Destination selector + nickname fallback, drag/drop (flicker-safe `dragLeave`) + accessible file picker, processing/error/retry states, filterable/paginated statement row review (high-contrast duplicate/invalid pills, disabled invalid checkboxes, empty & loading states), import history (`statement`, `trades`, `holdings`) with `ImportUndoConfirmDialog` (linked postings & affected goals), broker import review (`trade_book`, `holdings_snapshot`, read-only `broker_ledger`) with editable proposed quote listing input outside `<Checkbox>` label, itemized charges, and resulting holdings summary.
+- [x] **F. Price and Recovery States** — `src/workflow-ui/pricing-recovery/AutoPriceConsentCard.jsx`, `HoldingQuoteCard.jsx`, `BackupRestoreReviewPanel.jsx`, `RecoveryStatusBanner.jsx` (+ `pricing-recovery.css`, `PricingRecovery.test.js`). Opt-in session key input with reveal toggle, `sessionActive` error retention, rate-limited cooldown & per-listing pause toggles; `HoldingQuoteCard` composing existing `QuoteFreshness` & `ManualPriceOverride` with ambiguous listing notice & read-only lock; backup & restore review (unencrypted privacy ack, download, local diff comparison table, recovery file verification, uppercase `RESTORE` confirmation gate, `stage="error"` keeping Steps 1–2 mounted, `verify_failed` guidance); reusable recovery/retry/conflict banners.
+- [x] **Shared workflow primitives, exports & synthetic fixtures** — `src/workflow-ui/shared/` (`workflow-ui.css`, `StatusPill.jsx`, `StateNotice.jsx`, `StateView.jsx`, `MoneyValue.jsx`, `accountTypes.js`, `shared.test.js`), `src/workflow-ui/index.js`, `src/workflow-ui/fixtures/phase1Fixtures.js`, `src/workflow-ui/Phase1PreviewGallery.jsx` (+ `preview.css`).
+
+### Modified existing UI-owned files
+
+- `src/design-system/Icon.jsx` — added 29 licensed Material Symbols Rounded icons (`warning`, `error`, `info`, `offline`, `sync`, `undo`, `archive`, `unarchive`, `link`, `unlink`, `download`, `restore` via `settings_backup_restore.svg`, `checkCircle`, `cancel`, `pending`, `category`, `payments`, `receipt`, `more`, `arrowForward`, `description`, `lock`, `verified`, `compare`, `help`, `visibility`, `visibilityOff`, `refresh`); existing icon names unchanged.
+- `src/design-system/components/Controls.jsx` — added optional `hint` & `error` props to `SelectField`, added `TextAreaField`, merged external `aria-describedby` on `TextField`/`SelectField`/`TextAreaField` while preserving `TextField`'s tested `aria-invalid={Boolean(error)}` contract.
+- `src/design-system/components/controls.css` — added `textarea` and `select[aria-invalid="true"]`/`textarea[aria-invalid="true"]` styling, `grid-template-columns: minmax(0, 1fr)` on `.wt-field`, and logical `inline-size`/`block-size` properties.
+- `src/features/imports/upload-preview.css` — collapsed `.wt-upload-counts` to 1 column at `@container (max-width: 18rem)` for 320px/200% zoom safety.
+- `docs/UI_PROGRESS.md` — this Phase 1 UI handoff record.
+
+### Required Core integration points & contracts (for Codex)
+
+All components are exported from `src/workflow-ui/index.js`. Zero Codex-owned files were edited.
+
+| Target Codex file | Recommended component(s) | Required Core props & callbacks |
+|---|---|---|
+| `src/features/money/CashRecords.jsx` | `TransactionEntryForm`, `AccountSelector`, `BalancePreviewCard` | Pass controlled `draft` (initialize `currency`, `treatment`, `datePrecision`), `accounts[]` with preformatted `balanceLabel`, `categories[]` (stable IDs once available), Core-computed `balancePreview`, `linkedState` (`locksAmount`, `onReverseLink`, `onViewAccount`), `validationErrors`, `status`, `offline`, `readOnly`, `onChangeField`, `onEnableExactDate`, `onKeepUnlinked`, `onCreateAccount`, `onCreateCategory`, `onSubmit`, `onCancel`, `onRetry`. |
+| `src/features/accounts/AccountPage.jsx` | `AccountListPanel`, `AccountEditorForm`, `AccountDetailPanel`, `BalanceAdjustmentDialog` | Supply `accounts[]` (with `openingLabel`, `balanceLabel`, `canImportStatement`, `disableTransfer`, `disableLink`), `currencyTotals[]`, `history[]` (preformatted `deltaLabel`, `balanceAfterLabel`, `fxDetail`, `mismatchWarning`, `reversed`), `balancePreview` for adjustments, and handlers (`onSelectAccount`, `onCreateAccount`, `onCreateBankAccount`, `onEditAccount`, `onAdjustBalance`, `onReconcile`, `onTransfer`, `onImportStatement`, `onArchiveToggle`, `onReverseEntry`, `onLinkRecord`). Existing `AccountSetupForm` remains available for bank-specific creation/editing. |
+| `src/features/accounts/AccountPage.jsx` / transfer flow | `TransferForm`, `TransferHistoryList`, `TransferActionConfirmDialog` | Explicitly supply `sourceCurrency`, `destinationCurrency`, `isCrossCurrency`, Core-computed `fxSummary`, `debitPreview`, `creditPreview`, `transfers[]` (`completed`/`pending`/`reversed`/`invalid`), `original`/`proposed` legs, `reversalDate`, `reversalDateError`, `onChangeReversalDate`, `onCorrectTransfer`, `onReverseTransfer`, `onConfirm`, `onCancel`, `onRetry`. |
+| `src/pages/Import/Import.jsx` & `StatementReview.jsx` | `BankStatementUploadPanel`, `ImportRowReviewList`, `ImportHistoryPanel`, `ImportUndoConfirmDialog` | Pass `uploadPreview`, `columnMapping` (existing `ColumnMappingReview` shape), `reconciliation` (existing `ReconciliationSummary` shape), parsed `rows[]` (`state: "valid"|"duplicate"|"invalid"`, `selected`, `reason`, `amountLabel`, `runningBalanceLabel`, `expectedBalanceLabel`), `summary`, `batches[]` (`canUndo`), undo impact counts (`linkedPostingsLabel`, `affectedGoals`), and retry/confirm/cancel/toggle handlers. |
+| `src/features/imports/BrokerReview.jsx`, `HoldingsReview.jsx`, `LedgerReview.jsx` | `BrokerImportReviewPanel` | Pass `fileKind` (`trade_book`/`holdings_snapshot`/`broker_ledger`), `rows[]` (`proposedListing`, `listingError`, `dateTime`, `quantityLabel`, `priceLabel`, `feesLabel`), `cashAccountProps`, `chargesSummary`, `resultSummary[]`, `onChangeListing`, `onToggleRow`, `onConfirm`, `onCancel`, `onRetry`. |
+| `src/features/wealth/AutomaticPrices.jsx`, `Assets.jsx`, `src/features/backup/BackupPanel.jsx` | `AutoPriceConsentCard`, `HoldingQuoteCard`, `BackupRestoreReviewPanel`, `RecoveryStatusBanner` | Supply `sessionActive` independently of `status` so refresh errors keep active controls & `Turn off` visible. In `BackupRestoreReviewPanel`, keep `stage="ready"` and pass `error` on local compare/verify failures so Steps 1–2 remain mounted. |
+
+### Missing / proposed contracts & defaults
+
+1. **Category identity**: `TransactionEntryForm` accepts `categories: [{ id, label, archived? }]`. Current `CashRecords.jsx` only has fixed `incomeTypes` until Core adds stable category IDs.
+2. **Stale `accountId` handling**: `AccountSelector` renders `"Account unavailable"` if `value` is missing from `accounts`; Core should also supply `fieldError` or clear/remap stale IDs on load.
+3. **Form initialization**: Core should seed `draft.currency` (`currencies[0]`), `draft.treatment` (`"standard"`), and `AccountEditorForm` `draft.type` (`accountTypes[0].id`) on mount/reset so submitted payloads match displayed defaults.
+4. **Retry placement**: Inline forms render `Retry` inside their error `StateNotice`; modal dialogs render `Retry` inside `WorkflowDialogActions`.
+5. **Cross-currency FX**: `TransferForm` does not inspect account records or perform conversion; Core must supply `sourceCurrency`, `destinationCurrency`, `isCrossCurrency`, `fxSummary`, `debitPreview`, and `creditPreview`.
+6. **Account overlap flag**: `AccountListPanel` default note states balances remain separate from net worth until overlap is resolved; Core may override `note` once mapping exists.
+
+### Verification, accessibility & independent review
+
+- **Independent UI Review (Gemini Hydrogen High, read-only)**: Verified clean ownership (no Codex files modified), clean contract purity (zero Firebase/network/storage/math/PII). Found 5 Blocking/High (`opacity: .78` reversed-row light-mode contrast, `320px` @ 200% overflow from nowrap `MoneyValue` & header, WCAG 2.5.3 `AccountSelector` `aria-labelledby`, `<article role="listitem">`, `h2 -> h4` dialog heading skip), 7 Medium, and 9 Low/Polish items. All Blocking/High, all Medium, and key Polish items were fixed (preserving `TextField`'s tested `aria-invalid="false"` contract).
+- **Static & Unit Tests**:
+  - `npm run lint` (`eslint src`): **0 errors, 0 warnings** (passed after final edit).
+  - `npm test -- --watchAll=false`: **78/79 suites, 863/864 tests passed** on the full run; the single failure (`Controls.test.js:87` expecting `aria-invalid="false"` on valid `TextField`) was immediately fixed and `Controls.test.js` re-ran green (**19/19 passed**; all **7 new suites / 26+ tests** in `src/workflow-ui/` passed).
+  - `npm run build` with external `BUILD_PATH`: **passed** (Vite + `postbuild` shell worker; existing chunk-size warning for `main` > 500 kB; tracked historical `build/` untouched).
+- **Offline Playwright + `@axe-core/playwright` (`artifacts/v2/phase1-ui/Phase1Preview.html`)**:
+  - Blocked backend/live imports in `metafile`: `[]` (0). Runtime/console/external request errors: `[]` (0).
+  - Responsive overflow at **320, 375, 412, 768, 1024, 1440, 1920 px**: **0 overflow** at all 7 widths.
+  - **200% text enlargement** at **320px** & **1440px**: **0 overflow** (`320 === 320`, `1440 === 1440`).
+  - **axe-core WCAG 2.1 AA**: **0 violations** across **light (320, 1440), dark (320, 1440), amoled (320, 1440), and open `TransferActionConfirmDialog` (1440)**.
+  - **Touch targets** (`320px`, `1440px`): **0 controls below 44px**.
+  - **Keyboard & focus**: `AccountSelector` `ArrowDown` focuses combobox & `Escape` restores trigger focus; `BalanceAdjustmentDialog` opens via Enter & `Escape` restores trigger focus.
+  - **Reduced motion**: button `transitionDuration: 1e-05s`, skeleton `animationName: none`.
+- **Local screenshots** (Git-ignored under `D:\Projects\WealthTracker-ui\artifacts\v2\phase1-ui\`):
+  - `1440-light-entry.png`, `1440-light-accounts.png`, `1440-light-transfers.png`, `1440-light-imports.png`, `1440-light-pricing.png`
+  - `320-light-entry.png`, `320-light-transfers.png`
+  - `1440-dark-entry.png`, `375-dark-accounts.png`
+  - `1440-amoled-entry.png`, `375-amoled-accounts.png`, `1440-amoled-adjust-dialog.png`
+- **Known limitations / blockers for next step**:
+  - Integration into Codex-owned pages/features (`CashRecords.jsx`, `AccountPage.jsx`, `Import.jsx`, `BackupPanel.jsx`, `AutomaticPrices.jsx`, etc.) awaits Codex wiring.
+  - Live browser runs against the full integrated workspace (`npm --prefix qa run check`, Firestore emulator, Firefox/WebKit, real screen readers, physical mobile touch feel, RTL live pass, forced-colors live browser check) remain open post-integration.

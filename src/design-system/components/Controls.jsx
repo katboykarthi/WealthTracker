@@ -71,17 +71,34 @@ export function TextField({ label, hint, error, suffix, ...props }) {
     <label className="wt-field">
       {label && <span>{label}</span>}
       <input type="text" {...props} aria-invalid={error ? true : props["aria-invalid"] ?? false}
-        aria-describedby={error || hint ? id : props["aria-describedby"]} />{suffix}
+        aria-describedby={error || hint ? [props["aria-describedby"], id].filter(Boolean).join(" ") : props["aria-describedby"]} />{suffix}
       {(error || hint) && <span className="wt-caption" id={id} role={error ? "alert" : undefined}>{error || hint}</span>}
     </label>
   );
 }
 
-export function SelectField({ label, children, ...props }) {
+export function SelectField({ label, hint, error, children, ...props }) {
+  const id = useId();
   return (
     <label className="wt-field">
       <span>{label}</span>
-      <select {...props}>{children}</select>
+      <select {...props} aria-invalid={error ? true : props["aria-invalid"] || undefined}
+        aria-describedby={error || hint ? [props["aria-describedby"], id].filter(Boolean).join(" ") : props["aria-describedby"]}>
+        {children}
+      </select>
+      {(error || hint) && <span className="wt-caption" id={id} role={error ? "alert" : undefined}>{error || hint}</span>}
+    </label>
+  );
+}
+
+export function TextAreaField({ label, hint, error, rows = 3, ...props }) {
+  const id = useId();
+  return (
+    <label className="wt-field">
+      <span>{label}</span>
+      <textarea rows={rows} {...props} aria-invalid={error ? true : props["aria-invalid"] || undefined}
+        aria-describedby={error || hint ? [props["aria-describedby"], id].filter(Boolean).join(" ") : props["aria-describedby"]} />
+      {(error || hint) && <span className="wt-caption" id={id} role={error ? "alert" : undefined}>{error || hint}</span>}
     </label>
   );
 }
