@@ -5,7 +5,7 @@ import Sidebar from "./Sidebar";
 import TopNavbar from "./TopNavbar";
 import BottomTabbar from "./BottomTabbar";
 import PageContainer from "./PageContainer";
-import { AppShell, ToastStack, ToastChip } from "./AppShellStyles";
+import { AppShell, SkipLink, ToastStack, ToastChip } from "./AppShellStyles";
 
 export default function AppWorkspace({
   isMobile,
@@ -30,6 +30,12 @@ export default function AppWorkspace({
 
   const shell = (
     <AppShell className="wt-workspace" $isMobile={isMobile}>
+      <SkipLink href="#section-content" onClick={event => {
+        event.preventDefault();
+        const content = scroll.current.querySelector("#section-content");
+        content.focus({ preventScroll: true });
+        content.scrollIntoView({ block: "start" });
+      }}>Skip to content</SkipLink>
       {!isMobile && (
         <Sidebar
           sections={navSections}

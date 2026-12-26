@@ -13,6 +13,13 @@ export const AppShell = styled.div(({ $isMobile }) => ({
   flexDirection: $isMobile ? "column" : "row", transition: "background var(--motion-effect), color var(--motion-effect)",
 }));
 
+export const SkipLink = styled.a({
+  position: "absolute", insetInlineStart: "var(--space-3)", insetBlockStart: "var(--space-3)",
+  zIndex: 300, padding: "var(--space-3)", borderRadius: "var(--radius-md)",
+  color: "var(--md-sys-color-on-primary)", background: "var(--md-sys-color-primary)",
+  "&:not(:focus)": { clipPath: "inset(50%)", pointerEvents: "none" },
+});
+
 export const ToastStack = styled.div({ position: "fixed", insetInlineEnd: "var(--gutter)", insetBlockEnd: 20, zIndex: 500, pointerEvents: "none", "@media(max-width: 767px)": { insetBlockEnd: "calc(98px + env(safe-area-inset-bottom))" } });
 export const ToastChip = styled.div(({ $type }) => ({
   minInlineSize: 240, maxInlineSize: "min(360px, 100vw - 2 * var(--gutter))", borderRadius: 18, padding: "14px 16px", font: "var(--type-label)",

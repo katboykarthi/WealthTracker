@@ -58,6 +58,13 @@ async function checkNavigation(context, out, errors, checks) {
       await button("Wealth").waitFor();
       await page.evaluate(() => sessionStorage.clear());
       const initial = await key();
+      await page.keyboard.press("Tab");
+      const skip = page.getByRole("link", { name: "Skip to content" });
+      assert(await skip.evaluate(node => node === document.activeElement), "Skip link should be first");
+      await page.keyboard.press("Enter");
+      assert(await page.locator("#section-content").evaluate(node => node === document.activeElement));
+      assert.equal(await key(), initial);
+      assert.equal(page.url(), url);
       await tab("Overview").press("ArrowRight");
       const holdings = await key();
       assert.notEqual(holdings, initial);
