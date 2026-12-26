@@ -54,7 +54,7 @@ The HDFC data-loss issue is addressed for new imports in [statement review](IMPO
 
 ## Wealth, Money and Goals follow-up
 
-24 December 2026. The six Wealth and Money pages, Goals and the dashboard tables now use shared controls. The previous table, pager, mobile card, filter, modal and duplicate toast definitions in `components/shared/ui.jsx` had no remaining callers after the migrations. Layout helpers remain for Allocation and Import.
+24 December 2026. The six Wealth and Money pages, Goals and the dashboard tables now use shared controls. The previous table, pager, mobile card, filter, modal and duplicate toast definitions in `components/shared/ui.jsx` had no remaining callers after the migrations. Follow-up on 26 December 2026 found only Dashboard still used the module. Both empty messages now use the shared EmptyState component and the compatibility module has been removed.
 
 - The saved liability balance (including zero) drives the detail, dashboard, Net Worth and new snapshots. If absent, the principal is the fallback. The separate EMI estimate assumes a payment per elapsed calendar month, omits interest and does not establish that a loan closed. A user can enter a lender balance. Leaving it blank on save uses the displayed estimate. Existing snapshots and balances have no background rewrite.
 - Income and expense edits keep statement metadata, original IDs, reporting months and dates when the month is unchanged. An explicit month change sets the first day of the destination month. Date ranges keep the legacy inclusion of undated rows, now disclosed. Individual months and monthly charts exclude undated entries. Averages use months with entries per type. Clearer refund, transfer and recurring-entry rules still need the ledger.

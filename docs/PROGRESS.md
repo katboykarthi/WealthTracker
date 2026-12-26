@@ -112,11 +112,12 @@ Repeatable migration runs and a trusted migration review service are deferred at
 ## Phase checklist
 
 - [x] 1. Discovery and risk reduction. Audit source, public documentation, architecture, build, calculations and visual baseline.
-- [ ] 2. Foundation (core implemented). Complete the remaining controls and migrate legacy components and page-local icons.
+- [x] 2. Foundation. Shared controls, asset icons and the legacy wrapper migration are complete for personal use.
   - [x] Both stock pricing key inputs use the shared password field. Session validation errors are linked to the input. Lint, 28 targeted tests and an external build passed with the existing size warning. Browser and emulator checks skipped.
   - [x] Imports, backup comparison, recovery verification and theme images share a file picker that resets for repeat selections. Lint, 75 targeted tests and an external build passed with the existing size warning. Browser and emulator runs skipped.
   - [x] The allocation legend and theme image picker share an action row. Exact allocation percentages use the shared text field with an external error link. Lint, 42 targeted tests and an external build passed with the existing size warning. Browser and emulator checks skipped.
-  - [x] Moved the accent picker into shared controls and the ten asset icon names into the asset definitions. Verified icon names against the registry. All 80 targeted tests, lint and an external build passed with the existing size warning. Skipped browser and emulator runs. Review legacy wrappers in src/components/shared/ui.jsx next.
+  - [x] Moved the accent picker into shared controls and the ten asset icon names into the asset definitions. Verified icon names against the registry. All 80 targeted tests, lint and an external build passed with the existing size warning. Skipped browser and emulator runs.
+  - [x] Dashboard allocation and cash flow use compact shared empty states. Removed the unused compatibility module. All 16 targeted tests, lint and an external build passed with the existing size warning. Browser and emulator checks skipped.
 - [ ] 3. Application shell (implemented in synthetic sessions). Chrome covers Back, Forward, dialog handling and zoom. Firefox covers selection interactions. The owner confirmed existing-account sign-in on Pages. Device accessibility and broader engine checks remain open.
 - [ ] 4. Existing screens. Shared controls cover the ten original routes and the new Accounts route. Physical devices and assistive technology still need verification.
 - [ ] 5. Financial expansion. Saved accounts, paired transfers, cash links, history, budgets, recurring templates, actual loan activity and [reviewed restore](BACKUP.md#restore-reviewed-records) are implemented. Production rules, separate ledger migration, [remaining portfolio and cash features](AUDIT.md#separate-financial-work-still-open), automation and sharing remain open.

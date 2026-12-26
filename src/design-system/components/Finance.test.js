@@ -1,6 +1,6 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { Meter } from "./Finance";
+import { EmptyState, Meter } from "./Finance";
 
 jest.mock("./finance.css", () => ({}));
 jest.mock("./controls.css", () => ({}));
@@ -21,6 +21,12 @@ afterEach(() => {
   container.remove();
   container = null;
   root = null;
+});
+
+test("compact empty states keep the panel's existing heading", () => {
+  act(() => root.render(<EmptyState compact>Add assets to populate allocation.</EmptyState>));
+  expect(container.querySelector("p").textContent).toBe("Add assets to populate allocation.");
+  expect(container.querySelector("h2")).toBeNull();
 });
 
 test.each([

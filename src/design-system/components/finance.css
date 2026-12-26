@@ -37,6 +37,15 @@
   color: var(--md-sys-color-on-surface-variant);
   padding-block: var(--space-8);
 }
+.wt-empty-compact {
+  margin: 0;
+  border: 1px dashed var(--md-sys-color-outline);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-3);
+  text-align: center;
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--type-caption);
+}
 .wt-empty h2 { color: var(--md-sys-color-on-surface); }
 .wt-empty .wt-leading { inline-size: 56px; block-size: 56px; border-radius: var(--radius-lg); }
 .wt-form, .wt-form-row {

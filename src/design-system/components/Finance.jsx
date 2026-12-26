@@ -22,7 +22,8 @@ export function Summary({ items }) {
   );
 }
 
-export function EmptyState({ icon, title, children }) {
+export function EmptyState({ icon, title, children, compact = false }) {
+  if (compact) return <p className="wt-empty-compact">{children}</p>;
   return (
     <div className="wt-empty">
       <span className="wt-leading"><Icon name={icon} /></span>

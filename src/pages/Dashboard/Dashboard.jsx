@@ -18,7 +18,7 @@ import { SnapshotDialog, ValuationNotes } from "../../features/wealth/ValuationN
 import { snapshotTrend } from "../../features/wealth/valuation";
 import { holdingFilters } from "../../features/wealth/holdingFilters";
 import { buildSnapshotChartData, formatBalance } from "../../utils/formatting";
-import { EmptyBlock } from "../../components/shared/ui";
+import { EmptyState } from "../../design-system/components/Finance";
 import { RecordBrowser, Records, recordSorts } from "../../design-system/components/Records";
 import { goalProgress } from "../../features/goals/progress";
 import { cashAmount, cashLabel, cashTotals } from "../../features/money/cashFlow";
@@ -169,7 +169,7 @@ export default function Dashboard({
               <PanelTitle>Allocation</PanelTitle>
               <PanelHint>Holdings by asset class.</PanelHint>
               {allocationData.length === 0 ? (
-                <EmptyBlock>{totalAssets == null ? "Check asset values to see allocation." : "Add assets to populate allocation."}</EmptyBlock>
+                <EmptyState compact>{totalAssets == null ? "Check asset values to see allocation." : "Add assets to populate allocation."}</EmptyState>
               ) : (
                 <>
                   <div inert aria-hidden="true">
@@ -268,7 +268,7 @@ export default function Dashboard({
             <PanelTitle>Cash flow entries</PanelTitle>
             {cashDetails}
             {combinedCashflow.length === 0
-              ? <EmptyBlock>Add income and expense entries to view cash flow.</EmptyBlock>
+              ? <EmptyState compact>Add income and expense entries to view cash flow.</EmptyState>
               : <Records key={cash.currency} label="Cash flow entries" rows={combinedCashflow}
                   columns={[
                     { label: "Name", render: row => row.name || row.type },
