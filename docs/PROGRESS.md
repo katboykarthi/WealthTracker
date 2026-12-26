@@ -2,7 +2,11 @@
 
 ## Personal tracker status - 26 December 2026
 
-Local rebuild, integration and Codex reached `fbc9e54` with all four fixes below. They were pending publication at this checkpoint. See [test evidence](VERIFICATION.md#pr-5-regression-checks).
+The source reviewed for this documentation pass was `8400cf1` on `rebuild/wealthtracker-v2`. It included `origin/main` (`6f14029`) and the four [PR follow-up fixes](VERIFICATION.md#pr-5-regression-checks) through `fbc9e54`. At review start the branch was 33 commits ahead of its remote. These local changes do not establish deployed behavior.
+
+The committed tips of the Codex and integration checkouts (`5fbae1e`) and UI checkout (`d7f9a8c`) were already included. The separate UI checkout had uncommitted `qa/finance.cjs` edits. They remain outside this review's implementation baseline. No parallel worktree was changed.
+
+The [reference review](WORKFLOWS.md#desktop-workflow-map) is complete for the supplied desktop set. The [existing UI slices](UI_PROGRESS.md), Material 3 Expressive changes, Wrapped and cleanup remain in place. The next proposed feature is optional account and payment-date selection in ordinary income and expense forms. This review changes documentation only.
 
 Bank accounts, reviewed uploads and Angel One equity imports are available. Automatic prices depend on a supported listing and an active quote session. Use **Wealth > Assets > Update prices** for older holdings missing a listing. Real provider coverage remains unverified.
 
@@ -60,7 +64,7 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 
 - [x] Show [stock XIRR and CAGR](VERIFICATION.md#stock-returns-and-price-updates) with date and coverage checks. Keep INR and USD separate and distinguish realized sales from open positions.
 - [x] Review and save a batch of manual stock prices and fund NAVs. Fetch dated NAVs for eligible INR funds on demand using only scheme codes.
-- [x] Fetch [stock quotes](INTEGRATIONS.md#stock-quotes) on demand for mapped INR and USD listings, then review before saving. Provider coverage depends on the key. No scheduled refresh runs.
+- [x] Fetch [stock quotes](INTEGRATIONS.md#stock-quotes) on demand for mapped INR and USD listings, then review before saving. Provider coverage depends on the key. This on-demand action is independent of the opt-in session refresh above.
 - [x] [Preview rebalancing](VERIFICATION.md#stock-quotes-and-rebalancing) using new contributions alone or full adjustments in one currency at a time.
 - [x] Verify public demo quotes through the price dialog for NSE, BSE and Nasdaq. NYSE and personal plan entitlements remain unverified. The return calculation excludes unlinked income and positions without complete trade dates.
 
@@ -133,7 +137,9 @@ Repeatable migration runs and a trusted migration review service are deferred at
   - [x] Added CSV alongside JSON for monthly account statements. SheetJS verified decimal balances, quoted account names and formula-like text. Chrome verified both downloads and confirmation at 320 and 1440 px. Nine targeted tests, 46 account and sync scans, lint and an external build passed with the existing bundle size warning. Skipped full browser and emulator suites. Direct Excel and Google Sheets checks remain open.
   - [x] Link record shows names, available bank references and the balance after linking. Verified selection changes and reconciliation at 320 and 1440 px. Passed 12 targeted tests, 46 Chrome account and sync scans, lint and an external build with the existing size warning. Full browser and emulator suites skipped.
 - [ ] 5. Financial expansion. Saved accounts, paired transfers, cash links, history, budgets, recurring templates, actual loan activity and [reviewed restore](BACKUP.md#restore-reviewed-records) are implemented. Production rules, separate ledger migration, [remaining portfolio and cash features](AUDIT.md#separate-financial-work-still-open), automation and sharing remain open.
-  - [ ] Before further expansion, finish the [desktop workflow review](WORKFLOWS.md#browser-reference-before-expansion). On 26 December, verified public navigation and six local WebP files by header and length. Browser control unavailable. Live screenshots and dummy entries remain pending. Documentation only, so app tests and builds were skipped.
+  - [x] Reviewed the [desktop workflow map](WORKFLOWS.md#desktop-workflow-map) against the eleven active routes and existing finance components. All 156 local web PNGs were inspected, including menus, forms, dialogs, empty and populated states and alternate views. Kept the images out of Git. No browser session or account changes were needed.
+  - [x] Reconciled the earlier public capability matrix with the source, including monthly limits and templates, account history, paired transfers, loan activity, SIP/RD payments, returns and reviewed recovery. Checked local filenames, coverage counts, Markdown links and the Git diff. Documentation only. Lint, app tests, build, browser and emulator runs skipped.
+  - [ ] Follow the [personal workflow priorities](MASTER_PLAN.md#workflow-priorities-after-the-desktop-review). Ordinary entry still needs optional date and account selection together. Category budgets, rule review, historical total entry and statement-linked loan payments are open. Resolve account and cash asset overlap before combining totals.
 - [ ] 6. Advanced integrations. A scoped offline shell, monthly and portfolio exports, read-only MCP server and local model adapter have isolated verification. See [local setup](INTEGRATIONS.md). Live provider and device checks remain open.
 - [ ] 7. Quality. Cleanup, security, accessibility, visual coverage and performance.
 - [ ] 8. Release. [PR #4](https://github.com/katboykarthi/WealthTracker/pull/4) merged and deployed. Existing-account login confirmed by the owner. Verify live persistence and release rollback before closing this phase.
@@ -336,10 +342,10 @@ Phases 2–7 have partial implementations. Release verification is underway. The
 
 ## Parallel work and monthly investments
 
-- [x] Establish [branch ownership](AGENT_COORDINATION.md) and [monthly investment interfaces](UI_CONTRACTS.md). See [UI review](UI_PROGRESS.md) for pending work.
+- [x] Establish [branch ownership](AGENT_COORDINATION.md) and [monthly investment interfaces](UI_CONTRACTS.md). See [UI review](UI_PROGRESS.md) for completed slices and remaining hands-on checks.
 - [x] Add recurring deposit and SIP schedules, actual payment corrections, valuation and backup validation in 0c4e208.
-- [ ] Complete independent UI review. Phases 2 through 8 retain their existing open checks.
+- [x] The independent [UI review](UI_PROGRESS.md) and foundation work are integrated. Physical devices and assistive technology remain open under phases 3 and 4.
 
 - [x] Show the full recorded amount outside the instalment selector on narrow screens. Protect paid slots when editing a plan.
 
-- [x] Integrate Codex monthly payment changes and Antigravity work through 0820422. See [combined verification](VERIFICATION.md#parallel-integration-7b033c5). Keep independent visual review and remaining feature work open.
+- [x] Integrate Codex monthly payment changes and Antigravity work through 0820422. See [combined verification](VERIFICATION.md#parallel-integration-7b033c5). Later UI integration through `d7f9a8c` is recorded above.
