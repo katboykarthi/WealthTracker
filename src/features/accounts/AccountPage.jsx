@@ -10,7 +10,7 @@ import { cashTotals, cashUnit } from "../money/cashFlow";
 import ReportExport from "../money/ReportExport";
 import { getMonthValueFromEntry } from "../../utils/dateFilters";
 import { localDay } from "../wealth/calendar";
-import { availableCash, display, earliestReversalDay, matchesSource, minor, monthlyTemplates, planMonthEnd, readBook, recurringDate, scales, types } from "./book";
+import { availableCash, display, earliestReversalDay, matchesSource, minor, monthlyTemplates, pendingTotals, planMonthEnd, readBook, recurringDate, scales, types } from "./book";
 import { conversion, currencyBalances, quote } from "./fx";
 
 const titles = {
@@ -181,7 +181,7 @@ function Planning({ state, incomes, expenses, month, setMonth, unit, cash, open 
   const totals = cashTotals(incomes.filter(matches), expenses.filter(matches));
   const { expense } = totals;
   const templates = monthlyTemplates(state, month, unit);
-  const pending = templates.filter(item => item.suggested).length;
+  const pending = pendingTotals(templates);
   const limit = state.budgets.get(unit + month);
   const remaining = expense === null || !limit ? null : limit - Math.round(expense * 100);
   return <section className="wt-finance-panel">
@@ -207,7 +207,14 @@ function Planning({ state, incomes, expenses, month, setMonth, unit, cash, open 
     </div>
     <span className="wt-caption">Dated income and expenses only. Transfers are excluded. Confirm each recurring item once per month.</span>
     <ReportExport key={month + unit} month={month} currency={unit} {...totals} limit={limit} />
-    {templates.length > 0 && <span role="status">Awaiting confirmation this month: {pending}</span>}
+    {templates.length > 0 && <div className="wt-finance-preview" role="status">
+      <span>Awaiting confirmation this month: {pending.count}</span>
+      {pending.count > 0 && <>
+        <div>Pending income <strong>{Number.isSafeInteger(pending.incomes) ? display(pending.incomes, unit) : "Review amounts"}</strong></div>
+        <div>Pending expenses <strong>{Number.isSafeInteger(pending.expenses) ? display(pending.expenses, unit) : "Review amounts"}</strong></div>
+        <span className="wt-caption">Cash flow and budget totals change only after you post an entry.</span>
+      </>}
+    </div>}
     {templates.map(({ row, confirmed, suggested }) => {
       return <div key={row.id} className="wt-finance-preview">
         <div>{row.name} · {row.group} · from {row.date}<strong>{display(row.value, unit)}</strong></div>

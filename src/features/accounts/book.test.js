@@ -1,4 +1,4 @@
-import { availableCash, bookPatch, display, matchesSource, minor, monthlyTemplates, readBook, recurringDate } from "./book";
+import { availableCash, bookPatch, display, matchesSource, minor, monthlyTemplates, pendingTotals, readBook, recurringDate } from "./book";
 
 const date = "2024-02-29";
 const a = { kind: "open", id: "a", name: "Daily", type: "Savings", currency: "INR", group: "", date, value: 12 };
@@ -57,12 +57,13 @@ test("recurring dates return to the template day after a short month", () => {
 
 test("monthly review puts pending dates first and separates currencies", () => {
   const templates = new Map(["posted", "later", "future", "early", "usd"].map((id, i) => [
-    id, { id, currency: id === "usd" ? "USD" : "INR",
+    id, { id, group: id === "later" ? "incomes" : "expenses", value: 100 + i, currency: id === "usd" ? "USD" : "INR",
       date: ["2024-01-01", "2024-01-31", "2024-03-01", "2024-01-05", "2024-01-02"][i] },
   ]));
   const rows = monthlyTemplates({ templates, posted: new Set(["posted2024-02"]) }, "2024-02", "INR");
   expect(rows.map(item => item.suggested)).toEqual(["2024-02-05", "2024-02-29", null, null]);
   expect(rows[2].confirmed).toBe(true);
+  expect(pendingTotals(rows)).toEqual({ count: 2, incomes: 101, expenses: 103 });
 });
 
 test("posting a monthly template is atomic and cannot be repeated for the same month", () => {

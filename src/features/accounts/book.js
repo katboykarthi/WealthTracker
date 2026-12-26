@@ -22,6 +22,16 @@ export function monthlyTemplates({ templates, posted }, month, currency) {
   }).sort((a, b) => (a.suggested ?? "last").localeCompare(b.suggested ?? "last"));
 }
 
+export function pendingTotals(templates) {
+  const totals = { count: 0, incomes: 0, expenses: 0 };
+  for (const { row, suggested } of templates) {
+    if (!suggested) continue;
+    totals.count++;
+    totals[row.group] += row.value;
+  }
+  return totals;
+}
+
 export const types = ["Savings", "Current", "Cash", "Wallet", "Credit card", "Investment", "Brokerage",
   "Foreign currency", "Custom"];
 export { scales };
