@@ -20,7 +20,7 @@ Requested 25 December 2026. Checked against the existing quote dialog, account f
 - [x] Preserve the [reported value, price and date](IMPORTS.md#original-holding-prices) for new stock and fund imports across session quotes and saved updates.
 - [x] Connect Antigravity’s 2026 Wrapped to [annual cash flow and snapshots](INTEGRATIONS.md#2026-wrapped) in Money → Insights.
 - [x] Support combined date-time values, `Date & Time` headings and `Dr.`/`Cr.` markers across bank, PDF and mapped Angel One imports, and clarify explicit `BSE:INFY` listing guidance. See [verification](VERIFICATION.md#date-time-and-drcr-import-support-explicit-bse-listing-guidance).
-- [x] Integrate quote timing, post-close hourly INR refresh, exchange-timezone quote date validation, extra import aliases and `dev/antigravity-ui` (`d7f9a8c`). See [verification](VERIFICATION.md#quote-timing-exchange-timezone-dates-codex-and-ui-integration).
+- [x] Integrate quote timing, post-close hourly INR refresh, exchange-timezone quote date validation, extra import aliases and `dev/antigravity-ui` (`7fcfd69`). See [verification](VERIFICATION.md#quote-timing-exchange-timezone-dates-codex-and-ui-integration).
 - [ ] Verify additional brokerage exports and real on-device inference.
 
 Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §41. The summary roadmap groups phases 3 and 4 together. Keep this file updated in each implementation session.
@@ -247,33 +247,33 @@ Resumed from `844095f9f667a2c7ab54aefc8a1515b68bd9273a` on 24 December after fet
 
 ### Account history and changed statements
 
-Resumed from `28dfe14845a48e545354f3d01e3829e4fd70179c` on 24 December after fetching origin. Preserved the previous captures under `artifacts/v2/prehistory`. See [verification](VERIFICATION.md#account-history-and-changed-statements).
+Resumed from `76b5bf6eeef5859795567689e57edc7de80b6ed6` on 24 December after fetching origin. Preserved the previous captures under `artifacts/v2/prehistory`. See [verification](VERIFICATION.md#account-history-and-changed-statements).
 
-- [x] `f4c4d59` reconstructs current INR balances from opening balances, original cash records, manual and imported transfers, corrections and reversals. The [history model](architecture/0001-backend.md#reading-account-history) rejects incomplete and conflicting records.
-- [x] `4a1143a` and `7426d9d` add owner-only paged reads in the demo emulator. All 201 account balances matched across two page sizes. A later transfer survived rollback and repeated reads.
-- [x] `b59f5ef` adds a [changed refund example and running balances](DESIGN_SYSTEM.md#account-review-preview). Chrome and Firefox passed interactions at eight widths. Run `node qa/account-preview.cjs` to package and verify the offline sample.
+- [x] `e6b0604` reconstructs current INR balances from opening balances, original cash records, manual and imported transfers, corrections and reversals. The [history model](architecture/0001-backend.md#reading-account-history) rejects incomplete and conflicting records.
+- [x] `4ef7b3a` and `47dd4f7` add owner-only paged reads in the demo emulator. All 201 account balances matched across two page sizes. A later transfer survived rollback and repeated reads.
+- [x] `41ff193` adds a [changed refund example and running balances](DESIGN_SYSTEM.md#account-review-preview). Chrome and Firefox passed interactions at eight widths. Run `node qa/account-preview.cjs` to package and verify the offline sample.
 
 ### Reviewed cash batches
 
-Resumed after pushing `875444fadde269b348f19b1a11edf5cdbafa8a67` on 24 December. See [verification](VERIFICATION.md#reviewed-cash-batches) and [the approval boundary](architecture/0001-backend.md#reviewed-cash-batches).
+Resumed after pushing `46cd0749b41ed47c2285431e06a62416503d1c6d` on 24 December. See [verification](VERIFICATION.md#reviewed-cash-batches) and [the approval boundary](architecture/0001-backend.md#reviewed-cash-batches).
 
-- [x] `fe1e925` binds the synthetic migration to a reviewed set of source versions, step numbers, account openings, statement periods and transfer IDs. A separate mock reviewer seals the manifest in the demo emulator.
-- [x] `8d11501` resumes from committed links, groups adjacent ordinary postings for distinct accounts and keeps each transfer atomic. Exercised an interruption, unposted edits, concurrent devices, a missing account, a partial rollback and repeated reads. Measured 50 full tracker reads for 100 independent postings.
+- [x] `50aa41e` binds the synthetic migration to a reviewed set of source versions, step numbers, account openings, statement periods and transfer IDs. A separate mock reviewer seals the manifest in the demo emulator.
+- [x] `24e4237` resumes from committed links, groups adjacent ordinary postings for distinct accounts and keeps each transfer atomic. Exercised an interruption, unposted edits, concurrent devices, a missing account, a partial rollback and repeated reads. Measured 50 full tracker reads for 100 independent postings.
 
 ### Forward checkpoints and full rollback
 
-Resumed from `565f32758d24fe7a09966e147141d8145b96935a` on 24 December after fetching origin. See [the recovery design](architecture/0001-backend.md#forward-checkpoints) and [measurements](VERIFICATION.md#forward-checkpoints-and-full-rollback).
+Resumed from `15a1749a4275ed75ddde5c0c16ad2fded3578b36` on 24 December after fetching origin. See [the recovery design](architecture/0001-backend.md#forward-checkpoints) and [measurements](VERIFICATION.md#forward-checkpoints-and-full-rollback).
 
-- [x] `2fba241` tracks unfinished steps in pages and updates a checkpoint alongside each posting. Forward recovery checks the last committed group and skips completed pages. The full receipt audit runs before closing.
-- [x] `0a33824` adds `npm --prefix qa run firestore:volume`. The demo emulator posted all 2,000 synthetic rows and resumed interrupted rollback. All 4,000 postings reconciled and the original tracker matched the backup.
+- [x] `00755cd` tracks unfinished steps in pages and updates a checkpoint alongside each posting. Forward recovery checks the last committed group and skips completed pages. The full receipt audit runs before closing.
+- [x] `dabe27a` adds `npm --prefix qa run firestore:volume`. The demo emulator posted all 2,000 synthetic rows and resumed interrupted rollback. All 4,000 postings reconciled and the original tracker matched the backup.
 
 ### Reverse recovery, accounts and restore
 
-- [x] `e091070` and `37ef821` page backward through immutable receipts, keep transfer pairs together and save progress with each compensation. The closing audit still reads the full run. The interrupted 2,000-row rehearsal restored both balances and preserved the original document.
-- [x] `d3d3288` adds **Money → Accounts** to the signed-in workspace. The existing owner profile stores opening balances, history, adjustments, reconciliations, archiving, transfers, typed cash links and reversals. Balances stay separate from holdings in net worth. Recurring templates require a monthly confirmation.
-- [x] `f27c40b` adds [restore and reversal](BACKUP.md#restore-reviewed-records). The emulator verified the write, stale rejection and rollback.
-- [x] `91a90ab` supplies the payment module missing from `051b6eb`, records principal, interest, fees and unpaid charges, and checks the full balance chain on restore. Later balance edits create reconciliation entries. `7e846e0` checks monthly export consent and contents. `4e64b57` incorporates the statement exclusions from main.
-- [x] `11a6d85` compares early settlement, keeping the existing EMI and reducing the EMI within the original term. User-entered fees and taxes reduce estimated savings. No scenario posts a transaction.
+- [x] `1a11a0d` and `1fb1ed6` page backward through immutable receipts, keep transfer pairs together and save progress with each compensation. The closing audit still reads the full run. The interrupted 2,000-row rehearsal restored both balances and preserved the original document.
+- [x] `fcd26a2` adds **Money → Accounts** to the signed-in workspace. The existing owner profile stores opening balances, history, adjustments, reconciliations, archiving, transfers, typed cash links and reversals. Balances stay separate from holdings in net worth. Recurring templates require a monthly confirmation.
+- [x] `d2faa75` adds [restore and reversal](BACKUP.md#restore-reviewed-records). The emulator verified the write, stale rejection and rollback.
+- [x] `6e87160` supplies the payment module missing from `05b0d7d`, records principal, interest, fees and unpaid charges, and checks the full balance chain on restore. Later balance edits create reconciliation entries. `cb6bc0e` checks monthly export consent and contents. `25b1091` incorporates the statement exclusions from main.
+- [x] `a716a44` compares early settlement, keeping the existing EMI and reducing the EMI within the original term. User-entered fees and taxes reduce estimated savings. No scenario posts a transaction.
 - [ ] Verify deployed owner rules, [production migration boundaries](architecture/0001-backend.md#migration-and-rollback-boundary), isolated OAuth, physical Back and assistive technology before release. Do not deploy the mock reviewer rules.
 
 ### PWA and local integrations
@@ -289,15 +289,15 @@ Verified the unshipped fixture with the production build, integration tests and 
 
 The first [PR run](https://github.com/katboykarthi/WealthTracker/actions/runs/51632965951) used npm 10.9.9 and stopped at installation because the lockfile omitted the YAML 2 peer required by the nested PostCSS config loader. Regenerating that entry with the runner's npm version passed clean-install dry runs with npm 10.9.9 and 11.9.0. Pages now uses the same Node major and locked install, checks the source before building and only publishes main. Check the newest run on [PR #4](https://github.com/katboykarthi/WealthTracker/pull/4/checks) before release. The initial CLI check failed. A subsequent check confirmed owner-only access for legacy profiles. Separate ledger deployment remains pending.
 
-Phases 2–7 have partial implementations. Release verification is underway. The [Pages deployment](https://github.com/katboykarthi/WealthTracker/actions/runs/51636451396) published main at `21749e4`. The public files matched the deployment and the owner confirmed successful login on 24 December 2026.
+Phases 2–7 have partial implementations. Release verification is underway. The [Pages deployment](https://github.com/katboykarthi/WealthTracker/actions/runs/51636451396) published main at `f2b0c41`. The public files matched the deployment and the owner confirmed successful login on 24 December 2026.
 
 
 ## Parallel work and monthly investments
 
 - [x] Establish [branch ownership](AGENT_COORDINATION.md) and [monthly investment interfaces](UI_CONTRACTS.md). See [UI review](UI_PROGRESS.md) for pending work.
-- [x] Add recurring deposit and SIP schedules, actual payment corrections, valuation and backup validation in 0c4e208.
+- [x] Add recurring deposit and SIP schedules, actual payment corrections, valuation and backup validation in e23786e.
 - [ ] Complete independent UI review. Phases 2 through 8 retain their existing open checks.
 
 - [x] Show the full recorded amount outside the instalment selector on narrow screens. Protect paid slots when editing a plan.
 
-- [x] Integrate Codex monthly payment changes and Antigravity work through 0820422. See [combined verification](VERIFICATION.md#parallel-integration-7b033c5). Keep independent visual review and remaining feature work open.
+- [x] Integrate Codex monthly payment changes and Antigravity work through 6d65349. See [combined verification](VERIFICATION.md#parallel-integration-35aabfb). Keep independent visual review and remaining feature work open.

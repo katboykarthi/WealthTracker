@@ -2,7 +2,7 @@
 
 ## Quote timing, exchange-timezone dates, Codex and UI integration
 
-Merged `dev/antigravity-ui` (`d7f9a8c`) cleanly and reconciled the uncommitted work from `D:\Projects\WealthTracker-codex` onto `rebuild/wealthtracker-v2` while keeping the `e9a64e5` parser guards and BSE listing guidance.
+Merged `dev/antigravity-ui` (`7fcfd69`) cleanly and reconciled the uncommitted work from `D:\Projects\WealthTracker-codex` onto `rebuild/wealthtracker-v2` while keeping the `85b3f87` parser guards and BSE listing guidance.
 
 - Added `quoteTiming()` (`end of day` for INR, `may be delayed` for USD), `last_quote_at` validation against the exchange calendar day, same-day ordering checks, post-close INR refresh window (`15:30–18:30 IST`) and hourly INR timer gating.
 - Fixed the `TZ=America/Los_Angeles` CI failure in `useStockSession.test.js` by validating Twelve Data quote dates against the exchange timezone (`exchangeDay`: `Asia/Kolkata` for INR, `America/New_York` for USD) instead of device `localDay()` across `stockQuotes.js`, `priceUpdates.js`, `PriceUpdateDialog.jsx` and `valuation.js`, and updated `useStockSession.test.js` for the post-close hourly INR window.
@@ -13,7 +13,7 @@ Merged `dev/antigravity-ui` (`d7f9a8c`) cleanly and reconciled the uncommitted w
 
 ## Date-time and Dr./Cr. import support, explicit BSE listing guidance
 
-Continued from `16710fd`. Updated `statementDay`, `statementAmount`, `amountDirection`, bank statement CSV/XLS/XLSX column matching, mapped report date handling (`mdy` before time suffixes and `Date & Time` headings) and PDF date headings so bank and Angel One rows with combined date-time values or `Dr.`/`Cr.` markers parse deterministically without device timezone shifts. Kept `validListing` explicit in `src/features/wealth/stockQuotes.js` and documented that the BSE trial succeeded with `BSE:INFY` and failed on the numeric scrip code (also clarifying the caption in `PriceUpdateDialog.jsx`).
+Continued from `0239166`. Updated `statementDay`, `statementAmount`, `amountDirection`, bank statement CSV/XLS/XLSX column matching, mapped report date handling (`mdy` before time suffixes and `Date & Time` headings) and PDF date headings so bank and Angel One rows with combined date-time values or `Dr.`/`Cr.` markers parse deterministically without device timezone shifts. Kept `validListing` explicit in `src/features/wealth/stockQuotes.js` and documented that the BSE trial succeeded with `BSE:INFY` and failed on the numeric scrip code (also clarifying the caption in `PriceUpdateDialog.jsx`).
 
 - Lint passed (`npm run lint`).
 - Full Jest suite passed (71 suites, 871 tests; `statement.test.js` re-run after tightening the split-column conflict assertion: 60/60 passed).
@@ -24,7 +24,7 @@ Continued from `16710fd`. Updated `statementDay`, `statementAmount`, `amountDire
 
 ## Original holding prices and annual recap
 
-Integrated Antigravity through `fb0e1c5`. Lint, 837 tests in 71 suites, 139 finance browser scans, the demo Firestore suite, a temporary production build and the offline shell checks passed. The existing main bundle size warning remains.
+Integrated Antigravity through `290ba02`. Lint, 837 tests in 71 suites, 139 finance browser scans, the demo Firestore suite, a temporary production build and the offline shell checks passed. The existing main bundle size warning remains.
 
 - An imported INR position of ₹1,245.75 at ₹2,491.5000 per share rejected an older price. A newer synthetic quote of ₹2,700 valued the half share at ₹1,350, leaving the original report intact for both session display and saved updates. Tests covered missing and invalid dates, mapped month-first dates, backup validation and single-step recovery. The emulator read the report back on a second client and exercised undo.
 - Synthetic Chrome checks at 320, 390 and 1440 pixels covered an XLSX update with a reported unit price of ₹111.03125, the report date, the current unit price and undo. The annual recap opened with amounts hidden. With the seeded 2026 salary and groceries plus three imported records, expenses were ₹2,406.54 and net cash flow was +₹22,594.96. The missing snapshot history showed no trend.
@@ -32,7 +32,7 @@ Integrated Antigravity through `fb0e1c5`. Lint, 837 tests in 71 suites, 139 fina
 
 ## Running balances and itemized trade charges
 
-Integrated Antigravity controls through aa0dad0. Lint, 828 unit tests in 69 suites, 20 control scans, 46 sync scans, the temporary production build and offline shell checks passed. The existing main chunk size warning remains.
+Integrated Antigravity controls through abdff83. Lint, 828 unit tests in 69 suites, 20 control scans, 46 sync scans, the temporary production build and offline shell checks passed. The existing main chunk size warning remains.
 
 Synthetic XLS and XLSX checks covered overdrafts, zero balances, opening and closing labels, reverse order, missing data, ambiguous same-day order and discrepancies as small as one paise. Separate tests covered total-fee precedence, explicit component confirmation, duplicate charge aliases, GST overlap and unavailable fee values. No profile fields changed. The full visual and Firestore emulator suites were outside this targeted run.
 
@@ -56,7 +56,7 @@ Unit tests covered reverse order, page boundaries, misaligned amounts, conflicti
 
 ## Mapped reports
 
-The Codex branch incorporated Antigravity's import components through 52c5090. Lint passed, 791 tests passed in 65 suites, and the production build passed in a new temporary directory. The existing main chunk size warning remains. The targeted Chrome import checks and 42 sync scans passed.
+The Codex branch incorporated Antigravity's import components through 7bed3e9. Lint passed, 791 tests passed in 65 suites, and the production build passed in a new temporary directory. The existing main chunk size warning remains. The targeted Chrome import checks and 42 sync scans passed.
 
 - Reviewed the mapping screen at 320px (black), 390px (light) and 1440px (dark). Synthetic CSV checks covered a preamble, a missing description mapping, correction, manual review and cancel. The bank review includes a closing-balance comparison.
 - A synthetic trade was mapped with an explicitly requested mock model suggestion. The suggestion was rejected, corrected manually and saved through the stock review. Reuploading blocked the duplicate. A matching holdings snapshot was blocked. Undo removed the new holding. Reviewing the cash ledger created no import history.
@@ -66,7 +66,7 @@ No live statements or broker accounts were used. Real on-device inference, addit
 
 ## Linked bank statements
 
-The full bank setup browser run at 9666e75 passed all eight widths. After adding account-linked uploads, the Codex checkout passed lint, 770 tests in 62 suites, an external build, 42 sync scans and the separate import suite. The main JavaScript chunk still exceeds the warning threshold.
+The full bank setup browser run at db83394 passed all eight widths. After adding account-linked uploads, the Codex checkout passed lint, 770 tests in 62 suites, an external build, 42 sync scans and the separate import suite. The main JavaScript chunk still exceeds the warning threshold.
 
 The synthetic INR account started at 250.25. A credit of 10 and debit of 2.15 produced a preview of 258.10. At 320px and 1440px the repeat upload left both rows unchecked. Undo removed the batch and appended two reversals. Checked the full masked destination in the 320px review.
 
@@ -75,7 +75,7 @@ The demo Firestore test verified paired cash records and postings, identical ret
 
 ## Bank account setup
 
-The pricing integration at fbd2443 passed the entire Chrome suite at eight widths. The account changes then passed lint, 767 tests in 61 suites, the external build and 40 Chrome sync scans. Synthetic accounts were created, renamed and reconciled at 320px and 1440px. Tests covered two accounts at one bank, leading zeros, duplicate nicknames, invalid inputs, three-decimal amounts and mismatched statements.
+The pricing integration at 7ef52a0 passed the entire Chrome suite at eight widths. The account changes then passed lint, 767 tests in 61 suites, the external build and 40 Chrome sync scans. Synthetic accounts were created, renamed and reconciled at 320px and 1440px. Tests covered two accounts at one bank, leading zeros, duplicate nicknames, invalid inputs, three-decimal amounts and mismatched statements.
 
 The full demo Firestore suite passed on isolated loopback port 8193 because 8189 was occupied. The new bank test checked replay after a lost response, second-device read and a backup round trip. No production data was used.
 
@@ -245,7 +245,7 @@ Lint, 502 tests per time zone (Asia/Kolkata and America/Los_Angeles), an externa
 
 ## Live release and recovery rehearsal · 24 December 2026
 
-After `git fetch origin`, run `node qa/pages.cjs`. Pages commit `1d89f73` identified main `21749e4`. Ten public files matched byte for byte. The owner confirmed existing-account login. Live writes, persistence after reload and production rollback were not tested.
+After `git fetch origin`, run `node qa/pages.cjs`. Pages commit `1d89f73` identified main `f2b0c41`. Ten public files matched byte for byte. The owner confirmed existing-account login. Live writes, persistence after reload and production rollback were not tested.
 
 The demo Firestore suite passed restore, stale review rejection and reversal. The CLI left its emulator running on 127.0.0.1 port 8189. After confirming the demo project and rules, the volume test reused that instance. It completed in 175 seconds, resumed rollback after five steps and verified 2,000 source links, 4,000 postings, opening balances and the original 127,499-byte backup. No production data was used.
 
@@ -516,7 +516,7 @@ The emulator tests cover individual transaction failures and resuming a partiall
 
 ## Account history and changed statements
 
-24 December 2026. Changes from `f4c4d59` through `b59f5ef` on the V2 branch. All records were synthetic.
+24 December 2026. Changes from `e6b0604` through `41ff193` on the V2 branch. All records were synthetic.
 
 - Lint and 442 tests in 26 suites passed in Asia/Kolkata and America/Los_Angeles. The [history suite](../src/features/accounts/history.test.js) covers missing events, backdated changes, conflicting copies, impossible revision orders, overflow and cross-month transfers. [Reader tests](../src/services/database/ledger.test.js) cover a changed revision with unchanged balance, a failed page and a non-demo project.
 - `node qa/reconcile.cjs` rebuilt 50 balances from 2,000 source links and 400 associated transfers. Repeating every link produced the same report. The separate integer arithmetic, transfer replay and cash recovery checks passed.
@@ -528,7 +528,7 @@ The emulator tests cover individual transaction failures and resuming a partiall
 
 ## Reviewed cash batches
 
-24 December 2026. Changes `fe1e925` and `8d11501` extend the [emulator-only review](architecture/0001-backend.md#reviewed-cash-batches).
+24 December 2026. Changes `50aa41e` and `24e4237` extend the [emulator-only review](architecture/0001-backend.md#reviewed-cash-batches).
 
 - Lint passed. All 445 tests in 26 suites passed in Asia/Kolkata and America/Los_Angeles. The external CI build passed. Four JavaScript source maps with 933 entries excluded the preview, history, migration and ledger modules. No UI changed in these two commits.
 - [Approval tests](../qa/migration.cjs) denied calls before approval, owner self-approval, a reviewer for another owner, attempts to replace or extend a sealed manifest, a changed version, an unapproved run or sequence and reassignment to an account with the same opening balance. A different transfer ID failed before the approved transfer posted. The mock reviewer could not read the owner's account.
@@ -539,7 +539,7 @@ The emulator tests cover individual transaction failures and resuming a partiall
 
 ## Forward checkpoints and full rollback
 
-24 December 2026. Changes `2fba241` and `0a33824` use the local demo project. No user data or live configuration was involved.
+24 December 2026. Changes `00755cd` and `dabe27a` use the local demo project. No user data or live configuration was involved.
 
 - Lint, 467 tests in 26 suites in both Asia/Kolkata and America/Los_Angeles, and the external CI build passed. Four source maps contained 933 entries, excluding the account preview and demo ledger modules. Main JS was 385.57 kB and CSS 8.06 kB gzipped. The Node deprecation and old Browserslist data warnings remain. No UI changed.
 - `npm --prefix qa run firestore` passed. The owner could not skip a pending step, change the review ID, advance without a receipt, reuse an earlier receipt or post a source without advancing progress. Other users could not read progress. A missing account blocked the entire group. An intervening cash correction blocked stale forward work and still allowed rollback. Two devices raced to post the last transfer once.
@@ -558,10 +558,10 @@ The emulator tests cover individual transaction failures and resuming a partiall
 
 ## Clean checkout and recovery verification
 
-24 December 2026. A clean Git archive of `051b6eb` reproduced a module resolution failure in the restore tests. The payment implementation existed only in the development workspace. `91a90ab` tracks the missing module and its tests. The merged development tree at `4e64b57` exactly matched the locally tested Git tree after resolving the ignore file conflict.
+24 December 2026. A clean Git archive of `05b0d7d` reproduced a module resolution failure in the restore tests. The payment implementation existed only in the development workspace. `6e87160` tracks the missing module and its tests. The merged development tree at `25b1091` exactly matched the locally tested Git tree after resolving the ignore file conflict.
 
 - In a separate temporary directory, installed the locked root, QA and integration packages. No local environment files were copied. Lint and 495 tests passed in two time zones on the repaired tree. The full Chrome suite checked eight widths from 320 through 1920, with 42 account review, 18 selection, 20 control, eight navigation, 20 sync and 83 finance scans. Inspected narrow account and backup screenshots. Report downloads required consent and matched the displayed month and totals.
-- With `11a6d85`, lint and all 502 tests in 30 suites passed in Asia/Kolkata and America/Los_Angeles. The finance browser suite passed again, including a principal payment, manual reconciliation, prepayment comparison and settlement without a balance change. The production build passed with a 390.69 kB gzipped main bundle and 7.92 kB CSS. Chrome verified offline reload, private request bypass and replacement of a 58-file shell cache. Both integration tests and the independent arithmetic checks passed.
+- With `a716a44`, lint and all 502 tests in 30 suites passed in Asia/Kolkata and America/Los_Angeles. The finance browser suite passed again, including a principal payment, manual reconciliation, prepayment comparison and settlement without a balance change. The production build passed with a 390.69 kB gzipped main bundle and 7.92 kB CSS. Chrome verified offline reload, private request bypass and replacement of a 58-file shell cache. Both integration tests and the independent arithmetic checks passed.
 - The demo Firestore suite passed owner isolation, stale book rejection, retry, backup recovery and exact reversal, including changed metadata protection. The reverse cursor passed sparse, split-transfer, two-client and intervening-activity checks. A completed retry used three direct reads, zero transaction reads and zero writes. A new ordinary compensation adds one cursor write. The 2,000-row volume rehearsal completed in 170 seconds, with 4,000 postings verified and an unchanged original profile. These are emulator observations. They exclude billing and server rule reads.
 - Root npm audit reported zero critical, 19 high, 12 moderate and nine low findings. The direct package still flagged is react-scripts. QA and integration audits reported zero. The critical threshold alone does not close the remaining security review. See [SheetJS installation](https://docs.sheetjs.com/docs/getting-started/installation/nodejs/) for the vendor tarball used by the locked import parser.
 
@@ -575,7 +575,7 @@ The emulator tests cover individual transaction failures and resuming a partiall
 Firebase changes in this phase cover application code, tests and isolated emulator fixtures. No production data or rules were modified and no database rollback is needed.
 
 
-## Monthly investments (0c4e208)
+## Monthly investments (e23786e)
 
 Lint passed. Jest passed 662 tests in 43 suites including month ends, actual payment dates, corrections, NAV history and restore validation. The external-directory production build completed with a chunk size warning. The demo Firestore emulator suite exited successfully. No production migration or release.
 
@@ -583,8 +583,8 @@ Lint passed. Jest passed 662 tests in 43 suites including month ends, actual pay
 
 The core finance suite passed 136 scans. Checked the corrected 320px SIP screenshot. The selector shows date and status with the full recorded payment below. All 17 monthly plan tests passed, including edits after two missed instalments.
 
-## Parallel integration 7b033c5
+## Parallel integration 35aabfb
 
 Chrome completed with zero report errors across eight widths from 320 to 1920. The run covered 42 account, 18 selection, 20 control, 8 navigation, 38 sync and 136 finance scans. Confirmed the 320px deposit screenshot shows the complete recorded amount. History checks wait for the scroll event before keyboard navigation. Dialog measurements wait for the opening animation. The 180px restoration and viewport bounds assertions remain in place.
 
-Lint and 725 tests in 56 suites passed. The production build passed with the existing chunk size warning. The build and browser run used the same app code as 7b033c5. The last merge added tests and documentation only. Independent forced-colors review remains open.
+Lint and 725 tests in 56 suites passed. The production build passed with the existing chunk size warning. The build and browser run used the same app code as 35aabfb. The last merge added tests and documentation only. Independent forced-colors review remains open.
