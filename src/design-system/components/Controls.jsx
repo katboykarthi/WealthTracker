@@ -50,6 +50,11 @@ export function Switch({ icon, label, description, checked, onChange, disabled }
   );
 }
 
+export function ColorField({ label, value, onChange }) {
+  return <input className="wt-color-field" type="color" aria-label={label} value={value}
+    onChange={event => onChange(event.target.value)} />;
+}
+
 export function FileInput({ onFiles, ...props }) {
   function select(event) {
     const files = Array.from(event.currentTarget.files);

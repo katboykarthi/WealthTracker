@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BottomSheet } from "../../../design-system/components/Modal";
-import { ActionRow, Button, ChoiceGroup, ConnectedGroup, FileInput, IconButton, Switch, TextField } from "../../../design-system/components/Controls";
+import { ActionRow, Button, ChoiceGroup, ColorField, ConnectedGroup, FileInput, IconButton, Switch, TextField } from "../../../design-system/components/Controls";
 import Icon from "../../../design-system/Icon";
 import { useTheme } from "../../../design-system/theme/ThemeProvider";
 import { defaults, modes, normalizeHex, seedOf, seeds } from "../../../design-system/theme/preferences";
@@ -108,8 +108,7 @@ function Appearance({ close }) {
           <TextField label="Hex color" value={hex} spellCheck={false} autoComplete="off"
             error={invalid ? "Enter six hex digits, like #386A42." : ""}
             onChange={event => custom(event.target.value)} />
-          <input aria-label="Custom accent color" type="color" value={seedOf(theme)}
-            onChange={event => custom(event.target.value)} />
+          <ColorField label="Custom accent color" value={seedOf(theme)} onChange={custom} />
         </div>
         <ConnectedGroup>
           <ActionRow className="wt-image-row" onClick={() => file.current.click()}

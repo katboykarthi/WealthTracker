@@ -61,6 +61,14 @@ test("opens Appearance sheet, validates hex color and disables Apply when invali
   expect(apply.disabled).toBe(true);
   expect(dialog.querySelector('[role="alert"]').textContent).toContain("six hex digits");
 
+  const color = dialog.querySelector('input[aria-label="Custom accent color"]');
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(color, "#123456");
+    color.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(hexInput.value).toBe("#123456");
+  expect(apply.disabled).toBe(false);
+
   act(() => {
     [...dialog.querySelectorAll("button")].find(button => button.textContent === "Cancel").click();
   });

@@ -21,10 +21,6 @@ import { display } from "../../features/accounts/book";
 import { useTradeAccounts } from "../../features/accounts/TradeAccounts";
 import "./assets.css";
 
-const symbols = {
-  stocks: "up", mutual_funds: "wealth", real_estate: "home", gold: "metal", fd: "savings",
-  bonds: "bonds", crypto: "coin", epf: "shield", cash: "wallet", other: "box",
-};
 const typeOf = asset => ASSET_TYPES.find(t => t.id === asset.typeId) || ASSET_TYPES.find(t => t.id === "other");
 function byKnown(field, direction = -1) {
   return (a, b) => a[field] == null || b[field] == null
@@ -186,7 +182,7 @@ export default function AssetsPage({
           </div>
           <div className="wt-asset-types">
             {ASSET_TYPES.map(t => (
-              <Button key={t.id} icon={symbols[t.id]} variant="tonal" onClick={() => setEditor({ typeId: t.id })}>
+              <Button key={t.id} icon={t.icon} variant="tonal" onClick={() => setEditor({ typeId: t.id })}>
                 {t.label}
               </Button>
             ))}

@@ -201,3 +201,15 @@
   accent-color: var(--md-sys-color-primary);
 }
 .wt-slider:disabled { cursor: default; }
+
+.wt-color-field {
+  inline-size: var(--target);
+  block-size: var(--target);
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: var(--radius-md);
+  background: var(--md-sys-color-surface);
+  padding: var(--space-1);
+  cursor: pointer;
+}
+.wt-color-field::-webkit-color-swatch-wrapper { padding: 0; }
+.wt-color-field::-webkit-color-swatch { border: 0; border-radius: var(--radius-sm); }

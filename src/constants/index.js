@@ -6,16 +6,16 @@ export const CURRENCIES = [
 ];
 
 export const ASSET_TYPES = [
-  { id: "stocks", label: "Stocks & Equity", icon: "📈", color: "#22c55e" },
-  { id: "mutual_funds", label: "Mutual Funds", icon: "🏦", color: "#3b82f6" },
-  { id: "real_estate", label: "Real Estate", icon: "🏠", color: "#f97316" },
-  { id: "gold", label: "Gold & Silver", icon: "🥇", color: "#eab308" },
-  { id: "fd", label: "FD & RD", icon: "🏛️", color: "#8b5cf6" },
-  { id: "bonds", label: "Bonds", icon: "📋", color: "#06b6d4" },
-  { id: "crypto", label: "Crypto", icon: "₿", color: "#f59e0b" },
-  { id: "epf", label: "EPF / PPF / NPS", icon: "🛡️", color: "#10b981" },
-  { id: "cash", label: "Cash & Savings", icon: "💰", color: "#64748b" },
-  { id: "other", label: "Other", icon: "📦", color: "#94a3b8" },
+  { id: "stocks", label: "Stocks & Equity", icon: "up", color: "#22c55e" },
+  { id: "mutual_funds", label: "Mutual Funds", icon: "wealth", color: "#3b82f6" },
+  { id: "real_estate", label: "Real Estate", icon: "home", color: "#f97316" },
+  { id: "gold", label: "Gold & Silver", icon: "metal", color: "#eab308" },
+  { id: "fd", label: "FD & RD", icon: "savings", color: "#8b5cf6" },
+  { id: "bonds", label: "Bonds", icon: "bonds", color: "#06b6d4" },
+  { id: "crypto", label: "Crypto", icon: "coin", color: "#f59e0b" },
+  { id: "epf", label: "EPF / PPF / NPS", icon: "shield", color: "#10b981" },
+  { id: "cash", label: "Cash & Savings", icon: "wallet", color: "#64748b" },
+  { id: "other", label: "Other", icon: "box", color: "#94a3b8" },
 ];
 
 export const LIABILITY_TYPES = [
