@@ -1,4 +1,4 @@
-import { availableCash, bookPatch, display, matchesSource, minor, monthlyTemplates, pendingTotals, readBook, recurringDate, statementPreview } from "./book";
+import { availableCash, bookPatch, cashLabels, display, matchesSource, minor, monthlyTemplates, pendingTotals, readBook, recurringDate, statementPreview } from "./book";
 
 const date = "2024-02-29";
 const a = { kind: "open", id: "a", name: "Daily", type: "Savings", currency: "INR", group: "", date, value: 12 };
@@ -38,10 +38,14 @@ test("retains history, checks dates, exact closing balances and archive transiti
 });
 
 test("links typed IDs once and detects changed, ambiguous or ineligible cash", () => {
-  const row = { id: 1, amount: "1.25", date };
+  const row = { id: 1, amount: "1.25", date, name: "Coffee", statement: { reference: "007" } };
   const profile = { expenses: [row, { ...row, id: "1" }], ...bookPatch({}, a) };
   const sources = [...availableCash(profile).values()];
   expect(sources[0].key).not.toEqual(sources[1].key);
+  const labels = cashLabels(profile, availableCash(profile));
+  expect(labels.get(sources[0].key)).toBe("Coffee / Ref 007");
+  const duplicate = { expenses: [row, row] };
+  expect(cashLabels(duplicate, availableCash(duplicate)).size).toBe(0);
   const event = { kind: "link", account: "a", id: "l", ...sources[0] };
   const patch = bookPatch(profile, event);
   expect(readBook(patch.accountBook).accounts.get("a").balance).toBe(-113);

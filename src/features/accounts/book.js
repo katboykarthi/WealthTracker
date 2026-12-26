@@ -113,6 +113,20 @@ export function availableCash(profile) {
   return result;
 }
 
+// Keep display data separate from the exact fields persisted in link events.
+export function cashLabels(profile, sources) {
+  const labels = new Map();
+  for (const group of ["incomes", "expenses"]) {
+    for (const row of profile[group] ?? []) {
+      const key = ref(group, row?.id);
+      if (!sources.get(key)) continue;
+      const reference = row.statement?.reference;
+      labels.set(key, [row.name, reference && "Ref " + reference].filter(Boolean).join(" / "));
+    }
+  }
+  return labels;
+}
+
 export function earliestReversalDay(event) {
   return event.kind === "transfer" && event.creditDate > event.date ? event.creditDate : event.date;
 }

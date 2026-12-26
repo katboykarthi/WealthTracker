@@ -10,7 +10,7 @@ import { cashTotals, cashUnit } from "../money/cashFlow";
 import ReportExport from "../money/ReportExport";
 import { getMonthValueFromEntry } from "../../utils/dateFilters";
 import { localDay } from "../wealth/calendar";
-import { availableCash, display, earliestReversalDay, matchesSource, minor, monthlyTemplates, pendingTotals, planMonthEnd, readBook, recurringDate, scales, statementPreview, types } from "./book";
+import { availableCash, cashLabels, display, earliestReversalDay, matchesSource, minor, monthlyTemplates, pendingTotals, planMonthEnd, readBook, recurringDate, scales, statementPreview, types } from "./book";
 import { conversion, currencyBalances, quote } from "./fx";
 
 const titles = {
@@ -252,6 +252,7 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
     try { return readBook(book); } catch { return null; }
   }, [book]);
   const sources = useMemo(() => availableCash({ incomes, expenses }), [incomes, expenses]);
+  const labels = useMemo(() => cashLabels({ incomes, expenses }, sources), [incomes, expenses, sources]);
   if (!state || !save) return <FinancePage title="Accounts"><span role="alert">Account history unavailable. Saving is paused.</span></FinancePage>;
   const rows = [...state.accounts.values()].sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
   const totals = currencyBalances(rows);
@@ -259,6 +260,7 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
   const targets = rows.filter(row => !row.archived && row !== current);
   const choices = [...sources.values()].filter(row => row && row.currency === current?.currency && row.date >= current.date &&
     !state.linked.has(row.key));
+  const query = search.trim().toLowerCase().replaceAll("\u2212", "-");
   const open = (kind, prior) => setAction({ kind, prior });
   const close = id => {
     if (id) setSelected(id);
@@ -298,20 +300,23 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
         {!current.archived && <span className="wt-caption">{choices.length} eligible unlinked records with a unique ID,
           matching currency and a date since opening. Add another account to transfer funds.</span>}
         <h2>Account history</h2>
-        <TextField label="Find a date, entry or note" value={search} onChange={e => setSearch(e.target.value)} />
+        <TextField label="Find a date, amount, name, reference or note" value={search} onChange={e => setSearch(e.target.value)} />
         {current.history.slice().reverse().map(({ event, postingDate, delta, balance }) => {
           const other = event.kind === "transfer" && state.accounts.get(event.account === current.id ? event.to : event.account);
+          const linked = event.kind === "link" && matchesSource(event, sources);
           const summary = [postingDate, titles[event.kind], other?.name, event.note,
             event.kind === "trade" && (event.side === "buy" ? "Stock purchase · " : "Stock sale · ") + event.name,
+            linked && labels.get(event.key),
             event.kind === "link" && event.group + " " + event.sourceId,
             event.kind === "check" && display(event.value, current.currency)].filter(Boolean).join(" · ");
           const fx = event.fx;
           const details = fx && [display(event.value, fx.from) + " sent", display(event.received, fx.to) + " received",
             "1 " + fx.from + " = " + fx.rate + " " + fx.to, fx.source, fx.date].join(" · ");
-          if (![summary, details].join(" ").toLowerCase().includes(search.trim().toLowerCase())) return null;
+          const postedAmount = display(delta, current.currency);
+          if (![summary, details, postedAmount].join(" ").toLowerCase().replaceAll("\u2212", "-").includes(query)) return null;
           const reversed = state.undone.has(event.id);
           return <div className="wt-finance-preview" key={event.id}>
-            <div>{summary}{reversed && " · Reversed"}<strong>{display(delta, current.currency)}</strong></div>
+            <div>{summary}{reversed && " · Reversed"}<strong>{postedAmount}</strong></div>
             {fx && <>
               <span>{details}</span>
               <div>Received minus quote <strong>{display(event.received - fx.quotedMinor, fx.to)}</strong></div>
@@ -320,7 +325,7 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
             <div>Balance after posting · {display(balance, current.currency)}
               {!current.archived && !reversed && ["link", "transfer", "adjust", "trade"].includes(event.kind) &&
                 <Button variant="text" onClick={() => open("undo", event)}>Reverse entry</Button>}</div>
-            {event.kind === "link" && !reversed && !matchesSource(event, sources) &&
+            {event.kind === "link" && !reversed && !linked &&
               <span role="alert">The linked record changed or is missing. Review this posting and reverse it before relinking.</span>}
           </div>;
         })}

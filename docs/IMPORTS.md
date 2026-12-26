@@ -83,6 +83,8 @@ Verify additional bank and broker layouts. Scanned statements and automatic brok
 
 ## Current upload workflow
 
+In **Accounts > Account history**, search by transaction name, bank reference or posted amount (for example, `-2.15`). Names and references come from the matching income or expense. Reversed postings keep their reversal label. If the source is missing, ambiguous or no longer matches the posting, use the original record ID.
+
 In Income or Expenses, select the reporting period and currency, then search by bank reference. Press Enter to keep the reference and add a date such as `2026-04-02` to narrow the results. The list and deletion review show the saved reference when available.
 
 Start in Tools or use the bank account shortcut. The app reads a single file locally and shows a selection before changing records. The filename, file contents and client code column are not added to the profile. Selected record fields, including descriptions, references and account nicknames, sync through the existing tracker. Use a nickname without an account number. Reuse it for the same account. An account nickname is a user-supplied label and cannot establish account ownership.

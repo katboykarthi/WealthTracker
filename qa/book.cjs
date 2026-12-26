@@ -180,6 +180,14 @@ module.exports = async function checkBook(context, out, errors, checks) {
       assert.deepEqual(reversedLinks.incomes, oldRows.incomes);
       assert.deepEqual(reversedLinks.expenses, oldRows.expenses);
       assert.deepEqual(reversedLinks.accountBook.events.slice(-4).map(event => event.kind), ["link", "link", "undo", "undo"]);
+      await button("Money").click();
+      await page.getByRole("tab", { name: "Accounts", exact: true }).click();
+      await accountPicker.selectOption(bankId);
+      const historySearch = field("Find a date, amount, name, reference or note");
+      for (const term of ["ref two", "-2.15"]) {
+        await historySearch.fill(term);
+        await page.getByText(/Coffee \/ Ref TWO.*Reversed/).waitFor();
+      }
       await page.goto("https://fixture.test/?book-fx");
       await button("Wealth").click();
       await button("Buy stock").click();
@@ -303,7 +311,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await page.goto("https://fixture.test/?book-dates");
       await button("Money").click();
       await page.getByRole("tab", { name: "Accounts", exact: true }).click();
-      const search = field("Find a date, entry or note");
+      const search = field("Find a date, amount, name, reference or note");
       await search.fill("2024-03-31");
       await page.getByText(/2024-03-31 .*Transfer .*Daily/).waitFor();
       await page.getByRole("combobox", { name: /^Account/ }).selectOption("daily");
