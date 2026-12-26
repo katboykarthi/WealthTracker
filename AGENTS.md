@@ -1,6 +1,6 @@
 # WealthTracker contributor guide
 
-Read [the original brief](docs/MASTER_PLAN.md) and [current progress](docs/PROGRESS.md) before choosing work. Section 41 defines eight phases. Finish a reviewable slice, verify it, update the checklist with evidence and remaining gaps, then commit and push to `rebuild/wealthtracker-v2`. Check Git status and fetch origin first. Preserve local changes and the separate Essentials worktree. Avoid force pushes. Keep release actions for phase 8 with passing required checks, repository permission and a rollback path.
+Read [the original brief](docs/MASTER_PLAN.md) and [current progress](docs/PROGRESS.md) before choosing work. The personal-use scope takes priority over the eight-phase backlog. Finish a reviewable slice, verify it, update the checklist with evidence and remaining gaps, then commit and push to `rebuild/wealthtracker-v2`. Check Git status and fetch origin first. Preserve local changes and the separate Essentials worktree. Avoid force pushes. Keep release actions for phase 8 with passing required checks, repository permission and a rollback path.
 
 ## Working agreements
 
@@ -12,7 +12,7 @@ Read [the original brief](docs/MASTER_PLAN.md) and [current progress](docs/PROGR
 
 ## Local verification
 
-Use the root lockfile with `npm ci` for a fresh checkout. Run `npm run lint`, `npm test` and `npm run build`. This repository currently tracks a historical build, so set `BUILD_PATH` to a fresh directory outside the checkout before building. For browser checks, install `npm ci --prefix qa` then run `npm --prefix qa run check` with Chrome installed. This separate QA bundle supplies synthetic data, intercepts network requests and writes ignored screenshots under `artifacts/v2/current`. Inspect affected screens in addition to automated checks. Never use a real account to generate fixtures.
+Use the root lockfile with `npm ci` for a fresh checkout. Choose [checks by change](docs/VERIFICATION.md#personal-use-checks). For broad code changes run `npm run lint`, `npm test` and `npm run build`. This repository currently tracks a historical build, so set `BUILD_PATH` to a fresh directory outside the checkout before building. For browser checks, install `npm ci --prefix qa` then run `npm --prefix qa run check` with Chrome installed. This separate QA bundle supplies synthetic data, intercepts network requests and writes ignored screenshots under `artifacts/v2/current`. Inspect affected screens in addition to automated checks. Never use a real account to generate fixtures.
 
 For changes to profile reads, writes or field validation, run `npm --prefix qa run firestore` with the Firebase CLI, Java and the Firestore emulator installed. Use the demo configuration in `qa` only. It is isolated from the live project and is not a deployment configuration.
 

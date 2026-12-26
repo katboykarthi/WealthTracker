@@ -6,7 +6,7 @@ Follow the [priority addendum](MASTER_PLAN.md#priority-addendum) and the open [a
 
 - **Codex** owns quote lookup and refresh, valuation, account IDs, statement parsing, Angel One report classification, AI consent and validation, reconciliation, persistence and tests. Publish UI contracts with synthetic fixtures before handing over mixed components.
 - **Antigravity** owns presentation for price freshness, manual overrides, account setup, upload previews, mapping corrections and reconciliation differences. Start with isolated components and synthetic states. Request shared files before editing. Verify keyboard use and narrow layouts.
-- **Integration** requires a full flow from a new account through a reviewed statement, a repeated upload and an imported stock valuation. Verify failure paths with mock services and document evidence before release.
+- **Integration** for changes spanning account setup, imports and pricing covers a full flow from a new account through a reviewed statement, a repeated upload and an imported stock valuation. Verify failure paths with mock services and document evidence before release.
 
 ## Workspace ownership
 
@@ -32,7 +32,7 @@ Antigravity supplied the presentation through `fb0e1c5`. Codex owns the live sum
 
 1. Codex publishes contracts on dev/codex-core. Merge the agreed contract commit into the UI branch before dependent work. Never rely on uncommitted files in another checkout.
 2. One writer per file. Mixed components including Assets and monthly dialogs stay with Codex until split. Request additional paths in UI_PROGRESS.md. Codex records transfers here before edits.
-3. Codex merges core then UI into dev/integration. Run AGENTS.md checks, inspect affected screens and reconcile financial fixtures. Record results in VERIFICATION.md and update PROGRESS.md. Fast-forward rebuild only after checks pass. Sync clean feature branches from that baseline.
+3. Codex merges core then UI into dev/integration. Choose [checks by change](VERIFICATION.md#personal-use-checks). Record results in VERIFICATION.md and update PROGRESS.md. Fast-forward rebuild only after checks pass. Sync clean feature branches from that baseline.
 4. Follow section 41 in reviewable slices. Audit foundation and shell first, then dashboard, investments, personal finance, integrations and quality. Skip already verified work. Require explicit approval for release or main.
 
 Install with npm ci and npm ci --prefix qa in each fresh checkout. Use an external unique BUILD_PATH. Run browser and emulator suites serially to avoid port conflicts. Never copy live credentials to another checkout.

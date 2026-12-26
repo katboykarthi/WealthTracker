@@ -1,5 +1,7 @@
 # Antigravity UI progress
 
+For [personal use](MASTER_PLAN.md#personal-use-takes-priority), focus on the affected screen and a narrow layout. Use the [verification guide](VERIFICATION.md#personal-use-checks) for follow-up work.
+
 Read [the assignment](AGENT_COORDINATION.md) and [UI contracts](UI_CONTRACTS.md).
 
 - [x] Audit shared controls and Assets with synthetic records (read-only code audit; browser screenshots skipped per component-tests-only scope).

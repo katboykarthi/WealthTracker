@@ -1,5 +1,11 @@
 # WealthTracker V2 — Complete Personal Finance Application Rebuild
 
+## Personal use takes priority
+
+Build for the owner and at most one trusted second person. This describes the intended audience. It does not enforce a login limit or grant access to another person's records.
+
+Use [current progress](PROGRESS.md) to choose work and [change-specific checks](VERIFICATION.md#personal-use-checks) to verify it. These supersede broader requirements below. Prioritize correct balances, easy imports, current valuations and recoverable backups. Defer public onboarding, subscription tiers, organization administration, large-scale load tests and exhaustive comparisons with other products. Keep existing features available.
+
 ## Priority addendum
 
 Extend sections 15, 18, 23 and 28 in the following order. These are requested capabilities. Track delivery in [Progress](PROGRESS.md#automatic-prices-and-account-imports).

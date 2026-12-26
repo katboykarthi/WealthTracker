@@ -1,5 +1,13 @@
 # WealthTracker V2 progress
 
+## Personal tracker status - 26 December 2026
+
+Local rebuild, integration and Codex reached `fbc9e54` with all four fixes below. They were pending publication at this checkpoint. See [test evidence](VERIFICATION.md#pr-5-regression-checks).
+
+Bank accounts, reviewed uploads and Angel One equity imports are available. Automatic prices depend on a supported listing and an active quote session. Use **Wealth > Assets > Update prices** for older holdings missing a listing. Real provider coverage remains unverified.
+
+For the [personal scope](MASTER_PLAN.md#personal-use-takes-priority), treat broader phase checklists as a backlog. Prioritize issues affecting the owner's actual accounts and files.
+
 ## PR #5 fixes · 26 December 2026
 
 - [x] Exclude fixed bank import rows with a missing direction when a direction column exists.

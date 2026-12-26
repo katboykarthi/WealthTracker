@@ -2,7 +2,7 @@
 
 Public research from 23 December 2026 covered the help center, plan comparison, product overview, release notes and beta API documentation. The initial review used no private account or trial. Evidence labels identify the source type at that time. Unspecified means the public material did not establish a tier.
 
-The tier counts below describe the reference product. They do not apply to WealthTracker. “Open” means the feature is absent from the current WealthTracker UI. “Partial” means the baseline has a relevant workflow with gaps. Acceptance criteria are independent design requirements for V2.
+The tier counts below describe the reference product. They do not apply to WealthTracker. “Open” means the feature is absent from the current WealthTracker UI. “Partial” means the baseline has a relevant workflow with gaps. Use these comparisons as optional ideas for the [personal tracker](MASTER_PLAN.md#personal-use-takes-priority). See [Progress](PROGRESS.md) for current delivery status.
 
 - In the tier column, two counts are Free / Pro. An asterisk means subject to fair use.
 - P0 protects correctness or enables the ledger. P1 is a core workflow. P2 depends on integrations or later enhancements.

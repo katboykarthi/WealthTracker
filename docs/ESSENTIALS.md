@@ -1,5 +1,7 @@
 # Essentials design and motion map
 
+Use this as an optional design reference for [personal workflows](MASTER_PLAN.md#personal-use-takes-priority). Matching every animation is outside the current scope.
+
 Reviewed the fetched [Essentials tree](https://github.com/sameerasw/essentials/tree/6dce7cdb6bf9143611d914b4be1df57df5cbc95f) on 23 December 2026. Paths below start at `app/src/main/java/com/sameerasw/essentials/`. The [MIT license](https://github.com/sameerasw/essentials/blob/6dce7cdb6bf9143611d914b4be1df57df5cbc95f/LICENSE) credits Sameera Sandakelum (2025). This is an independent React implementation. No Kotlin, fonts or artwork were imported. Retain the applicable license and attribution if any reference material is reused later.
 
 | Interaction | Exact reference | Native behavior | Web translation |

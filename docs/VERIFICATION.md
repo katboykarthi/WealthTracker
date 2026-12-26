@@ -1,5 +1,19 @@
 # Baseline and verification
 
+## Personal use checks
+
+Choose checks by the change. Historical test counts below record past runs and do not set a minimum for each edit.
+
+| Change | Local checks |
+| --- | --- |
+| Markdown | Check links, current claims and git diff --check. |
+| UI | Test the changed interaction with keyboard and a narrow screen. Run relevant component tests. |
+| Ledger, quotes or imports | Run affected tests and reconciliation. Check duplicate imports and undo when relevant. Repeat date-sensitive tests in India and Los Angeles. |
+| Access or persistence | Use the demo Firestore emulator to check owner access, denied access and reload behavior. |
+| Build, caching or offline support | Build outside the checkout and run the offline shell check. |
+
+PR verification runs lint, the India unit suite, integration tests, reconciliation, a build and dependency audits. Run **Verify WealthTracker** manually for the additional Los Angeles suite and offline check. Use the full browser matrix for broad UI changes or troubleshooting. Keep real records out of tests.
+
 ## PR #5 regression checks
 
 Four previously reproduced failures were retested with synthetic inputs on 26 December 2026.
