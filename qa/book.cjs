@@ -34,7 +34,11 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await button("Link record").click();
       await save();
       await button("Reconcile").click();
-      await field("Statement closing balance (INR)").fill("50");
+      const closing = field("Statement closing balance (INR)");
+      await closing.fill("49.99");
+      await page.getByText("Statement is INR 0.01 lower.").waitFor();
+      await closing.fill("50");
+      await page.getByText("Statement matches.").waitFor();
       await save();
       await button("Archive").click();
       await save();

@@ -46,6 +46,21 @@ function amount(value) {
   return value;
 }
 
+function balanceOn(account, date) {
+  return account.history.reduce((sum, item) => item.postingDate <= date ? amount(sum + item.delta) : sum, 0);
+}
+
+export function statementPreview(account, date, closing) {
+  const { currency } = account;
+  const balance = balanceOn(account, date);
+  const expected = display(balance, currency);
+  if (!closing.trim()) return expected;
+  const difference = amount(minor(closing, currency) - balance);
+  if (!difference) return expected + ". Statement matches.";
+  return expected + ". Statement is " + display(Math.abs(difference), currency) +
+    (difference > 0 ? " higher." : " lower.");
+}
+
 export function minor(raw, currency) {
   const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(String(raw).trim());
   const scale = scales[currency];
@@ -199,7 +214,7 @@ export function readBook(book = emptyBook) {
       case "check": {
         exact("account", "value");
         const row = active(account);
-        const asOf = row.history.reduce((sum, item) => item.postingDate <= date ? amount(sum + item.delta) : sum, 0);
+        const asOf = balanceOn(row, date);
         requireValue(amount(value) === asOf, "Statement differs. Balance on that day was " + display(asOf, row.currency) + ".");
         post(account, 0);
         break;

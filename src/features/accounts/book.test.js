@@ -1,4 +1,4 @@
-import { availableCash, bookPatch, display, matchesSource, minor, monthlyTemplates, pendingTotals, readBook, recurringDate } from "./book";
+import { availableCash, bookPatch, display, matchesSource, minor, monthlyTemplates, pendingTotals, readBook, recurringDate, statementPreview } from "./book";
 
 const date = "2024-02-29";
 const a = { kind: "open", id: "a", name: "Daily", type: "Savings", currency: "INR", group: "", date, value: 12 };
@@ -24,7 +24,11 @@ test("retains history, checks dates, exact closing balances and archive transiti
   const check = { kind: "check", id: "check", account: "a", date, value: 12 };
   const adjustment = { kind: "adjust", id: "j", account: "a", date: "2024-03-01", value: 100, note: "Gift" };
   const archive = { kind: "archive", id: "end", account: "a", date };
-  expect(state(a, adjustment, check).accounts.get("a").balance).toBe(112);
+  const account = state(a, adjustment, check).accounts.get("a");
+  expect(account.balance).toBe(112);
+  expect(statementPreview(account, date, "0.10")).toBe("INR 0.12. Statement is INR 0.02 lower.");
+  expect(statementPreview(account, adjustment.date, "1.12")).toContain("Statement matches");
+  expect(statementPreview(account, date, "1.12")).toContain("INR 1.00 higher");
   expect(() => state(a, { ...check, value: 11 })).toThrow();
   expect(() => state(a, { ...check, date: "2024-02-30" })).toThrow();
   expect(() => state(a, archive, adjustment)).toThrow();

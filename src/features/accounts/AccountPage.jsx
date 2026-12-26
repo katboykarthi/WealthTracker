@@ -10,7 +10,7 @@ import { cashTotals, cashUnit } from "../money/cashFlow";
 import ReportExport from "../money/ReportExport";
 import { getMonthValueFromEntry } from "../../utils/dateFilters";
 import { localDay } from "../wealth/calendar";
-import { availableCash, display, earliestReversalDay, matchesSource, minor, monthlyTemplates, pendingTotals, planMonthEnd, readBook, recurringDate, scales, types } from "./book";
+import { availableCash, display, earliestReversalDay, matchesSource, minor, monthlyTemplates, pendingTotals, planMonthEnd, readBook, recurringDate, scales, statementPreview, types } from "./book";
 import { conversion, currencyBalances, quote } from "./fx";
 
 const titles = {
@@ -61,6 +61,16 @@ function Editor({ action, account, targets, choices, save, close, month, unit })
   const attempt = useRef(null);
   const [fieldErrors, setFieldErrors] = useState({});
   const today = localDay();
+  const [statementDate, setStatementDate] = useState(today);
+  const [closing, setClosing] = useState("");
+  let preview;
+  if (kind === "check" && statementDate >= account.date && statementDate <= today) {
+    try {
+      preview = "Balance on " + statementDate + ": " + statementPreview(account, statementDate, closing);
+    } catch (failure) {
+      preview = failure.message;
+    }
+  }
   const planning = ["budget", "template", "repeat"].includes(kind);
   const first = month + "-01";
   const start = kind === "repeat" && prior.date > first ? prior.date : first;
@@ -153,7 +163,10 @@ function Editor({ action, account, targets, choices, save, close, month, unit })
         {targets.map(row => <option key={row.id} value={row.id}>{row.name} · {row.currency}</option>)}
       </SelectField>}
       {amountLabel && <TextField label={amountLabel + " (" + currency + ")"} name="value" required inputMode="decimal"
-        onChange={kind === "transfer" ? e => setSent(e.target.value) : undefined}
+        onChange={kind === "transfer" ? e => setSent(e.target.value) : kind === "check" ? e => {
+          setClosing(e.target.value);
+          setError("");
+        } : undefined}
         hint={kind === "budget" ? "Enter zero to remove this month's limit." : undefined} />}
       {kind === "transfer" && destination.currency !== currency &&
         <ExchangeFields key={to} sent={sent} from={currency} to={destination.currency} today={today} />}
@@ -169,7 +182,9 @@ function Editor({ action, account, targets, choices, save, close, month, unit })
         <TextField label={kind === "check" ? "Statement date" : "Date"} type="date" name="date"
           min={planning ? start : kind === "undo" ? earliestReversalDay(prior) : kind === "open" ? undefined : account.date}
           max={planning ? planMonthEnd(month) : today}
+          onChange={kind === "check" ? e => { setStatementDate(e.target.value); setError(""); } : undefined}
           defaultValue={kind === "repeat" ? recurringDate(prior.date, month) : planning ? start : today} required />}
+      {preview && <span role="status">{preview}</span>}
       {error && <span role="alert" className="wt-loss">{error}</span>}
       <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Confirm and save"}</Button>
     </form>
