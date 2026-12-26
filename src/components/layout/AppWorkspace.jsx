@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { DASHBOARD_TABS } from "../../constants/navigation";
 import { OverlayHistory } from "../../design-system/components/OverlayHistory";
 import { createWorkspaceHistory } from "../../features/navigation/workspaceHistory";
 import Sidebar from "./Sidebar";
@@ -23,6 +24,15 @@ export default function AppWorkspace({
   renderedPage,
   toast,
 }) {
+  const page = activeSectionItems.find(item => item.id === activeNav)?.label;
+  const view = activeNav === "dashboard" && DASHBOARD_TABS.find(tab => tab.id === dashboardTab)?.label;
+  const title = [view, page, "WealthTracker"].filter(Boolean).join(" - ");
+  useLayoutEffect(() => {
+    const original = document.title;
+    document.title = title;
+    return () => { document.title = original; };
+  }, [title]);
+
   const scroll = useRef(null);
   const focusedSection = useRef(null);
   // The rail and dock replace each other at the mobile breakpoint.

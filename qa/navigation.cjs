@@ -81,12 +81,15 @@ async function checkNavigation(context, out, errors, checks) {
       await tab("Cash flow").click();
       await travel();
       await selected("Holdings");
+      assert.equal(await page.title(), "Holdings - Dashboard - WealthTracker");
       await travel(true);
       await selected("Cash flow");
+      assert.equal(await page.title(), "Cash flow - Dashboard - WealthTracker");
       await travel();
       await selected("Holdings");
       await button("Wealth").click();
       const assets = await key();
+      assert.equal(await page.title(), "Assets - WealthTracker");
       await tab("Assets").click();
       assert.equal(await key(), assets);
       // Focus before scrolling so Playwright cannot scroll the target back into view.

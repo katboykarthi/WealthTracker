@@ -12,6 +12,7 @@ import { gsap } from "gsap";
 import {
   PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
 } from "recharts";
+import { DASHBOARD_TABS } from "../../constants/navigation";
 import { ASSET_TYPES } from "../../constants";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { SnapshotDialog, ValuationNotes } from "../../features/wealth/ValuationNotes";
@@ -38,12 +39,6 @@ const tooltipStyle = {
   contentStyle: { background: "var(--md-sys-color-surface-container-high)", borderColor: "var(--md-sys-color-outline-variant)", borderRadius: 16 },
   itemStyle: { color: "var(--md-sys-color-on-surface)" },
 };
-
-const TAB_ITEMS = [
-  { id: "overview",  label: "Overview"  },
-  { id: "holdings",  label: "Holdings"  },
-  { id: "cashflow",  label: "Cash flow"  },
-];
 
 export default function Dashboard({
   wealth, cash, goals,
@@ -138,10 +133,10 @@ export default function Dashboard({
             value={rate} detail={"All time · " + cash.currency + (net === null ? " · Check amounts" : !income ? " · No income" : "")} />
         </ConnectedGroup>
       </div>
-      <TabList id="dashboard-view" label="Dashboard views" tabs={TAB_ITEMS} active={activeTab}
+      <TabList id="dashboard-view" label="Dashboard views" tabs={DASHBOARD_TABS} active={activeTab}
         onSelect={tab => onNavigate("dashboard", tab)} />
       <div role="tabpanel" id="dashboard-view"
-        aria-labelledby={TAB_ITEMS.some(tab => tab.id === activeTab) ? "dashboard-view-" + activeTab : undefined} tabIndex={0}>
+        aria-labelledby={DASHBOARD_TABS.some(tab => tab.id === activeTab) ? "dashboard-view-" + activeTab : undefined} tabIndex={0}>
         {/* ── Overview tab ─────────────────────────────────────────────────── */}
         {activeTab === "overview" && (
           <div className="wt-panel-grid dashboard-anim">
