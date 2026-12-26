@@ -1,5 +1,11 @@
 # WealthTracker V2 progress
 
+## Phase 3b - Portfolio review panels
+
+Integrated the three Antigravity panels from the Phase 3b handoff. Cash comparison shows a same-currency sum and the account difference only for reliable values. Stock receipts open the existing income editor. Historical confirmation handles offline, stale and retry states. See [verification](VERIFICATION.md#phase-3b-verification).
+
+Next is workflow 06, guided transfer correction. Keep both original postings visible and save reversal and replacement together.
+
 ## Phase 3 - Portfolio and history
 
 **27 December 2026 | Integrated locally on dev/integration from 22823c0.** See the [four scoped workflows](MASTER_PLAN.md#phase-3---portfolio-and-history) and [combined checks](VERIFICATION.md#phase-3-verification).

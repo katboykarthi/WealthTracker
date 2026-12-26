@@ -1,5 +1,9 @@
 ﻿# Parallel development
 
+## Phase 3b integration
+
+All feature workspaces started from 34e124f. The prior UI commit 55ebf89 is archived locally. The seven-file Phase 3b handoff includes the portfolio review panels, component tests, styles, exports and UI progress. Core owns the adapters and online status hook. Do not reapply either handoff.
+
 ## Phase 3 handoff
 
 Phase 2 is integrated at `22823c0`. Work from the [portfolio and history sequence](MASTER_PLAN.md#phase-3---portfolio-and-history) and [review contracts](UI_CONTRACTS.md#phase-3-portfolio-review). Preserve pending changes in older UI checkouts. Core owns cash comparison, receipt eligibility, the shared entry form, history validation and mixed page adapters. UI retains its existing isolated components, styling and tests. For the historical form, cover missing liabilities, negative net, source errors and the same-day warning. For loan matches, include duplicate dates, principal and interest, fees and the existing-expense case. Neither view should manufacture a ledger posting.

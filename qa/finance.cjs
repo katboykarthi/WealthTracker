@@ -440,7 +440,7 @@ async function checkFinance(context, out, errors, checks) {
       await button("Cancel").click();
       await button("Dividends for Sample Equity").click();
       await dialog.getByText("Broker credit", { exact: true }).waitFor();
-      await dialog.getByText("2024-02-29 / USD 1.25", { exact: true }).waitFor();
+      await dialog.getByRole("listitem").filter({ hasText: "2024-02-29" }).getByText("USD 1.25").waitFor();
       await check("linked-dividends", true);
       await shot("LinkedDividends");
       await button("Back to holdings").click();
@@ -477,7 +477,7 @@ async function checkFinance(context, out, errors, checks) {
       await button("Save income").click();
       await button("Dividends for Sample Equity").click();
       await dialog.getByText("USD 2.00", { exact: true }).waitFor();
-      await dialog.getByText("2024-03-01 / USD 0.75", { exact: true }).waitFor();
+      await dialog.getByRole("listitem").filter({ hasText: "2024-03-01" }).getByText("USD 0.75").waitFor();
       await button("Back to holdings").click();
       await summary.getByText("USD 21", { exact: true }).waitFor();
       const quoteUrl = "https://api.twelvedata.com/quote?symbol=EXAMPLE&exchange=NASDAQ";

@@ -1,5 +1,9 @@
 # Baseline and verification
 
+## Phase 3b verification
+
+The combined portfolio review passed lint, 988 tests in 94 suites, both integration tests, reconciliation and an external build with the existing chunk warning. Chrome passed 142 finance scans during development and 80 combined sync scans including an offline snapshot confirmation, unknown debt, a retry and mixed-currency cash comparison at both widths. The first combined run caught a preview initialization error, fixed before the successful run. No storage schema or repository writes changed.
+
 ## Phase 3 verification
 
 The combined checkout on dev/integration starts at `22823c0`. The seven UI paths match `55ebf89`. The Core adapter supplies online status to the review and keeps removal unavailable offline.

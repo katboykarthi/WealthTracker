@@ -45,3 +45,8 @@ export { LoanPaymentMatchPanel } from "./debt-history-goals/LoanPaymentMatchPane
 export { LoanExpenseReview } from "./debt-history-goals/LoanExpenseReview";
 export { HistoricalSnapshotBackfillForm } from "./debt-history-goals/HistoricalSnapshotBackfillForm";
 export { HealthAndGoalAssumptionsPanel } from "./debt-history-goals/HealthAndGoalAssumptionsPanel";
+
+// Phase 3 (portfolio and history review) presentation-only component exports
+export { CashOverlapComparison } from "./portfolio-review/CashOverlapComparison";
+export { DividendReceiptsPanel } from "./portfolio-review/DividendReceiptsPanel";
+export { HistoricalSnapshotReview } from "./portfolio-review/HistoricalSnapshotReview";

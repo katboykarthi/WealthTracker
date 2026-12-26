@@ -1,0 +1,150 @@
+.wt-pr-panel {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.wt-pr-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-group);
+  background: var(--md-sys-color-surface-container);
+}
+
+.wt-pr-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: var(--gap-join);
+}
+
+.wt-pr-metric {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--md-sys-color-surface-container-low);
+}
+
+.wt-pr-metric strong {
+  font: var(--type-title);
+}
+
+.wt-pr-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-join);
+  background: var(--md-sys-color-surface-container);
+}
+
+.wt-wf-group > li:first-child > .wt-pr-row {
+  border-start-start-radius: var(--radius-group);
+  border-start-end-radius: var(--radius-group);
+}
+
+.wt-wf-group > li:last-child > .wt-pr-row {
+  border-end-start-radius: var(--radius-group);
+  border-end-end-radius: var(--radius-group);
+}
+
+.wt-wf-group > li:only-child > .wt-pr-row {
+  border-radius: var(--radius-group);
+}
+
+.wt-pr-row[data-ineligible="true"] {
+  background: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface-variant);
+  border: 1px dashed var(--md-sys-color-outline-variant);
+}
+
+.wt-pr-row-main {
+  flex: 1 1 11rem;
+  min-inline-size: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.wt-pr-row-end {
+  display: grid;
+  min-inline-size: 0;
+  justify-items: end;
+  gap: var(--space-1);
+  text-align: end;
+}
+
+.wt-pr-row-amount {
+  font: var(--type-label);
+}
+
+.wt-pr-dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--gap-join);
+}
+
+.wt-pr-dl > div {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--md-sys-color-surface-container-low);
+}
+
+.wt-pr-dl dt {
+  font: var(--type-caption);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.wt-pr-dl dd {
+  margin: 0;
+  font: var(--type-title);
+  overflow-wrap: anywhere;
+}
+
+.wt-pr-dl dd .wt-wf-money,
+.wt-pr-metric strong .wt-wf-money {
+  font: var(--type-title);
+}
+
+@container (max-width: 24rem) {
+  .wt-pr-row-end {
+    flex-basis: 100%;
+    justify-items: start;
+    text-align: start;
+  }
+}
+
+/* Modal renders on surface-container; :where() keeps forced-colors borders higher precedence. */
+:where(.wt-modal) .wt-pr-card,
+:where(.wt-modal) .wt-pr-row:not([data-ineligible="true"]) {
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+:where(.wt-modal) .wt-pr-metric,
+:where(.wt-modal) .wt-pr-dl > div {
+  background: var(--md-sys-color-surface-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+@media (forced-colors: active) {
+  .wt-pr-card,
+  .wt-pr-metric,
+  .wt-pr-row,
+  .wt-pr-dl > div {
+    border: 1px solid CanvasText;
+  }
+  .wt-pr-row[data-ineligible="true"] {
+    border-style: dashed;
+  }
+}

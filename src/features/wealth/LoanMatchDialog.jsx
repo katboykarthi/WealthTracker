@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useOffline } from "../../hooks/useOffline";
+import { useRef, useState } from "react";
 import { Button } from "../../design-system/components/Controls";
 import { Modal } from "../../design-system/components/Modal";
 import { LoanExpenseReview } from "../../workflow-ui/debt-history-goals/LoanExpenseReview";
@@ -8,16 +9,7 @@ export function LoanMatchDialog({ loan, payment, reviewed, save, close, cancel }
   const [selectedId, setSelectedId] = useState("");
   const [status, setStatus] = useState("idle");
   const submitting = useRef(false);
-  const [offline, setOffline] = useState(!navigator.onLine);
-  useEffect(() => {
-    const refresh = () => setOffline(!navigator.onLine);
-    window.addEventListener("online", refresh);
-    window.addEventListener("offline", refresh);
-    return () => {
-      window.removeEventListener("online", refresh);
-      window.removeEventListener("offline", refresh);
-    };
-  }, []);
+  const offline = useOffline();
   const pending = status === "pending";
   const remove = Boolean(payment.expenseKey);
   let review;

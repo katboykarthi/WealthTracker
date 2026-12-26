@@ -36,6 +36,11 @@ const firebase = `
     ] };
   }
   if (location.search === "?book-dates") {
+    profile.assets = [
+      { id: 0, typeId: "cash", name: "Wallet", currency: "INR", value: 100 },
+      { id: "0", typeId: "cash", name: "Till", currency: "INR", value: 25.05 },
+      { id: 2, typeId: "cash", name: "Abroad", currency: "USD", value: 5 },
+    ];
     const opening = { kind: "open", type: "Cash", currency: "INR", group: "", date: "2024-01-01", value: 20000 };
     profile.accountBook = { version: 1, events: [
       { ...opening, id: "cash", name: "Cash" }, { ...opening, id: "daily", name: "Daily" },

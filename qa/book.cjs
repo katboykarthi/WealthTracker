@@ -42,13 +42,18 @@ module.exports = async function checkBook(context, out, errors, checks) {
         await button("Review past snapshot").click();
         await page.getByRole("dialog", { name: "Review past snapshot" }).waitFor();
         if (!unknown) {
+          await context.setOffline(true);
+          await page.getByRole("dialog").getByText("You are offline", { exact: true }).waitFor();
+          assert(await button("Save past snapshot").isDisabled());
+          await context.setOffline(false);
+          await page.getByRole("dialog").getByText("You are offline", { exact: true }).waitFor({ state: "hidden" });
           await audit(page, width + "-snapshot-review", errors, checks);
           await page.screenshot({ path: path.join(out, width + "-SnapshotReview.png") });
           await page.evaluate(() => sessionStorage.setItem("fixture.device", "offline"));
-          await button("Confirm historical entry").click();
+          await button("Save past snapshot").click();
           await page.getByText(/Save unconfirmed/).waitFor();
         }
-        await button("Confirm historical entry").click();
+        await button("Save past snapshot").click();
         await page.getByRole("dialog").waitFor({ state: "hidden" });
       }
       const history = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
@@ -91,10 +96,10 @@ module.exports = async function checkBook(context, out, errors, checks) {
         await save();
       }
       await button("Compare cash assets").click();
-      await page.getByText("No cash assets recorded in INR.").waitFor();
+      await page.getByText("No same-currency cash assets").waitFor();
       await audit(page, width + "-cash-comparison", errors, checks);
       await page.screenshot({ path: path.join(out, width + "-CashComparison.png") });
-      await button("Close comparison").click();
+      await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
       await button("Browse accounts").click();
       await field("Filter accounts").fill("Daily");
       await audit(page, width + "-account-browser", errors, checks);
@@ -534,6 +539,14 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await page.goto("https://fixture.test/?book-dates");
       await button("Money").click();
       await page.getByRole("tab", { name: "Accounts", exact: true }).click();
+      await button("Compare cash assets").click();
+      const comparison = page.getByRole("dialog");
+      await comparison.getByText("INR 125.05", { exact: true }).waitFor();
+      await comparison.getByText("INR 54.93", { exact: true }).waitFor();
+      assert.equal(await comparison.getByText("Abroad").count(), 0);
+      await audit(page, width + "-cash-holdings", errors, checks);
+      await page.screenshot({ path: path.join(out, width + "-CashHoldings.png") });
+      await comparison.getByRole("button", { name: "Close", exact: true }).click();
       const search = field("Find a date, amount, name, reference or note");
       await search.fill("2024-03-31");
       await page.getByText(/2024-03-31 .*Transfer .*Daily/).waitFor();

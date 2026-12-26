@@ -1,3 +1,5 @@
+import { DividendReceiptsPanel } from "../../workflow-ui/portfolio-review/DividendReceiptsPanel";
+import { useOffline } from "../../hooks/useOffline";
 import { StockDividendDialog } from "../../features/money/CashRecords";
 import { dividendStocks, linkedDividends } from "../../features/money/dividends";
 import { AutomaticPrices } from "../../features/wealth/AutomaticPrices";
@@ -62,6 +64,7 @@ export default function AssetsPage({
   holdings, goals, currency: primary, onAdd, onUpdate, onDelete, openAssetComposerRequest, onConsumeAssetComposerRequest,
 }) {
   const [editor, setEditor] = useState(null);
+  const offline = useOffline();
   const accounts = useTradeAccounts(book);
   const posted = new Set(accounts ? [...accounts.tradeLinks.values()].map(event => event.assetId) : []);
   const { rows: assets, currency, picker, setCurrency } = useCurrencyView(holdings, primary);
@@ -102,7 +105,7 @@ export default function AssetsPage({
       {cash && addIncome && eligible.get(a.id) === a && <div><Button variant="text"
         aria-label={"Record dividend for " + a.name} onClick={() => setEditor({ dividend: a })}>Record dividend</Button></div>}
       {dividends.has(a) && <div><Button variant="text" aria-label={"Dividends for " + a.name}
-        onClick={() => setEditor({ receipts: dividends.get(a), name: a.name })}>Dividends</Button></div>}
+        onClick={() => setEditor({ receipts: dividends.get(a), stock: a })}>Dividends</Button></div>}
       {a.typeId === "stocks" && ["INR", "USD"].includes(currency) &&
         <div><Button variant="text" aria-label={"Trades for " + a.name}
           onClick={() => setEditor({ trade: true, record: a.record })}>Trades</Button></div>}</> },
@@ -177,16 +180,16 @@ export default function AssetsPage({
       {editor?.report && <PortfolioExport report={editor.report} close={close} />}
       {editor?.dividend && <StockDividendDialog stock={editor.dividend}
         {...{ cash, book, holdings, saveEvent, addIncome, close }} />}
-      {editor?.receipts && <Modal title={"Dividends for " + editor.name} onDismiss={close}>
-        <p>All linked payments eligible for stock returns. These receipts are already recorded in Income.</p>
-        <strong>{editor.receipts.total === null ? "Review amounts" : display(editor.receipts.total, currency)}</strong>
-        <ul aria-label="Linked dividends">
-          {editor.receipts.rows.map(({ entry, amount }) => <li key={JSON.stringify(entry.id)}>
-            <strong>{entry.name}</strong>
-            <p>{entry.date} / {display(amount, currency)}</p>
-            {entry.notes && <p>{entry.notes}</p>}
-          </li>)}
-        </ul>
+      {editor?.receipts && <Modal wide title={"Dividends for " + editor.stock.name} onDismiss={close}>
+        <DividendReceiptsPanel holdingName={editor.stock.name} currency={currency} offline={offline}
+          closedPosition={["0", 0].includes(editor.stock.shares)}
+          totalLabel={editor.receipts.total === null ? "Review amounts" : display(editor.receipts.total, currency)}
+          receipts={editor.receipts.rows.map(({ entry, amount }) => ({
+            id: JSON.stringify(entry.id), label: entry.name, date: entry.date, notes: entry.notes,
+            amountLabel: display(amount, currency), sourceLabel: entry.statement ? "Statement" : "",
+          }))}
+          onRecordDividend={cash && addIncome && eligible.get(editor.stock.id) === editor.stock
+            ? () => setEditor({ dividend: editor.stock }) : undefined} />
         <Button onClick={close}>Back to holdings</Button>
       </Modal>}
       {editor?.performance && <StockReturnsDialog holdings={holdings} currency={currency} incomes={incomes} close={close} />}
