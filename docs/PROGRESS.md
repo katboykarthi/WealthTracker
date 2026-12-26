@@ -20,6 +20,7 @@ For the [personal scope](MASTER_PLAN.md#personal-use-takes-priority), treat broa
 Requested 25 December 2026. Checked against the existing quote dialog, account form and upload paths. See the individual checkboxes for delivery status.
 
 - [x] Prefill new stock prices and revalue saved and imported holdings with [session quotes](INTEGRATIONS.md#automatic-stock-prices).
+- [x] Resume quote batches at the interrupted listing after a rate limit. Keep the provider cooldown and allow the next eligible Indian check to retry. Synthetic quote tests (29), lint and an external build passed with the existing size warning. Skipped browser and emulator runs for this session-only change.
 - [ ] Verify real provider coverage with an authorized provider account. Managed credentials and exchange-level timestamps remain open.
 - [x] Add [bank account setup](IMPORTS.md#bank-account-setup), masked endings and edit protection for opening balances.
 - [x] Link selected INR statement rows to [saved savings or current accounts](IMPORTS.md#post-a-statement-to-a-saved-account) with balance preview, retry and compensating undo.
