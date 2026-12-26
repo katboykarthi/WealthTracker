@@ -119,8 +119,9 @@ export default function PriceUpdateDialog({ rows, save, close }) {
       {rows.some(row => row.typeId === "stocks") && <details>
         <summary className="wt-history-toggle">Fetch stock quotes</summary>
         <div className="wt-form">
-          <span className="wt-caption">Use {currency === "USD" ? "NASDAQ:AAPL or NYSE:IBM" : "NSE:SBIN or BSE:SBIN"}.
-            Clear a listing to skip it. Twelve Data receives the listings and your key. Quotes may be delayed
+          <span className="wt-caption">Use {currency === "USD" ? "NASDAQ:AAPL or NYSE:IBM" : "NSE:INFY or BSE:INFY"}.
+            Use the provider’s listed symbol rather than a numeric BSE code. Clear a listing to skip it.
+            Twelve Data receives the listings and your key. Quotes may be delayed
             and depend on your plan. Only the reviewed listing and price are saved.</span>
           {rows.map((row, i) => row.typeId === "stocks" && <TextField key={i} label={"Listing for " + row.name}
             disabled={fetching} value={listings[i]} autoComplete="off" spellCheck={false} maxLength={38}

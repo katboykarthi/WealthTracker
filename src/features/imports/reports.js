@@ -8,7 +8,12 @@ const text = value => String(value ?? "").trim();
 export const words = value => text(value).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const heading = value => words(value).replace(/ (?:in )?(?:inr|rs|rupees)$/, "");
 const field = (id, label, names, required = false) => ({ id, label, required, aliases: names.split("|") });
-const date = field("date", "Date", "date|trade date|traded date|transaction date|txn date|txn dt|transaction dt|posting date|voucher date|vch date|trans date", true);
+const dateBases = "date|trade date|traded date|transaction date|txn date|txn dt|transaction dt|posting date|voucher date|vch date|trans date".split("|");
+const date = field("date", "Date", [
+  ...dateBases,
+  "datetime",
+  ...dateBases.flatMap(name => [name + " time", name + " and time"]),
+].join("|"), true);
 const currency = field("currency", "Currency", "currency|ccy|transaction currency|currency code|account currency|txn currency");
 const quantity = field("quantity", "Quantity", "quantity|shares|qty|trade qty|trade quantity|traded qty|traded quantity|executed qty|units|holding qty");
 const symbol = field("symbol", "Trading symbol", "symbol|trading symbol|tradingsymbol|scrip|scrip code|scrip name symbol|scrip symbol|stock|ticker");
@@ -72,7 +77,9 @@ export function detectReport(rows, bank) {
 
 function day(value, format, date1904) {
   const raw = text(value);
-  const reversed = format === "mdy" ? raw.replace(/^(\d{1,2})[ /-](\d{1,2})[ /-](\d{2}|\d{4})$/, "$2/$1/$3") : raw;
+  const reversed = format === "mdy"
+    ? raw.replace(/^(\d{1,2})[ /-](\d{1,2})[ /-](\d{2}|\d{4})(?=$|,|\s)/, "$2/$1/$3")
+    : raw;
   return statementDay(reversed, date1904) || "";
 }
 

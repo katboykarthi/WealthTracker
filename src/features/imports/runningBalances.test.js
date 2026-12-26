@@ -63,6 +63,11 @@ test("same-day file order uses balances only when unambiguous", () => {
   const sameDay = [buy[0], ...credit.slice(1)];
   expect(run(sameDay, buy)).toMatchObject({ state: "match", newestFirst: true });
   expect(run(buy, [buy[0], "Reverse", "", "10.05", "-20"]).state).toBe("incomplete");
+  expect(run(
+    ["", "Opening Balance", "", "", "20.00 Dr."],
+    ["01/03/24 14:30", "Purchase", "10.05 Dr.", "", "30.05 Dr."],
+    ["02/03/24 09:00 AM", "Received", "", "30.05 Cr.", "0.00 Dr."],
+  )).toMatchObject({ state: "match", checked: 2, openingMinor: -2000, closingMinor: 0 });
 });
 
 const feeHeader = ["Trade No.", "Traded Date", "Trading Symbol", "Buy Sell Type", "Trade Qty", "Traded Rate",

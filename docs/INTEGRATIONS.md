@@ -41,7 +41,7 @@ The app requests the [latest rate](https://api.frankfurter.dev/v2/providers/ecb/
 
 ## Stock quotes
 
-Open **Wealth → Assets → Update prices → Fetch stock quotes**. Check the listing for each holding, including the exchange. Use `NSE:INFY` or `BSE:INFY` for INR and `NASDAQ:AAPL` or `NYSE:IBM` for USD. These examples illustrate the format. Coverage, delays and request limits depend on the provider plan. Clear a listing to skip it. You can always enter a price manually.
+Open **Wealth → Assets → Update prices → Fetch stock quotes**. Check the listing for each holding, including the exchange. Use `NSE:INFY` or `BSE:INFY` for INR and `NASDAQ:AAPL` or `NYSE:IBM` for USD. Use the provider’s listed ticker symbol rather than a numeric BSE scrip code (the BSE trial succeeded with `BSE:INFY` and failed on the numeric code). Coverage, delays and request limits depend on the provider plan. Clear a listing to skip it. You can always enter a price manually.
 
 Enter your own Twelve Data key in the app and choose **Fetch stock prices**. The app sends the symbol and exchange to the [quote endpoint](https://twelvedata.com/docs/market-data/quote) with the key in an [authorization header](https://twelvedata.com/docs/introduction/libraries). It sends no balances, portfolio files or share counts. The key stays in the price dialog until review or close. Keep it out of source files and backups.
 

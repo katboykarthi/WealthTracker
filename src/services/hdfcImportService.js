@@ -1,7 +1,7 @@
 import { reportedBalance } from "../features/imports/runningBalances";
 import { csvRows, readImportFile } from "./importFile";
 import { sanitizeInput } from "../utils/security";
-import { statementAmount, statementDay } from "../features/imports/statement";
+import { amountDirection, statementAmount, statementDay } from "../features/imports/statement";
 
 const clean = value => String(value ?? "").trim();
 const header = value => clean(value).toLowerCase().replace(/\./g, "").replace(/\s+/g, " ");
@@ -10,9 +10,9 @@ const rupees = value => /^(?:in )?(?:rs|inr|₹|rupees?)$/.test(header(value));
 function columns(row) {
   const names = row.map(header);
   const find = pattern => names.findIndex(cell => pattern.test(cell));
-  const date = find(/^(?:transaction |txn |posting |trans )?date$/);
+  const date = find(/^(?:(?:transaction|txn|posting|trans) )?(?:date|dt)(?:(?:\s*(?:&|\/)\s*|\s+and\s+|\s+)?time)?$/);
   return {
-    date: date >= 0 ? date : find(/^value (?:dt|date)$/),
+    date: date >= 0 ? date : find(/^value (?:dt|date)(?:(?:\s*(?:&|\/)\s*|\s+and\s+|\s+)?time)?$/),
     name: find(/narration|description|particular|remarks|details/),
     debit: find(/^(withdrawal|debit|dr)(?:\s+(?:amount|amt))?(?:\s*\(.*\))?$/),
     credit: find(/^(deposit|credit|cr)(?:\s+(?:amount|amt))?(?:\s*\(.*\))?$/),
@@ -30,14 +30,15 @@ function signedAmount(row, col) {
   if (col.debit >= 0 || col.credit >= 0) {
     const out = statementAmount(row[col.debit]);
     const incoming = statementAmount(row[col.credit]);
-    if (out === null || incoming === null || (incoming && out) || incoming < 0 || /cr$/i.test(clean(row[col.debit]))) return null;
+    if (out === null || incoming === null || (incoming && out) || incoming < 0 ||
+        amountDirection(row[col.debit]) === "cr" || amountDirection(row[col.credit]) === "dr") return null;
     return incoming || -Math.abs(out);
   }
   const value = statementAmount(row[col.amount]);
   const direction = header(row[col.direction]);
   if (!value || !direction) return value;
   if (/^(?:dr|d|debit|withdrawal)$/.test(direction)) {
-    if (/cr$/i.test(clean(row[col.amount]))) return null;
+    if (amountDirection(row[col.amount]) === "cr") return null;
     return -Math.abs(value);
   }
   if (/^(?:cr|c|credit|deposit)$/.test(direction)) return value > 0 ? value : null;

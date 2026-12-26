@@ -1,5 +1,16 @@
 # Baseline and verification
 
+## Date-time and Dr./Cr. import support, explicit BSE listing guidance
+
+Continued from `16710fd`. Updated `statementDay`, `statementAmount`, `amountDirection`, bank statement CSV/XLS/XLSX column matching, mapped report date handling (`mdy` before time suffixes and `Date & Time` headings) and PDF date headings so bank and Angel One rows with combined date-time values or `Dr.`/`Cr.` markers parse deterministically without device timezone shifts. Kept `validListing` explicit in `src/features/wealth/stockQuotes.js` and documented that the BSE trial succeeded with `BSE:INFY` and failed on the numeric scrip code (also clarifying the caption in `PriceUpdateDialog.jsx`).
+
+- Lint passed (`npm run lint`).
+- Full Jest suite passed (71 suites, 871 tests; `statement.test.js` re-run after tightening the split-column conflict assertion: 60/60 passed).
+- Targeted import tests passed under `TZ=America/Los_Angeles` (5 suites, 110 tests).
+- Production build and offline shell script passed with an external `BUILD_PATH`. Vite retained the existing large chunk warning (`main` 1,432.57 kB).
+- Chrome QA checks passed for imports (`node qa/visual-check.cjs --imports`) and finance (`node qa/visual-check.cjs --finance`, 139 scans). Inspected `320-StockQuote.png` and `1440-StockQuote.png` under `artifacts/v2/finance` (Review prices step).
+- Remaining gaps: `validListing` still allows numeric strings (existing `BSE:500001` assertion in `stockQuotes.test.js` was preserved); the edit-mode `Fetch stock quotes` caption itself is not captured in `StockQuote.png` screenshots. Real brokerage exports, Firestore emulator checks (no profile schema changed) and live provider requests were not run in this slice.
+
 ## Original holding prices and annual recap
 
 Integrated Antigravity through `fb0e1c5`. Lint, 837 tests in 71 suites, 139 finance browser scans, the demo Firestore suite, a temporary production build and the offline shell checks passed. The existing main bundle size warning remains.
