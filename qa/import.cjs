@@ -63,6 +63,11 @@ async function checkStatement(page, width, out, errors, checks) {
   await audit(page, "running balances", errors, checks);
   await page.screenshot({ path: path.join(out, width + "-RunningBalance.png") });
   await button("Cancel").click();
+  await picker.setInputFiles({ ...file, buffer: Buffer.from("Txn Date & Time,Description,Amount,Dr/Cr Indicator\n24/12/26 17:30,Fee,10,\n24/12/26 18:30,Payment,20,DR") });
+  await dialog.getByText(/Check amount and direction/).waitFor();
+  assert.equal(await dialog.locator("input:disabled").count(), 1);
+  assert(await button("Import 1").isEnabled());
+  await button("Cancel").click();
   await button("Assets").click();
   await page.evaluate(() => {
     Object.defineProperty(window, "LanguageModel", { configurable: true, value: {

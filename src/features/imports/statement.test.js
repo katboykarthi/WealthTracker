@@ -36,6 +36,20 @@ test("annotated split columns, directions and balances agree or require correcti
   expect(statementAmount("4 (Dr")).toBeNull();
 });
 
+test("a missing direction cannot create a credit or debit in the fixed bank importer", () => {
+  const columns = ["Txn Date & Time", "Description", "Amount", "Dr/Cr Indicator"];
+  const day = "24/12/26 17:30";
+  const rows = parseStatementRows([columns, [day, "Fee", 10, ""], [day, "Cash", -5, " "],
+    [day, "Truncated", 30], [day, "Refund", 8, "Cr."], [day, "Cafe", 4, "Dr."]]);
+  for (const row of rows.slice(0, 3)) {
+    expect(row).toMatchObject({ minor: null, error: "Check amount and direction" });
+    expect(() => statementBatch([row], "Bank", "batch")).toThrow(/Invalid selection/);
+  }
+  expect(rows.slice(3).map(row => row.minor)).toEqual([800, -400]);
+  const signed = parseStatementRows([columns.slice(0, 3), [day, "Fee", -10], [day, "Refund", 8]]);
+  expect(signed.map(row => row.minor)).toEqual([-1000, 800]);
+});
+
 test("reports use the actual statement day when a month is also present", () => {
   const date = statementDay("29 February 2024");
   expect(parseEntryDate({ date, month: date.slice(0, 7) })).toEqual(new Date(2024, 1, 29));
