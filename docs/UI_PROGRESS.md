@@ -727,3 +727,21 @@ All components are exported from `src/workflow-ui/index.js`. Zero Codex-owned fi
   - Not re-run in this pass: full-suite `npm test`, `npm run build`, `npm --prefix qa run check`, and Firestore emulator suite.
 - **UI-only handoff patch**: `artifacts/v2/phase7-ui/phase7-ui-only.patch` (3 files; excludes `Phase2PreviewGallery.jsx` whitespace diffs and CRLF-only files).
 - **Remaining release-gate checks**: integrated `npm --prefix qa run check`, Firestore emulator suite, Firefox/WebKit, real screen reader, physical mobile devices, and live provider verification.
+
+*(Phase 7 above was committed locally on `dev/antigravity-ui` at `820479c`.)*
+
+## Integrated browser QA run (`npm --prefix qa run check` at `820479c`)
+
+- **Passed before `qa/appearance.cjs`:**
+  - Account review (8 widths): **42 scans passed**.
+  - Selection (`390`, `1440`, `320-text`, `640-short`, `2x-zoom`, `4x-zoom`): **18 scans passed**.
+  - Controls (`390 light`, `1440 dark`, `320 amoled`, `768 light`): **20 scans passed**.
+  - Navigation (`390 light`, `1440 dark`, `320 amoled`, `768 light`): **8 scans passed**.
+  - Sync: **90 scans passed**.
+  - Finance: **162 scans passed**.
+  - **Total passed:** **340 scans** across all 6 integrated suites (`8m35s`).
+- **Single failure (Codex-owned `qa/` state leak, NOT a UI defect):**
+  - `AssertionError [ERR_ASSERTION]: 4 !== 0` at `qa/appearance.cjs:45` (`localStorage.length === 0` after closing `Appearance` with `Escape`).
+  - **Root cause:** `qa/finance.cjs:56-60` (privacy switch test added in Phase 5) clicks `Apply` inside the `Appearance` dialog in the shared browser context, persisting 4 theme/privacy keys to `localStorage`; `qa/finance.cjs:1010` only calls `localStorage.removeItem("wealthtracker.theme.mode")`, leaving 4 keys behind when `qa/visual-check.cjs:343` invokes `checkAppearance`.
+  - **Fix requested from Codex (`qa/` is Codex-owned):** Clear all theme/privacy keys written by `Apply` (e.g., `localStorage.clear()`) at `qa/finance.cjs:1010` (or reset the origin before `checkAppearance`).
+- **Inspected live integrated screenshots** (`artifacts/v2/current/`): `1440-Rebalance.png`, `320-Rebalance.png`, `1440-LongBalances.png`, `1440-LoanEditor.png`.
