@@ -40,6 +40,16 @@ export function Switch({ icon, label, description, checked, onChange, disabled }
   );
 }
 
+export function FileInput({ onFiles, ...props }) {
+  function select(event) {
+    const files = Array.from(event.currentTarget.files);
+    // Reset the picker so the same file can be selected again after review.
+    event.currentTarget.value = "";
+    if (files.length) onFiles(files);
+  }
+  return <input {...props} type="file" onChange={select} />;
+}
+
 export function TextField({ label, hint, error, ...props }) {
   const id = useId();
   return (

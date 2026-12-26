@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Button, TextField } from "../../design-system/components/Controls";
+import { Button, FileInput, TextField } from "../../design-system/components/Controls";
 import { Checkbox } from "../../design-system/components/Checkbox";
 import { Modal } from "../../design-system/components/Modal";
 import { compareBackup, fileLimit } from "./archive";
@@ -100,8 +100,8 @@ function BackupDialog({ prepared, close }) {
         <Button disabled={!confirmed} onClick={download}>Download JSON</Button>
         <strong>Check a backup</strong>
         <span className="wt-caption">Compare locally. Saving changes requires a separate review and confirmation.</span>
-        <input ref={picker} hidden type="file" accept=".json,application/json" aria-label="Backup file"
-          onChange={event => { compare(event.target.files[0]); event.target.value = ""; }} />
+        <FileInput ref={picker} hidden disabled={busy} accept=".json,application/json" aria-label="Backup file"
+          onFiles={([file]) => compare(file)} />
         <Button variant="tonal" disabled={busy} onClick={() => picker.current.click()}>Compare JSON</Button>
         {error && <span role="alert" className="wt-loss">{error}</span>}
         {report && <div role="status">
@@ -125,8 +125,8 @@ function BackupDialog({ prepared, close }) {
             {item.accounts.map(row => <span key={row}>{row}</span>)}
           </div>)}
           <span>Download the current JSON above and reopen it here to verify your recovery copy. Keep it to reverse this restore.</span>
-          <input aria-label="Verify recovery copy" type="file" style={{ maxInlineSize: "100%" }} accept=".json,application/json" disabled={busy || !downloaded || !confirmed}
-            onChange={e => { verify(e.target.files[0]); e.target.value = ""; }} />
+          <FileInput aria-label="Verify recovery copy" style={{ maxInlineSize: "100%" }} accept=".json,application/json" disabled={busy || !downloaded || !confirmed}
+            onFiles={([file]) => verify(file)} />
           {recovery && <TextField label="Recovery copy verified. Type RESTORE to replace the reviewed records"
             disabled={busy} value={confirmation} onChange={e => setConfirmation(e.target.value)} />}
           <Button disabled={busy || !confirmed || !recovery || confirmation !== "RESTORE"} onClick={restore}>

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BottomSheet } from "../../../design-system/components/Modal";
-import { Button, ChoiceGroup, ConnectedGroup, IconButton, Switch, TextField } from "../../../design-system/components/Controls";
+import { Button, ChoiceGroup, ConnectedGroup, FileInput, IconButton, Switch, TextField } from "../../../design-system/components/Controls";
 import Icon from "../../../design-system/Icon";
 import { useTheme } from "../../../design-system/theme/ThemeProvider";
 import { defaults, modes, normalizeHex, seedOf, seeds } from "../../../design-system/theme/preferences";
@@ -62,10 +62,7 @@ function Appearance({ close }) {
     if (customAccent) update({ customAccent, accent: "custom" });
   }
 
-  async function readImage(event) {
-    const image = event.target.files?.[0];
-    event.target.value = "";
-    if (!image) return;
+  async function readImage([image]) {
     const id = ++request.current;
     setReading(true);
     setError("");
@@ -123,7 +120,7 @@ function Appearance({ close }) {
           <Switch icon="type" label="Use system font" description={theme.systemFont ? "Device default" : "Roboto Flex"}
             checked={theme.systemFont} onChange={systemFont => update({ systemFont })} />
         </ConnectedGroup>
-        <input type="file" hidden ref={file} accept="image/jpeg,image/png,image/webp" onChange={readImage} />
+        <FileInput hidden ref={file} aria-label="Theme image" accept="image/jpeg,image/png,image/webp" onFiles={readImage} />
         {error && <span className="wt-caption" role="alert">{error}</span>}
         <span className="wt-caption" role="status">{reading ? "Reading colors…" : "Changes apply only on this device."}</span>
       </div>

@@ -1,6 +1,6 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { Progress, Switch, TextField } from "./Controls";
+import { FileInput, Progress, Switch, TextField } from "./Controls";
 
 jest.mock("./controls.css", () => ({}));
 jest.mock("../Icon", () => () => null);
@@ -26,6 +26,18 @@ function render(node) {
     root.render(node);
   });
 }
+
+test("the file picker clears its selection and passes the selected files to review", () => {
+  const onFiles = jest.fn();
+  render(<FileInput aria-label="Import file" accept=".csv" onFiles={onFiles} />);
+  const input = container.querySelector('input[type="file"]');
+  const file = new File(["synthetic"], "demo.csv");
+  Object.defineProperty(input, "files", { value: [file] });
+  const reset = jest.spyOn(input, "value", "set");
+  act(() => input.dispatchEvent(new Event("change", { bubbles: true })));
+  expect(reset).toHaveBeenCalledWith("");
+  expect(onFiles).toHaveBeenCalledWith([file]);
+});
 
 test("password fields expose the masked input ref and associate validation errors", () => {
   const ref = { current: null };

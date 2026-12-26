@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Button, ChoiceGroup, SelectField } from "../../design-system/components/Controls";
+import { Button, ChoiceGroup, FileInput, SelectField } from "../../design-system/components/Controls";
 import { EmptyState, FinancePage } from "../../design-system/components/Finance";
 import { Modal } from "../../design-system/components/Modal";
 import { Records } from "../../design-system/components/Records";
@@ -30,8 +30,8 @@ function FilePicker({ busy, choose, bank }) {
       onDragOver={event => { event.preventDefault(); setDragging(true); }}
       onDragLeave={() => setDragging(false)}
       onDrop={event => { event.preventDefault(); setDragging(false); choose(event.dataTransfer.files); }}>
-      <input type="file" accept={bank ? ".csv,.tsv,.xls,.xlsx,.pdf" : ".csv,.tsv,.xls,.xlsx"} hidden ref={input} aria-label="Import file"
-        onChange={event => { choose(event.target.files); event.target.value = ""; }} />
+      <FileInput accept={bank ? ".csv,.tsv,.xls,.xlsx,.pdf" : ".csv,.tsv,.xls,.xlsx"} hidden ref={input} aria-label="Import file"
+        onFiles={choose} disabled={busy} />
       <Button icon="upload" disabled={busy} onClick={() => input.current.click()}>Choose file</Button>
       <span className="wt-caption">Or drop a CSV, TSV, XLS or XLSX file{bank && " or a text-based PDF"} here · up to 10 MB</span>
     </div>
