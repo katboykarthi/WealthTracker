@@ -18,6 +18,16 @@ export function IconButton({ icon, label, ...props }) {
   );
 }
 
+export function ActionRow({ leading, label, description, trailing, ...props }) {
+  return (
+    <button type="button" {...props}>
+      {leading}
+      <span>{label}<span className="wt-caption">{description}</span></span>
+      {trailing}
+    </button>
+  );
+}
+
 export function ConnectedGroup({ children }) {
   return <div className="wt-group">{children}</div>;
 }
@@ -50,13 +60,13 @@ export function FileInput({ onFiles, ...props }) {
   return <input {...props} type="file" onChange={select} />;
 }
 
-export function TextField({ label, hint, error, ...props }) {
+export function TextField({ label, hint, error, suffix, ...props }) {
   const id = useId();
   return (
     <label className="wt-field">
-      <span>{label}</span>
-      <input type="text" {...props} aria-invalid={Boolean(error)}
-        aria-describedby={error || hint ? id : undefined} />
+      {label && <span>{label}</span>}
+      <input type="text" {...props} aria-invalid={error ? true : props["aria-invalid"] ?? false}
+        aria-describedby={error || hint ? id : props["aria-describedby"]} />{suffix}
       {(error || hint) && <span className="wt-caption" id={id} role={error ? "alert" : undefined}>{error || hint}</span>}
     </label>
   );

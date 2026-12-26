@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BottomSheet } from "../../../design-system/components/Modal";
-import { Button, ChoiceGroup, ConnectedGroup, FileInput, IconButton, Switch, TextField } from "../../../design-system/components/Controls";
+import { ActionRow, Button, ChoiceGroup, ConnectedGroup, FileInput, IconButton, Switch, TextField } from "../../../design-system/components/Controls";
 import Icon from "../../../design-system/Icon";
 import { useTheme } from "../../../design-system/theme/ThemeProvider";
 import { defaults, modes, normalizeHex, seedOf, seeds } from "../../../design-system/theme/preferences";
@@ -112,11 +112,10 @@ function Appearance({ close }) {
             onChange={event => custom(event.target.value)} />
         </div>
         <ConnectedGroup>
-          <button type="button" className="wt-image-row" onClick={() => file.current.click()}>
-            <span className="wt-leading"><Icon name="image" size={20} /></span>
-            <span>Pick from an image<span className="wt-caption">Processed on this device</span></span>
-            <Icon name="add" size={20} />
-          </button>
+          <ActionRow className="wt-image-row" onClick={() => file.current.click()}
+            leading={<span className="wt-leading"><Icon name="image" size={20} /></span>}
+            label="Pick from an image" description="Processed on this device"
+            trailing={<Icon name="add" size={20} />} />
           <Switch icon="type" label="Use system font" description={theme.systemFont ? "Device default" : "Roboto Flex"}
             checked={theme.systemFont} onChange={systemFont => update({ systemFont })} />
         </ConnectedGroup>

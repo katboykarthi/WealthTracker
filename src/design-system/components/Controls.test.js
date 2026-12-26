@@ -1,6 +1,6 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { FileInput, Progress, Switch, TextField } from "./Controls";
+import { ActionRow, FileInput, Progress, Switch, TextField } from "./Controls";
 
 jest.mock("./controls.css", () => ({}));
 jest.mock("../Icon", () => () => null);
@@ -26,6 +26,23 @@ function render(node) {
     root.render(node);
   });
 }
+
+test("action rows activate without submitting and exact percentages keep their error link", () => {
+  const open = jest.fn();
+  render(<>
+    <ActionRow label="Stocks" description="INR 100" onClick={open} />
+    <TextField aria-label="Stocks exact percentage" suffix="%" aria-invalid aria-describedby="hint" />
+    <span id="hint">Enter a percentage</span>
+  </>);
+  const button = container.querySelector("button");
+  expect(button.type).toBe("button");
+  button.click();
+  expect(open).toHaveBeenCalledTimes(1);
+  const input = container.querySelector("input");
+  expect(input.parentElement.textContent).toBe("%");
+  expect(input.getAttribute("aria-invalid")).toBe("true");
+  expect(input.getAttribute("aria-describedby")).toBe("hint");
+});
 
 test("the file picker clears its selection and passes the selected files to review", () => {
   const onFiles = jest.fn();
