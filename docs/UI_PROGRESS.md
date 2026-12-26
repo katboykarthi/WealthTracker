@@ -10,7 +10,7 @@ For each slice record branch, implementation commit, changed files, reproduction
 
 ## Slice 1 · Read-only audit and `TabList` keyboard focus fix
 
-- **Branch**: `dev/antigravity-ui` (base `48d8faf`, implementation commit `279dd09` — local commit only, not pushed).
+- **Branch**: `dev/antigravity-ui` (base `a303327`, implementation commit `98956c3` — local commit only, not pushed).
 - **Changed files**:
   - `src/design-system/components/Tabs.jsx`
   - `src/design-system/components/Tabs.test.js`
@@ -31,9 +31,9 @@ For each slice record branch, implementation commit, changed files, reproduction
 ### Additional read-only audit findings (unfixed, for subsequent slices)
 
 #### `src/design-system/`
-1. ~~`src/design-system/components/records.css` & `Records.jsx` (responsive card layout)~~ — resolved in Slice 3 (`ac26767`).
-2. ~~`src/design-system/components/Controls.jsx` (`Progress` non-finite value guard)~~ — resolved in Slice 2 (`fdbdfe0`).
-3. ~~`src/design-system/components/controls.css` (`Switch` forced-colors fallback & logical thumb size)~~ — resolved in Slice 2 (`fdbdfe0`; CSS `translateX` / `:dir(rtl)` retained as web has no logical `translateInline()`; browser forced-colors check pending).
+1. ~~`src/design-system/components/records.css` & `Records.jsx` (responsive card layout)~~ — resolved in Slice 3 (`1b51022`).
+2. ~~`src/design-system/components/Controls.jsx` (`Progress` non-finite value guard)~~ — resolved in Slice 2 (`b70d355`).
+3. ~~`src/design-system/components/controls.css` (`Switch` forced-colors fallback & logical thumb size)~~ — resolved in Slice 2 (`b70d355`; CSS `translateX` / `:dir(rtl)` retained as web has no logical `translateInline()`; browser forced-colors check pending).
 4. ~~`src/design-system/components/choice-menu.css` & `ChoiceMenu.jsx`~~ — resolved in Slice 4 (remaining minor notes: test dynamic all-disabled/empty open menu, and guard modifier keys on `ArrowUp`/`ArrowDown`/`Home`/`End` in `move()`).
 5. ~~`src/design-system/components/modal.css`~~ — resolved in Slice 5 (`@media (forced-colors: active)` border added; browser check pending).
 6. ~~`src/design-system/components/tabs.css`~~ — resolved in Slice 5 (`min-block-size: var(--target)`; verify 4px height bump spacing on `PageContainer` and `Dashboard` in browser QA).
@@ -269,11 +269,11 @@ For each slice record branch, implementation commit, changed files, reproduction
 
 - `npm run lint` (`eslint src`): passed (exit 0).
 - `npm test -- --watchAll=false src/design-system src/components/layout src/features/settings/appearance src/features/auth`: passed — 16 suites, 116 tests.
-- Build not re-run (test- and doc-only slice; production bundle unchanged since `669e6d0`).
+- Build not re-run (test- and doc-only slice; production bundle unchanged since `4ac7849`).
 
 ## Slice 11 · Isolated `QuoteFreshness` and `ManualPriceOverride` presentation
 
-- **Branch**: `dev/antigravity-ui` (synced from `e7d530c`; local commit only — not pushed).
+- **Branch**: `dev/antigravity-ui` (synced from `bda2550`; local commit only — not pushed).
 - **Changed files**:
   - `src/features/wealth/quote-status.css`
   - `src/features/wealth/QuoteFreshness.jsx`
@@ -382,14 +382,14 @@ For each slice record branch, implementation commit, changed files, reproduction
 
 ## Material 3 Expressive · 2026-Wrapped Overhaul Slices
 
-Merged `979536a` cleanly into `dev/antigravity-ui` (`bb0fbc3`), preserving `4594174`. Baseline passed `eslint src` and **66 suites, 803 tests**.
+Merged `ea495e2` cleanly into `dev/antigravity-ui` (`cbb9351`), preserving `3e6a6f9`. Baseline passed `eslint src` and **66 suites, 803 tests**.
 
 ### Slice commits (local only, not pushed)
-1. **`aa0dad0` — Foundation & motion tokens**: added `--motion-press` (`120ms var(--motion-emphasized)`), scoped fast press-in to `transform`/`border-radius` via `--motion-press-curve` (keeping hover `background`/`box-shadow` fades on `--motion-effect`), switched `Progress` to compositor-only `transform: scaleX(...)` with RTL origin and forced-colors border/bar fill, added RTL `@keyframes wt-loading-rtl`, and added static dark fallbacks for runtime semantic tokens in `variables.css`.
-2. **`364a61b` — Primitives, appearance & compatibility UI**: added `ChoiceGroup` tactile press morph, fixed `appearance.css` `.wt-seed` color-picker alignment with CSS subgrid (+ fallback for older engines), replaced hardcoded `white` fallback in `ShellStatus.jsx` and raised `zIndex` to `250` above dock, and converted `src/components/shared/ui.jsx` to logical CSS and `--type-headline`/`--type-body`.
-3. **`8d92631` — Shell & overlay choreography**: replaced shell `--motion-short`/`--motion-medium` + `ease` with `--motion-effect`/`--motion-fast`, switched `ToastChip`/`Sidebar`/`TopNavbar` font sizes to type tokens, added forced-colors border on `ToastChip`, and added tactile `BottomTabbar` indicator squeeze. (Note: `Modal`/`BottomSheet`/`ChoiceMenu`/`ToastChip` exit animations are deferred to avoid delaying React unmount / focus restoration without an opt-in closing phase.)
-4. **`fc99a97` — Legacy cleanup (reference-verified)**: confirmed zero active references and removed `src/pages/Plan/Plan.jsx`, `src/pages/Wealth/Wealth.jsx`, `src/components/cards/StatCard.jsx`, `src/components/LiquidGlassCard.jsx`, `src/hooks/useTilt.js`, and `src/styles/index.js`, and dropped unused `serifFontFamily` import from `src/components/shared/ui.jsx`. Kept `globals.css:25-26` light-mode safety net until Codex updates `src/routes.jsx:183` (separate commit with visual regression evidence).
-5. **`7ac1a00` — Isolated 2026 Wrapped annual recap**: added `src/features/wrapped/` (`wrapped.css`, `sampleWrappedData.js`, `Wrapped2026.jsx`, `Wrapped2026Preview.jsx`, `Wrapped2026.test.js`) with 7 story slides, **Hide amounts** redaction toggle (`••••` while keeping percentages/direction), sparkline, connected bento tiles, `Progress` goal meter, keyboard navigation (`ArrowLeft`/`ArrowRight` RTL-aware, `Home`/`End`, `Escape`, modifier-chord safe), `role="status"` announcements, honest empty state, forced-colors bar/dot borders, `Number.isFinite` ratio guard preserving `0%`, and `useReducedMotion()` instant switching.
+1. **`abdff83` — Foundation & motion tokens**: added `--motion-press` (`120ms var(--motion-emphasized)`), scoped fast press-in to `transform`/`border-radius` via `--motion-press-curve` (keeping hover `background`/`box-shadow` fades on `--motion-effect`), switched `Progress` to compositor-only `transform: scaleX(...)` with RTL origin and forced-colors border/bar fill, added RTL `@keyframes wt-loading-rtl`, and added static dark fallbacks for runtime semantic tokens in `variables.css`.
+2. **`c5f9670` — Primitives, appearance & compatibility UI**: added `ChoiceGroup` tactile press morph, fixed `appearance.css` `.wt-seed` color-picker alignment with CSS subgrid (+ fallback for older engines), replaced hardcoded `white` fallback in `ShellStatus.jsx` and raised `zIndex` to `250` above dock, and converted `src/components/shared/ui.jsx` to logical CSS and `--type-headline`/`--type-body`.
+3. **`4aebffe` — Shell & overlay choreography**: replaced shell `--motion-short`/`--motion-medium` + `ease` with `--motion-effect`/`--motion-fast`, switched `ToastChip`/`Sidebar`/`TopNavbar` font sizes to type tokens, added forced-colors border on `ToastChip`, and added tactile `BottomTabbar` indicator squeeze. (Note: `Modal`/`BottomSheet`/`ChoiceMenu`/`ToastChip` exit animations are deferred to avoid delaying React unmount / focus restoration without an opt-in closing phase.)
+4. **`56a6b81` — Legacy cleanup (reference-verified)**: confirmed zero active references and removed `src/pages/Plan/Plan.jsx`, `src/pages/Wealth/Wealth.jsx`, `src/components/cards/StatCard.jsx`, `src/components/LiquidGlassCard.jsx`, `src/hooks/useTilt.js`, and `src/styles/index.js`, and dropped unused `serifFontFamily` import from `src/components/shared/ui.jsx`. Kept `globals.css:25-26` light-mode safety net until Codex updates `src/routes.jsx:183` (separate commit with visual regression evidence).
+5. **`0e5f01f` — Isolated 2026 Wrapped annual recap**: added `src/features/wrapped/` (`wrapped.css`, `sampleWrappedData.js`, `Wrapped2026.jsx`, `Wrapped2026Preview.jsx`, `Wrapped2026.test.js`) with 7 story slides, **Hide amounts** redaction toggle (`••••` while keeping percentages/direction), sparkline, connected bento tiles, `Progress` goal meter, keyboard navigation (`ArrowLeft`/`ArrowRight` RTL-aware, `Home`/`End`, `Escape`, modifier-chord safe), `role="status"` announcements, honest empty state, forced-colors bar/dot borders, `Number.isFinite` ratio guard preserving `0%`, and `useReducedMotion()` instant switching.
 
 ### Codex handoff requests (Slice 4 & dev route hook — untouched on `dev/antigravity-ui`)
 1. **`src/pages/Dashboard/Dashboard.jsx`**:
@@ -422,12 +422,12 @@ Merged `979536a` cleanly into `dev/antigravity-ui` (`bb0fbc3`), preserving `4594
 ## Follow-up Completion · Dashboard, Routes, Asset Forms, Wrapped & Legacy CSS Retirement
 
 - **Branch**: `dev/antigravity-ui` (local commits only — not pushed).
-- **Base synced**: `16710fd` (`Connect 2026 Wrapped to saved snapshots, cash flow and current portfolio data`, which wired `Wrapped2026` into `src/pages/Insights/Insights.jsx`, added the `#wrapped-2026` dev preview hook in `src/main.jsx`, added `src/features/wrapped/summary.js`, added `role="status"` on the non-primary currency notice in `src/pages/Assets/Assets.jsx`, and aligned the delete confirmation currency formatter to `a.currency || currency`).
+- **Base synced**: `0239166` (`Connect 2026 Wrapped to saved snapshots, cash flow and current portfolio data`, which wired `Wrapped2026` into `src/pages/Insights/Insights.jsx`, added the `#wrapped-2026` dev preview hook in `src/main.jsx`, added `src/features/wrapped/summary.js`, added `role="status"` on the non-primary currency notice in `src/pages/Assets/Assets.jsx`, and aligned the delete confirmation currency formatter to `a.currency || currency`).
 - **Local commits**:
-  1. **`7e73b51` — Dashboard a11y/tokens & unknown-route fallback**: wrapped decorative `PieChart` in `Dashboard.jsx` in `<div inert aria-hidden="true">`, guarded `tabpanel` `aria-labelledby`, moved inline physical margins and hardcoded pixel font sizes (`PanelTitle`, `PanelHint`, legend, goal cards) into `dashboard.css` using logical properties and type tokens, guarded `pct.toFixed(0)` with `Number.isFinite`, and replaced the `src/routes.jsx` unknown-route fallback (`🚧`, hardcoded dark colors) with `<FinancePage><EmptyState icon="tools" ... /></FinancePage>`.
-  2. **`bcc35d5` — `AssetForms` combobox/listbox keyboard navigation**: added `useSuggestionList` in `src/components/forms/AssetForms.jsx` with `role="combobox"`, `aria-autocomplete="list"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`, `role="listbox"`, `role="option"`, `aria-selected`, `onMouseDown` `preventDefault`, and `ArrowDown`/`ArrowUp`/`Enter`/`Escape` navigation (modifier-chord safe) for both `StocksForm` and `MutualFundForm`. Added active-option highlight and `forced-colors: active` `Highlight` outline in `src/pages/Assets/assets.css`, plus `src/components/forms/AssetForms.test.js`.
-  3. **`c539a9c` — Separate `src/styles/globals.css` legacy cleanup**: verified zero remaining consumers of `.expressive-card`, `rgba(255, 255, 255`, or `color: white` in `src/`, and removed `.expressive-card` and the transitional `html[data-theme="light"] [style*=...]` safety net while preserving `@media (prefers-reduced-motion: reduce)`. (`ASSET_TYPES` in `src/constants/index.js` was left intact for compatibility; rendered screens use Material Symbols Rounded via `Icon`.)
-  4. **`5a28b2f` — Finance QA combobox locators**: updated `qa/finance.cjs` (`Stocks & Equity` and `Mutual Funds` suggestion flows) from `Tab`/`Enter` and `textbox`/`button` queries to WAI-ARIA `ArrowDown`/`Enter` and `combobox`/`option` queries.
+  1. **`4192403` — Dashboard a11y/tokens & unknown-route fallback**: wrapped decorative `PieChart` in `Dashboard.jsx` in `<div inert aria-hidden="true">`, guarded `tabpanel` `aria-labelledby`, moved inline physical margins and hardcoded pixel font sizes (`PanelTitle`, `PanelHint`, legend, goal cards) into `dashboard.css` using logical properties and type tokens, guarded `pct.toFixed(0)` with `Number.isFinite`, and replaced the `src/routes.jsx` unknown-route fallback (`🚧`, hardcoded dark colors) with `<FinancePage><EmptyState icon="tools" ... /></FinancePage>`.
+  2. **`0f8db45` — `AssetForms` combobox/listbox keyboard navigation**: added `useSuggestionList` in `src/components/forms/AssetForms.jsx` with `role="combobox"`, `aria-autocomplete="list"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`, `role="listbox"`, `role="option"`, `aria-selected`, `onMouseDown` `preventDefault`, and `ArrowDown`/`ArrowUp`/`Enter`/`Escape` navigation (modifier-chord safe) for both `StocksForm` and `MutualFundForm`. Added active-option highlight and `forced-colors: active` `Highlight` outline in `src/pages/Assets/assets.css`, plus `src/components/forms/AssetForms.test.js`.
+  3. **`f942ce3` — Separate `src/styles/globals.css` legacy cleanup**: verified zero remaining consumers of `.expressive-card`, `rgba(255, 255, 255`, or `color: white` in `src/`, and removed `.expressive-card` and the transitional `html[data-theme="light"] [style*=...]` safety net while preserving `@media (prefers-reduced-motion: reduce)`. (`ASSET_TYPES` in `src/constants/index.js` was left intact for compatibility; rendered screens use Material Symbols Rounded via `Icon`.)
+  4. **`254cdb8` — Finance QA combobox locators**: updated `qa/finance.cjs` (`Stocks & Equity` and `Mutual Funds` suggestion flows) from `Tab`/`Enter` and `textbox`/`button` queries to WAI-ARIA `ArrowDown`/`Enter` and `combobox`/`option` queries.
 
 ### Verification & visual QA evidence
 

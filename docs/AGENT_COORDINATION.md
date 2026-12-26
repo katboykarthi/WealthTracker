@@ -26,7 +26,7 @@ Work only in the UI checkout. Use Helium for implementation and Hydrogen for ind
 
 ## 2026 Wrapped integration
 
-Antigravity supplied the presentation through `fb0e1c5`. Codex owns the live summary, Insights wiring and the data-dependent states in `Wrapped2026.jsx` for this integration. The development preview uses synthetic data. Keep follow-up styling and component tests in the UI checkout after syncing the verified baseline.
+Antigravity supplied the presentation through `290ba02`. Codex owns the live summary, Insights wiring and the data-dependent states in `Wrapped2026.jsx` for this integration. The development preview uses synthetic data. Keep follow-up styling and component tests in the UI checkout after syncing the verified baseline.
 
 ## Handoff
 
