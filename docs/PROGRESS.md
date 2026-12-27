@@ -1,5 +1,11 @@
 # WealthTracker V2 progress
 
+## Phase 8 - Loan layout and cross-browser checks
+
+- [x] Integrated the responsive payment split and right-to-left expense picker. The [layout check](../qa/loan-layout.cjs) passed 18 cases across Chrome, Firefox and WebKit.
+- [x] Confirmed the storage failure reported by UI was already resolved in the Phase 6 combined run.
+- [ ] Before rollout, verify the deployed rules and upgrade older clients. Check native contrast, screen readers, touch and installation on target devices.
+
 ## Phase 7 - High contrast icons
 
 - [x] Integrated the Phase 7 UI work from `820479c`. Where supported, masked icons inherit the foreground selected for their parent in forced colors.

@@ -1,5 +1,9 @@
 # Baseline and verification
 
+## Phase 8 verification
+
+`node qa/loan-layout.cjs` renders the real loan expense review with synthetic data and bundled styles. Six cases per engine passed in Chrome, Firefox and WebKit. The check verifies the two-by-two split at 390 px and horizontal bounds at 320, 390, 768 and 1440 px, including RTL and 200% text cases. Jest found no related tests from the stylesheet path, so both loan suites ran directly and passed all eight tests. Lint, all 1,029 Jest tests, both integrations, reconciliation and external production build passed. The main bundle remains 1,666.72 kB before compression. Browser coverage in this phase is component-level. The full Chrome and Firestore runs are recorded under Phase 6.
+
 ## Phase 7 verification
 
 The UI handoff kept SVG masks visible using `forced-color-adjust: none`. In a simulated light high-contrast palette, a pale foreground remained pale while surrounding text turned black. The combined version requests `preserve-parent-color` when available and keeps the original fallback otherwise.

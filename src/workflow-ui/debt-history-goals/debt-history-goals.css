@@ -31,6 +31,11 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
   gap: var(--gap-join);
 }
+@container (min-width: 18rem) and (max-width: 34rem) {
+  .wt-dhg-split {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .wt-dhg-metric {
   display: grid;
   gap: 2px;
@@ -67,16 +72,19 @@
   margin: 0;
   padding: 0;
   border: none;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-2);
+  display: block;
   min-inline-size: 0;
+  max-inline-size: 100%;
 }
 .wt-ler-legend {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: 100%;
   padding: 0;
-  margin-block-end: var(--space-1);
+  margin-block-end: var(--space-2);
   font: var(--type-label);
   color: var(--md-sys-color-on-surface);
+  overflow-wrap: anywhere;
 }
 .wt-ler-list {
   display: grid;

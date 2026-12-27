@@ -1,5 +1,9 @@
 ﻿# Parallel development
 
+## Phase 7 and 8 handoffs
+
+Phase 7 combined `820479c` with parent color inheritance at `439297a`. Phase 8 integrates `0513367` and the UI test report in `9cdf7ad`. Its storage failure was resolved on the combined branch by `862f4e0`. The [combined verification](VERIFICATION.md#phase-8-verification) supersedes the earlier handoff notes. Core owns the standalone QA scripts. Antigravity owns the Icon component, its test and the loan layout CSS.
+
 ## Phase 6 handoff
 
 Integration applied the three-file Phase 6 UI patch to `93ec2ba` and verified it against `5497f06`. The combined icon component also guards against inherited object properties, with tests for invalid names in filled mode. The Phase 7 forced-colors change in `820479c`, gallery and line-ending edits remain separate. Use the combined checkpoint for future changes. The original UI audit in [UI progress](UI_PROGRESS.md) describes its own earlier test run.

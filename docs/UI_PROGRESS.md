@@ -727,3 +727,42 @@ All components are exported from `src/workflow-ui/index.js`. Zero Codex-owned fi
   - Not re-run in this pass: full-suite `npm test`, `npm run build`, `npm --prefix qa run check`, and Firestore emulator suite.
 - **UI-only handoff patch**: `artifacts/v2/phase7-ui/phase7-ui-only.patch` (3 files; excludes `Phase2PreviewGallery.jsx` whitespace diffs and CRLF-only files).
 - **Remaining release-gate checks**: integrated `npm --prefix qa run check`, Firestore emulator suite, Firefox/WebKit, real screen reader, physical mobile devices, and live provider verification.
+
+*(Phase 7 above was committed locally on `dev/antigravity-ui` at `820479c`.)*
+
+## Integrated browser QA run (`npm --prefix qa run check` at `820479c`)
+
+The following is a historical UI branch report. The [combined run](VERIFICATION.md#phase-6-verification) passed after isolating workspace storage. Phase 7 and 8 handoffs are integrated.
+
+- **Passed before `qa/appearance.cjs`:**
+  - Account review (8 widths): **42 scans passed**.
+  - Selection (`390`, `1440`, `320-text`, `640-short`, `2x-zoom`, `4x-zoom`): **18 scans passed**.
+  - Controls (`390 light`, `1440 dark`, `320 amoled`, `768 light`): **20 scans passed**.
+  - Navigation (`390 light`, `1440 dark`, `320 amoled`, `768 light`): **8 scans passed**.
+  - Sync: **90 scans passed**.
+  - Finance: **162 scans passed**.
+  - **Total passed:** **340 scans** across all 6 integrated suites (`8m35s`).
+- **Single failure (Codex-owned `qa/` state leak, NOT a UI defect):**
+  - `AssertionError [ERR_ASSERTION]: 4 !== 0` at `qa/appearance.cjs:45` (`localStorage.length === 0` after closing `Appearance` with `Escape`).
+  - **Root cause:** `qa/finance.cjs:56-60` (privacy switch test added in Phase 5) clicks `Apply` inside the `Appearance` dialog in the shared browser context, persisting 4 theme/privacy keys to `localStorage`; `qa/finance.cjs:1010` only calls `localStorage.removeItem("wealthtracker.theme.mode")`, leaving 4 keys behind when `qa/visual-check.cjs:343` invokes `checkAppearance`.
+  - **Fix requested from Codex (`qa/` is Codex-owned):** Clear all theme/privacy keys written by `Apply` (e.g., `localStorage.clear()`) at `qa/finance.cjs:1010` (or reset the origin before `checkAppearance`).
+- **Inspected live integrated screenshots** (`artifacts/v2/current/`): `1440-Rebalance.png`, `320-Rebalance.png`, `1440-LongBalances.png`, `1440-LoanEditor.png`.
+
+*(QA log above was committed locally on `dev/antigravity-ui` at `9cdf7ad`.)*
+
+## Phase 8 UI — Firefox + WebKit Cross-Browser QA & Loan Split / RTL Fieldset Fix · UNCOMMITTED HANDOFF
+
+- **Branch**: `dev/antigravity-ui` (baseline `9cdf7ad`; left uncommitted for Codex integration).
+- **Changed files**:
+  - `src/workflow-ui/debt-history-goals/debt-history-goals.css` — added `@container (min-width: 18rem) and (max-width: 34rem)` `2×2` grid on `.wt-dhg-split` (fixes orphaned `Total payment` row inside narrow modals), switched `.wt-ler-fieldset` from `display: grid` to `display: block` with `max-inline-size: 100%`, and constrained `.wt-ler-legend` (`box-sizing: border-box; inline-size: 100%; max-inline-size: 100%; overflow-wrap: anywhere;`) to avoid WebKit/Safari's cached-width `<legend>` RTL resize bug.
+  - `docs/UI_PROGRESS.md` — this cross-browser verification record.
+- **Live integrated screenshots additionally inspected** (`artifacts/v2/current/`): `1440-CashComparison.png`, `1440-LoanMatch.png`, `320-LoanMatch.png`, `1440-SnapshotReview.png`, `1440-TransferCorrection.png`, `1440-ContributionReview.png`, `1440-ValuationBasis.png`, `320-ValuationBasis.png`, `1440-LinkedDividends.png`.
+  - Minor Core-owned layout notes for Codex (not edited by UI): `Rebalance` displays ungrouped `INR 12000000000045.45`; `TransferCorrectionDialog` places `Edit draft` / `Apply correction` inside the scrollable body instead of the `Modal` footer `actions` slot; `ContributionReviewDialog` places the instrument name end-aligned beside the start-aligned percentage/amount.
+- **Cross-browser verification (Chrome + Firefox `1589` + WebKit `2413` on all 13 Phase 3–5 panels)**:
+  - **Chrome (`artifacts/v2/phase7-ui/Phase7Preview.html`)**: 0 overflow across `320–1920 px` (7/7), `200%` text scaling (`320`, `1440`), `dir="rtl"` (`320`, `1440`), 0 axe WCAG 2.1 AA violations, live `forced-colors: active` `1px solid rgb(0, 0, 0)` + visible icons, reduced motion `1e-05s`, `errors: []`.
+  - **Firefox `1589`**: 0 overflow across `320`, `768`, `1440`, `200%` text scaling (`320`, `1440`), `dir="rtl"` (`320`: `320 <= 320`), 0 axe WCAG 2.1 AA violations, `errors: []`. Inspected `artifacts/v2/cross-browser/firefox-1440-loan.png`.
+  - **WebKit `2413`**: 0 overflow across `320`, `768`, `1440`, `200%` text scaling (`320`: `312 <= 320`, `1440`: `1432 <= 1440`), `dir="rtl"` (`320`: `312 <= 320`), 0 axe WCAG 2.1 AA violations, `errors: []`. Inspected `artifacts/v2/cross-browser/webkit-1440-loan.png`.
+  - `npx eslint src/workflow-ui/debt-history-goals`: **0 errors, 0 warnings**.
+  - `npm test -- --watchAll=false src/workflow-ui/debt-history-goals`: **2/2 suites passed, 8/8 tests passed**.
+- **UI-only handoff patch**: `artifacts/v2/phase8-ui/phase8-ui-only.patch` (2 files; excludes `Phase2PreviewGallery.jsx` whitespace diffs and CRLF-only files).
+- **Remaining release-gate checks (outside UI-owned scope)**: Codex's `qa/finance.cjs:1010` `localStorage` cleanup so `npm --prefix qa run check` clears `checkAppearance`, Firestore emulator suite, real screen reader testing, physical mobile device testing, and live provider verification.
