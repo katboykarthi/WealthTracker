@@ -1,5 +1,9 @@
 ﻿# Parallel development
 
+## Phase 6 handoff
+
+Integration applied the three-file Phase 6 UI patch to `93ec2ba` and verified it against `5497f06`. The combined icon component also guards against inherited object properties, with tests for invalid names in filled mode. The Phase 7 forced-colors change in `820479c`, gallery and line-ending edits remain separate. Use the combined checkpoint for future changes. The original UI audit in [UI progress](UI_PROGRESS.md) describes its own earlier test run.
+
 ## Phase 5 handoff
 
 Core integrated the ten paths from the Antigravity Phase 5 handoff `fa71d29` against `56d5a82`. The combined version clarifies that the privacy switch hides the whole financial page while navigation stays available. The savings action now includes its visible label in the accessible name. Later icon, gallery and UI progress edits are separate work. Keep the UI-only commit archived and use the combined checkpoint for new work.

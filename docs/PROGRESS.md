@@ -1,5 +1,14 @@
 # WealthTracker V2 progress
 
+## Phase 6 - Icon resilience and release checks
+
+**27 December 2026 | Local verification.** See [results and compatibility](VERIFICATION.md#phase-6-verification).
+
+- [x] Combined the UI audit and fallback with checks for inherited property names and invalid inputs. Existing icon sizes and accessible control labels are unchanged.
+- [x] Verified actual icon masks and navigation with Chrome, Firefox and WebKit. Local data tests, emulator, lint, build and full Chrome run passed after isolating browser preferences between suites.
+- [ ] Release depends on checking deployed rules and updating all readers. A Phase 4 reader rejects even an empty contributions list. Keep a compatible rollback build.
+- [ ] Follow up with physical-device accessibility and installation checks. The main bundle size warning remains.
+
 ## Phase 5 - Saved allocation plans and asset details
 
 **27 December 2026 | Local implementation.** See [contracts](UI_CONTRACTS.md#phase-5-saved-plans-and-device-settings) and [checks](VERIFICATION.md#phase-5-verification).

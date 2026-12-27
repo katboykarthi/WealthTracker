@@ -1,5 +1,35 @@
 # Baseline and verification
 
+## Phase 6 verification
+
+Combined local checks on `93ec2ba` plus the icon handoff and additional invalid-name coverage. All records were synthetic.
+
+- Lint and 157 related tests passed. The full run passed 1,029 tests across 102 suites and two local report integration tests. Reconciliation and the demo Firestore suite passed, including recovery, owner isolation, retry, stale data, rollback and contribution clearing.
+- The external Vite build and shell generation passed. The main bundle measured 1,666.58 kB before gzip and 522.59 kB compressed. The chunk warning remains.
+
+### Browser checks
+
+- Run `node qa/icon-masks.cjs` with Chrome and the Playwright Firefox and WebKit engines installed. Each passed eight cases with real SVG modules. The check compares computed masks, sizes and aria-hidden attributes for known, filled, missing and invalid names.
+- All three engines passed eight navigation scans each, including focus and history. Firefox and WebKit used the `--navigation` filter with their respective engine flags. Their results do not cover the full application.
+- Physical touch, real screen reader output, native installation and live provider behaviour remain unverified. Browser media emulation only covers the targeted states.
+
+The first combined Chrome run reached appearance with four entries in local storage from earlier scenarios. The runner now opens a fresh isolated browser context before testing an unused device. The empty-storage assertion remains. Use `npm --prefix qa run check -- --workspace` to repeat that group alone. It passed at all eight widths from 320 to 1920 px, including the two import scenarios at 390 and 1440 px.
+
+The unfiltered Chrome rerun passed end to end. It completed 42 account, 18 selection, 20 control, 8 navigation, 90 sync and 162 finance scans before the workspace checks, entry states and showcase. Navigation aligned at all eight widths.
+
+### Monthly plan rollout
+
+Using the bundled `readPlan` from each revision on the same synthetic version 1 plan gave these results. The older reader checks the exact key count, so the version number alone does not establish compatibility.
+
+| Reader | Field absent | Empty contributions | One valid contribution |
+|---|---|---|---|
+| `56d5a82` | Accepted | Rejected | Rejected |
+| `93ec2ba` | Accepted | Accepted | Accepted |
+
+1. Verify the actual rule set in an isolated environment, including owner checks, a plan without the field, a save, reload and clearing. Only [demo rules](../qa/firestore.rules) are in this checkout. The earlier demo rules reject the new key.
+2. Update all readers, including cached installations and other devices, before saving a monthly plan. [Cloud loading](../src/hooks/useTrackerCloudSync.js) reads the plan while opening the profile. A stale reader can fail to open the entire workspace.
+3. Keep a backup and a rollback build that supports both shapes. Clearing the last target leaves an empty list. Rolling back to Phase 4 after a save can still block access. Preserve the records and reopen with a compatible build.
+
 ## Phase 5 verification
 
 The combined checkpoint starts from `56d5a82` and includes the UI work from `fa71d29`. Checks used synthetic records and local services.

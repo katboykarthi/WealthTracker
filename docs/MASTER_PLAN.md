@@ -14,6 +14,16 @@ Extend sections 15, 18, 23 and 28 in the following order. These are requested ca
 2. [Bank account setup](IMPORTS.md#bank-account-setup) should let someone track a real savings or current account and reconcile its statement against the ledger.
 3. Accept bank statements and Angel One reports through file upload. Offer [AI-assisted normalization](IMPORTS.md#optional-on-device-suggestions) for unfamiliar layouts with explicit review before saving.
 
+### Phase 6 - Local release checks
+
+This checkpoint covers the icon fallback and local regression checks. The older advanced integrations roadmap below remains deferred. See [verification and rollout order](VERIFICATION.md#phase-6-verification).
+
+| Priority | Owner | Before release |
+|---|---|---|
+| P0 | Core | Verify deployed rules with an isolated project and upgrade every reader before the first monthly plan save. Keep a compatible rollback build. |
+| P1 | UI | Exercise focus, text scaling, mobile gestures and screen reader output on target devices. Check the icon fallback in context. |
+| P2 | Core | Measure initial loading and evaluate splitting the main bundle without breaking offline updates. |
+
 ### Phase 5 - Saved allocation plans and asset details
 
 From `56d5a82`, prioritize the personal-use scope below. The [contracts](UI_CONTRACTS.md#phase-5-saved-plans-and-device-settings) and [verification](VERIFICATION.md#phase-5-verification) distinguish local implementation from production readiness.
