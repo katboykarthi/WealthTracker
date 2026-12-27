@@ -17,6 +17,11 @@ test("typed holdings and custom rows stay separate by currency and survive plan 
   const remaining = save(edited, "INR", []);
   expect(readPlan(remaining).contributions).toEqual(foreign);
   expect(remaining.categories).toHaveLength(1);
+  const cleared = save(remaining, "USD", []);
+  expect(cleared).toEqual({ ...emptyPlan, categories: edited.categories });
+  expect(remaining.contributions).toEqual(foreign);
+  expect(save({ ...emptyPlan, contributions: [] }, "INR", [])).toEqual(emptyPlan);
+  expect(save(cleared, "USD", [])).toEqual(cleared);
   expect(emptyPlan).not.toHaveProperty("contributions");
 });
 

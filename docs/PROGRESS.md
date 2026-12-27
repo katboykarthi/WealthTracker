@@ -1,5 +1,16 @@
 # WealthTracker V2 progress
 
+## Phase 9 - Compatibility, startup and release checks
+
+- [x] Integrated Antigravity's account action alignment and used the shared target size for the keyboard skip link.
+
+- [x] Synchronized the four workspaces at `083ec37`. Preserved the separate gallery and line-ending changes.
+- [x] Reviewed deployed Firestore rules read-only. The current owner document permits monthly plans. Server-side plan validation and separate ledger permissions differ from the emulator. No production data access or deployment.
+- [x] Added a warning before the first monthly target save. Removing the last target omits the optional key. Active targets still require updated readers on every device.
+- [x] Deferred ten secondary pages. Initial main JavaScript fell from 1,666.87 to 1,264.20 kB. Verified cached modules and styles, offline reload and update handling. The bundle warning remains.
+- [x] Verified the public USD demo quote through the application adapter in Chrome and Node. See [release evidence](VERIFICATION.md#phase-9-verification).
+- [ ] Verify real-device accessibility and installation, refresh older clients and check a user-authorized INR quote with provider access. Decide cash overlap and insurance scope before expanding those workflows.
+
 ## Combined UI hardening checkpoint
 
 - [x] Passed the serial checks on 27 December 2026. Lint, 1,029 tests, external build, full Chrome run and demo Firestore checks passed. The main bundle size warning remains.

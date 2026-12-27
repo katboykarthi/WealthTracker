@@ -61,6 +61,8 @@ async function checkNavigation(context, out, errors, checks) {
       await page.keyboard.press("Tab");
       const skip = page.getByRole("link", { name: "Skip to content" });
       assert(await skip.evaluate(node => node === document.activeElement), "Skip link should be first");
+      const skipBox = await skip.boundingBox();
+      assert(skipBox.width >= 44 && skipBox.height >= 44, "Skip link target at " + width);
       await page.keyboard.press("Enter");
       assert(await page.locator("#section-content").evaluate(node => node === document.activeElement));
       assert.equal(await key(), initial);

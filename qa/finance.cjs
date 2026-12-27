@@ -778,6 +778,7 @@ async function checkFinance(context, out, errors, checks) {
 
       await load(width, "many", "dark");
       await button("Wealth").click();
+      await page.getByRole("checkbox", { name: "Select page" }).waitFor();
       await check("long-balances", true);
       await shot("LongBalances");
       await page.getByRole("checkbox", { name: "Select page" }).check();
@@ -834,6 +835,7 @@ async function checkFinance(context, out, errors, checks) {
     }));
     await load(320, "many", "amoled");
     await button("Wealth").click();
+    await button("Add asset").waitFor();
     await check("amoled-assets", true);
     await button("Add asset").click();
     for (const type of ["Stocks & Equity", "Mutual Funds", "Gold & Silver", "FD & RD", "Crypto"]) {

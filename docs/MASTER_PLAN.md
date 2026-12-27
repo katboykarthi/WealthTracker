@@ -14,6 +14,17 @@ Extend sections 15, 18, 23 and 28 in the following order. These are requested ca
 2. [Bank account setup](IMPORTS.md#bank-account-setup) should let someone track a real savings or current account and reconcile its statement against the ledger.
 3. Accept bank statements and Angel One reports through file upload. Offer [AI-assisted normalization](IMPORTS.md#optional-on-device-suggestions) for unfamiliar layouts with explicit review before saving.
 
+### Phase 9 - Release readiness
+
+See [current evidence](VERIFICATION.md#phase-9-verification). Read-only review confirmed that the deployed owner policy permits contribution plans on the existing tracker document. It does not enforce the demo schema or allow the separate ledger. Keep that migration disabled. Update all clients before saving active targets.
+
+| Priority | Owner | Remaining checks |
+|---|---|---|
+| P0 | Core and owner | Confirm each installed reader has refreshed and keep a rollback build that accepts active plans |
+| P1 | UI and owner | Test real screen readers, physical mobile gestures, contrast and installation |
+| P1 | Core and owner | Verify an authorized INR listing with the intended provider account |
+| P2 | Owner | Set cash overlap policy and insurance requirements before changing financial totals |
+
 ### Phase 6 - Local release checks
 
 This checkpoint covers the icon fallback and local regression checks. The older advanced integrations roadmap below remains deferred. See [verification and rollout order](VERIFICATION.md#phase-6-verification).

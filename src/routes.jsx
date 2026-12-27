@@ -5,20 +5,41 @@
  * All page imports now come from their own dedicated files (no more AppPages.jsx).
  */
 
-import AssetAllocation from "./pages/Allocation/AssetAllocation";
-import Dashboard       from "./pages/Dashboard/Dashboard";
-import AssetsPage      from "./pages/Assets/Assets";
-import LiabilitiesPage from "./pages/Liabilities/Liabilities";
-import IncomePage      from "./pages/Income/Income";
-import ExpensesPage    from "./pages/Expenses/Expenses";
-import NetWorthPage    from "./pages/NetWorth/NetWorth";
-import GoalsPage       from "./pages/Goals/Goals";
-import InsightsPage    from "./pages/Insights/Insights";
-import ImportPage      from "./pages/Import/Import";
-import AccountPage from "./features/accounts/AccountPage";
+import { lazy, Suspense } from "react";
+import Dashboard from "./pages/Dashboard/Dashboard";
 import { EmptyState, FinancePage } from "./design-system/components/Finance";
+import { Button } from "./design-system/components/Controls";
+
+function PageUnavailable() {
+  return <section className="wt-finance-panel">
+    <h1>Page unavailable</h1>
+    <p role="alert">Check your connection and reload to try again.</p>
+    <Button onClick={() => window.location.reload()}>Reload WealthTracker</Button>
+  </section>;
+}
+
+function deferredPage(load) {
+  return lazy(() => load().catch(() => ({ default: PageUnavailable })));
+}
+
+const AssetAllocation = deferredPage(() => import("./pages/Allocation/AssetAllocation"));
+const AssetsPage = deferredPage(() => import("./pages/Assets/Assets"));
+const LiabilitiesPage = deferredPage(() => import("./pages/Liabilities/Liabilities"));
+const IncomePage = deferredPage(() => import("./pages/Income/Income"));
+const ExpensesPage = deferredPage(() => import("./pages/Expenses/Expenses"));
+const NetWorthPage = deferredPage(() => import("./pages/NetWorth/NetWorth"));
+const GoalsPage = deferredPage(() => import("./pages/Goals/Goals"));
+const InsightsPage = deferredPage(() => import("./pages/Insights/Insights"));
+const ImportPage = deferredPage(() => import("./pages/Import/Import"));
+const AccountPage = deferredPage(() => import("./features/accounts/AccountPage"));
 
 export function renderAppRoute(props) {
+  return <Suspense key={props.activeNav} fallback={<div role="status"><h1>Loading page...</h1></div>}>
+    {routeContent(props)}
+  </Suspense>;
+}
+
+function routeContent(props) {
   const {
     activeNav,
     dashboardTab,

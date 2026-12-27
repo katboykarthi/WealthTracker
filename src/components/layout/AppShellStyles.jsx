@@ -14,6 +14,7 @@ export const AppShell = styled.div(({ $isMobile }) => ({
 }));
 
 export const SkipLink = styled.a({
+  minBlockSize: "var(--target)",
   position: "absolute", insetInlineStart: "var(--space-3)", insetBlockStart: "var(--space-3)",
   zIndex: 300, padding: "var(--space-3)", borderRadius: "var(--radius-md)",
   color: "var(--md-sys-color-on-primary)", background: "var(--md-sys-color-primary)",

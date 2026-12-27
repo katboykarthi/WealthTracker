@@ -54,6 +54,8 @@ export function ContributionDialog({ currency, holdings, plan, save, close }) {
     {stale && <p role="alert">The plan or holdings changed. Reload before reviewing again.</p>}
     {offline && <p role="status">Reconnect to save this plan.</p>}
     {preview ? <>
+      {preview.rows.length > 0 && !original.plan.contributions?.length &&
+        <p>Update WealthTracker on every device before saving. Older versions may be unable to open this workspace.</p>}
       <h3>Monthly total / {display(preview.total, currency)}</h3>
       {preview.rows.map((row, index) => <div key={index} className="wt-finance-preview">
         <b>{row.name} / {row.assetId === null ? "Custom" : "Holding"}</b>

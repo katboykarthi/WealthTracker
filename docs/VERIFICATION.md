@@ -1,5 +1,31 @@
 # Baseline and verification
 
+## Phase 9 verification
+
+**27 December 2026.** The following results supersede the earlier open rule and provider checks for the specific cases tested.
+
+### Combined checks
+
+Lint, 109 related tests, 1,029 Jest tests in 102 suites, both local integrations, reconciliation, external build and PWA checks passed. The final Chrome run completed all 340 scans and eight workspace widths with no reported errors. The skip link passed the keyboard and minimum target checks at 320, 390, 768 and 1440 px. After closing an idle demo emulator from an earlier run, the Firestore suite passed, including the final removal and identical retry. No deployment was made.
+
+### Monthly plans and deployed rules
+
+The Firebase CLI read-only rules tool returned the active default Firestore policy for the project configured in the primary workspace. [Cloud sync](../src/hooks/useTrackerCloudSync.js) opens the signed-in user's document under `wealthtrackerUsers`. The policy requires the authenticated UID to match that document ID. It does not restrict plan keys, so the contribution field is permitted. It also does not validate contribution structure. The separate ledger paths are denied. The emulator exercises a different, stricter profile schema and additional ledger operations. Keep ledger migration disabled. No live document reads, writes or rules changes were performed.
+
+Tested the actual `56d5a82` plan reader with synthetic output from [changePlan](../src/features/money/plan.js). It rejected a populated list and accepted the Phase 9 result after final removal. Clearing one currency preserves the others. Existing stored empty arrays are still readable by current clients and are left untouched on load. Update every client before saving. Use a compatible build for rollback to retain active targets.
+
+### Startup and installation
+
+Ten routes now load on demand. The dashboard stays in the initial bundle. The external build measured 1,264.20 kB for main JavaScript (401.42 kB gzip), down from 1,666.87 kB (522.71 kB gzip). This measures the entry file only. The worker still downloads deferred assets when installing the offline shell.
+
+The first split build listed a removed CSS-only JavaScript entry. Generating the shell manifest after Vite finishes processing chunks fixed the missing file. [PWA checks](../qa/pwa.cjs) verified all ten modules load offline, all 11 stylesheets are cached, the 42-file cache excludes private queries, and the update replaces the prior cache. Offline asset availability does not provide offline account access.
+
+The first browser run reached three Assets audits before the deferred page was ready. Loading and failure states now include headings. The finance checks wait for the expected asset controls before running the accessibility audit.
+
+### Quote adapter
+
+Used [Twelve Data's public demo](https://twelvedata.com/docs/introduction/libraries) with a fixed NASDAQ sample in Node and isolated Chrome. The [application adapter](../src/features/wealth/stockQuotes.js) accepted the exchange, USD currency and 24 December 2026 observation date. No personal key or holdings were sent. This verifies the demo response and browser access. It does not establish paid entitlement, INR coverage or real-time freshness.
+
 ## Combined UI hardening
 
 The four UI commits from `93ec2ba` through `0513367` are ancestors of the starting integration head `8d2f0c9`. The icon fallback and tests came from `5497f06`, forced colors from `820479c`, the original failure report from `9cdf7ad` and the loan split and RTL fieldset styles from `0513367`. The combined icon uses `preserve-parent-color` when supported and falls back to `none`. The pre-existing gallery diff remains outside integration.
@@ -60,7 +86,7 @@ Using the bundled `readPlan` from each revision on the same synthetic version 1 
 
 1. Verify the actual rule set in an isolated environment, including owner checks, a plan without the field, a save, reload and clearing. Only [demo rules](../qa/firestore.rules) are in this checkout. The earlier demo rules reject the new key.
 2. Update all readers, including cached installations and other devices, before saving a monthly plan. [Cloud loading](../src/hooks/useTrackerCloudSync.js) reads the plan while opening the profile. A stale reader can fail to open the entire workspace.
-3. Keep a backup and a rollback build that supports both shapes. Clearing the last target leaves an empty list. Rolling back to Phase 4 after a save can still block access. Preserve the records and reopen with a compatible build.
+3. Keep a backup and a rollback build that supports both shapes. Before Phase 9, clearing the last target left an empty list. Rolling back to Phase 4 after a save can still block access. Preserve the records and reopen with a compatible build.
 
 ## Phase 5 verification
 

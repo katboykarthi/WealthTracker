@@ -766,3 +766,29 @@ The following is a historical UI branch report. The [combined run](VERIFICATION.
   - `npm test -- --watchAll=false src/workflow-ui/debt-history-goals`: **2/2 suites passed, 8/8 tests passed**.
 - **UI-only handoff patch**: `artifacts/v2/phase8-ui/phase8-ui-only.patch` (2 files; excludes `Phase2PreviewGallery.jsx` whitespace diffs and CRLF-only files).
 - **Remaining release-gate checks (outside UI-owned scope)**: Codex's `qa/finance.cjs:1010` `localStorage` cleanup so `npm --prefix qa run check` clears `checkAppearance`, Firestore emulator suite, real screen reader testing, physical mobile device testing, and live provider verification.
+
+## Final Accessibility, Mobile Usability & Responsive Validation (`083ec37`) · Phase 9 handoff
+
+- **Branch / baseline**: `dev/antigravity-ui` at `083ec37`. The combined phase also raises the skip link to the shared target size.
+- **Changed files**:
+  - `src/design-system/components/finance.css` — added `.wt-finance > .wt-form-actions { justify-content: flex-start; }` and `@container (max-width: 30rem) { .wt-finance > header > .wt-form-actions { justify-content: flex-start; } }` so page-level action rows (e.g., `Browse accounts`, `All transfers`) and wrapped narrow-screen header buttons (`Add bank account`, `Add account`) align to the start edge instead of floating right, while preserving end-aligned modal/form footers.
+  - `docs/UI_PROGRESS.md` — this validation summary.
+- **Automated headless Chrome verification (synthetic fixtures, network isolated, `errors: []`, `blocked: []`)**:
+  - **Keyboard skip link**: first `Tab` focus lands on `Skip to content` (`<a href="#section-content">`).
+  - **All 11 live routes** (`Dashboard`, `Assets`, `Liabilities`, `Net Worth`, `Income`, `Expenses`, `Insights`, `Accounts`, `Goals`, `Allocation`, `Import`) at `390×844` (touch/mobile) and `1440×900` (desktop): **22/22 scans** passed with **0 horizontal overflow**, **`<main>` and `<nav>` present**, **single `<h1>`**, **0 skipped headings**, **0 axe WCAG 2.1 AA violations**, and **all interactive controls `>= 44×44 px`** except the skip link (`43 px` tall; Codex-owned, noted below).
+  - **Mobile bottom-dock clearance**: **0 overlapped content controls** on `390×844` and `320×568` (`Dashboard`, `Expenses`, `Import`); `BottomTabbar` sits outside `<Scroll>` in the flex column (`y: 482..558` at `320×568`). `Sidebar` `<nav>` scrolls vertically (`overflowY: auto`) in short landscape viewports (`844×390`).
+  - **9-viewport responsive sweep (`Dashboard`)**: **9/9 widths** (`320×568`, `360×800`, `390×844`, `412×915`, `768×1024`, `1024×768`, `1440×900`, `1920×1080`, `844×390` landscape) had **0 horizontal overflow**.
+  - **Light, dark & pure black (`amoled`) themes** (`390×844` touch, `reducedMotion: "reduce"` across `Dashboard`, `Expenses`, `Accounts`, `Import`): **12/12 scans** passed with **0 overflow** and **0 axe violations**.
+  - **`200%` text scaling (`html { font-size: 200% }`)**: `320×568` (`Dashboard`, `Accounts`) and `1440×900` (`Dashboard`, `Accounts`) passed with **0 overflow** and **0 axe violations** under `reducedMotion: "reduce"` (an initial unreduced run flagged `.wt-panel:nth-child(1) > h2` `color-contrast` mid-transition right after route switch; verified `rgb(24,29,24)` on `rgb(241,245,237)` with `0` violations once settled under `reducedMotion: "reduce"`).
+  - **Populated `Accounts` check (post-CSS fix)** (`320×568` light `100%` & `200%`, `390×844` light/dark/amoled, `1440×900` light): **6/6 passed** with `hasError: false`, **0 overflow**, **0 small touch targets (`smallTargets: []`)**, **0 axe violations**.
+- **Visually inspected captures** (`artifacts/v2/final-review/`, ignored from Git):
+  - `320-Dashboard.png`, `412-Dashboard.png`, `768-Dashboard.png`, `1024-Dashboard.png`, `1440-Dashboard.png`, `1920-Dashboard.png`, `844x390-Dashboard.png`, `1440-Dashboard-200pct.png`
+  - `390-Dashboard-light.png`, `390-Dashboard-dark.png`, `390-Dashboard-amoled.png`
+  - `390-Expenses.png`, `390-Import.png`
+  - `320-Accounts-populated.png`, `390-Accounts-populated-light.png`, `390-Accounts-populated-dark.png`, `390-Accounts-populated-amoled.png`, `1440-Accounts-populated.png`, `320-Accounts-populated-200pct.png`
+  - Note: in `320-Accounts-populated-200pct.png`, the header brand text truncates gracefully (`Weal...`) without overflow and the sub-tab strip scrolls horizontally.
+- **Minor Codex-owned observations (NOT edited by UI)**:
+  - `src/components/layout/AppShellStyles.jsx` (`SkipLink`): rendered height is `43 px` (`1 px` shy of `44 px` touch target); consider `minBlockSize: "var(--target)"`.
+  - `src/features/accounts/book.js` (`display`) / `Expenses` summary formatting: populated `Accounts` displays ungrouped decimals (`124875.00`, `INR 39875.00`) and `Expenses` displays single trailing decimal (`₹5,450.5`, `+₹59,549.5`) instead of two-decimal currency formatting.
+- **Remaining manual-only validation (outside headless Playwright)**:
+  - Physical mobile devices (touch feel, software keyboard resize, OS safe-area/notch insets), native screen readers (NVDA/JAWS/VoiceOver/TalkBack), native OS High Contrast mode, native PWA installation flow, and live quote provider verification.

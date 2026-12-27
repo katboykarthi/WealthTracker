@@ -84,6 +84,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await audit(page, width + "-monthly-plan", errors, checks);
       await button("Review monthly plan").click();
       await page.getByText("Monthly total / INR 200.00").waitFor();
+      await page.getByText(/Update WealthTracker on every device/).waitFor();
       const instrument = page.getByText("Index fund / Custom", { exact: true });
       const share = page.getByText("INR 74.75 / 37.4%", { exact: true });
       assert(Math.abs((await instrument.boundingBox()).x - (await share.boundingBox()).x) < 1);

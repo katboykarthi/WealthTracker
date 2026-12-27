@@ -48,6 +48,23 @@ async function run() {
     await page.context().setOffline(true);
     await page.reload();
     await page.getByText(/Offline\. Reconnect/).waitFor();
+    // The initial entry screen must not execute secondary routes. The shell still
+    // caches their modules and CSS for an offline visit after installation.
+    const routes = ["AccountPage", "AssetAllocation", "Assets", "Expenses", "Goals",
+      "Import", "Income", "Insights", "Liabilities", "NetWorth"];
+    const loaded = await page.evaluate(() => performance.getEntriesByType("resource").map(r => r.name));
+    for (const name of routes) {
+      const moduleUrl = current.urls.find(u => u.startsWith(url + "static/js/" + name + "."));
+      assert(moduleUrl && !loaded.includes(moduleUrl), name + " should be deferred and cached");
+      assert(await page.evaluate(async src => {
+        const chunk = await import(src);
+        // Shared chunks can expose the page through a nested module namespace.
+        return [chunk, ...Object.values(chunk)].some(value => typeof value?.default === "function");
+      }, moduleUrl), name);
+    }
+    const styles = fs.readdirSync(path.join(root, "static/css"));
+    for (const file of styles) assert(current.urls.includes(url + "static/css/" + file), file);
+    console.log("Verified all ten deferred pages offline and cached styles", styles.length);
     await page.context().setOffline(false);
     update = true;
     await page.evaluate(async () => { await (await navigator.serviceWorker.ready).update(); });

@@ -1,5 +1,9 @@
 ﻿# Parallel development
 
+## Phase 9 handoff
+
+From `083ec37`, the UI handoff includes only `src/design-system/components/finance.css` and the final review notes in `docs/UI_PROGRESS.md`. Core integrated the skip link size and check, route loading, build ordering and plan compatibility. Gallery whitespace remains separate.
+
 ## Phase 7 and 8 handoffs
 
 Phase 7 combined `820479c` with parent color inheritance at `439297a`. Phase 8 integrates `0513367` and the UI test report in `9cdf7ad`. Its storage failure was resolved on the combined branch by `862f4e0`. The [combined verification](VERIFICATION.md#phase-8-verification) supersedes the earlier handoff notes. Core owns the standalone QA scripts. Antigravity owns the Icon component, its test and the loan layout CSS.

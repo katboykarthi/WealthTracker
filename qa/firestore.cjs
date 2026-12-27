@@ -205,8 +205,10 @@ async function checkContributionPlan(alice) {
   assert.deepEqual(saved.moneyPlan.contributions, action.rows);
   const backup = readBackup(await makeBackup("contribution-owner", saved).file.text(), "contribution-owner");
   assert.deepEqual(backup.moneyPlan, saved.moneyPlan);
-  await save(saved, { ...action, rows: [] });
-  assert.deepEqual((await read()).moneyPlan.contributions, []);
+  const clear = { ...action, rows: [] };
+  const cleared = await save(saved, clear);
+  assert.deepEqual(await save(saved, clear), cleared);
+  assert.deepEqual((await read()).moneyPlan, emptyPlan);
   console.log("Verified saved regions, owner limits, stale plan, exact replay, recovery and clearing.");
 }
 

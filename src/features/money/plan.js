@@ -123,7 +123,10 @@ export function changePlan(plan, action) {
     default:
       throw Error("Unknown plan action");
   }
-  return readPlan({ ...plan, ...patch });
+  const next = readPlan({ ...plan, ...patch });
+  // Older readers require exactly the original five keys. Never remove other currencies.
+  if (type === "setContributions" && next.contributions.length === 0) delete next.contributions;
+  return next;
 }
 
 // Existing archived assignments survive unrelated edits and backup recovery.

@@ -25,9 +25,13 @@ export default defineConfig(({ mode, command }) => {
     },
     plugins: [{
       name: "shell-assets",
-      generateBundle(_, bundle) {
-        const files = Object.fromEntries(Object.keys(bundle).map(file => [file, base + file]));
-        this.emitFile({ type: "asset", fileName: "asset-manifest.json", source: JSON.stringify({ files }) });
+      // Wait until Vite removes empty JS entries created for shared route styles.
+      generateBundle: {
+        order: "post",
+        handler(_, bundle) {
+          const files = Object.fromEntries(Object.keys(bundle).map(file => [file, base + file]));
+          this.emitFile({ type: "asset", fileName: "asset-manifest.json", source: JSON.stringify({ files }) });
+        },
       },
     }],
   };
