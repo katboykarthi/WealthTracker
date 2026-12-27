@@ -27,6 +27,19 @@ module.exports = async function checkBook(context, out, errors, checks) {
   try {
     for (const width of [320, 1440]) {
       await page.setViewportSize({ width, height: 880 });
+      await page.goto("https://fixture.test/?book-format");
+      await button("Money").click();
+      await page.getByRole("tab", { name: "Accounts", exact: true }).click();
+      await page.getByText("1,24,875.00", { exact: true }).waitFor();
+      await page.getByText("1,250.00", { exact: true }).waitFor();
+      const amountSearch = field("Find a date, amount, name, reference or note");
+      const openingPosting = page.getByText(/Balance after posting.*INR 39,875\.00/);
+      await amountSearch.fill("55555");
+      assert.equal(await openingPosting.count(), 0);
+      for (const amount of ["39875.00", "39,875.00"]) {
+        await amountSearch.fill(amount);
+        await openingPosting.waitFor();
+      }
       await page.goto("https://fixture.test/?book-dates");
       await button("Money").click();
       await page.getByRole("tab", { name: "Accounts", exact: true }).click();

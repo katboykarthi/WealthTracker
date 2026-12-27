@@ -4,7 +4,7 @@ import { Modal } from "../../design-system/components/Modal";
 import { useOffline } from "../../hooks/useOffline";
 import { TransferForm } from "../../workflow-ui/transfers/TransferForm";
 import { localDay } from "../wealth/calendar";
-import { display, earliestReversalDay } from "./book";
+import { displayAccount as display, earliestReversalDay } from "./book";
 import { buildCorrection, correctionDraft } from "./transferCorrection";
 
 function Legs({ event, accounts, title }) {

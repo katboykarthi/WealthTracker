@@ -1,5 +1,11 @@
 # Baseline and verification
 
+## Account and summary formatting
+
+The [account display](../src/features/accounts/book.js) uses Indian grouping for INR and three-digit groups for the other supported account currencies. [Currency totals](../src/features/accounts/fx.js) group whole digits as BigInt before reattaching the exact fraction. Raw amounts stay ungrouped for callers that parse or export them. [Period summaries](../src/features/money/Period.jsx) use two fraction digits and suppress a sign on zero.
+
+Lint, 369 related tests, 1,031 tests in 102 suites, both local integrations, reconciliation, external build and PWA checks passed. The main bundle size warning remains. Finance passed 162 scans with exact two-decimal assertions on income, refunds and net cash flow. The 90 sync scans passed, including grouped balance and amount search checks at 320 and 1440 px. All eight navigation scans passed, including keyboard access and a minimum 44 px skip target at four widths.
+
 ## Phase 9 verification
 
 **27 December 2026.** The following results supersede the earlier open rule and provider checks for the specific cases tested.

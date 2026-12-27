@@ -27,6 +27,14 @@ const firebase = `
       principal: 12500, interest: 2000, fee: 500,
     }],
   }];
+  if (location.search === "?book-format") {
+    const opening = { kind: "open", type: "Cash", group: "", date, currency: "INR" };
+    profile.accountBook = { version: 1, events: [
+      { ...opening, id: "daily", name: "Daily", value: 3987500 },
+      { ...opening, id: "reserve", name: "Reserve", value: 8500000 },
+      { ...opening, id: "travel", name: "Travel", currency: "USD", value: 125000 },
+    ] };
+  }
   if (location.search === "?book-fx") {
     const opening = { kind: "open", type: "Foreign currency", group: "", date: "2024-01-01" };
     profile.accountBook = { version: 1, events: [

@@ -1,5 +1,11 @@
 # WealthTracker V2 progress
 
+## Core follow-up - Account and cash summary formatting
+
+- [x] Group account totals and balance labels by currency while keeping the original minor units. History search accepts amounts with or without separators.
+- [x] Income, Expenses and Insights use two decimal places in the shared period summary, including signed net cash flow. Entry values, stored amounts and export formats are unchanged.
+- [x] Retained the Phase 9 skip link minimum of 48 px. See [formatting verification](VERIFICATION.md#account-and-summary-formatting).
+
 ## Phase 9 - Compatibility, startup and release checks
 
 - [x] Integrated Antigravity's account action alignment and used the shared target size for the keyboard skip link.

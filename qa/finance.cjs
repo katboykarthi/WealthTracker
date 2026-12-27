@@ -142,8 +142,8 @@ async function checkFinance(context, out, errors, checks) {
       await button("Edit Local fee").click();
       await treatment.selectOption("transfer");
       await button("Save changes").click();
-      await summary.getByText("−₹0.1", { exact: true }).waitFor();
-      await summary.getByText("+₹0.3", { exact: true }).waitFor();
+      await summary.getByText("−₹0.10", { exact: true }).waitFor();
+      await summary.getByText("+₹0.30", { exact: true }).waitFor();
       await table.getByText("Transfer out").waitFor();
       await page.getByText("Excluded from totals as transfers · 1 entry").waitFor();
       await page.getByText("Expense updated successfully").waitFor({ state: "hidden" });
@@ -160,7 +160,7 @@ async function checkFinance(context, out, errors, checks) {
       await incomeType.selectOption("interest");
       const today = await field("Payment date").inputValue();
       await button("Save changes").click();
-      await summary.getByText("₹0.3", { exact: true }).waitFor();
+      await summary.getByText("₹0.30", { exact: true }).waitFor();
       const investment = page.getByRole("region", { name: "Investment income" });
       await investment.getByText("₹0.1", { exact: true }).first().waitFor();
       await button("Add income").click();
@@ -210,7 +210,7 @@ async function checkFinance(context, out, errors, checks) {
       await button("Record change").click();
       await table.getByText("0.0%").waitFor();
       await button("Money").click();
-      await summary.getByText("₹0.3", { exact: true }).waitFor();
+      await summary.getByText("₹0.30", { exact: true }).waitFor();
       await load(width, "cash", theme);
       const unit = page.getByRole("combobox", { name: "Cash flow currency" });
       const totals = page.locator(".wt-summary");
@@ -227,7 +227,7 @@ async function checkFinance(context, out, errors, checks) {
       assert.equal(await table.getByText("Local fee").count(), 0);
       await button("Money").click();
       await table.getByText("Undated bonus").waitFor();
-      await totals.getByText("+USD 80").waitFor();
+      await totals.getByText("+USD 80.00", { exact: true }).waitFor();
       await tab("Insights");
       await period.selectOption("all");
       await page.getByText(/Totals include 1 undated entry/).waitFor();

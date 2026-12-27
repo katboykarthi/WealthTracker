@@ -16,7 +16,7 @@ import StatementExport from "./StatementExport";
 import ReportExport from "../money/ReportExport";
 import { getMonthValueFromEntry } from "../../utils/dateFilters";
 import { localDay } from "../wealth/calendar";
-import { accountStatement, availableCash, cashLabels, display, earliestReversalDay, historyMonth, matchesSource, minor, monthlyTemplates, pendingTotals, planMonthEnd, readBook, recurringDate, scales, statementPreview, types } from "./book";
+import { accountStatement, availableCash, cashLabels, displayAccount as display, earliestReversalDay, historyMonth, matchesSource, minor, monthlyTemplates, pendingTotals, planMonthEnd, readBook, recurringDate, scales, statementPreview, types } from "./book";
 import { conversion, currencyBalances, quote } from "./fx";
 
 const titles = {
@@ -302,7 +302,7 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
   const labels = useMemo(() => cashLabels({ incomes, expenses }, sources), [incomes, expenses, sources]);
   if (!state || !save) return <FinancePage title="Accounts"><span role="alert">Account history unavailable. Saving is paused.</span></FinancePage>;
   const rows = [...state.accounts.values()].sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
-  const totals = currencyBalances(rows);
+  const totals = currencyBalances(rows, { grouped: true });
   const current = state.accounts.get(selected) ?? rows.find(row => !row.archived) ?? rows[0];
   const monthly = current && period ? historyMonth(current, period) : null;
   function reviewStatement() {
@@ -326,7 +326,8 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
   const targets = rows.filter(row => !row.archived && row !== current);
   const choices = [...sources.values()].filter(row => row && row.currency === current?.currency && row.date >= current.date &&
     !state.linked.has(row.key));
-  const query = search.trim().toLowerCase().replaceAll("\u2212", "-");
+  const normalizeSearch = text => text.toLowerCase().replaceAll("\u2212", "-").replace(/(\d),(?=\d)/g, "$1");
+  const query = normalizeSearch(search.trim());
   const open = (kind, prior) => setAction({ kind, prior });
   const close = id => {
     if (cash.returnToActivity) return cash.returnToActivity();
@@ -436,7 +437,7 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
           const details = fx && [display(event.value, fx.from) + " sent", display(event.received, fx.to) + " received",
             "1 " + fx.from + " = " + fx.rate + " " + fx.to, fx.source, fx.date].join(" · ");
           const postedAmount = display(delta, current.currency);
-          if (![summary, details, postedAmount].join(" ").toLowerCase().replaceAll("\u2212", "-").includes(query)) return null;
+          if (!normalizeSearch([summary, details, postedAmount].join(" ")).includes(query)) return null;
           const reversed = state.undone.has(event.id);
           return <div className="wt-finance-preview" key={event.id}>
             <div>{summary}{reversed && " · Reversed"}<strong>{postedAmount}</strong></div>

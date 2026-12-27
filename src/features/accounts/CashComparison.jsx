@@ -1,6 +1,6 @@
 import { CashOverlapComparison } from "../../workflow-ui/portfolio-review/CashOverlapComparison";
 import { Modal } from "../../design-system/components/Modal";
-import { display } from "./book";
+import { displayAccount as display } from "./book";
 import { cashReview } from "./compareCash";
 
 export function CashComparison({ account, holdings, close }) {

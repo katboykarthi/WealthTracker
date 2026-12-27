@@ -1,7 +1,16 @@
 import { computeGaps, getDefaultTargets, mapAssetsToCategories } from "../pages/Allocation/allocationHelpers";
 import { buildMonthlyTrendData, filterByRange, getDateRangeForFilter, parseEntryDate } from "./dateFilters";
 import { calcEndDate, calcOutstanding, calcPctPaid, recordedBalance } from "./liabilityCalc";
-import { buildSnapshotChartData } from "./formatting";
+import { buildSnapshotChartData, formatBalance } from "./formatting";
+
+test("cash summary preserves two digits, signs and unavailable values", () => {
+  expect(formatBalance(5450.5, "INR", false, 2)).toBe("₹5,450.50");
+  expect(formatBalance(59549.5, "INR", true, 2)).toBe("+₹59,549.50");
+  expect(formatBalance(-0.1, "INR", true, 2)).toBe("−₹0.10");
+  expect(formatBalance(0, "INR", true, 2)).toBe("₹0.00");
+  expect(formatBalance(null, "INR", true, 2)).toBe("—");
+  expect(formatBalance(5450.5, "INR")).toBe("₹5,450.5");
+});
 
 test("allocation accounts for unrecognised assets and groups fixed income", () => {
   const totals = mapAssetsToCategories([

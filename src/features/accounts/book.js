@@ -2,7 +2,7 @@ import { calendarDay, ledgerId } from "./identity";
 import { cashUnit } from "../money/cashFlow";
 import { equal } from "../../services/database/equal";
 import { parsePaise } from "../../utils/amounts";
-import { quote, scales } from "./fx";
+import { accountLocale, quote, scales } from "./fx";
 
 export function planMonthEnd(month) {
   return new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).toISOString().slice(0, 10);
@@ -103,6 +103,10 @@ export function minor(raw, currency) {
   requireValue(Number.isInteger(scale) && match && (match[3]?.length ?? 0) <= scale,
     "Enter an amount in " + currency + " with up to " + scale + " decimal places.");
   return amount(Number(match[1] + match[2] + (match[3] || "").padEnd(scale, "0")));
+}
+
+export function displayAccount(value, currency) {
+  return display(value, currency, accountLocale(currency));
 }
 
 export function display(value, currency, groupingLocale) {
