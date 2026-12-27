@@ -43,6 +43,21 @@ async function run() {
       const [help, wallet, outline, filled, ...fallbacks] = icons.map(icon => icon.image);
       assert.equal(new Set([help, wallet, outline, filled]).size, 4);
       assert(fallbacks.every(image => image === help), "Invalid names must show help");
+      if (engine === chromium) {
+        await page.addStyleTag({ content: "body { color: #eee; background: #111; }" });
+        for (const colorScheme of ["light", "dark"]) {
+          await page.emulateMedia({ forcedColors: "active", colorScheme });
+          const colors = await page.evaluate(() => ({
+            active: matchMedia("(forced-colors: active)").matches,
+            ink: getComputedStyle(document.body).color,
+            paper: getComputedStyle(document.body).backgroundColor,
+            masks: Array.from(document.querySelectorAll("span"), node => getComputedStyle(node).backgroundColor),
+          }));
+          assert(colors.active);
+          assert.notEqual(colors.ink, colors.paper);
+          assert.deepEqual([...new Set(colors.masks)], [colors.ink], "Masks must use the forced foreground");
+        }
+      }
       console.log(engine.name(), "passed eight icon cases");
     } finally {
       await browser.close();

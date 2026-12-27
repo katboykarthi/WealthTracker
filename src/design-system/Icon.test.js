@@ -28,6 +28,7 @@ test("Icon renders known symbols and falls back safely to help for unknown or mi
   expect(known.getAttribute("aria-hidden")).toBe("true");
   expect(known.style.width).toBe("20px");
   expect(known.style.mask).toContain("account_balance_wallet.svg");
+  expect(known.style.forcedColorAdjust).toBe("none");
 
   expect(() => act(() => root.render(<Icon name="nonexistent-icon" />))).not.toThrow();
   expect(container.querySelector("span").style.mask).toContain("help.svg");

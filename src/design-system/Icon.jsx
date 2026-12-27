@@ -94,6 +94,10 @@ const filledSymbols = {
   tools: toolsFilled,
 };
 
+// Keep the mask painted while inheriting the control's high-contrast foreground.
+const maskAdjustment = typeof CSS !== "undefined" && CSS.supports?.("forced-color-adjust", "preserve-parent-color")
+  ? "preserve-parent-color" : "none";
+
 // Icons inherit color. The surrounding control supplies the accessible name.
 export default function Icon({ name, filled = false, size = 24 }) {
   const symbol = typeof name === "string" && ((filled && filledSymbols[name]) || symbols[name]);
@@ -105,6 +109,7 @@ export default function Icon({ name, filled = false, size = 24 }) {
       style={{
         display: "inline-block", flexShrink: 0, width: size, height: size,
         backgroundColor: "currentColor", mask, WebkitMask: mask, verticalAlign: "middle",
+        forcedColorAdjust: maskAdjustment,
       }}
     />
   );

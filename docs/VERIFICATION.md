@@ -1,5 +1,11 @@
 # Baseline and verification
 
+## Phase 7 verification
+
+The UI handoff kept SVG masks visible using `forced-color-adjust: none`. In a simulated light high-contrast palette, a pale foreground remained pale while surrounding text turned black. The combined version requests `preserve-parent-color` when available and keeps the original fallback otherwise.
+
+`node qa/icon-masks.cjs` passed eight icon cases per engine in Chrome, Firefox and WebKit. Chrome also compared every computed mask color with the surrounding forced foreground in both light and dark palettes. Native OS settings and unsupported-engine contrast remain open. All 18 Chrome selection scans, 157 related tests, lint, 1,029 Jest tests, two integration tests, reconciliation and external build passed. The bundle warning remains.
+
 ## Phase 6 verification
 
 Combined local checks on `93ec2ba` plus the icon handoff and additional invalid-name coverage. All records were synthetic.

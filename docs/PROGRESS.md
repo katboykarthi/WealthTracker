@@ -1,5 +1,10 @@
 # WealthTracker V2 progress
 
+## Phase 7 - High contrast icons
+
+- [x] Integrated the Phase 7 UI work from `820479c`. Where supported, masked icons inherit the foreground selected for their parent in forced colors.
+- [x] The [browser mask check](../qa/icon-masks.cjs) covers light and dark forced colors in Chrome. Native high contrast still needs verification.
+
 ## Phase 6 - Icon resilience and release checks
 
 **27 December 2026 | Local verification.** See [results and compatibility](VERIFICATION.md#phase-6-verification).
