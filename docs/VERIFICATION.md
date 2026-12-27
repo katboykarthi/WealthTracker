@@ -1,5 +1,27 @@
 # Baseline and verification
 
+## Combined UI hardening
+
+The four UI commits from `93ec2ba` through `0513367` are ancestors of the starting integration head `8d2f0c9`. The icon fallback and tests came from `5497f06`, forced colors from `820479c`, the original failure report from `9cdf7ad` and the loan split and RTL fieldset styles from `0513367`. The combined icon uses `preserve-parent-color` when supported and falls back to `none`. The pre-existing gallery diff remains outside integration.
+
+The privacy scenario applies settings to a synthetic device. Removing only the mode left four keys for the next suite. [Finance cleanup](../qa/finance.cjs) now clears storage only at the isolated fixture origin. [The browser runner](../qa/visual-check.cjs) also creates a fresh context before workspace checks. The [Escape assertion](../qa/appearance.cjs) still requires zero stored keys.
+
+Moving the correction buttons to the footer initially left the scrollable details without a focus target. Chrome flagged this at 320 and 1440 px. [Transfer correction](../src/features/accounts/TransferCorrectionDialog.jsx) now supplies the modal content label. [The browser test](../qa/book.cjs) verifies keyboard focusability, both footer actions and monthly review alignment. The rebalance check requires Indian digit grouping and exact minor units.
+
+### Serial checks
+
+| Command | Evidence |
+|---|---|
+| `npm run lint` | Passed |
+| `npm test -- --watchAll=false` | 102 suites, 1,029 tests passed, including the icon suite and exact grouped minor units |
+| `npm run build` | Fresh external BUILD_PATH and shell generation passed. Tracked build unchanged. Main bundle 1,666.87 kB before compression, 522.71 kB gzip. The size warning remains. |
+| `npm --prefix qa run check` | Passed all 340 scans (42 accounts, 18 selection, 20 controls, 8 navigation, 90 sync, 162 finance). Appearance passed after finance with zero stored keys on Escape. All eight workspace widths aligned. No errors in the final Chrome report. |
+| `npm --prefix qa run firestore` | Demo emulator passed. Verified moneyPlan.contributions, owner isolation, stale rejection, exact replay, recovery and clearing. |
+
+### Release dependencies
+
+Review deployed rules and reader compatibility using the [monthly plan rollout](#monthly-plan-rollout). Screen reader output, physical mobile use, PWA installation and live provider quotes require independent checks. Confirm the owner's cash overlap inclusion policy and insurance scope before changing totals or adding policy-specific behavior.
+
 ## Phase 8 verification
 
 `node qa/loan-layout.cjs` renders the real loan expense review with synthetic data and bundled styles. Six cases per engine passed in Chrome, Firefox and WebKit. The check verifies the two-by-two split at 390 px and horizontal bounds at 320, 390, 768 and 1440 px, including RTL and 200% text cases. Jest found no related tests from the stylesheet path, so both loan suites ran directly and passed all eight tests. Lint, all 1,029 Jest tests, both integrations, reconciliation and external production build passed. The main bundle remains 1,666.72 kB before compression. Browser coverage in this phase is component-level. The full Chrome and Firestore runs are recorded under Phase 6.

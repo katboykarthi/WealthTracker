@@ -1,5 +1,15 @@
 # WealthTracker V2 progress
 
+## Combined UI hardening checkpoint
+
+- [x] Passed the serial checks on 27 December 2026. Lint, 1,029 tests, external build, full Chrome run and demo Firestore checks passed. The main bundle size warning remains.
+
+- [x] Verified that `dev/integration` at `8d2f0c9` already included the four requested UI commits. Kept the existing high-contrast refinement. No gallery or line-ending edits were imported.
+- [x] Clear the isolated finance fixture's theme and privacy settings on exit. The workspace also starts in a new browser context.
+- [x] Group rebalancing amounts without rounding minor units, keep transfer correction actions in the modal footer and align monthly instrument names with their amounts. See [combined verification](VERIFICATION.md#combined-ui-hardening).
+- [ ] Verify deployed Firestore rules and update older readers before saving monthly plans. Check a real screen reader, mobile touch, PWA installation and a live quote provider.
+- [ ] Owner decisions remain on which cash balances to include when holdings overlap ledger accounts and what insurance tracking should cover.
+
 ## Phase 8 - Loan layout and cross-browser checks
 
 - [x] Integrated the responsive payment split and right-to-left expense picker. The [layout check](../qa/loan-layout.cjs) passed 18 cases across Chrome, Firefox and WebKit.

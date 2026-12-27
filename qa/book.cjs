@@ -44,6 +44,13 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await button("Edit draft").click();
       assert.equal(await field("Amount sent (INR)").inputValue(), "30.03");
       await button("Review & transfer").click();
+      const details = page.getByRole("region", { name: "Transfer details and balances" });
+      await details.focus();
+      assert(await details.evaluate(node => node === document.activeElement && node.tabIndex === 0));
+      const footer = page.getByRole("dialog").locator("footer");
+      for (const name of ["Edit draft", "Apply correction"]) {
+        assert(await footer.getByRole("button", { name, exact: true }).isVisible());
+      }
       await audit(page, width + "-correct-transfer-review", errors, checks);
       await page.screenshot({ path: path.join(out, width + "-TransferCorrection.png") });
       await page.evaluate(() => sessionStorage.setItem("fixture.device", "lost-response"));
@@ -77,6 +84,9 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await audit(page, width + "-monthly-plan", errors, checks);
       await button("Review monthly plan").click();
       await page.getByText("Monthly total / INR 200.00").waitFor();
+      const instrument = page.getByText("Index fund / Custom", { exact: true });
+      const share = page.getByText("INR 74.75 / 37.4%", { exact: true });
+      assert(Math.abs((await instrument.boundingBox()).x - (await share.boundingBox()).x) < 1);
       await audit(page, width + "-monthly-plan-review", errors, checks);
       await page.screenshot({ path: path.join(out, width + "-ContributionReview.png") });
       await page.evaluate(() => sessionStorage.setItem("fixture.device", "lost-response"));

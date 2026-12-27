@@ -56,7 +56,7 @@ export function ContributionDialog({ currency, holdings, plan, save, close }) {
     {preview ? <>
       <h3>Monthly total / {display(preview.total, currency)}</h3>
       {preview.rows.map((row, index) => <div key={index} className="wt-finance-preview">
-        <strong>{row.name} / {row.assetId === null ? "Custom" : "Holding"}</strong>
+        <b>{row.name} / {row.assetId === null ? "Custom" : "Holding"}</b>
         <span>{display(row.amountMinor, currency)} / {(100 * row.amountMinor / preview.total).toFixed(1)}%</span>
       </div>)}
       {!preview.rows.length && <p>This removes the saved monthly plan for {currency}.</p>}

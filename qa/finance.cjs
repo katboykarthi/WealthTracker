@@ -940,6 +940,7 @@ async function checkFinance(context, out, errors, checks) {
       await dialog.getByText("INR 123.45", { exact: true }).first().waitFor();
       assert.equal(await dialog.getByText(/^Reduce /).count(), 0);
       await check("rebalance-" + mode, true);
+      await dialog.getByText("INR 1,20,00,00,00,00,045.45", { exact: true }).waitFor();
       await shot("Rebalance");
       await button("Done").click();
       const category = page.getByRole("button", { name: /^Cash & Savings/ });
@@ -1007,7 +1008,10 @@ async function checkFinance(context, out, errors, checks) {
     assert.equal(await button("Edit targets").count(), 0);
     assert.equal(await page.getByText("Current vs target").count(), 0);
   } finally {
-    await page.evaluate(() => localStorage.removeItem("wealthtracker.theme.mode"));
+    // Apply writes multiple theme and privacy keys to this isolated fixture origin.
+    await page.evaluate(() => {
+      if (location.origin === "https://fixture.test") localStorage.clear();
+    });
     await page.close();
   }
 }

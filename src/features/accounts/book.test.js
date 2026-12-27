@@ -10,6 +10,8 @@ test("two transfer legs, precise conversions and a single compensation", () => {
   expect(minor("0.10", "INR")).toBe(10);
   expect(display(minor("-5.001", "KWD"), "KWD")).toBe("KWD −5.001");
   expect(display(9007199254740991, "INR")).toBe("INR 90071992547409.91");
+  expect(display(9007199254740991, "INR", "en-IN")).toBe("INR 9,00,71,99,25,47,409.91");
+  expect(display(1234500, "USD", "en-US")).toBe("USD 12,345.00");
   expect(() => minor("0.1", "JPY")).toThrow();
   const balances = (...events) => [...state(a, b, move, ...events).accounts.values()].map(row => row.balance);
   expect(balances()).toEqual([2, -4]);

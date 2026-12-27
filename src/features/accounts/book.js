@@ -105,10 +105,13 @@ export function minor(raw, currency) {
   return amount(Number(match[1] + match[2] + (match[3] || "").padEnd(scale, "0")));
 }
 
-export function display(value, currency) {
+export function display(value, currency, groupingLocale) {
   const scale = scales[currency];
   const text = String(Math.abs(amount(value))).padStart(scale + 1, "0");
-  return currency + " " + (value < 0 ? "−" : "") + (scale ? text.slice(0, -scale) + "." + text.slice(-scale) : text);
+  const whole = scale ? text.slice(0, -scale) : text;
+  // Group only the integer digits so the original minor units remain exact.
+  const digits = groupingLocale ? Number(whole).toLocaleString(groupingLocale) : whole;
+  return currency + " " + (value < 0 ? "−" : "") + digits + (scale ? "." + text.slice(-scale) : "");
 }
 
 function label(text, optional = false) {

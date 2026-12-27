@@ -79,7 +79,12 @@ export function TransferCorrectionDialog({ selection, currentBook, save, close }
       validationErrors={{ form: warning }} onChangeField={update} onSubmit={prepare} onCancel={close} />
   </Modal>;
 
-  return <Modal wide title="Review transfer correction" onDismiss={pending ? undefined : close}>
+  return <Modal wide title="Review transfer correction" contentLabel="Transfer details and balances"
+    onDismiss={pending ? undefined : close}
+    actions={<>
+      <Button variant="text" disabled={pending} onClick={() => { setReview(null); setError(""); }}>Edit draft</Button>
+      <Button disabled={pending || offline || stale} onClick={confirm}>{pending ? "Saving..." : "Apply correction"}</Button>
+    </>}>
     <p>Both original postings will be reversed on {review.reversal.date}. The replacement will be saved at the same time.</p>
     <Legs event={original} accounts={accounts} title="Original transfer" />
     <Legs event={review.replacement} accounts={accounts} title="Replacement transfer" />
@@ -87,7 +92,5 @@ export function TransferCorrectionDialog({ selection, currentBook, save, close }
     {review.balances.map(row => <p key={row.id}>{row.name} / {display(row.before, row.currency)} to {display(row.after, row.currency)}</p>)}
     {warning && <p role="alert">{warning}</p>}
     {offline && <p role="status">Reconnect to apply this correction.</p>}
-    <Button variant="text" disabled={pending} onClick={() => { setReview(null); setError(""); }}>Edit draft</Button>
-    <Button disabled={pending || offline || stale} onClick={confirm}>{pending ? "Saving..." : "Apply correction"}</Button>
   </Modal>;
 }
