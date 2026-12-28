@@ -196,6 +196,13 @@ test("restore requires active cash postings to match the original stock executio
     date: row.date, market: "4" });
   const restoreActions = assets => restore({ ...uploaded, assets });
   expect((await restoreActions([bonus])).patch.assets).toEqual([bonus]);
+  const settled = recordAction(bonus, { id: "cash-in-lieu", kind: "split", count: "1", per: "4",
+    date: "2024-03-01", currency: "INR", market: "16", cash: "8" });
+  expect((await restoreActions([settled])).patch.assets).toEqual([settled]);
+  for (const patch of [{ cashMinor: 1 }, { settledFrom: "5" }, { cashMinor: -1 }, { cashMinor: 1.2 }]) {
+    const trades = settled.trades.map(t => t.id === "cash-in-lieu" ? { ...t, ...patch } : t);
+    await expect(restoreActions([{ ...settled, trades }])).rejects.toThrow();
+  }
   const corrupt = bonus.trades.map(t => t.kind === "bonus" ? { ...t, count: "2" } : t);
   await expect(restoreActions([{ ...bonus, trades: corrupt }])).rejects.toThrow();
   await expect(restore({ ...uploaded, assets: [] })).rejects.toThrow();

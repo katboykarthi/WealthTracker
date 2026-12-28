@@ -1,5 +1,11 @@
 # Baseline and verification
 
+## Fractional cash settlements
+
+On 28 December 2026, integration passed lint, 1,106 tests in 105 suites, reconciliation, the external build and Dashboard size checks. The 813,502-byte entry bundle still triggers a Vite warning. Tests cover FIFO cost across lots, repeating fractions, bonus cash, closed positions, annual returns, corrections, linked cash and invalid restore data.
+
+Ten focused [Chrome scans](../qa/book.cjs) passed at 320 and 1440 px. A 1 for 3 split of five shares settled two thirds for USD 21 against USD 20 FIFO cost. Correcting the proceeds to USD 22 reversed the first posting and left USD 30 invested and USD 2 realized. The [Firestore demo suite](../qa/firestore.cjs) passed on loopback port 53474 using temporary QA copies, including a linked settlement retried without duplicate cash. [Historical reader tests](../qa/compatibility.cjs) verified rejection by `388c693` and restore in both directions on the updated build.
+
 ## Dated loan rates
 
 On 28 December 2026, integration passed lint, 1,100 tests in 105 suites, reconciliation, an external build and the Dashboard size check. Vite still warns about large chunks. The entry bundle measured 812,530 bytes. Tests cover leap February, changes on due dates, multiple changes within an EMI, half-paise rounding, prepayments, reminders, mixed timing and malformed backups.

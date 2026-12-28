@@ -912,6 +912,45 @@ module.exports = async function checkBook(context, out, errors, checks) {
       assert.equal(cleared.liabilities[0].firstEmiDate, undefined);
       assert.equal(cleared.liabilities[0].subsequentEmiDates, undefined);
       assert.equal(cleared.liabilities[0].value, 725.25);
+
+      await page.goto("https://fixture.test/?book-fx");
+      await button("Wealth").click();
+      await button("Buy stock").click();
+      await field("Stock name").fill("Willow");
+      await page.getByRole("combobox", { name: "Trade currency" }).selectOption("USD");
+      await field("Trade date").fill("2024-01-02");
+      await field("Shares").fill("5");
+      await field("Price per share (USD)").fill("10");
+      await button("Review trade").click();
+      await button("Record trade").click();
+      await button("Trades for Willow").click();
+      await page.getByRole("combobox", { name: "Trade type" }).selectOption("split");
+      await field("Effective date").fill("2024-03-01");
+      await field("New shares").fill("1");
+      await field("For every").fill("3");
+      await field("Current market price (USD)").fill("30");
+      await field("Net cash in lieu (USD)").fill("21");
+      await page.getByRole("combobox", { name: "Cash account (USD)" }).selectOption("daily");
+      await button("Review action").click();
+      const actionReview = page.getByRole("dialog");
+      await actionReview.getByText("2 / 3 share", { exact: true }).waitFor();
+      await actionReview.getByText(/USD 200.00 .* USD 221.00/).waitFor();
+      await audit(page, width + "-fractional-cash", errors, checks);
+      await page.screenshot({ path: path.join(out, width + "-FractionalCash.png") });
+      await button("Record action").click();
+      await button("Trades for Willow").click();
+      await button("Correct action").click();
+      await field("Net cash in lieu (USD)").fill("22");
+      await button("Review correction").click();
+      await actionReview.getByText(/USD 221.00 .* USD 222.00/).waitFor();
+      await button("Save correction").click();
+      await actionReview.waitFor({ state: "hidden" });
+      const fractional = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
+      assert.equal(fractional.assets[0].shares, 1);
+      assert.equal(fractional.assets[0].invested, 30);
+      assert.equal(fractional.assets[0].realizedMinor, 200);
+      assert.equal(fractional.accountBook.events.at(-2).kind, "undo");
+      assert.equal(fractional.accountBook.events.at(-1).value, 2200);
     }
   } finally {
     await page.close();

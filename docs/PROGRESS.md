@@ -31,7 +31,8 @@ Reconciled 28 December 2026. Use this list for work that spans multiple phases. 
 - [x] Support [short or long opening periods](VERIFICATION.md#first-emi-date) with an optional first EMI date and actual days over 365.
 - [x] Support [irregular EMI dates](VERIFICATION.md#irregular-emi-dates) after the first payment, then return to a monthly schedule.
 - [x] Support [mid-month rate changes](VERIFICATION.md#dated-loan-rates) with day counts for each rate and interest rounded once per EMI.
-- [ ] Review corporate actions and fractional settlements. See the [financial audit](AUDIT.md#separate-financial-work-still-open).
+- [x] Record [cash in lieu of fractions](IMPORTS.md#cash-in-lieu-of-fractions) on manual stock splits and bonus shares, including optional account postings and corrections.
+- [ ] Review automatic corporate actions and additional broker formats. See the [financial audit](AUDIT.md#separate-financial-work-still-open).
 - [ ] Investigate the remaining bundle warning and import worker isolation. Keep commercial and shared-profile features deferred.
 
 ## Core follow-up - Statement references
@@ -265,7 +266,7 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 - [x] [Post stock trade cash](VERIFICATION.md#stock-trade-cash-postings) to a selected INR or USD account. Save holdings and cash together, reconcile active links during restore and support cash-only reversals.
 - [x] [Correct manual trades and undo broker imports](VERIFICATION.md#trade-corrections-and-import-undo). Keep matched manual trades, recalculate FIFO gains and reverse linked cash once.
 - [x] PR #5 and the tested later readers replayed linked trade postings, splits and bonus shares. PR #4 rejects trade postings even after reversal.
-- [ ] Broker-specific formats, automatic actions and fractional cash settlements remain open. Holdings reports supply opening balances only.
+- [ ] Additional broker-specific formats and automatic actions remain open. Holdings reports supply opening balances only.
 
 ## Account currencies and exchange rates · 25 December 2026
 

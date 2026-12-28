@@ -1,5 +1,5 @@
 import { equal } from "../../services/database/equal";
-import { stockHistory } from "../wealth/trades";
+import { isAction, stockHistory } from "../wealth/trades";
 import { readBook, tradeAmount } from "./book";
 
 function check(condition) {
@@ -9,7 +9,10 @@ function check(condition) {
 // Trade IDs are also posting IDs. A broker reference added to a manual
 // execution changes neither its identity nor the amount posted.
 function posting(stock, trade, account) {
-  const { id, kind, currency, grossMinor, feeMinor } = trade;
+  const { id, currency } = trade;
+  // The broker supplies net cash in lieu. No additional fee is deducted.
+  const { kind, grossMinor, feeMinor } = isAction(trade.kind)
+    ? { kind: "sell", grossMinor: trade.cashMinor, feeMinor: 0 } : trade;
   const date = trade.broker?.settlementDate ?? trade.date;
   return { kind: "trade", id, account, assetId: stock.id, name: stock.name, date, currency, side: kind,
     grossMinor, feeMinor, value: tradeAmount(kind, grossMinor, feeMinor) };
@@ -56,7 +59,9 @@ export function withTradeCash(batch, book, choices) {
     if (!account) return;
     const existing = new Set(before?.trades?.map(trade => trade.id));
     for (const trade of stock.trades) {
-      if (["buy", "sell"].includes(trade.kind) && !existing.has(trade.id)) events.push(posting(stock, trade, account));
+      if ((["buy", "sell"].includes(trade.kind) || trade.cashMinor) && !existing.has(trade.id)) {
+        events.push(posting(stock, trade, account));
+      }
     }
   }
   for (const [before, stock] of batch.changes) collect(stock, before);

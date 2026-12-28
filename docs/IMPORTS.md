@@ -180,7 +180,13 @@ B2,2024-01-10,Pine,INR,Buy,3,100,1
 
 Use **Assets → Trades → Trade type** on an existing holding. Apply actions in date order, after earlier purchases and before importing later trades. For a split, enter the replacement share count and the original count. For a bonus, enter the extra shares and the number held to earn them. Enter a current price per share after the action. Review shares, cost and value before saving. Use **Correct action** in history to fix the date or ratio.
 
-A 2 for 1 split converts 4 shares into 8. A 1 for 2 reverse split converts 4 into 2. A 1 for 2 bonus adds 2 to the original 4. Splits scale each remaining lot and keep its unsold cost. This tracker adds bonus shares as a separate zero-cost FIFO lot for personal reporting. Neither action posts cash. Each type can occur once per date per holding. Only exact quantities up to 18 decimal places are supported. Skip actions involving cash in lieu of fractions.
+A 2 for 1 split converts 4 shares into 8. A 1 for 2 reverse split converts 4 into 2. A 1 for 2 bonus adds 2 to the original 4. Splits scale each remaining lot and keep its unsold cost. This tracker adds bonus shares as a separate zero-cost FIFO lot for personal reporting. Each type can occur once per date per holding. Retained lot quantities must be exact within 18 decimal places.
+
+### Cash in lieu of fractions
+
+Leave **Net cash in lieu** blank to keep fractional shares. If the broker paid for the entire fractional entitlement, enter the positive net amount received in the holding currency. For a 1 for 3 split on five shares, this settles two thirds of a share and leaves one. The tracker allocates FIFO cost to the split fraction. A bonus settlement applies only to the newly awarded fraction at zero cost. Review the fraction, remaining cost and realized gain or loss against the broker statement.
+
+The amount enters performance once on the action date. Choose a cash account to post the net amount as sale proceeds on that date. Leave the account blank if cash is already recorded. Correcting a linked action reverses its posting before applying the new choice. Partial payouts, separate payment dates and individual lot rounding are unsupported.
 
 ## Holdings
 

@@ -167,6 +167,19 @@ async function run() {
   await checkRecurringTemplates(current);
   await checkLinkedTransfers(current);
   const data = fixtures(current);
+  const beforeCash = await readers("388c693bd5fee21faee0d1a85a5ccb49a6cd02fa", "targets");
+  const settled = current.recordAction(data.stock, { id: "fraction", kind: "split", count: "1", per: "4",
+    date: "2024-04-01", currency: "INR", market: "20", cash: "10" });
+  const linkedCash = current.withTradeCash({ changes: new Map([[data.stock, settled]]), additions: [] },
+    data.accountBook, { INR: "cash" });
+  const baseCash = { assets: [data.stock], accountBook: data.accountBook };
+  const nextCash = { assets: [settled], accountBook: linkedCash.accountBook };
+  const priorCash = beforeCash.makeBackup("synthetic", baseCash);
+  const newCash = current.makeBackup("synthetic", nextCash);
+  const cashFile = await newCash.file.text();
+  assert.throws(() => beforeCash.reviewRestore(cashFile, priorCash));
+  assert.deepEqual(current.reviewRestore(cashFile, priorCash).patch, nextCash);
+  assert.deepEqual(current.reviewRestore(await priorCash.file.text(), newCash).patch, baseCash);
   assert.deepEqual(data.cleared, data.plan);
   const before = { assets: [], accountBook: data.basic, moneyPlan: data.plan };
   const after = { assets: [data.stock], accountBook: data.accountBook, moneyPlan: data.active };

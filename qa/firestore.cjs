@@ -631,6 +631,21 @@ async function run() {
   const cashDoc = ref(settlementDb, "trade-owner");
   const cashBook = { version: 1, events: [{ ...opening, currency: "USD", value: 20000 }] };
   const startTrades = { assets: [], incomes: [], accountBook: cashBook };
+  const fractionDb = client("fraction-owner");
+  const fractionDoc = ref(fractionDb, "fraction-owner");
+  const fractionBase = { phase: "app", assets: [bought], accountBook: cashBook };
+  await setDoc(fractionDoc, fractionBase);
+  const cashAction = recordAction(bought, { kind: "split", id: "fraction", count: "1", per: "2",
+    currency: "USD", market: "20", cash: "6", date: "2024-02-01" });
+  const fractionPatch = importPatch(fractionBase, withTradeCash({ changes: new Map([[bought, cashAction]]),
+    additions: [] }, cashBook, { USD: opening.id }));
+  const postFraction = () => writeChanges(fractionDb, fractionDoc, fractionBase, fractionPatch, () => true, { importing: true });
+  await postFraction();
+  await postFraction();
+  const savedFraction = (await getDocFromServer(fractionDoc)).data();
+  assert.equal(savedFraction.accountBook.events.length, 2);
+  assert.equal(savedFraction.accountBook.events.at(-1).value, 600);
+  assert.equal(stockHistory(savedFraction.assets[0]).realized, 90);
   await setDoc(cashDoc, { phase: "app", ...startTrades });
   const purchasePatch = importPatch(startTrades, withTradeCash({ changes: new Map(), additions: [bought] },
     cashBook, { USD: opening.id }));

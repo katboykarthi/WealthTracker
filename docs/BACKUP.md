@@ -11,6 +11,8 @@ This is a snapshot of one signed-in owner's saved tracker document. It excludes 
 
 ## Choosing a recovery build
 
+Before recording [fractional cash settlements](VERIFICATION.md#fractional-cash-settlements), update every device and keep a compatible recovery build. Version `388c693` rejects backups containing these settlements. The updated reader restores both ordinary and cash-settled actions.
+
 Update every device and keep a recovery build with [dated loan rates](VERIFICATION.md#dated-loan-rates) before entering exact rate dates. Version `0310a2c` accepts rate changes by EMI month only and rejects backups containing effective dates. The updated reader accepts either timing method per loan.
 
 Update all devices and keep a recovery build with [irregular EMI dates](VERIFICATION.md#irregular-emi-dates) before adding a second or later date. Version `1f38043` supports the first date only and rejects backups containing later dates. The updated build restores both formats.

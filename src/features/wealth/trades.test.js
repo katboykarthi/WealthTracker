@@ -11,6 +11,42 @@ const sale = { id: "s1", date: "2024-03-03", kind: "sell", quantity: "1", price:
 const split = { id: "sp", kind: "split", currency: "USD", date: "2024-03-04", count: "2", per: "1", market: "5" };
 const bonus = { ...split, id: "bn", kind: "bonus", count: "1", per: "2", market: "4" };
 
+test("cash for two thirds of a split share consumes FIFO cost before dividing the retained lot", () => {
+  const five = trade(null, { quantity: "5", fee: "0" });
+  const action = { ...split, count: "1", per: "3", cash: "21" };
+  const result = recordAction(five, action);
+  expect(result).toMatchObject({ shares: 1, invested: 30, realizedMinor: 100 });
+  expect(stockHistory(result).activity.at(-1)).toMatchObject({ fraction: "2 / 3", basis: 2000, gain: 100 });
+  expect(recordAction(result, action)).toBe(result);
+  expect(() => recordAction(result, { ...action, cash: "22" })).toThrow(/different details/);
+  const closed = trade(result, { ...sale, date: day, price: "31", fee: "0" });
+  expect(closed).toMatchObject({ shares: 0, invested: 0, realizedMinor: 200 });
+  expect(() => correctTrade(result, first.id, { ...first, id: "changed", quantity: "8" })).toThrow(/earlier edit/);
+});
+
+test("a fractional split uses the oldest remaining cost and leaves later lots intact", () => {
+  const added = trade(bought, { id: "b2", quantity: "2", price: "20", fee: "0" });
+  const result = recordAction(added, { ...split, count: "1", per: "2", cash: "4" });
+  expect(result).toMatchObject({ shares: 2, invested: 60.4, realizedMinor: -110 });
+  const sold = trade(result, { ...sale, date: day });
+  expect(sold.invested).toBe(40);
+  expect(stockHistory(sold).activity.at(-1).basis).toBe(2040);
+});
+
+test("bonus cash settles only the new entitlement and corrects without changing prior shares", () => {
+  const credited = recordAction(bought, { ...bonus, cash: "1.23" });
+  expect(credited).toMatchObject({ shares: 3.5, invested: 25.5, realizedMinor: 123 });
+  const corrected = recordAction(credited, { ...bonus, id: "fix", per: "3", cash: "2" }, bonus.id);
+  expect(corrected).toMatchObject({ shares: 2.5, invested: 25.5, realizedMinor: 200 });
+  const restored = recordAction(corrected, { ...bonus, id: "keep" }, "fix");
+  expect(restored).toMatchObject({ shares: 3.75, realizedMinor: 0 });
+});
+
+test("cash needs a fraction and a positive cent amount", () => {
+  for (const cash of ["0", "1.111", "-1", "bad"]) expect(() => recordAction(bought, { ...bonus, cash })).toThrow();
+  expect(() => recordAction(bought, { ...split, cash: "1" })).toThrow(/no fractional/);
+});
+
 test("a split after a partial sale scales each open lot and preserves its exact unused cost", () => {
   const sold = trade(bought, sale);
   const added = trade(sold, { id: "b2", date: sale.date, quantity: "1", price: "20", fee: "0" });
