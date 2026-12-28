@@ -1,5 +1,13 @@
 # Baseline and verification
 
+## Statement totals in Money
+
+On 28 December 2026 the [CSV browser check](../qa/import.cjs) reproduced Income opening on the current month after a successful import of older transactions. The fix uses the same all-time default as the dashboard on Income and Expenses. Insights retains its three-month default.
+
+At 320, 390 and 1440 px, a synthetic CSV spanning December 2023 and January 2024 showed ₹152.35 income, ₹15.75 expenses and ₹136.60 net on the dashboard and both Money pages. Selecting January showed ₹16.35 net. December had no expenses, and **Show all time** brought the debit back. From a USD view a second import with only a ₹2.10 debit offered **View expenses**, opened INR and showed ₹17.85 total expenses. These checks exercise the existing records without rewriting dates or balances.
+
+Integration passed lint, 1,119 tests in 107 suites in each of Asia/Kolkata and America/Los_Angeles, both integration tests, ledger reconciliation, an external production build, script size checks and offline checks. Chrome passed the import suite, 168 finance scans, 18 selection scans and eight navigation scans.
+
 ## Startup and import workers
 
 On 28 December 2026 the external production build passed without the large chunk warning. [Manifest measurements](../qa/dashboard-size.cjs) put the entry and its static JavaScript dependencies at 589,607 bytes, down 27.5% from 813,502. This includes 396,701 bytes for the main script and 192,906 for React. These are uncompressed file sizes and exclude service worker prefetch. Sign-in loads the 200,509-byte cloud module. Each application script stayed within 500,000 bytes and the worker and fallback share a single 356,175-byte spreadsheet module.

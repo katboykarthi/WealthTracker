@@ -203,6 +203,7 @@ function routeContent(props) {
           incomes={incomes}
           expenses={expenses}
           prepareBackup={prepareBackup}
+          onViewCash={page => { cash.setCurrency("INR"); setActiveNav(page); }}
           onImport={saveImport}
           onUndoStatement={undoStatement}
         />

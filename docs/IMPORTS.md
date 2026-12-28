@@ -4,6 +4,14 @@
 
 CSV, TSV, XLS and XLSX uploads are parsed locally in a separate worker when the browser supports workers. Each file gets its own worker. It stops after returning rows, on failure or after 60 seconds. A worker failure leaves the review unsaved. Browsers without workers use the same parser on the page. Mapping, duplicate checks and the final review still run on the page. PDF statements use the separate PDF reader.
 
+## Find imported income and expenses
+
+After saving a statement, use **View income** for credits or **View expenses** for debits. Each button opens the corresponding INR page in Money. The buttons appear only for the kinds of entries you saved.
+
+Income and Expenses open on **All time**, using the same records and totals as the dashboard for the selected currency. Choose **Reporting period** to narrow both the list and the totals. If a date filter hides records, **Show all time** restores them. To find statement rows among manual entries, use **Imported** in the list. The list filter leaves the period totals unchanged.
+
+For an earlier import, check **INR** and **All time** before uploading again. Transfers are excluded from totals, and credits marked as refunds reduce expenses.
+
 ## Bank account setup
 
 Go to **Money → Accounts → Add bank account**. Choose Savings or Current, enter the bank name, select a currency and record the opening balance and its date. A nickname and exactly four trailing digits are optional. Use a distinct nickname for each account at the same bank. Without one, the bank name and optional masked ending become the display name.

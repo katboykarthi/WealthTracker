@@ -134,7 +134,7 @@ function History({ matchedKeys, batches, incomes, expenses, onUndo, assets, goal
   );
 }
 
-export default function ImportPage({ liabilities, initialAccountId, assets, goals, incomes, expenses, book, onImport, onUndoStatement, prepareBackup }) {
+export default function ImportPage({ liabilities, initialAccountId, assets, goals, incomes, expenses, book, onImport, onUndoStatement, prepareBackup, onViewCash }) {
   const [kind, setKind] = useState(initialAccountId ? "money" : "wealth");
   const [targetId, setTargetId] = useState(initialAccountId || "");
   const target = useMemo(() => {
@@ -220,7 +220,10 @@ export default function ImportPage({ liabilities, initialAccountId, assets, goal
     if (review?.actions) setLastActions({ account: "Corporate actions", count, actions: batch });
     setReview(null);
     setTargetId("");
-    setStatus("Saved " + count + (count === 1 ? " record." : " records."));
+    const message = "Saved " + count + (count === 1 ? " record." : " records.");
+    setStatus(batch.incomeEntries && onViewCash
+      ? { message, income: batch.incomeEntries.length, expenses: batch.expenseEntries.length }
+      : message);
   }
 
   return (
@@ -275,7 +278,11 @@ export default function ImportPage({ liabilities, initialAccountId, assets, goal
         {!wealth && <span className="wt-caption">PDFs use fixed columns and day-first or ISO dates. Each page needs a text table with headings. Use CSV or Excel for manual mapping.</span>}
         <FilePicker busy={busy} choose={choose} bank={!wealth} />
         <span className="wt-caption">The file stays on this device. Selected entries and account nicknames sync with your tracker.</span>
-        {(busy || status) && <div role="status">{busy ? "Reading file…" : status}</div>}
+        {(busy || status) && <div role="status">{busy ? "Reading file…" : status.message ?? status}</div>}
+        {!busy && status.message && <div className="wt-form-actions">
+          {status.income > 0 && <Button variant="tonal" onClick={() => onViewCash("income")}>View income</Button>}
+          {status.expenses > 0 && <Button variant="tonal" onClick={() => onViewCash("expenses")}>View expenses</Button>}
+        </div>}
         {lastActions && <Button variant="tonal" disabled={busy} onClick={() => setUndoActions(true)}>Review undo of latest actions</Button>}
         {error && <div role="alert">{error}</div>}
       </section>

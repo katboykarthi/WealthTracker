@@ -18,6 +18,7 @@ Reconciled 28 December 2026. Use this list for work that spans multiple phases. 
 
 ### Local backlog
 
+- [x] Show [imported credits and debits](IMPORTS.md#find-imported-income-and-expenses) across all dates on Income and Expenses, with [CSV verification](VERIFICATION.md#statement-totals-in-money).
 - [x] Add [filtered activity export](VERIFICATION.md#filtered-activity-export) with a local JSON download and consent.
 - [x] Flag [possible duplicate expenses](VERIFICATION.md#duplicate-expense-review) across saved manual and imported records.
 - [x] Show [in-app loan reminders](VERIFICATION.md#loan-reminders) in Wealth → Liabilities.

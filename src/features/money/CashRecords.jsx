@@ -292,8 +292,9 @@ export default function CashRecords({ book, saveEvent, income = false, cash, onA
   const matched = row => !income && matches.has(cashKey("expenses", row.id));
   const canDelete = row => Boolean(!matched(row) && ledger && !ledger.linked.has(cashKey(income ? "incomes" : "expenses", row.id)));
   const [editor, setEditor] = useState(cash.returnToActivity ? {} : null);
-  const data = usePeriod(incomes, expenses);
+  const data = usePeriod(incomes, expenses, "all");
   const entries = income ? data.incoming : data.outgoing;
+  const outsidePeriod = (income ? incomes : expenses).length - entries.length;
   const duplicates = useMemo(() => income ? new Set() : possibleDuplicates(entries, ledger?.linked),
     [income, entries, ledger]);
   const payouts = income && investmentIncome(entries, currency);
@@ -337,9 +338,14 @@ export default function CashRecords({ book, saveEvent, income = false, cash, onA
     <FinancePage title={title} action={<Button icon="add" onClick={() => setEditor({})}>Add {kind}</Button>}>
       {cash.savePlan && <Classification cash={cash} initialKind={kind} />}
       <PeriodSummary data={data} cash={cash} />
+      {outsidePeriod > 0 && <div className="wt-form-actions">
+        <span className="wt-caption">{outsidePeriod} {kind} {outsidePeriod === 1 ? "entry is" : "entries are"} outside this period.</span>
+        <Button variant="tonal" onClick={() => data.setPeriod("all")}>Show all time</Button>
+      </div>}
       {payouts && <PayoutSummary totals={payouts} currency={currency} entries={entries} income={data.income} />}
       {entries.length === 0
-        ? <EmptyState icon={kind} title={"No " + kind + " entries"}>Add a record or choose another reporting period.</EmptyState>
+        ? <EmptyState icon={kind} title={"No " + kind + " entries"}>{outsidePeriod
+          ? "No records match the selected period." : "Add a record or check the selected currency."}</EmptyState>
         : <RecordBrowser key={currency + "/" + data.period + "/" + Boolean(payouts)} records={entries}
             label={title.toLowerCase()} sorts={sorts} filter={payouts ? payoutFilter : undefined}
             quickFilters={income ? quickFilters : [...quickFilters,
