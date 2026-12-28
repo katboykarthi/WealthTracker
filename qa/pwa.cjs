@@ -56,7 +56,7 @@ async function run() {
       "Import", "Income", "Insights", "Liabilities", "NetWorth"];
     const charts = ["AllocationChart", "TrendChart"];
     const offline = await entryResources();
-    for (const name of ["cloud", "fileWorker", "import.worker", "spreadsheet"]) {
+    for (const name of ["cloud", "fileWorker", "import.worker", "spreadsheet", "index-native"]) {
       const matches = current.urls.filter(src => src.startsWith(url + "static/js/" + name + "."));
       assert.equal(matches.length, 1, name + " should be cached once");
       assert(!online.includes(matches[0]) && !offline.includes(matches[0]), name + " should be deferred");
@@ -66,7 +66,8 @@ async function run() {
     const sample = [["Name", "Value"], ["Synthetic", 12.5]];
     XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(sample), "Sheet1");
     const excel = Array.from(XLSX.write(workbook, { type: "buffer", bookType: "xlsx" }));
-    const workerResults = await page.evaluate(async ({ factory, excel }) => {
+    const archive = Array.from(await require("./archive.cjs")());
+    const workerResults = await page.evaluate(async ({ factory, excel, archive }) => {
       const { createFileWorker } = await import(factory);
       async function parse(file) {
         const worker = createFileWorker();
@@ -78,13 +79,16 @@ async function run() {
           });
         } finally { worker.terminate(); }
       }
+      const file = new File([new Uint8Array(archive)], "locked.zip");
       return Promise.all([parse(new File([new Uint8Array(excel)], "sample.xlsx")),
         parse(new File(["Name,Value\nSynthetic,12.5"], "sample.csv")),
-        parse(new File(['"unclosed'], "bad.csv"))]);
-    }, { factory: current.urls.find(src => src.startsWith(url + "static/js/fileWorker.")), excel });
+        parse(new File(['"unclosed'], "bad.csv")), parse(file), parse({ file, password: "synthetic test" })]);
+    }, { factory: current.urls.find(src => src.startsWith(url + "static/js/fileWorker.")), excel, archive });
     assert.deepEqual(workerResults, [{ rows: sample, date1904: false },
-      { rows: [["Name", "Value"], ["Synthetic", "12.5"]] }, { failed: true }]);
-    console.log("Verified offline Excel and CSV workers, including invalid input.");
+      { rows: [["Name", "Value"], ["Synthetic", "12.5"]] }, { failed: true, code: "text" },
+      { failed: true, code: "password" },
+      { type: "CSV", rows: [["Date", "Narration", "Amount"], ["2024-01-01", "Bus fare", "-15.75"]] }]);
+    console.log("Verified offline Excel, CSV and locked ZIP workers, including invalid input.");
     for (const name of [...routes, ...charts]) {
       const moduleUrl = current.urls.find(u => u.startsWith(url + "static/js/" + name + "."));
       assert(moduleUrl, name + " should be cached");

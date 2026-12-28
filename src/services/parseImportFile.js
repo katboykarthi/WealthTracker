@@ -1,3 +1,6 @@
+import { ImportFileError, maxImportBytes } from "./importErrors";
+import { archiveText } from "./archive";
+
 // Score repeated column counts, ignoring separators and newlines inside quoted fields.
 // Prefer comma on ties so existing CSV exports keep their original interpretation.
 function separator(text) {
@@ -54,13 +57,31 @@ export function csvRows(text, delimiter) {
   return rows;
 }
 
-export async function parseImportFile(file) {
-  if (file.size > 10 * 1024 * 1024) throw Error("File too large");
-  if (/\.tsv$/i.test(file.name)) return { rows: csvRows(await file.text(), "\t") };
-  if (/\.csv$/i.test(file.name)) return { rows: csvRows(await file.text()) };
+function textRows(text, type) {
+  if (!text.trim()) throw new ImportFileError("empty");
+  if (text.includes("\0")) throw new ImportFileError("text");
+  try { return csvRows(text, type === "TSV" ? "\t" : undefined); }
+  catch { throw new ImportFileError("text"); }
+}
+
+export async function parseImportFile(file, password) {
+  if (file.size > maxImportBytes) throw new ImportFileError("large");
+  if (/\.zip$/i.test(file.name)) {
+    const { text, type } = await archiveText(file, password);
+    return { rows: textRows(text, type), type };
+  }
+  if (/\.[tc]sv$/i.test(file.name)) return { rows: textRows(await file.text(), file.name.slice(-3).toUpperCase()) };
   if (!/\.xlsx?$/i.test(file.name)) throw Error("Unknown format");
   const { read, sheetRows } = await import("./spreadsheet");
-  const workbook = read(await file.arrayBuffer(), { type: "array", sheets: 0 });
+  let workbook;
+  try {
+    workbook = read(await file.arrayBuffer(), { type: "array", sheets: 0, ...(password && { password }) });
+  } catch (error) {
+    if (error.message === "File is password-protected") throw new ImportFileError(password ? "protection" : "password");
+    if (error.message === "Password is incorrect") throw new ImportFileError("incorrect");
+    if (/password|encrypt/i.test(error.message)) throw new ImportFileError("protection");
+    throw error;
+  }
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
   const rows = sheetRows(sheet, { header: 1, defval: "", raw: true });
   return { rows, date1904: Boolean(workbook.Workbook?.WBProps?.date1904) };

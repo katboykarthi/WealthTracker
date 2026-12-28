@@ -2,7 +2,7 @@ import { loanMatches } from "../../features/wealth/loanExpenseReview";
 import { cashKey } from "../../features/accounts/book";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ImportHistoryPanel } from "../../workflow-ui/imports/ImportHistoryPanel";
-import { Button, ChoiceGroup, FileInput, SelectField } from "../../design-system/components/Controls";
+import { Button, ChoiceGroup, FileInput, SelectField, TextField } from "../../design-system/components/Controls";
 import { EmptyState, FinancePage } from "../../design-system/components/Finance";
 import { Modal } from "../../design-system/components/Modal";
 import { Records } from "../../design-system/components/Records";
@@ -11,21 +11,45 @@ import { activeStatementLinks, canReceive } from "../../features/imports/stateme
 import { importHistory } from "../../features/imports/history";
 import HoldingsReview from "../../features/imports/HoldingsReview";
 import BrokerReview from "../../features/imports/BrokerReview";
-import { brokerTemplate, parseBrokerFile } from "../../features/imports/broker";
+import { brokerTemplate, parseBrokerRows } from "../../features/imports/broker";
 import HoldingsUndo from "../../features/imports/HoldingsUndo";
 import TradeUndo from "../../features/imports/TradeUndo";
 import StatementLinkReview from "../../features/imports/StatementLinkReview";
 import StatementReview from "../../features/imports/StatementReview";
 import { BackupPanel } from "../../features/backup/BackupPanel";
-import { parseHdfcStatementFile } from "../../services/hdfcImportService";
-import { parseAngelOneHoldingsFile } from "../../services/angelOneImportService";
-import { readImportFile } from "../../services/importFile";
+import { parseStatementRows } from "../../services/hdfcImportService";
+import { parseHoldingRows } from "../../services/angelOneImportService";
+import { identifyImport, readImportFile } from "../../services/importFile";
+import { ImportFileError } from "../../services/importErrors";
 import { actionTemplate, parseActions } from "../../features/imports/actions";
 import ActionReview from "../../features/imports/ActionReview";
 import { detectReport } from "../../features/imports/reports";
 import ReportMapping from "../../features/imports/ReportMapping";
 import LedgerReview from "../../features/imports/LedgerReview";
 import "./import.css";
+
+function UnlockFile({ locked, cancel, submit }) {
+  const input = useRef(null);
+  useEffect(() => { input.current.focus(); }, []);
+  function unlock(event) {
+    event.preventDefault();
+    const password = input.current.value;
+    input.current.value = "";
+    submit(password);
+  }
+  return <Modal title="Unlock file" onDismiss={cancel}>
+    <form className="wt-form" onSubmit={unlock} autoComplete="off">
+      <span>Enter the password for this {locked.type} file. It stays on this device and is used only to open this file.</span>
+      <TextField label="File password" type="password" ref={input} required autoComplete="off"
+        error={locked.error}
+        hint="Use the file password only. Never enter a banking PIN or login password." />
+      <div className="wt-form-actions">
+        <Button variant="text" onClick={cancel}>Cancel</Button>
+        <Button type="submit">Unlock</Button>
+      </div>
+    </form>
+  </Modal>;
+}
 
 function FilePicker({ busy, choose, bank }) {
   const input = useRef(null);
@@ -35,10 +59,11 @@ function FilePicker({ busy, choose, bank }) {
       onDragOver={event => { event.preventDefault(); setDragging(true); }}
       onDragLeave={() => setDragging(false)}
       onDrop={event => { event.preventDefault(); setDragging(false); choose(event.dataTransfer.files); }}>
-      <FileInput accept={bank ? ".csv,.tsv,.xls,.xlsx,.pdf" : ".csv,.tsv,.xls,.xlsx"} hidden ref={input} aria-label="Import file"
+      <FileInput accept={bank ? ".csv,.tsv,.zip,.xls,.xlsx,.pdf" : ".csv,.tsv,.zip,.xls,.xlsx"} hidden ref={input} aria-label="Import file"
         onFiles={choose} disabled={busy} />
       <Button icon="upload" disabled={busy} onClick={() => input.current.click()}>Choose file</Button>
       <span className="wt-caption">Or drop a CSV, TSV, XLS or XLSX file{bank && " or a text-based PDF"} here · up to 10 MB</span>
+      <span className="wt-caption">You can also choose a ZIP containing one CSV or TSV. If locked, you’ll be asked for the file password.</span>
     </div>
   );
 }
@@ -154,6 +179,9 @@ export default function ImportPage({ liabilities, initialAccountId, assets, goal
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
+  const [locked, setLocked] = useState(null);
+  const alert = useRef(null);
+  useEffect(() => { if (error) alert.current?.focus(); }, [error]);
   const request = useRef(0);
   useEffect(() => () => { request.current++; }, []);
   const wealth = kind === "wealth";
@@ -162,26 +190,31 @@ export default function ImportPage({ liabilities, initialAccountId, assets, goal
   const actions = sources[kind] === "actions";
   const batches = useMemo(() => importHistory(incomes, expenses, assets), [incomes, expenses, assets]);
 
-  async function choose(files) {
-    if (busy || !files.length) return;
+  async function choose(files, password) {
+    if (busy) return;
+    setLocked(null);
     setStatus("");
     if (files.length !== 1) return setError("Choose one file at a time.");
-    const file = files[0];
-    const pdf = !wealth && /\.pdf$/i.test(file.name);
-    if (pdf && file.size > 10 * 1024 * 1024) return setError("Choose a PDF up to 10 MB.");
+    let file = files[0];
+    let pdf = false;
     const id = ++request.current;
     setError("");
     setBusy(true);
     try {
+      file = await identifyImport(file);
+      if (id !== request.current) return;
+      pdf = /\.pdf$/i.test(file.name);
       if (pdf) {
+        if (wealth) return setError("Choose Income & Expenses to import a PDF statement.");
         const { readStatementPdf } = await import("../../features/imports/readStatementPdf");
-        const rows = await readStatementPdf(file);
+        const rows = await readStatementPdf(file, password);
         if (id === request.current) setReview({ rows, wealth: false, standard: true });
         return;
       }
+      const data = await readImportFile(file, password);
+      if (id !== request.current) return;
+      if (!data.rows.some(row => row.some(value => String(value ?? "").trim()))) throw new ImportFileError("empty");
       if (actions) {
-        const data = await readImportFile(file);
-        if (id !== request.current) return;
         try {
           const rows = parseActions(data);
           if (rows.length) setReview({ actions: true, rows, wealth: true });
@@ -190,23 +223,27 @@ export default function ImportPage({ liabilities, initialAccountId, assets, goal
         return;
       }
       if (mapped) {
-        const data = await readImportFile(file);
-        if (id !== request.current) return;
-        setUpload({ ...data, ...detectReport(data.rows, !wealth), bank: !wealth, type: file.name.split(".").pop().toUpperCase() });
+        setUpload({ ...data, ...detectReport(data.rows, !wealth), bank: !wealth, type: data.type || file.name.split(".").pop().toUpperCase() });
         return;
       }
-      const rows = trades ? await parseBrokerFile(file) : wealth
-        ? await parseAngelOneHoldingsFile(file, standard)
-        : await parseHdfcStatementFile(file);
-      if (id !== request.current) return;
+      const rows = trades ? parseBrokerRows(data.rows, data.date1904) : wealth
+        ? parseHoldingRows(data.rows, standard, data.date1904)
+        : parseStatementRows(data.rows, data.date1904);
       if (rows.length) setReview({ rows, wealth, standard, mode, trades });
       else setError("No entries found in this file.");
     } catch (err) {
-      if (pdf && id === request.current) {
-        setError(err.code === "pdf-statement" ? err.message : err.name === "PasswordException"
-          ? "Locked PDF. Use an unlocked export or a spreadsheet."
+      if (id !== request.current) return;
+      if ((pdf && err.name === "PasswordException") ||
+          (err instanceof ImportFileError && ["password", "incorrect"].includes(err.code))) {
+        setLocked({ file, type: file.name.split(".").pop().toUpperCase(),
+          error: password ? new ImportFileError("incorrect").message : "" });
+      } else if (err instanceof ImportFileError) setError(err.message);
+      else if (pdf) {
+        setError(err.code === "pdf-statement" ? err.message
           : "Cannot read this PDF. Use a text-based INR statement or export CSV or Excel.");
-      } else if (id === request.current) setError(err.code === "broker-header" ? err.message : err.name === "ChunkLoadError"
+      } else if (!wealth && err.message === "No HDFC header") {
+        setError("Cannot find the date, description and amount columns. Choose Map bank statement or check the file headings.");
+      } else setError(err.code === "broker-header" ? err.message : err.name === "ChunkLoadError"
         ? "Spreadsheet tools unavailable. Reconnect and try again."
         : "Check the file type, size and headers." + (trades ? " Choose up to 2,000 trades."
           : wealth ? " Choose up to 2,000 holdings." : ""));
@@ -284,8 +321,10 @@ export default function ImportPage({ liabilities, initialAccountId, assets, goal
           {status.expenses > 0 && <Button variant="tonal" onClick={() => onViewCash("expenses")}>View expenses</Button>}
         </div>}
         {lastActions && <Button variant="tonal" disabled={busy} onClick={() => setUndoActions(true)}>Review undo of latest actions</Button>}
-        {error && <div role="alert">{error}</div>}
+        {error && <div role="alert" ref={alert} tabIndex={-1}>{error}</div>}
       </section>
+      {locked && <UnlockFile locked={locked} cancel={() => { setLocked(null); setStatus("Import cancelled. No records saved."); }}
+        submit={password => choose([locked.file], password)} />}
       <History matchedKeys={loanMatches({ liabilities, expenses })} batches={batches} incomes={incomes} expenses={expenses} onUndo={onUndoStatement} assets={assets} goals={goals} book={book}
         busy={busy} onImport={onImport} setStatus={setStatus} />
       {prepareBackup && <BackupPanel prepare={prepareBackup} />}

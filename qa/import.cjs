@@ -2,6 +2,53 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const XLSX = require("xlsx");
 const { audit } = require("./appearance.cjs");
+const archive = require("./archive.cjs");
+
+async function checkLockedFile(page, width, out, errors, checks) {
+  const picker = page.locator('input[type="file"]');
+  const button = name => page.getByRole("button", { name, exact: true });
+  const prompt = page.getByRole("dialog", { name: "Unlock file" });
+  const input = prompt.getByLabel("File password");
+  const review = page.getByRole("dialog", { name: "Review statement" });
+  const zip = { name: "test.zip", mimeType: "application/zip", buffer: await archive() };
+  await picker.setInputFiles(zip);
+  await prompt.waitFor();
+  assert.equal(await input.getAttribute("type"), "password");
+  await audit(page, "file password", errors, checks);
+  await page.screenshot({ path: path.join(out, width + "-FilePassword.png") });
+  await button("Cancel").click();
+  await page.getByText("Import cancelled. No records saved.").waitFor();
+  for (const [file, expected] of [
+    [{ ...zip, name: "test.csv" }, "Bus fare"],
+    [{ ...zip, buffer: await archive(["demo.csv"], { password: "synthetic test", zipCrypto: true }) }, "Bus fare"],
+    [path.join(__dirname, "synthetic-locked.pdf"), "PDF page 2"],
+  ]) {
+    await picker.setInputFiles(file);
+    await input.fill("wrong");
+    await input.press("Enter");
+    await prompt.getByRole("alert").filter({ hasText: /Try again/ }).waitFor();
+    assert.equal(await input.inputValue(), "");
+    await input.fill("synthetic test");
+    await button("Unlock").click();
+    await review.getByText(expected).waitFor();
+    await button("Cancel").click();
+    await page.getByText("No imports yet").waitFor();
+  }
+  assert(await page.evaluate(() => [sessionStorage, localStorage].every(store =>
+    !JSON.stringify(store).includes("synthetic test"))));
+  for (const [file, message] of [
+    [{ ...zip, buffer: await archive(["a.csv", "b.csv"]) }, /exactly one CSV/],
+    [{ ...zip, buffer: Buffer.from("not a zip") }, /Cannot open this ZIP/],
+    [{ ...zip, name: "empty.csv", buffer: Buffer.alloc(0) }, /file is empty/],
+    [{ ...zip, name: "invalid.csv", buffer: Buffer.from('Date,"unclosed') }, /Cannot read this as CSV/],
+    [{ ...zip, name: "headers.csv", buffer: Buffer.from("A,B,C\n1,2,3") }, /Map bank statement/],
+  ]) {
+    await picker.setInputFiles(file);
+    const alert = page.getByRole("alert").filter({ hasText: message });
+    await alert.waitFor();
+    await page.waitForFunction(() => document.activeElement?.getAttribute("role") === "alert");
+  }
+}
 
 async function checkImportedCash(page, width, out, errors, checks) {
   const button = name => page.getByRole("button", { name, exact: true });
@@ -68,6 +115,7 @@ async function checkImportedCash(page, width, out, errors, checks) {
 
 async function checkStatement(page, width, out, errors, checks) {
   await page.getByRole("button", { name: "Income & Expenses" }).click();
+  await checkLockedFile(page, width, out, errors, checks);
   const file = {
     name: "example.csv", mimeType: "text/csv",
     buffer: Buffer.from("Date,Narration,Amount,Ref No\n01/03/26,Cafe,-2.55,A\n02/03/26,Cafe,-3.99,B\n02/03/26,Refund,1.50,C\n31/02/26,Invalid,88.00,D")

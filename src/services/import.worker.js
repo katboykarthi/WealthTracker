@@ -1,10 +1,10 @@
 import { parseImportFile } from "./parseImportFile";
+import { ImportFileError } from "./importErrors";
 
-self.onmessage = async ({ data: file }) => {
+self.onmessage = async ({ data }) => {
   try {
-    self.postMessage(await parseImportFile(file));
-  } catch {
-    // Parser errors can contain values from the user's file.
-    self.postMessage({ failed: true });
+    self.postMessage(await parseImportFile(data.file ?? data, data.password));
+  } catch (error) {
+    self.postMessage({ failed: true, code: error instanceof ImportFileError ? error.code : "unknown" });
   }
 };

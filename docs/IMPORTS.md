@@ -4,6 +4,14 @@
 
 CSV, TSV, XLS and XLSX uploads are parsed locally in a separate worker when the browser supports workers. Each file gets its own worker. It stops after returning rows, on failure or after 60 seconds. A worker failure leaves the review unsaved. Browsers without workers use the same parser on the page. Mapping, duplicate checks and the final review still run on the page. PDF statements use the separate PDF reader.
 
+## Password-protected imports
+
+Plain CSV and TSV files contain text and open without a password. If your bank supplied a ZIP, select the original ZIP under **Tools → Import → Income & Expenses**. Include exactly one CSV or TSV. Both the archive and its extracted file must be at most 10 MB. The importer checks for ZIP, PDF and binary Excel headers even on downloads named .csv or .tsv.
+
+When **Unlock file** appears, enter only the password supplied for that file. Never enter a banking login, PIN or one-time code. The app passes the password to the local reader for that attempt. It does not put it in the tracker, import history or backup. A rejected password clears the field for another attempt. **Cancel** leaves the records unchanged. Successful opening takes you to review or mapping before saving.
+
+Protected text PDFs and the workbook protection supported by the bundled Excel reader can also prompt. Some Excel encryption and ZIP formats are unsupported. If the reader reports unsupported protection, open the file in its original application and export a readable copy locally. For an unrecognized bank header, choose **Map bank statement** and match the columns.
+
 ## Find imported income and expenses
 
 After saving a statement, use **View income** for credits or **View expenses** for debits. Each button opens the corresponding INR page in Money. The buttons appear only for the kinds of entries you saved.
@@ -42,14 +50,14 @@ To remove only the account postings, open **Manage links** again, select the acc
 
 ## Text PDF bank statements
 
-Choose an unlocked INR statement with selectable text. The app loads its bundled [PDF.js](https://mozilla.github.io/pdf.js/) reader when you choose a PDF under **Income & Expenses**. PDF processing stays on this device and bypasses AI and spreadsheet mapping. The same PDF reader is used with every bank source.
+Choose an INR statement with selectable text. The app loads its bundled [PDF.js](https://mozilla.github.io/pdf.js/) reader when you choose a PDF under **Income & Expenses**. PDF processing stays on this device and bypasses AI and spreadsheet mapping. The same PDF reader is used with every bank source.
 
 - Use up to 10 MiB, 50 pages and 2,000 transaction rows. Every page needs the same single-line column headings. Put the date first, followed by a description and either separate debit and credit columns or one signed amount. A direction column such as Dr/Cr can accompany Amount. References and running balances are optional. Short headings such as **Txn Dt**, **Txn ID** and **Closing Bal.** are recognized.
 - Use day-first or ISO dates and one horizontal line per transaction. Check the dates against the statement, especially when both day and month are below 13. The reader assumes INR if the currency is missing. Check the currency before continuing.
 - If the file has a running balance column, the reader compares adjacent balances with movements across pages in ascending or descending order. This cannot verify the first movement without an opening balance. Use **Check statement balances** to compare opening and closing figures.
 - Every PDF entry starts unchecked. Compare each row with the indicated source page and select the entries to save. Changing the account clears the PDF selection. The file and page numbers remain local. Selected records follow the normal statement save, duplicate review and undo workflow.
 
-For scanned, password-protected, rotated or complex layouts, use CSV or Excel. Missing headings, wrapped transactions, unrecognized columns or inconsistent balances can stop the entire PDF review. Never send a statement password to the tracker.
+For scanned, rotated or complex layouts, use CSV or Excel. Missing headings, wrapped transactions, unrecognized columns or inconsistent balances can stop the entire PDF review. See [password-protected imports](#password-protected-imports) for locked statements.
 
 ## Map bank and Angel One reports
 

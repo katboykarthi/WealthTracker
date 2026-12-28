@@ -1,5 +1,13 @@
 # Baseline and verification
 
+## Locked file imports
+
+On 28 December 2026 the [import checks](../qa/import.cjs) exercised protected ZIPs containing one CSV, a ZIP with a .csv suffix and a password-protected version of the synthetic two-page PDF. Chrome at 320, 390 and 1440 px handled cancellation, incorrect passwords, cleared retry fields and successful opening followed by review. The test checked that the fixture password was absent from local and session storage. Damaged and multi-file archives, empty CSVs, broken quotes and missing statement headers produced focused alerts.
+
+The [worker tests](../src/services/importFile.test.js) check safe error messages and file identification. A simulated workbook reader checks password forwarding, rejection, success and unsupported protection. Live bank files and encrypted Excel exports have not been tested. The [offline check](../qa/pwa.cjs) exercises the production ZIP reader with a synthetic password and no network.
+
+The clean Node 22 install passed lint, 1,126 tests in 107 suites in each of Asia/Kolkata and America/Los_Angeles, both integration tests, reconciliation, an external build, script size checks, offline checks and three dependency audits with zero vulnerabilities. The ZIP reader is a single deferred 134,439-byte module. Chrome also passed 20 control scans.
+
 ## Statement totals in Money
 
 On 28 December 2026 the [CSV browser check](../qa/import.cjs) reproduced Income opening on the current month after a successful import of older transactions. The fix uses the same all-time default as the dashboard on Income and Expenses. Insights retains its three-month default.
