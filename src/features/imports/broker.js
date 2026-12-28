@@ -10,11 +10,23 @@ import { exchanges, validStockSymbol } from "../wealth/stockQuotes";
 
 export const brokerTemplate = "Trade ID,Date,Stock,Currency,Side,Shares,Price,Fees\r\n";
 export const settlementHeaders = ["settlement date", "settlement dt", "settle date", "settled date", "settlementdate"];
+const timestamps = ["trade timestamp", "execution timestamp", "fill timestamp", "order execution timestamp",
+  "trade date & time", "trade date time", "trade date and time", "execution date time", "execution date and time",
+  "fill date time", "fill date and time"];
+export const executionClocks = ["time", "trade time", "execution time", "fill time", "traded time", "order execution time"];
+
+// A full timestamp can supply the trade date or corroborate a separate date.
+// Order placement time is not an execution clock.
+export function executionColumns(names, dates) {
+  const plain = dates.filter(name => !timestamps.includes(name));
+  if (names.some(name => plain.includes(name))) return { date: plain, time: [...executionClocks, ...timestamps] };
+  if (names.some(name => timestamps.includes(name))) return { date: timestamps, time: executionClocks };
+  return { date: ["order execution time"], time: executionClocks.filter(name => name !== "order execution time") };
+}
 
 const headers = {
   reference: ["trade id", "execution id", "fill id"],
-  date: ["date", "trade date", "trade date & time", "trade date time"],
-  time: ["time", "trade time", "execution time", "fill time"],
+  date: ["date", "trade date", "execution date", "fill date"],
   settlement: settlementHeaders,
   exchange: ["exchange", "exch", "exchange name"],
   name: ["stock", "symbol", "trading symbol", "name"],
@@ -27,8 +39,9 @@ const headers = {
 
 function columns(header) {
   const result = {};
-  for (const [field, aliases] of Object.entries(headers)) {
-    const matches = header.flatMap((value, i) => aliases.includes(normalized(value).replace(/_/g, " ")) ? [i] : []);
+  const names = header.map(value => normalized(value).replace(/_/g, " "));
+  for (const [field, aliases] of Object.entries({ ...headers, ...executionColumns(names, headers.date) })) {
+    const matches = names.flatMap((name, i) => aliases.includes(name) ? [i] : []);
     if (!matches.length && ["time", "exchange", "settlement"].includes(field)) continue;
     if (matches.length !== 1) {
       throw Object.assign(Error("Missing or ambiguous " + field + " column. Use the CSV template headings."),
@@ -36,7 +49,7 @@ function columns(header) {
     }
     result[field] = matches[0];
   }
-  result.hasSymbol = ["symbol", "trading symbol"].includes(normalized(header[result.name]).replace(/_/g, " "));
+  result.hasSymbol = ["symbol", "trading symbol"].includes(names[result.name]);
   return result;
 }
 
@@ -55,7 +68,10 @@ function parseLine(cells, col, line, date1904, today, width, format) {
   const kind = normalized(cells[col.kind]);
   const stamp = brokerTimestamp(cells[col.date], date1904, format);
   const date = stamp?.date ?? null;
-  const separate = clean(cells[col.time]) ? statementTime(cells[col.time]) : null;
+  const rawTime = cells[col.time];
+  const clock = statementTime(rawTime);
+  const execution = !clock && clean(rawTime) ? brokerTimestamp(rawTime, date1904, format) : null;
+  const separate = clock ?? execution?.time;
   const time = separate || stamp?.time;
   const row = { line, name, currency, reference, date, kind, ...(time && { time }) };
   function fail(error) { return { ...row, error }; }
@@ -73,7 +89,8 @@ function parseLine(cells, col, line, date1904, today, width, format) {
     if (!day || day < date) return fail("Use a valid settlement date on or after the trade date.");
     row.settlement = day;
   }
-  if (clean(cells[col.time]) && (!separate || (stamp.time &&
+  if (execution && execution.date !== date) return fail("The execution timestamp must match the trade date.");
+  if (clean(rawTime) && (!separate || (stamp.time &&
       (stamp.time.zoned !== separate.zoned || stamp.time.seconds !== separate.seconds)))) {
     return fail("Check the execution time and date columns.");
   }

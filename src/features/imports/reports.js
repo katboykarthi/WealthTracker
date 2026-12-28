@@ -1,7 +1,7 @@
 import { parseHoldingRows } from "../../services/angelOneImportService";
 import { parseStatementRows } from "../../services/hdfcImportService";
 import { feeComponents, sumCharges } from "./tradeCharges";
-import { parseBrokerRows, settlementHeaders } from "./broker";
+import { executionClocks, executionColumns, parseBrokerRows, settlementHeaders } from "./broker";
 import { statementDay } from "./statement";
 
 const text = value => String(value ?? "").trim();
@@ -14,6 +14,7 @@ const date = field("date", "Date", [
   "datetime",
   ...dateBases.flatMap(name => [name + " time", name + " and time"]),
 ].join("|"), true);
+const tradeDate = { ...date, aliases: [...date.aliases, "fill date", "fill date time"] };
 const currency = field("currency", "Currency", "currency|ccy|transaction currency|currency code|account currency|txn currency");
 const quantity = field("quantity", "Quantity", "quantity|shares|qty|trade qty|trade quantity|traded qty|traded quantity|executed qty|executed quantity|units|holding qty");
 const symbol = field("symbol", "Trading symbol", "symbol|trading symbol|tradingsymbol|scrip|scrip code|scrip name symbol|scrip symbol|stock|ticker");
@@ -31,7 +32,7 @@ const cash = [
 export const reports = {
   trade_book: [
     field("reference", "Execution ID", "trade id|trade number|trade no|trade num|exchange trade number|exchange trade id|exchange trade no|exchange trade num|execution id|fill id", true),
-    { ...date, aliases: [...date.aliases, "fill date", "fill date time"] }, field("time", "Execution time", "time|trade time|execution time|fill time|traded time"),
+    tradeDate, field("time", "Execution time", executionClocks.join("|")),
     field("settlement", "Settlement date", settlementHeaders.join("|")),
     { ...symbol, required: true }, field("exchange", "Exchange", "exchange|exch|exchange name"), currency,
     field("side", "Side", "side|buy sell|b s|buy sell indicator|buy sell type|trade type|buy or sell|transaction type", true),
@@ -55,8 +56,9 @@ export function layout(row, report) {
   const mapping = {};
   const suggestions = {};
   const names = row.map(heading);
+  const execution = report === "trade_book" ? executionColumns(names, tradeDate.aliases) : {};
   for (const { id, aliases } of reports[report]) {
-    const matches = headers.filter((_, i) => aliases.includes(names[i]));
+    const matches = headers.filter((_, i) => (execution[id] ?? aliases).includes(names[i]));
     if (matches.length === 1) mapping[id] = matches[0];
     if (matches.length > 1) suggestions[id] = { ambiguous: true, reason: "Multiple matches. Choose one column." };
   }

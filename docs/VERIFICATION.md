@@ -1,5 +1,11 @@
 # Baseline and verification
 
+## Broker execution timestamps
+
+On 28 December 2026, 42 focused tests passed. Synthetic CSV, XLS and XLSX cases covered standalone timestamps, a separate trade day, fractional Excel dates, time-zone offsets, conflicting clocks, multiple candidate columns and settlement dates. Chrome import checks passed at 320, 390 and 1440 px. A sale appeared first in the file and had an earlier placement time, but its execution followed the buy. The resulting holding had one share, the reimport was blocked and a conflicting execution day disabled the affected row. The 320 px preview was inspected.
+
+Integration passed lint, all 1,042 tests in 102 suites, the external production build and the Dashboard dependency check. The main bundle warning remains at 805.80 kB. No live broker export or account was used.
+
 ## Dashboard chart loading
 
 Lint and 1,036 tests in 102 suites passed. Chrome workspace checks passed across eight widths from 320 to 1920 px. At 390 px, a synthetic signed-in profile with no records rendered no chart, a populated profile rendered both charts, and the motion preference toggle started and cancelled the entrance animation. The 390 px Dashboard screenshot was inspected. Integration reproduced the size results and passed eight navigation scans and offline checks for 11 pages, both charts, 14 stylesheets and the service worker update.

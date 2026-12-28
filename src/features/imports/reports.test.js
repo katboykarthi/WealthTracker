@@ -88,6 +88,34 @@ test("a reverse-order trade book uses execution time, keeps source IDs and enabl
   expect(removeBrokerBatch(stock, "sample")).toBeNull();
 });
 
+test.each(["Order Execution Time", "Execution Timestamp", "Fill Timestamp", "Trade Date & Time"])(
+  "%s beside a trade date orders fills and ignores placement time", label => {
+    const rows = normalize([[...trades, "Order Time", label, "Settlement Date"],
+      ["S", "01/03/24", "DEMO", "S", 1, 15, 0, "09:00", "01/03/24 11:12:13", "04/03/24"],
+      ["B", "01/03/24", "DEMO", "B", 2, 10, 0, "10:00", "01/03/24 10:12:13", "04/03/24"]]);
+    expect(rows[0]).toMatchObject({ date: "2024-03-01", time: { label: "11:12:13" }, settlement: "2024-03-04" });
+    const [stock] = importedTrade(rows).additions;
+    expect(stock.trades.map(t => t.broker.reference)).toEqual(["B", "S"]);
+    expect(stock.realizedMinor).toBe(500);
+    expect(reviewBroker(rows, [stock], "Angel One").every(row => row.error === "Already imported.")).toBe(true);
+  });
+
+test("a standalone execution timestamp supplies the day, while a mismatched separate day blocks the row", () => {
+  const header = [...trades];
+  header[1] = "Order Execution Time";
+  const [row] = normalize([header, ["B", "02/29/24 11:59 PM", ...buy.slice(2)]], false, { format: "mdy" });
+  expect(row).toMatchObject({ date: "2024-02-29", time: { label: "11:59 PM" } });
+  const combined = [...trades, "Execution Timestamp"];
+  const result = normalize([combined, [...buy, "02/03/24 00:00"], [...buy, "01/03/24"],
+    [...buy, 45352.5], [...buy, "2024-03-01T00:01:00+05:30"]]);
+  expect(result[0].error).toMatch(/must match the trade date/);
+  expect(result[1].error).toMatch(/execution time/);
+  expect(result[2].time.label).toBe("12:00:00");
+  expect(result[3]).toMatchObject({ date: "2024-03-01", time: { zoned: true } });
+  expect(() => normalize([[...combined, "Trade Time"], [...buy, "01/03/24 12:00", "11:00"]]))
+    .toThrow(/one execution time/);
+});
+
 test("sorts separate clocks, fractional Excel days, offsets and subsecond executions", () => {
   const sale = ["S", "01/03/24", "DEMO", "S", 1, 12, 0];
   for (const [later, earlier] of [[45352.75, 45352.5], ["01/03/24 10:00:01.072", "01/03/24 10:00:01.035"],

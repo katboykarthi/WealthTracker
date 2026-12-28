@@ -78,7 +78,11 @@ async function checkStatement(page, width, out, errors, checks) {
       }),
     } });
   });
-  const mappedTrade = "Trade No,Trade Date & Time,Instrument,B/S,Executed Quantity,Executed Price,Total Charges,Exchange,Settlement Date\nT2,01/03/26 11:12:13,DEMO,S,1,15,0,NSE,03/03/26\nT1,01/03/26 10:12:13,DEMO,B,2,11,1,NSE,02/03/26";
+  const mappedTrade = [
+    "Trade No,Trade Date,Instrument,B/S,Executed Quantity,Executed Price,Total Charges,Exchange,Settlement Date,Order Time,Order Execution Time",
+    "T2,01/03/26,DEMO,S,1,15,0,NSE,03/03/26,09:00,01/03/26 11:12:13",
+    "T1,01/03/26,DEMO,B,2,11,1,NSE,02/03/26,10:00,01/03/26 10:12:13",
+  ].join("\n");
   await mapFile(mappedTrade);
   assert.equal(await page.evaluate(() => window.mappingPrompt), undefined);
   await mapDialog.getByRole("checkbox", { name: /redacted sample/ }).check();
@@ -112,6 +116,11 @@ async function checkStatement(page, width, out, errors, checks) {
   await button("Review undo").click();
   await button("Undo stock import").click();
   await page.getByText("No imports yet").waitFor();
+  await mapFile(mappedTrade.replace("Instrument", "Trading Symbol").replace("01/03/26 11:12", "02/03/26 11:12"));
+  await button("Review rows").click();
+  await executionReview.getByText(/execution timestamp must match the trade date/).waitFor();
+  assert.equal(await executionReview.getByRole("checkbox", { name: /DEMO · T2/ }).isDisabled(), true);
+  await button("Cancel").click();
   await mapFile("Trade No,Trade Date,Trading Symbol,B/S,Trade Qty,Trade Rate,Brokerage,STT,GST\nT2,01/03/26,DEMO,B,2,11,1.01,0.20,0.04");
   await button("Review rows").click();
   await mapDialog.getByRole("alert").filter({ hasText: /Confirm the itemized fees/ }).waitFor();

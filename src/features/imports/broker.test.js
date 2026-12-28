@@ -135,17 +135,30 @@ test("sorts by date, respects file order within the day and blocks impossible se
   expect(batch([entry]).changes.get(existing)).toMatchObject({ shares: 3, realizedMinor: 475, value: 36 });
 });
 
+test("direct CSV uses a separate ISO execution timestamp only on the printed trade day", async () => {
+  const [ok, mismatch, invalid] = await file(header + ",Order_Execution_Time",
+    buy + ",2024-03-01 10:00:01.123", buy + ",2024-03-02 10:00", buy + ",01/03/24 10:00");
+  expect(ok.time.label).toBe("10:00:01.123");
+  expect(mismatch.error).toMatch(/must match the trade date/);
+  expect(invalid.error).toMatch(/execution time/);
+  const [standalone] = await file(header.replace("Date", "Trade Timestamp"),
+    buy.replace("2024-03-01", "2024-03-01T15:45:00Z"));
+  expect(standalone).toMatchObject({ date: "2024-03-01", time: { zoned: true } });
+  await expect(file(header + ",Trade Time,Execution Timestamp", buy + ",10:00,2024-03-01 11:00"))
+    .rejects.toThrow(/ambiguous time/);
+});
+
 test.each(["xls", "xlsx"])("reads reordered %s columns and ignores client data", async bookType => {
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([
-    ["Symbol", "Execution ID", "Trade_Date", "Trade Type", "Qty", "CCY", "Total fees", "Price", "Client code", "Settlement Date"],
-    ["Oak", "00001", 45352, "BUY", "1.000000000000000001", "usd", 0, 10, "Private", 45355],
-    ["Oak", 1234567890123456, 45352, "BUY", 1, "USD", 0, 10, "Private", 45355],
+    ["Symbol", "Execution ID", "Trade_Date", "Trade Type", "Qty", "CCY", "Total fees", "Price", "Client code", "Settlement Date", "Fill Timestamp"],
+    ["Oak", "00001", 45352, "BUY", "1.000000000000000001", "usd", 0, 10, "Private", 45355, 45352.625],
+    ["Oak", 1234567890123456, 45352, "BUY", 1, "USD", 0, 10, "Private", 45355, 45352.625],
   ]));
   const rows = await parseBrokerFile({ name: "test." + bookType,
     arrayBuffer: async () => XLSX.write(book, { bookType, type: "array" }) }, day);
   expect(rows[0]).toMatchObject({ date: "2024-03-01", settlement: "2024-03-04", reference: "00001",
-    trade: { quantity: "1.000000000000000001" } });
+    time: { label: "15:00:00" }, trade: { quantity: "1.000000000000000001" } });
   expect(rows[1].error).toMatch(/as text/);
   expect(JSON.stringify(rows)).not.toContain("Private");
 });

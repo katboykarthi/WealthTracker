@@ -1,5 +1,9 @@
 # WealthTracker V2 progress
 
+## Core follow-up - Broker execution timestamps
+
+- [x] Recognize full execution timestamps beside the trade date or in a standalone column. Check the printed day, keep settlement separate and sort same-day fills by execution time. See [verification](VERIFICATION.md#broker-execution-timestamps).
+
 ## Core follow-up - Dashboard charts
 
 - [x] Load allocation and history charts independently when data is available. Keep the allocation list and snapshot history link outside the chart loading boundary.
