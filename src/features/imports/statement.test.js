@@ -36,6 +36,20 @@ test("annotated split columns, directions and balances agree or require correcti
   expect(statementAmount("4 (Dr")).toBeNull();
 });
 
+test("a missing direction cannot create a credit or debit in the fixed bank importer", () => {
+  const columns = ["Txn Date & Time", "Description", "Amount", "Dr/Cr Indicator"];
+  const day = "24/12/26 17:30";
+  const rows = parseStatementRows([columns, [day, "Fee", 10, ""], [day, "Cash", -5, " "],
+    [day, "Truncated", 30], [day, "Refund", 8, "Cr."], [day, "Cafe", 4, "Dr."]]);
+  for (const row of rows.slice(0, 3)) {
+    expect(row).toMatchObject({ minor: null, error: "Check amount and direction" });
+    expect(() => statementBatch([row], "Bank", "batch")).toThrow(/Invalid selection/);
+  }
+  expect(rows.slice(3).map(row => row.minor)).toEqual([800, -400]);
+  const signed = parseStatementRows([columns.slice(0, 3), [day, "Fee", -10], [day, "Refund", 8]]);
+  expect(signed.map(row => row.minor)).toEqual([-1000, 800]);
+});
+
 test("reports use the actual statement day when a month is also present", () => {
   const date = statementDay("29 February 2024");
   expect(parseEntryDate({ date, month: date.slice(0, 7) })).toEqual(new Date(2024, 1, 29));
@@ -85,6 +99,34 @@ test("foreign units in headers and rows cannot be posted or displayed as rupees"
   const saved = { name: "Shop", amount: 10.5, date: "2026-03-01" };
   for (const [currency, duplicate] of [["USD", false], ["  inr ", true]]) {
     expect(reviewStatement(entries, [], [{ ...saved, currency }], "Bank")[1].duplicate).toBe(duplicate);
+  }
+});
+
+test("a missing bank reference on either side warns without merging different references", () => {
+  const date = "2026-03-01";
+  const row = { date, name: "City  Cafe", minor: -1050, reference: "A", line: 2 };
+  const saved = { date, name: " city cafe ", amount: 10.5, statement: { account: "Bank", reference: "A" } };
+  const review = (incoming, existing) => reviewStatement(incoming, [], existing, " bank ");
+  const blank = { ...row, reference: "" };
+  const unnumbered = { ...saved, statement: { account: "Bank", reference: "" } };
+  expect(review([blank], [saved])[0]).toMatchObject({ duplicate: true, missingReference: true });
+  expect(review([row], [unnumbered])[0]).toMatchObject({ duplicate: true, missingReference: true });
+  for (const patch of [{ reference: "B" }, { ...blank, minor: 1050 }, { ...blank, minor: -1051 },
+    { ...blank, name: "Other" }, { ...blank, date: "2026-03-02" }]) {
+    expect(review([{ ...row, ...patch }], [saved])[0].duplicate).toBe(false);
+  }
+  const entries = review([blank, { ...blank, line: 3 }], [saved]);
+  expect(entries.map(r => [r.duplicate, r.occurrence])).toEqual([[true, 1], [false, 2]]);
+  expect(statementBatch(entries, "Bank", "new").expenseEntries[0].statement).not.toHaveProperty("missingReference");
+});
+
+test("reserve exact references before description matches regardless of file order", () => {
+  const rows = parseStatementCsv("Date,Description,Amount,Ref No\n1/3/26,Cafe,-10,\n1/3/26,Renamed,-10,A");
+  const saved = { date: "2026-03-01", name: "Cafe", amount: 10, statement: { account: "Bank", reference: "A" } };
+  for (const inputs of [rows, [...rows].reverse()]) {
+    const result = reviewStatement(inputs, [], [saved], "Bank");
+    expect(result.find(r => r.reference === "A").duplicate).toBe(true);
+    expect(result.find(r => !r.reference).duplicate).toBe(false);
   }
 });
 

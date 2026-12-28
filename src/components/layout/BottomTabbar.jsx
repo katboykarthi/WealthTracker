@@ -28,14 +28,14 @@ const Indicator = styled.span({
   },
 });
 
-export default function BottomTabbar({ isMobile, sections, activeSection, onSelectSection }) {
+export default function BottomTabbar({ navigationRef, isMobile, sections, activeSection, onSelectSection }) {
   if (!isMobile) return null;
   return (
-    <Dock aria-label="Primary navigation">
+    <Dock ref={navigationRef} aria-label="Primary navigation">
       {sections.map(item => {
         const active = activeSection === item.section;
         return (
-          <Item key={item.section} type="button" aria-current={active ? "page" : undefined}
+          <Item key={item.section} data-section={item.section} type="button" aria-current={active ? "page" : undefined}
             onClick={() => onSelectSection(item)}>
             <Indicator><Icon name={item.section.toLowerCase()} filled={active} /></Indicator>
             <span>{item.section}</span>

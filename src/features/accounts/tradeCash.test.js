@@ -1,6 +1,6 @@
 import { bookPatch, readBook } from "./book";
 import { checkTradeAppend, checkTradeLinks, withTradeCash } from "./tradeCash";
-import { recordTrade } from "../wealth/trades";
+import { recordAction, recordTrade } from "../wealth/trades";
 import { importPatch } from "../imports/patch";
 
 const date = "2024-01-01";
@@ -13,6 +13,22 @@ const sold = recordTrade(bought, { ...buy, id: "sell1", kind: "sell", quantity: 
 const order = { changes: new Map(), additions: [bought] };
 const linked = withTradeCash(order, book, { INR: "cash" });
 const paid = importPatch({ assets: [], accountBook: book }, linked);
+
+test("optional net cash in lieu reverses and reposts on correction", () => {
+  const action = { kind: "bonus", id: "bn", date, currency: "INR", count: "1", per: "2", market: "8", cash: "2" };
+  const credited = recordAction(bought, action);
+  const batch = { changes: new Map([[bought, credited]]), additions: [] };
+  expect(withTradeCash(batch, paid.accountBook, {})).toBe(batch);
+  const posted = withTradeCash(batch, paid.accountBook, { INR: "cash" }).accountBook;
+  checkTradeAppend(paid.accountBook, posted, [bought], [credited]);
+  expect(readBook(posted).accounts.get("cash").balance).toBe(7650);
+  const fixed = recordAction(credited, { ...action, id: "bn2", cash: "2.50" }, action.id);
+  const revised = withTradeCash({ changes: new Map([[credited, fixed]]), additions: [], reverseTrades: "fix" },
+    posted, { INR: "cash" }).accountBook;
+  checkTradeAppend(posted, revised, [credited], [fixed]);
+  expect(readBook(revised).accounts.get("cash").balance).toBe(7700);
+  expect(() => checkTradeLinks([fixed], readBook(posted))).toThrow();
+});
 
 test("posts net trade amounts only once and preserves the trade on cash reversal", () => {
   expect(withTradeCash(order, book, {})).toBe(order);

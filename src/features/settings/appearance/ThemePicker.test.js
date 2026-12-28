@@ -2,6 +2,12 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { ThemeProvider } from "../../../design-system/theme/ThemeProvider";
 import ThemePicker from "./ThemePicker";
+import ShellStatus from "../../navigation/ShellStatus";
+
+jest.mock("../../../workflow-ui/specialist-assets/specialist-assets.css", () => ({}));
+jest.mock("../../../workflow-ui/shared/workflow-ui.css", () => ({}));
+jest.mock("../../../design-system/components/finance.css", () => ({}));
+jest.mock("../../../design-system/components/financial-row.css", () => ({}));
 
 jest.mock("./appearance.css", () => ({}));
 jest.mock("../../../design-system/components/modal.css", () => ({}));
@@ -32,6 +38,21 @@ afterEach(() => {
   root = null;
 });
 
+test("install control consumes the deferred browser prompt once from device help", () => {
+  act(() => root.render(<ThemeProvider><ShellStatus><ThemePicker privacy={{ privateView: false }} /></ShellStatus></ThemeProvider>));
+  const event = new Event("beforeinstallprompt", { cancelable: true });
+  event.prompt = jest.fn();
+  act(() => window.dispatchEvent(event));
+  expect(event.defaultPrevented).toBe(true);
+  act(() => container.querySelector('button[aria-label="Open theme settings"]').click());
+  const install = () => [...document.querySelectorAll("dialog button")].find(button => button.textContent === "Install app");
+  act(() => install().click());
+  expect(event.prompt).toHaveBeenCalledTimes(1);
+  expect(install()).toBeUndefined();
+  act(() => window.dispatchEvent(new Event("appinstalled")));
+  expect(document.querySelector("dialog").textContent).toContain("already running as an installed app");
+});
+
 function renderPicker() {
   act(() => {
     root.render(<ThemeProvider><ThemePicker /></ThemeProvider>);
@@ -60,6 +81,14 @@ test("opens Appearance sheet, validates hex color and disables Apply when invali
   expect(hexInput.getAttribute("aria-invalid")).toBe("true");
   expect(apply.disabled).toBe(true);
   expect(dialog.querySelector('[role="alert"]').textContent).toContain("six hex digits");
+
+  const color = dialog.querySelector('input[aria-label="Custom accent color"]');
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(color, "#123456");
+    color.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(hexInput.value).toBe("#123456");
+  expect(apply.disabled).toBe(false);
 
   act(() => {
     [...dialog.querySelectorAll("button")].find(button => button.textContent === "Cancel").click();

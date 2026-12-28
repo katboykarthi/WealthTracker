@@ -4,8 +4,8 @@ import { parsePdfPages } from "./pdfTable";
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
-export async function readStatementPdf(file) {
-  const task = getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false,
+export async function readStatementPdf(file, password) {
+  const task = getDocument({ data: new Uint8Array(await file.arrayBuffer()), password, isEvalSupported: false,
     disableFontFace: true, useSystemFonts: false, stopAtErrors: true });
   try {
     const pdf = await task.promise;

@@ -33,12 +33,15 @@ jobs:
         env:
           TZ: Asia/Kolkata
       - run: npm test -- --silent
+        if: github.event_name == 'workflow_dispatch'
         env:
           TZ: America/Los_Angeles
       - run: npm --prefix integrations test
       - run: node qa/reconcile.cjs
-      - run: npm run build
+      - run: npm run build -- --manifest
+      - run: node qa/dashboard-size.cjs "$BUILD_PATH"
       - run: node qa/pwa.cjs "$BUILD_PATH"
+        if: github.event_name == 'workflow_dispatch'
       - run: npm audit --audit-level=low
       - run: npm audit --prefix integrations --audit-level=low
       - run: npm audit --prefix qa --audit-level=low

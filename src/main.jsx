@@ -26,7 +26,7 @@ export function mountApp(container = document.getElementById("root")) {
     });
     return;
   }
-  root.render(<ThemeProvider><App /><ShellStatus /></ThemeProvider>);
+  root.render(<ThemeProvider><ShellStatus><App /></ShellStatus></ThemeProvider>);
 }
 
 export default mountApp;

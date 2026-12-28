@@ -14,7 +14,9 @@ export function validatePaymentHistory(loan) {
   let last;
   for (const row of rows) {
     const { id, date, kind, currency, scale, before, principal, interest, fee, after } = row;
-    check(Object.keys(row).length === 10 && ledgerId(id) && !seen.has(id) && calendarDay(date) &&
+    const matched = Object.hasOwn(row, "expenseKey");
+    if (matched) check(["payment", "prepayment"].includes(kind) && typeof row.expenseKey === "string" && row.expenseKey);
+    check(Object.keys(row).length === (matched ? 11 : 10) && ledgerId(id) && !seen.has(id) && calendarDay(date) &&
       (!loan.startDate || date >= loan.startDate) && (last === undefined || before === last) &&
       ["payment", "prepayment", "charge", "balance"].includes(kind) && currency === (loan.currency || "INR") &&
       scales[currency] === 2 && scale === 2);
@@ -60,11 +62,24 @@ export function recordPayment(loan, input, today) {
   const amounts = { id, kind, date, principal, interest, fee, currency: loan.currency || "INR", scale: 2 };
   const prior = rows.find(row => row.id === id);
   if (prior) {
-    check(equal(prior, { ...amounts, before: prior.before, after: prior.after }));
+    check(equal(prior, { ...amounts, before: prior.before, after: prior.after,
+      ...(prior.expenseKey && { expenseKey: prior.expenseKey }) }));
     return loan;
   }
   const after = kind === "charge" ? before + fee : before - principal;
   const updated = { ...loan, value: after / 100, payments: [...rows, { ...amounts, before, after }] };
   validatePaymentHistory(updated);
   return updated;
+}
+
+// Retries keep their ID. A fresh ID can still describe the same lender entry.
+// Principal-only payments and prepayments can represent the same cash outflow.
+export function reviewPayment(loan, input, today) {
+  const updated = recordPayment(loan, input, today);
+  if (updated === loan) return { updated, repeat: null };
+  const next = updated.payments.at(-1);
+  const repeated = loan.payments?.some(row =>
+    row.date === next.date && (row.kind === "charge") === (next.kind === "charge") &&
+    row.principal === next.principal && row.interest === next.interest && row.fee === next.fee);
+  return { updated, repeat: repeated ? next : null };
 }

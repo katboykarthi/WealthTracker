@@ -18,7 +18,7 @@ export function selectCash(incomes, expenses, selected, book) {
   return { units, currency, incomes: incomes.filter(matches), expenses: expenses.filter(matches) };
 }
 
-function cashMinor({ amount }) {
+export function cashMinor({ amount }) {
   return typeof amount === "number" || typeof amount === "string" ? parsePaise(amount) : null;
 }
 

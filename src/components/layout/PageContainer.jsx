@@ -10,7 +10,7 @@ const Surface = styled.main({
 const Scroll = styled.div(({ $isMobile }) => ({
   flex: 1, minBlockSize: 0, overflowY: "auto", overflowX: "hidden", paddingBlockEnd: $isMobile ? 12 : 24,
   scrollPaddingBlock: "calc(var(--pinned, 0px) + 12px) 12px",
-  "&:focus-visible, & > [role=tabpanel]:focus-visible": { outlineOffset: -3 },
+  "&:focus-visible, & > #section-content:focus-visible": { outlineOffset: -3 },
 }));
 const Heading = styled.div({
   display: "flex", flexDirection: "column", background: "var(--md-sys-color-background)",
@@ -56,7 +56,7 @@ export default function PageContainer({ isMobile, topBar, syncMessage, activeSec
             </SectionTabs>
           )}
         </Heading>
-        <div id="section-content" role={hasTabs ? "tabpanel" : undefined} tabIndex={hasTabs ? 0 : undefined}
+        <div id="section-content" role={hasTabs ? "tabpanel" : undefined} tabIndex={hasTabs ? 0 : -1}
           aria-labelledby={activeTabMatches ? "section-view-" + activeNav : undefined}>
           {children}
         </div>

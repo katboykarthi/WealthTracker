@@ -9,6 +9,30 @@
 
 This is a snapshot of one signed-in owner's saved tracker document. It excludes unsaved edits, device preferences, sign-in credentials, the original import files and data outside the document. A downloaded file remains on the device after sign-out. Import undo still acts on the surviving entries of one batch.
 
+## Choosing a recovery build
+
+Before recording [fractional cash settlements](VERIFICATION.md#fractional-cash-settlements), update every device and keep a compatible recovery build. Version `388c693` rejects backups containing these settlements. The updated reader restores both ordinary and cash-settled actions.
+
+Update every device and keep a recovery build with [dated loan rates](VERIFICATION.md#dated-loan-rates) before entering exact rate dates. Version `0310a2c` accepts rate changes by EMI month only and rejects backups containing effective dates. The updated reader accepts either timing method per loan.
+
+Update all devices and keep a recovery build with [irregular EMI dates](VERIFICATION.md#irregular-emi-dates) before adding a second or later date. Version `1f38043` supports the first date only and rejects backups containing later dates. The updated build restores both formats.
+
+Before entering a [first EMI date](VERIFICATION.md#first-emi-date), update all devices and retain the updated recovery build. Version `a9ab02f` estimates the first payment one month after opening and rejects backups with an explicit first EMI date. The updated reader also accepts loans without this field.
+
+Update every device before saving [scheduled loan rates](VERIFICATION.md#scheduled-loan-rates). Keep a compatible recovery build. Version `b63a69b` rejects backups containing rate changes and its estimates use only the starting rate. The updated reader accepts both fixed and changing rates.
+
+Keep the original JSON and a build that supports every feature in the backup. Check the proposed changes for accounts, holdings and monthly targets before confirming a restore. A successful file preview alone does not establish compatibility.
+
+- Before saving a weekly template, update all devices and keep a recovery build with [weekly support](VERIFICATION.md#weekly-templates). Version `60bd463` rejects weekly account history and cannot restore it. Stopping a weekly template leaves its history in the account book.
+- Update installed clients before saving a recurring template with an interval longer than one month. The previous build (`d36f1c3`) rejects account history and restore when a template includes `intervalMonths`. Stopping a template retains its original event. Existing monthly templates keep their original format. See [recovery checks](VERIFICATION.md#recurring-template-frequencies).
+- For a [statement transfer](IMPORTS.md#review-statement-transfers) with active account postings, use a build with linked statement transfer support. Restore in `db506fc` treats transfer-marked cash entries as unavailable for verifying those postings. Keep the original JSON and update all devices before using this classification.
+- The PR #4 account reader rejects transfers with separate credit dates, dated FX quotes and trade cash postings. Reversing a trade posting leaves the original event in history.
+- The PR #5 restore preview omits money plan changes. Phase 4 rejects a contributions list even when empty.
+- Phase 5 and the current reader reproduced the tested trade-date postings, holdings and monthly target changes in both directions.
+- For holdings with a separate settlement date, use a build that supports settlement posting. Earlier versions through `89ba910` can reject stock replay and restore even when the account balance displays correctly. Reversing cash alone keeps the settlement date in the holding. See the [synthetic recovery checks](VERIFICATION.md#historical-reader-checks).
+
+If a reader rejects the file or the preview misses expected changes, cancel and reopen with a compatible build. Preserve the backup and event history.
+
 ## Check persistence after sign-in
 
 Use an existing saved profile and a private device. Save a copy as above and close the dialog. Avoid edits on other devices during the check. Reload, prepare a fresh backup and use **Compare JSON** with the original file. Repeat after signing out and signing back into the same account. Look for **All profile fields match** on both comparisons. A difference can include a timestamp or a concurrent edit. Investigate the difference before making changes. Leave restore untouched and keep the file private.

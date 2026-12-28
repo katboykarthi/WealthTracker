@@ -1,5 +1,11 @@
 # WealthTracker V2 — Complete Personal Finance Application Rebuild
 
+## Personal use takes priority
+
+Build for the owner and at most one trusted second person. This describes the intended audience. It does not enforce a login limit or grant access to another person's records.
+
+Use [current progress](PROGRESS.md) to choose work and [change-specific checks](VERIFICATION.md#personal-use-checks) to verify it. These supersede broader requirements below. Prioritize correct balances, easy imports, current valuations and recoverable backups. Defer public onboarding, subscription tiers, organization administration, large-scale load tests and exhaustive comparisons with other products. Keep existing features available.
+
 ## Priority addendum
 
 Extend sections 15, 18, 23 and 28 in the following order. These are requested capabilities. Track delivery in [Progress](PROGRESS.md#automatic-prices-and-account-imports).
@@ -7,6 +13,106 @@ Extend sections 15, 18, 23 and 28 in the following order. These are requested ca
 1. [Automatic pricing](INTEGRATIONS.md#automatic-stock-prices) should fill the latest available quote when adding a stock and keep previously saved and imported positions valued.
 2. [Bank account setup](IMPORTS.md#bank-account-setup) should let someone track a real savings or current account and reconcile its statement against the ledger.
 3. Accept bank statements and Angel One reports through file upload. Offer [AI-assisted normalization](IMPORTS.md#optional-on-device-suggestions) for unfamiliar layouts with explicit review before saving.
+
+### Phase 9 - Release readiness
+
+See [current evidence](VERIFICATION.md#phase-9-verification). Read-only review confirmed that the deployed owner policy permits contribution plans on the existing tracker document. It does not enforce the demo schema or allow the separate ledger. Keep that migration disabled. Update all clients before saving active targets.
+
+| Priority | Owner | Remaining checks |
+|---|---|---|
+| P0 | Core and owner | Confirm each installed reader has refreshed and keep a rollback build that accepts active plans |
+| P1 | UI and owner | Test real screen readers, physical mobile gestures, contrast and installation |
+| P1 | Core and owner | Verify an authorized INR listing with the intended provider account |
+| P2 | Owner | Set cash overlap policy and insurance requirements before changing financial totals |
+
+### Phase 6 - Local release checks
+
+This checkpoint covers the icon fallback and local regression checks. The older advanced integrations roadmap below remains deferred. See [verification and rollout order](VERIFICATION.md#phase-6-verification).
+
+| Priority | Owner | Before release |
+|---|---|---|
+| P0 | Core | Verify deployed rules with an isolated project and upgrade every reader before the first monthly plan save. Keep a compatible rollback build. |
+| P1 | UI | Exercise focus, text scaling, mobile gestures and screen reader output on target devices. Check the icon fallback in context. |
+| P2 | Core | Measure initial loading and evaluate splitting the main bundle without breaking offline updates. |
+
+### Phase 5 - Saved allocation plans and asset details
+
+From `56d5a82`, prioritize the personal-use scope below. The [contracts](UI_CONTRACTS.md#phase-5-saved-plans-and-device-settings) and [verification](VERIFICATION.md#phase-5-verification) distinguish local implementation from production readiness.
+
+| Priority | Core | UI | Scope boundary |
+|---|---|---|---|
+| P1 monthly investment plan | Validate typed identities, custom instruments and positive targets. Save a single currency at a time | Review total, weights, edits and removal | Never infer payments |
+| P2 geographic exposure | Save reviewed region fields on original holdings | Keep unknown assignments visible | No inferred geography or conversion |
+| P2 valuation details | Separate historical contributions, cost and valuation dates from market value | Review savings, property and metal bases | No product-specific policy estimates or appraisal service |
+| P2 preferences and help | Persist local display choice and reuse browser install and update events | Show device settings, channel availability and guides | No outbound notification or external feedback collection |
+
+Keep account inclusion and any change to spending classification pending explicit decisions. Review deployed rules and older client compatibility before release.
+
+### Phase 4 - Corrections and planning tools
+
+From `21929a6`, complete workflow 06 first, then the four personal-use tools in the Phase 4 UI handoff. This sequence takes precedence over the historical rebuild checklist below.
+
+| Priority | Core | Antigravity | Acceptance |
+|---|---|---|---|
+| P0 transfer correction | Validate and append reversal and replacement in one transaction | Use the existing history list and form | Show both dates, amounts and account effects. Reject stale writes and replay an identical retry once |
+| P2 asset chooser | Route supported IDs and plan shortcuts | Search and group options | Reach every existing editor and return without saving |
+| P2 activity batches | Replay selected trades in order and validate dividend links | Row selection and errors | Flag duplicates, exclude invalid rows and leave account postings unchanged |
+| P2 geography | Keep explicit choices local to the review | Scope tabs and unknown weights | Never infer country from currency or hide missing assignments |
+| P2 scenarios | Isolate ten calculations from tracker data | Input errors, results and assumptions | Reset stale results and explain ambiguous dated returns |
+
+Keep persistent geographic metadata, custom asset schemas and multi-user services outside this checkpoint. See [verification](VERIFICATION.md#phase-4-verification).
+
+### Phase 3 - Portfolio and history
+
+This personal-use phase builds on `22823c0`. All four scoped changes are integrated locally. See [verification](VERIFICATION.md#phase-3-verification). This sequence takes precedence over the historical application-shell milestone below.
+
+| Workflow | Core | UI and acceptance |
+|---|---|---|
+| 03 Cash overlap | Compare same-currency cash assets with the selected ledger balance. Do not infer ownership or include a balance twice | Explain both values and missing data. Keep inclusion controls inactive until a mapping policy is agreed |
+| 24 Dividends | Reuse the income editor and the stock return eligibility checks | Record or inspect linked payments from the holding. Cancel returns to the same view |
+| Historical totals | Review source, date, currency, missing liabilities, duplicate days and restore before saving | Preview a historical total without changing current holdings, loans or today's snapshot |
+| 26 Loan payments | Match an existing expense explicitly. Preserve typed identity, principal and charges when linking or unlinking | Show the proposed match and its effect before confirmation. No second expense |
+
+Use the existing handoff panels where their behavior matches the task. Keep other portfolio enhancements in the [gap register](WORKFLOWS.md#desktop-gap-register). Run focused checks during implementation and the combined checks before the single phase commit.
+
+### Phase 2 - Money management
+
+Local implementation and [checks](VERIFICATION.md#phase-2-verification) are complete. This is the personal tracker sequence after Phase 1 commit `13c4839`. It supersedes the numbering of the historical foundation backlog below. See the [shared contracts](UI_CONTRACTS.md#phase-2-money-management) and [parallel assignments](AGENT_COORDINATION.md#phase-2-parallel-assignments). Start each row in parallel against synthetic inputs. Integrate in order.
+
+| Work | Core (Codex) | UI (Antigravity) | Evidence required |
+|---|---|---|---|
+| 1. Category identity | Create stable IDs, map existing records explicitly, preserve missing and archived values | Manager, picker and archive confirmation | Rename and reload preserve history, imported IDs and account links |
+| 2. Budgets | Reuse monthly totals, add category limits, copy and optional carry | Monthly dashboard, limit editor, refund detail | Category rows plus unassigned equal overall spending. No duplicate carry on retry |
+| 3. Rules and recurrence | Preview matches, confirm selected rows, extend monthly schedules | Rule editor, review list, upcoming payments and calendar | A suggestion never changes balances. Confirming twice yields one occurrence |
+| 4. Activity and shortcuts | Unify typed record references, filters, selection and navigation callbacks | Searchable explorer and contextual quick actions | Detail opens the correct source. Back and cancel restore filters and focus |
+| 5. Analysis | Share filtered totals, compare months and expose contributing rows | Cash flow chart, accessible table and category drill-down | Each visual reconciles to records for the same period and currency |
+
+**Phase exit** - Run unit tests in India and Los Angeles, integration tests, reconciliation, lint and an external production build. Exercise narrow and desktop browser flows with synthetic data. For persistence changes verify owner isolation, failed reads, two-device conflict, retry, backup and restore in the emulator. Keep Phase 1 links, transfer reversals and import undo working. Record evidence in VERIFICATION.md and PROGRESS.md. Make one commit on `dev/integration` after all five rows pass. Fast-forward rebuild locally. Release remains separate.
+
+### Desktop delivery phases
+
+Use the [gap register](WORKFLOWS.md#desktop-gap-register) for scope and [screen contracts](UI_CONTRACTS.md#screen-contracts) for acceptance. These phases sequence the personal backlog. The [Phase 1 checkpoint](PROGRESS.md#phase-1---accounts-and-transaction-integrity) covers local P0 implementation and verification. Production checks remain separate.
+
+| Phase | Core (Codex) | UI (Antigravity) | Exit evidence |
+|---|---|---|---|
+| Review | Inventory source and local evidence | Review proposed interaction boundaries | Owner approves scope before implementation |
+| P0 correctness | Start with 04 and 06. Verify 12-14 and 36 independently | Build isolated optional date, account preview, transfer correction and retry states | Synthetic cancel, repeat, reload and reverse checks reconcile balances and reports. Track live checks separately before release |
+| P1 daily use | Establish category identity before rules and limits. Resolve account overlap before valuation. Then match loans, receipts and historical totals | Start with category selection and detail filters, then show valuation sources and history previews | Filtered rows explain totals. Backfill leaves current positions unchanged |
+| P2 optional | Assess specialist inputs, geography and scenario math only on demand | Prototype isolated tools and contextual help with synthetic values | Scenarios leave saved records untouched. Billing stays out of scope. Sharing requires a separate access review |
+
+For each phase, Codex shares the agreed contract and synthetic fixtures through the [phase handoff](AGENT_COORDINATION.md#handoff). Antigravity uses them in `dev/antigravity-ui` and works on isolated views while Core implements persistence and adapters. Follow [exclusive paths](UI_CONTRACTS.md#exclusive-edit-paths). Codex combines Core and UI patches on `dev/integration`, runs [checks by change](VERIFICATION.md#personal-use-checks) and records results before advancing rebuild. Preserve dirty worktrees throughout.
+
+### Workflow priorities after the desktop review
+
+The [156 desktop captures](WORKFLOWS.md#desktop-workflow-map) establish which tasks and options were visible. See [Progress](PROGRESS.md) for delivery. The original brief below records longer-term ideas. Use this order for personal tracking when choosing among them.
+
+1. **Protect the existing workflow.** Account setup, statement review, Angel One imports, session pricing and reviewed recovery already exist. Preserve duplicate checks, statement balances, exchange and execution metadata, manual price precedence and retry. Keep provider coverage, real on-device inference, live persistence and deployed ownership checks open until verified separately.
+2. **Connect ordinary payments to accounts.** Offer an optional exact payment date and account during entry. Reuse existing links and reversals. A linked expense should appear once in spending and once in the selected account history. A transfer should affect both balances and neither spending nor earnings. Keep legacy month-only entries usable.
+3. **Make spending explainable.** Introduce stable category identities before category limits or matching rules. Let a user inspect the entries behind a budget total, see the effect of refunds and approve suggestions. Retain the existing overall monthly limit and confirmed recurring entries.
+4. **Fill portfolio gaps selectively.** Resolve cash asset overlap before including account balances in net worth. Prefer historical total snapshots, holding-to-dividend navigation and loan payment matching over adding many near-identical forms. Distinguish a proposed SIP allocation from instalments actually paid.
+5. **Keep optional work separate.** Standalone calculators, geographic analysis, reserve and goal scenarios, scheduled reminders and any second-person access are later decisions. Paid screens supply no requirement for plans, billing, entitlements or hosted integrations.
+
+Use [WealthTracker's own interaction patterns](DESIGN_SYSTEM.md#designing-from-workflows) and [contracts](UI_CONTRACTS.md#proposed-workflow-contracts). Compare results with synthetic examples. The reference data and interface are outside the product deliverables.
 
 ## 1. Role and responsibilities
 
@@ -65,7 +171,7 @@ Inspect the actual source code and implementation rather than relying only on sc
 
 ### Primary functional reference
 
-Use the workflow inventory to compare these capabilities.
+Use the desktop reference to compare these tasks and capabilities.
 
 - Financial features
 - Information architecture
@@ -81,7 +187,7 @@ Use the workflow inventory to compare these capabilities.
 
 See the [workflow inventory](WORKFLOWS.md) for dated evidence from public product guides, plan tables, release notes and API documentation. Recheck any changing limits before relying on them.
 
-Treat premium capabilities as public research only. Implement selected workflows independently.
+Treat any gated workflow as unverified beyond the visible prompt and separately cited public documentation. Only pursue capabilities that serve the personal-use priorities above.
 
 Do not bypass subscription restrictions, scrape restricted content, reverse-engineer proprietary systems or copy proprietary source code.
 
@@ -89,7 +195,7 @@ Do not bypass subscription restrictions, scrape restricted content, reverse-engi
 
 Build a comprehensive, modern, privacy-conscious personal finance application combining:
 
-- Personal financial workflows from the [capability matrix](WORKFLOWS.md).
+- The personal financial workflows prioritized in the [comparison](WORKFLOWS.md#desktop-workflow-map).
 - Essentials' design quality and animations.
 - WealthTracker's existing financial data and backend functionality.
 - A scalable, maintainable architecture.
@@ -185,23 +291,11 @@ Do not convert WealthTracker into a Kotlin or native Android application.
 
 ## 6. Review financial workflows
 
-Create a verified feature inventory from publicly available product documentation.
+The [capability matrix](WORKFLOWS.md) records public sources, the supplied desktop screenshots and code comparisons separately. The desktop review is complete. Reuse the local evidence for navigation, forms, visible states and decisions. A capture cannot verify persistence, calculations, mobile behavior or availability behind an upgrade prompt.
 
-If browser access is available, allow the user to authenticate manually in their own reference account.
+Keep images local. Document only functional observations and filenames. Independently design layout, copy, interaction, symbols, naming and branding. Do not reuse another product's artwork, distinctive visual treatment, trademarks or source code in the application.
 
-With user authorization:
-
-- Inspect accessible pages.
-- Inspect navigation and information architecture.
-- Inspect forms and financial workflows.
-- Inspect reports and charts.
-- Inspect settings.
-- Inspect mobile and desktop layouts.
-- Capture permitted screenshots.
-- Redact personal and financial information.
-- Document visible functionality.
-
-Do not request passwords or OTPs in the conversation.
+For any later authorized live review, leave authentication to the owner. Keep mobile evidence separate from desktop findings and redact personal and financial information. Do not request passwords or OTPs in the conversation.
 
 Do not modify financial records in the reference account.
 
@@ -559,9 +653,9 @@ Use a shared design system and feature architecture rather than maintaining sepa
 
 ## 13. Application information architecture
 
-Organize existing features around the tasks documented in the workflow inventory.
+The current [navigation](../src/constants/index.js) and [router](../src/routes.jsx) expose eleven destinations. Keep Dashboard with its Overview, Holdings and Cash flow tabs. Wealth contains Assets, Liabilities and Net Worth. Money contains Income, Expenses, Insights and Accounts. Plan contains Goals and Allocation. Tools contains Import. Appearance opens from the top bar. The backup and restore panel is on Import. Preserve route IDs, keyboard navigation, browser history and existing entry points.
 
-A possible top-level structure is:
+Earlier grouping ideas for comparison include the following.
 
 - Overview.
 - Money.
@@ -572,7 +666,7 @@ A possible top-level structure is:
 - Tools.
 - Settings.
 
-Refine this structure after completing the feature audit.
+Evaluate a new destination only if the task cannot fit an existing page or contextual action.
 
 Group related features logically.
 
@@ -921,7 +1015,7 @@ Do not claim support for statement formats that have not been implemented and te
 
 ## 24. Profiles and family sharing
 
-Consider independent profile support for personal use.
+If a second person needs access, scope the smallest independent sharing workflow that meets that need.
 
 Support:
 
@@ -1173,7 +1267,7 @@ Provide setup documentation.
 
 ## 30. Branding and application identity
 
-The user permits renaming the application and redesigning its logo and branding.
+**Current decision.** Keep the WealthTracker name and existing application identity across these workflows. The owner permits a later independent redesign. The desktop review provides functional evidence only and makes no determination about copyright or trademark clearance.
 
 Evaluate whether WealthTracker remains an appropriate product name after the feature expansion.
 
@@ -1385,7 +1479,7 @@ Create a development-only component showcase for visual verification.
 
 ## 34. Existing feature reorganization and removal
 
-Organize WealthTracker around its own financial workflows.
+Preserve WealthTracker navigation and organize related tasks around the records they affect. The reference map describes possibilities, without requiring route changes.
 
 Preserve useful features even when the reference has no equivalent.
 
@@ -1662,7 +1756,7 @@ Suggested branch:
 
     rebuild/wealthtracker-v2
 
-Implement in logical, reviewable commits.
+Make one commit per completed phase. Include all verified changes and documentation for that phase together. Keep intermediate updates uncommitted.
 
 Suggested implementation phases:
 
@@ -1701,7 +1795,7 @@ Suggested implementation phases:
 
 ### Phase 5 — Expanded financial functionality
 
-- Implement prioritized gaps in the workflow inventory.
+- Prioritize the [remaining personal workflows](#workflow-priorities-after-the-desktop-review) and track deferred items separately.
 - Extend backend functionality.
 - Add market-data architecture.
 - Add automation.
@@ -1736,7 +1830,7 @@ Maintain an implementation checklist and update it as work progresses.
 
 Do not mark incomplete features as complete.
 
-If the task exceeds a single execution session, preserve progress through commits and documentation so implementation can continue without losing context.
+If the task exceeds a single execution session, preserve pending edits and record progress in the checklist so implementation can continue without losing context.
 
 ## 42. Deployment
 

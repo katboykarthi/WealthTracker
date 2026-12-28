@@ -19,7 +19,7 @@ export function matchesDividend(row, stock, day = localDay()) {
     row.date >= stock.trades[0].date && row.date <= day;
 }
 
-export function dividendFlows(assets, currency, incomes, day) {
+function collectDividends(assets, currency, incomes, day, project) {
   const stocks = dividendStocks(assets, currency);
   const ids = uniqueAssetIds(incomes);
   const byStock = new Map();
@@ -32,7 +32,21 @@ export function dividendFlows(assets, currency, incomes, day) {
     const amount = typeof row.amount === "string" || typeof row.amount === "number" ? parsePaise(row.amount) : null;
     if (!amount) continue;
     if (!byStock.has(stock)) byStock.set(stock, []);
-    byStock.get(stock).push({ date: row.date, amount, dividend: true });
+    byStock.get(stock).push(project(row, amount));
   }
   return { byStock, total };
+}
+
+export function dividendFlows(assets, currency, incomes, day) {
+  return collectDividends(assets, currency, incomes, day, (row, amount) => ({ date: row.date, amount, dividend: true }));
+}
+
+export function linkedDividends(assets, currency, incomes, day) {
+  const { byStock } = collectDividends(assets, currency, incomes, day, (entry, amount) => ({ entry, amount }));
+  const result = new Map();
+  for (const [stock, rows] of byStock) {
+    const total = rows.reduce((sum, row) => sum + row.amount, 0);
+    result.set(stock, { rows, total: Number.isSafeInteger(total) ? total : null });
+  }
+  return result;
 }

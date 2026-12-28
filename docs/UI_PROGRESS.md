@@ -1,5 +1,7 @@
 # Antigravity UI progress
 
+For [personal use](MASTER_PLAN.md#personal-use-takes-priority), focus on the affected screen and a narrow layout. Use the [verification guide](VERIFICATION.md#personal-use-checks) for follow-up work.
+
 Read [the assignment](AGENT_COORDINATION.md) and [UI contracts](UI_CONTRACTS.md).
 
 - [x] Audit shared controls and Assets with synthetic records (read-only code audit; browser screenshots skipped per component-tests-only scope).
@@ -450,3 +452,343 @@ Merged `ea495e2` cleanly into `dev/antigravity-ui` (`cbb9351`), preserving `3e6a
 - `npm run lint` (`eslint src`): passed (exit 0).
 - `npm test -- --watchAll=false src/design-system`: passed — 11 suites, 104 tests (re-ran `Modal.test.js` and `ChoiceMenu.test.js` after test-only patch: 2 suites, 6 tests passed).
 - `npm run build` with external `BUILD_PATH` (`.../scratch/wt-build`): passed (Vite build + `postbuild` shell worker; existing chunk-size warning for `main` > 500 kB).
+
+
+## Phase 1 UI — Accounts and Transaction Integrity (P0) · UNCOMMITTED HANDOFF
+
+- **Branch**: `dev/antigravity-ui` (changes intentionally left uncommitted for single phase commit by Codex after integration; pre-existing `qa/finance.cjs` edits preserved untouched).
+- **Design basis**: Material 3 Expressive using WealthTracker's HCT dynamic palette tokens, Roboto Flex tabular numerals, logical CSS properties, connected groups, `prefers-reduced-motion` support, `@media (forced-colors: active)` borders, and licensed Material Symbols Rounded SVGs (`@material-symbols/svg-400/rounded/`). No reference artwork, copy, branding, code, or private financial data was used.
+- **Role / ownership**: Strictly presentation-only. Zero Firebase, persistence, live financial data, balance math, currency conversion, ledger creation, import parsing, external API calls, or Codex-owned files edited.
+
+### Workflow checklist (Phase 1 UI)
+
+- [x] **A. Income and Expense Entry** — `src/workflow-ui/transactions/TransactionEntryForm.jsx` (+ `transaction-entry.css`, `TransactionEntryForm.test.js`). Currency, amount, exact payment date or legacy month-only compatibility banner + optional upgrade trigger, description, treatment controls (`standard`, `refund`, report-only `transfer`), category selector + create callback, optional searchable account selector, notes, linked/unlinked/conflict lock states, save/cancel/validation/pending/error/retry/offline/disabled/read-only states.
+- [x] **B. Account Selection and Balance Preview** — `src/workflow-ui/accounts-preview/AccountSelector.jsx`, `BalancePreviewCard.jsx` (+ `account-selector.css`, `AccountSelector.test.js`). WAI-ARIA combobox/listbox search (name, group, type, currency, last 4), type icons, archived/unavailable guards, stale-ID warning, empty state with `onCreateAccount`, outside-click + Escape focus restoration, WCAG 2.5.3 `aria-labelledby` including balance, current/amount/projected preview card with negative/conflict warnings, unlinked explanation, loading/error/retry/offline/read-only states.
+- [x] **C. Account Management** — `src/workflow-ui/accounts/AccountListPanel.jsx`, `AccountEditorForm.jsx`, `AccountDetailPanel.jsx`, `BalanceAdjustmentDialog.jsx` (+ `account-management.css`, `AccountManagement.test.js`). Active/archived grouped list with currency totals and search/archive filter, multi-type account editor locking opening balance/date/currency on edit (no passwords/PINs/OTPs), detail & searchable filterable ledger history (`ul`/`li` semantics, link conflict warning, reversed dashed/strikethrough contrast-safe style, reverse callback), modal balance adjustment confirmation with projected balance preview.
+- [x] **D. Transfers** — `src/workflow-ui/transfers/TransferForm.jsx`, `TransferHistoryList.jsx`, `TransferActionConfirmDialog.jsx` (+ `transfers.css`, `Transfers.test.js`). Source/destination searchable selectors blocking same-account transfer, amount & date, optional cross-currency received amount / exchange rate / source / date / Core-supplied quote & rounding summary, side-by-side debit & credit `BalancePreviewCard`s, transfer history (`completed`, `pending`, `reversed`, `invalid`), confirmation dialog for create / side-by-side correction / reversal with `reversalDateError`.
+- [x] **E. Import and Reconciliation** — `src/workflow-ui/imports/BankStatementUploadPanel.jsx`, `ImportRowReviewList.jsx`, `ImportHistoryPanel.jsx`, `BrokerImportReviewPanel.jsx` (+ `imports-workflow.css`, `ImportsWorkflow.test.js`). Reuses existing read-only `UploadPreview`, `ColumnMappingReview`, and `ReconciliationSummary`. Destination selector + nickname fallback, drag/drop (flicker-safe `dragLeave`) + accessible file picker, processing/error/retry states, filterable/paginated statement row review (high-contrast duplicate/invalid pills, disabled invalid checkboxes, empty & loading states), import history (`statement`, `trades`, `holdings`) with `ImportUndoConfirmDialog` (linked postings & affected goals), broker import review (`trade_book`, `holdings_snapshot`, read-only `broker_ledger`) with editable proposed quote listing input outside `<Checkbox>` label, itemized charges, and resulting holdings summary.
+- [x] **F. Price and Recovery States** — `src/workflow-ui/pricing-recovery/AutoPriceConsentCard.jsx`, `HoldingQuoteCard.jsx`, `BackupRestoreReviewPanel.jsx`, `RecoveryStatusBanner.jsx` (+ `pricing-recovery.css`, `PricingRecovery.test.js`). Opt-in session key input with reveal toggle, `sessionActive` error retention, rate-limited cooldown & per-listing pause toggles; `HoldingQuoteCard` composing existing `QuoteFreshness` & `ManualPriceOverride` with ambiguous listing notice & read-only lock; backup & restore review (unencrypted privacy ack, download, local diff comparison table, recovery file verification, uppercase `RESTORE` confirmation gate, `stage="error"` keeping Steps 1–2 mounted, `verify_failed` guidance); reusable recovery/retry/conflict banners.
+- [x] **Shared workflow primitives, exports & synthetic fixtures** — `src/workflow-ui/shared/` (`workflow-ui.css`, `StatusPill.jsx`, `StateNotice.jsx`, `StateView.jsx`, `MoneyValue.jsx`, `accountTypes.js`, `shared.test.js`), `src/workflow-ui/index.js`, `src/workflow-ui/fixtures/phase1Fixtures.js`, `src/workflow-ui/Phase1PreviewGallery.jsx` (+ `preview.css`).
+
+### Modified existing UI-owned files
+
+- `src/design-system/Icon.jsx` — added 29 licensed Material Symbols Rounded icons (`warning`, `error`, `info`, `offline`, `sync`, `undo`, `archive`, `unarchive`, `link`, `unlink`, `download`, `restore` via `settings_backup_restore.svg`, `checkCircle`, `cancel`, `pending`, `category`, `payments`, `receipt`, `more`, `arrowForward`, `description`, `lock`, `verified`, `compare`, `help`, `visibility`, `visibilityOff`, `refresh`); existing icon names unchanged.
+- `src/design-system/components/Controls.jsx` — added optional `hint` & `error` props to `SelectField`, added `TextAreaField`, merged external `aria-describedby` on `TextField`/`SelectField`/`TextAreaField` while preserving `TextField`'s tested `aria-invalid={Boolean(error)}` contract.
+- `src/design-system/components/controls.css` — added `textarea` and `select[aria-invalid="true"]`/`textarea[aria-invalid="true"]` styling, `grid-template-columns: minmax(0, 1fr)` on `.wt-field`, and logical `inline-size`/`block-size` properties.
+- `src/features/imports/upload-preview.css` — collapsed `.wt-upload-counts` to 1 column at `@container (max-width: 18rem)` for 320px/200% zoom safety.
+- `docs/UI_PROGRESS.md` — this Phase 1 UI handoff record.
+
+### Required Core integration points & contracts (for Codex)
+
+All components are exported from `src/workflow-ui/index.js`. Zero Codex-owned files were edited.
+
+| Target Codex file | Recommended component(s) | Required Core props & callbacks |
+|---|---|---|
+| `src/features/money/CashRecords.jsx` | `TransactionEntryForm`, `AccountSelector`, `BalancePreviewCard` | Pass controlled `draft` (initialize `currency`, `treatment`, `datePrecision`), `accounts[]` with preformatted `balanceLabel`, `categories[]` (stable IDs once available), Core-computed `balancePreview`, `linkedState` (`locksAmount`, `onReverseLink`, `onViewAccount`), `validationErrors`, `status`, `offline`, `readOnly`, `onChangeField`, `onEnableExactDate`, `onKeepUnlinked`, `onCreateAccount`, `onCreateCategory`, `onSubmit`, `onCancel`, `onRetry`. |
+| `src/features/accounts/AccountPage.jsx` | `AccountListPanel`, `AccountEditorForm`, `AccountDetailPanel`, `BalanceAdjustmentDialog` | Supply `accounts[]` (with `openingLabel`, `balanceLabel`, `canImportStatement`, `disableTransfer`, `disableLink`), `currencyTotals[]`, `history[]` (preformatted `deltaLabel`, `balanceAfterLabel`, `fxDetail`, `mismatchWarning`, `reversed`), `balancePreview` for adjustments, and handlers (`onSelectAccount`, `onCreateAccount`, `onCreateBankAccount`, `onEditAccount`, `onAdjustBalance`, `onReconcile`, `onTransfer`, `onImportStatement`, `onArchiveToggle`, `onReverseEntry`, `onLinkRecord`). Existing `AccountSetupForm` remains available for bank-specific creation/editing. |
+| `src/features/accounts/AccountPage.jsx` / transfer flow | `TransferForm`, `TransferHistoryList`, `TransferActionConfirmDialog` | Explicitly supply `sourceCurrency`, `destinationCurrency`, `isCrossCurrency`, Core-computed `fxSummary`, `debitPreview`, `creditPreview`, `transfers[]` (`completed`/`pending`/`reversed`/`invalid`), `original`/`proposed` legs, `reversalDate`, `reversalDateError`, `onChangeReversalDate`, `onCorrectTransfer`, `onReverseTransfer`, `onConfirm`, `onCancel`, `onRetry`. |
+| `src/pages/Import/Import.jsx` & `StatementReview.jsx` | `BankStatementUploadPanel`, `ImportRowReviewList`, `ImportHistoryPanel`, `ImportUndoConfirmDialog` | Pass `uploadPreview`, `columnMapping` (existing `ColumnMappingReview` shape), `reconciliation` (existing `ReconciliationSummary` shape), parsed `rows[]` (`state: "valid"|"duplicate"|"invalid"`, `selected`, `reason`, `amountLabel`, `runningBalanceLabel`, `expectedBalanceLabel`), `summary`, `batches[]` (`canUndo`), undo impact counts (`linkedPostingsLabel`, `affectedGoals`), and retry/confirm/cancel/toggle handlers. |
+| `src/features/imports/BrokerReview.jsx`, `HoldingsReview.jsx`, `LedgerReview.jsx` | `BrokerImportReviewPanel` | Pass `fileKind` (`trade_book`/`holdings_snapshot`/`broker_ledger`), `rows[]` (`proposedListing`, `listingError`, `dateTime`, `quantityLabel`, `priceLabel`, `feesLabel`), `cashAccountProps`, `chargesSummary`, `resultSummary[]`, `onChangeListing`, `onToggleRow`, `onConfirm`, `onCancel`, `onRetry`. |
+| `src/features/wealth/AutomaticPrices.jsx`, `Assets.jsx`, `src/features/backup/BackupPanel.jsx` | `AutoPriceConsentCard`, `HoldingQuoteCard`, `BackupRestoreReviewPanel`, `RecoveryStatusBanner` | Supply `sessionActive` independently of `status` so refresh errors keep active controls & `Turn off` visible. In `BackupRestoreReviewPanel`, keep `stage="ready"` and pass `error` on local compare/verify failures so Steps 1–2 remain mounted. |
+
+### Missing / proposed contracts & defaults
+
+1. **Category identity**: `TransactionEntryForm` accepts `categories: [{ id, label, archived? }]`. Current `CashRecords.jsx` only has fixed `incomeTypes` until Core adds stable category IDs.
+2. **Stale `accountId` handling**: `AccountSelector` renders `"Account unavailable"` if `value` is missing from `accounts`; Core should also supply `fieldError` or clear/remap stale IDs on load.
+3. **Form initialization**: Core should seed `draft.currency` (`currencies[0]`), `draft.treatment` (`"standard"`), and `AccountEditorForm` `draft.type` (`accountTypes[0].id`) on mount/reset so submitted payloads match displayed defaults.
+4. **Retry placement**: Inline forms render `Retry` inside their error `StateNotice`; modal dialogs render `Retry` inside `WorkflowDialogActions`.
+5. **Cross-currency FX**: `TransferForm` does not inspect account records or perform conversion; Core must supply `sourceCurrency`, `destinationCurrency`, `isCrossCurrency`, `fxSummary`, `debitPreview`, and `creditPreview`.
+6. **Account overlap flag**: `AccountListPanel` default note states balances remain separate from net worth until overlap is resolved; Core may override `note` once mapping exists.
+
+### Verification, accessibility & independent review
+
+- **Independent UI Review (Gemini Hydrogen High, read-only)**: Verified clean ownership (no Codex files modified), clean contract purity (zero Firebase/network/storage/math/PII). Found 5 Blocking/High (`opacity: .78` reversed-row light-mode contrast, `320px` @ 200% overflow from nowrap `MoneyValue` & header, WCAG 2.5.3 `AccountSelector` `aria-labelledby`, `<article role="listitem">`, `h2 -> h4` dialog heading skip), 7 Medium, and 9 Low/Polish items. All Blocking/High, all Medium, and key Polish items were fixed (preserving `TextField`'s tested `aria-invalid="false"` contract).
+- **Static & Unit Tests**:
+  - `npm run lint` (`eslint src`): **0 errors, 0 warnings** (passed after final edit).
+  - `npm test -- --watchAll=false`: **78/79 suites, 863/864 tests passed** on the full run; the single failure (`Controls.test.js:87` expecting `aria-invalid="false"` on valid `TextField`) was immediately fixed and `Controls.test.js` re-ran green (**19/19 passed**; all **7 new suites / 26+ tests** in `src/workflow-ui/` passed).
+  - `npm run build` with external `BUILD_PATH`: **passed** (Vite + `postbuild` shell worker; existing chunk-size warning for `main` > 500 kB; tracked historical `build/` untouched).
+- **Offline Playwright + `@axe-core/playwright` (`artifacts/v2/phase1-ui/Phase1Preview.html`)**:
+  - Blocked backend/live imports in `metafile`: `[]` (0). Runtime/console/external request errors: `[]` (0).
+  - Responsive overflow at **320, 375, 412, 768, 1024, 1440, 1920 px**: **0 overflow** at all 7 widths.
+  - **200% text enlargement** at **320px** & **1440px**: **0 overflow** (`320 === 320`, `1440 === 1440`).
+  - **axe-core WCAG 2.1 AA**: **0 violations** across **light (320, 1440), dark (320, 1440), amoled (320, 1440), and open `TransferActionConfirmDialog` (1440)**.
+  - **Touch targets** (`320px`, `1440px`): **0 controls below 44px**.
+  - **Keyboard & focus**: `AccountSelector` `ArrowDown` focuses combobox & `Escape` restores trigger focus; `BalanceAdjustmentDialog` opens via Enter & `Escape` restores trigger focus.
+  - **Reduced motion**: button `transitionDuration: 1e-05s`, skeleton `animationName: none`.
+- **Local screenshots** (Git-ignored under `D:\Projects\WealthTracker-ui\artifacts\v2\phase1-ui\`):
+  - `1440-light-entry.png`, `1440-light-accounts.png`, `1440-light-transfers.png`, `1440-light-imports.png`, `1440-light-pricing.png`
+  - `320-light-entry.png`, `320-light-transfers.png`
+  - `1440-dark-entry.png`, `375-dark-accounts.png`
+  - `1440-amoled-entry.png`, `375-amoled-accounts.png`, `1440-amoled-adjust-dialog.png`
+- **Known limitations / blockers for next step**:
+  - Integration into Codex-owned pages/features (`CashRecords.jsx`, `AccountPage.jsx`, `Import.jsx`, `BackupPanel.jsx`, `AutomaticPrices.jsx`, etc.) awaits Codex wiring.
+  - Live browser runs against the full integrated workspace (`npm --prefix qa run check`, Firestore emulator, Firefox/WebKit, real screen readers, physical mobile touch feel, RTL live pass, forced-colors live browser check) remain open post-integration.
+
+
+## Phase 2 UI — Daily Use Workflows (P1) · UNCOMMITTED HANDOFF
+
+- **Branch**: `dev/antigravity-ui` (synced at Phase 1 commit `13c4839`; Phase 2 UI changes intentionally left uncommitted for single phase commit by Codex after integration; pre-existing whitespace diffs in `src/workflow-ui/imports/BrokerImportReviewPanel.jsx` and `src/workflow-ui/transfers/transfers.css` left untouched).
+- **Scope**: Desktop gap register P1 workflows (`01, 03, 05, 07, 08, 09, 10, 11, 16, 17, 20, 21, 22, 24, 26, 29, 31, 32, 33`). Presentation-only; zero Firebase, live data, balance/FX/compounding math, persistence, network calls, or Codex-owned files edited.
+
+### Workflow checklist (Phase 2 / P1 UI)
+
+- [x] **01, 05 & 11 — Quick Actions, Unified Activity & Spending Drill-down** (`src/workflow-ui/activity-insights/`: `QuickActionsBar.jsx`, `UnifiedActivityPanel.jsx`, `SpendingDrilldownPanel.jsx`, `activity-insights.css`, `ActivityInsights.test.js`). Return-to-origin hint, unassigned badge, period/kind/account/category filters with spacious Search field, active filter chips, filtered-row totals excluding transfers, distinct empty vs no-matches states, recurring vs one-off split, major expenses, and category drill-down with focus restoration.
+- [x] **07 & 08 — Categories & Categorization Rules** (`src/workflow-ui/categories-rules/`: `CategoryManagerPanel.jsx`, `CategorizationRulesPanel.jsx`, `categories-rules.css`, `CategoriesRules.test.js`). Income/Expense `TabList`, create/rename (preserving draft on error + returning focus on cancel)/archive/restore/reassign-before-delete confirmation modal, blank-form `Enter` guards, all-archived filter notice, rule match preview with ambiguous conflict badges and explicit approve-to-apply checkboxes, stale direction/category guard, disambiguated `Switch` & `Delete` accessible names.
+- [x] **09 & 10 — Category Budgets & Recurring Schedules** (`src/workflow-ui/budgets-recurrence/`: `CategoryBudgetPanel.jsx`, `RecurringSchedulePanel.jsx`, `budgets-recurrence.css`, `BudgetsRecurrence.test.js`). Overall + per-category full-width `Meter` cards (`within`, `near`, `exceeded`, `unset`, `no_spend`), contrast-safe `Over limit` buttons, refund-netting caption, copy-previous-month trigger, contributing-entry drill-down with focus restoration, and recurring templates separating actionable `overdue`/`pending`/`upcoming` from `confirmed`/`skipped`/`stopped` with `pendingItemId` repeat-submit lock and `mutationError` retry.
+- [x] **03 — Account Options & Overlap Resolution** (`src/workflow-ui/account-options/`: `AccountOptionsOverlapPanel.jsx`, `account-options.css`, `AccountOptions.test.js`). Independent `Switch` controls (`default entry account`, `emergency reserve`, `exclude from allocation`) with account-disambiguated labels and cash-asset overlap mapping (`counted`, `excluded`, `conflict`) with high-contrast conflict notices and switch tracks.
+- [x] **16, 17, 21, 22, 24 & 29 — Holdings Grouping, Bulk Actions, Deposits & Portfolio SIP** (`src/workflow-ui/portfolio-p1/`: `HoldingsGroupPanel.jsx`, `BulkSelectionActionBar.jsx`, `DepositAndSipPanel.jsx`, `portfolio-p1.css`, `PortfolioP1.test.js`). Expandable symbol-grouped positions using `useId()`-scoped lot list IDs, singular/plural lot counts, omitted-`lots` safety, valuation source pills (`market`, `manual`, `estimated`, `stale`, `unpriced`), `Log dividend` shortcut, contrast-safe bulk action bar & protected-item modal, deposit slot pills (`paid`, `upcoming`, `missed`, `matured`), and SIP allocation plan keeping planned splits separate from actual payments.
+- [x] **20, 26, 31, 32 & 33 — Debt/Receivables, Historical Backfill, Health & Goals** (`src/workflow-ui/debt-history-goals/`: `LoanPaymentMatchPanel.jsx`, `HistoricalSnapshotBackfillForm.jsx`, `HealthAndGoalAssumptionsPanel.jsx`, `debt-history-goals.css`, `DebtHistoryGoals.test.js`). Separate `Debts owed` vs `Money lent` sections, statement payment split (`principal`, `interest & fees`) with double-counting warning, past-date net worth backfill form with `liabilitiesUnknown` toggle & same-day snapshot warning, reserve runway (`insufficient data` vs `estimate`), and goal projection assumptions with duplicate-funding warnings and `readOnly`/`disabled` guards.
+- [x] **Shared primitives, exports & synthetic fixtures** — Updated `src/workflow-ui/shared/workflow-ui.css` (added shared `.wt-wf-title-row`, `.wt-wf-group-title`, `.wt-wf-drilldown`, `.wt-wf-align-end`, `.wt-wf-text-end`, `.wt-wf-full`, `.wt-wf-flex-grow`, full-width `.wt-meter .wt-progress` rule, and `.wt-wf-notice ul` reset), updated `src/workflow-ui/index.js` (+16 Phase 2 exports), added `src/workflow-ui/fixtures/phase2Fixtures.js`, and added `src/workflow-ui/Phase2PreviewGallery.jsx`.
+
+### Required Core integration points & contract notes (for Codex)
+
+- All 14 Phase 2 components are exported from `src/workflow-ui/index.js` alongside all Phase 1 exports (no breaking changes to Phase 1).
+- **Sentinel mapping**: `CategoryManagerPanel` (`reassignDialog`) and `UnifiedActivityPanel` (`categoryId` filter) use `"__uncategorized__"` as the `<select>` option value; map to/from `null` at the Core adapter boundary.
+- **Mutation vs read retry**: `CategoryManagerPanel` exposes `onRetryMutation` separately from read `onRetry`, and `renameError` to keep inline rename open with the user's draft intact on error.
+- **Pending/overdue recurring states**: `RecurringSchedulePanel` treats `overdue`, `pending`, and `upcoming` as actionable and accepts `pendingItemId`, `mutationError`, and `onRetryMutation`.
+- **Standalone CSS**: All shared utility classes (`wt-wf-title-row`, `wt-wf-group-title`, `wt-wf-drilldown`) live in `src/workflow-ui/shared/workflow-ui.css`, imported transitively via shared components so every panel renders cleanly when mounted standalone.
+- **Suggested Core integration targets**: `Dashboard.jsx` (`QuickActionsBar`), `CashRecords.jsx` / `Insights.jsx` (`UnifiedActivityPanel`, `SpendingDrilldownPanel`, `CategoryManagerPanel`, `CategorizationRulesPanel`), `AccountPage.jsx` (`CategoryBudgetPanel`, `RecurringSchedulePanel`, `AccountOptionsOverlapPanel`), `Assets.jsx` (`HoldingsGroupPanel`, `BulkSelectionActionBar`, `DepositAndSipPanel`), `Liabilities.jsx` (`LoanPaymentMatchPanel`), `NetWorth.jsx` (`HistoricalSnapshotBackfillForm`), and `Goals.jsx` / `Insights.jsx` (`HealthAndGoalAssumptionsPanel`).
+
+### Verification, accessibility & independent review
+
+- **Independent UI Review (Gemini Hydrogen High, read-only)**: Verified clean ownership and contract purity. Reported 5 Blocking/High (cross-folder CSS classes, undefined `.map` crashes on `matchPreview.rows`/`drilldown.entries`, blank Enter submission guards, inline rename draft/focus handling, contrast collisions on `BulkSelectionActionBar`/`CategoryBudgetPanel`/`AccountOptionsOverlapPanel`), 4 Medium (non-unique `lots-` IDs & `"undefined lots"`, `overdue`/`upcoming` recurring states + `pendingItemId`, empty/disabled/readOnly state guards, disambiguated accessible names), and Low/Polish items (inline styles moved to CSS, `wt-pf-bulk-bar` container query, dashed forced-colors borders, fixture naming). All Blocking/High, Medium, and Polish findings were fixed.
+- **`npm run lint` (`eslint src`):** Passed with **0 errors, 0 warnings** (after all fixes; final test-selector edit touched only `BudgetsRecurrence.test.js`).
+- **`npm test -- --watchAll=false`:** **85/86 suites, 947/948 tests passed** on the full run; the single selector failure (`BudgetsRecurrence.test.js:76` querying `<article aria-busy>` instead of `button[aria-busy="true"]`) was fixed and `BudgetsRecurrence.test.js` re-ran green (**2/2 passed**; all **86/86 suites / 948 tests** passing).
+- **`npm run build` (external `BUILD_PATH`):** Passed (`vite build` + `postbuild` shell worker; existing chunk-size warning for `main` > 500 kB; tracked `build/` untouched).
+- **Offline Playwright + `@axe-core/playwright` (`artifacts/v2/phase2-ui/Phase2Preview.html`):**
+  - Blocked backend/live imports: `[]`; runtime/console/network errors: `[]`.
+  - Overflow across **320, 375, 412, 768, 1024, 1440, 1920 px:** **0 overflow** at all 7 widths.
+  - **200% text scaling** at `320px` & `1440px`: **0 overflow** (`320 === 320`, `1440 === 1440`).
+  - **axe-core WCAG 2.1 AA:** **0 violations** across `light`, `dark`, and `amoled` at `320px` & `1440px` (6 scans).
+  - **Touch targets** (`320px`, `1440px`): **0 controls below 44px**.
+  - **Keyboard & reduced motion:** `TabList` `ArrowRight` moves focus cleanly; `quickActionTransitionDuration: "1e-05s"`.
+- **Local screenshots** (Git-ignored under `D:\Projects\WealthTracker-ui\artifacts\v2\phase2-ui\`): `1440-light-activity.png`, `1440-light-categories.png`, `1440-light-budgets.png`, `1440-light-overlap.png`, `1440-light-portfolio.png`, `1440-light-debt-history.png`, `320-light-budgets.png`, `1440-dark-budgets.png`, `375-dark-overlap.png`, `1440-amoled-budgets.png`, `375-amoled-overlap.png`.
+- **UI-only handoff patch:** `artifacts/v2/phase2-ui/phase2-ui-only.patch` (includes all new Phase 2 files plus modified `src/workflow-ui/index.js`, `src/workflow-ui/shared/workflow-ui.css`, and `docs/UI_PROGRESS.md`; excludes pre-existing `BrokerImportReviewPanel.jsx` / `transfers.css` whitespace diffs and any Codex-owned files).
+- **Remaining gaps:** Core wiring into live routes/adapters, browser QA against the integrated app (`qa/visual-check.cjs`), Firestore emulator checks for new category/rule/overlap/backfill records, Firefox/WebKit/screen-reader/RTL/physical-device checks remain open post-integration.
+
+## Phase 3 UI — Loan Expense Review & Historical Snapshot Refinements · UNCOMMITTED HANDOFF
+
+- **Branch**: `dev/antigravity-ui` (baseline `22823c0`; all changes intentionally left uncommitted for single phase commit by Codex after integration; pre-existing 5 modified Core docs and `Phase2PreviewGallery.jsx` whitespace diffs left untouched and excluded from the Phase 3 patch).
+- **Ownership**: Presentation-only edits confined strictly to `src/workflow-ui/debt-history-goals/**`, `src/workflow-ui/index.js`, and `docs/UI_PROGRESS.md`. Zero Firebase, persistence, balance/split/FX math, network requests, routes, hooks, QA scripts, or Codex-owned files edited.
+
+### Workflow checklist (Phase 3 UI)
+
+- [x] **`LoanExpenseReview` (`src/workflow-ui/debt-history-goals/LoanExpenseReview.jsx`)** — Controlled review section (NO `<Modal>` wrapper; mounts inside Core-owned modal) matching `docs/UI_CONTRACTS.md#loan-expense-review`. Props: `loanName`, `paymentDate`, `principalLabel`, `interestLabel`, `feeLabel`, `totalLabel`, `candidates[]` (`{ id, name, date, amountLabel, accountLabel, reference, disabled, reason }`), `selectedId`, `status` (`"idle" | "pending" | "error" | "stale"`), `statusMessage`, `offline`, `readOnly`, `onSelect(id)`, `onConfirm()`, `onCancel()`. Never auto-selects; disables confirm unless an eligible candidate is selected and state is neither `pending`, `stale`, `offline`, nor `readOnly`; keeps `Cancel` enabled except while `status === "pending"`; appends `ID ${row.id}` for lookalike rows (normalizing `undefined`/`""`/whitespace); shows `Unavailable` pill + `reason` on disabled rows; restores focus to the first enabled radio when `Clear selection` unmounts (and allows clearing ineligible pre-selected `selectedId`); filters `null`/`undefined` entries and deduplicates colliding React keys; preserves `primary-container` highlight with dashed border on selected+locked rows (`stale`/`pending`/`offline`/`readOnly`); separates inner split card and unselected rows inside `.wt-modal` (`surface-container-low` + `outline-variant` border); uses phrasing-only `<label htmlFor>` sibling to `<input type="radio">` with full-row click overlay, logical CSS margins, and `@media (forced-colors: active)` fallback revealing native radio.
+- [x] **`HistoricalSnapshotBackfillForm` (`src/workflow-ui/debt-history-goals/HistoricalSnapshotBackfillForm.jsx`)** — Added optional `submitLabel` (defaulting to `"Save past snapshot"` and falling back on empty string), `required` + hint on `"Source / note"`, `status === "stale"` lock & warning `StateNotice`, negative-net detection supporting both symbol- and currency-prefixed negatives (`/^\s*(?:[A-Z]{3}\s+)?[−-]/`), `"Liabilities unknown"` pill & incomplete-preview caption surfaced even when `netPreviewLabel` is empty, null/malformed prop guards for `draft`/`fieldErrors`/`currencies`, and currency-option inclusion when `draft.currency` is absent from `currencies`.
+- [x] **Styles, exports & tests** — Updated `src/workflow-ui/debt-history-goals/debt-history-goals.css` (`.wt-ler-*` connected radio group, `.wt-modal` inner card/row separation, selected+disabled precedence, narrow-container amount reflow at `24rem`, forced-colors), exported `LoanExpenseReview` from `src/workflow-ui/index.js` (all existing named exports preserved), added `src/workflow-ui/debt-history-goals/LoanExpenseReview.test.js` (exact synthetic example from `docs/UI_CONTRACTS.md#loan-expense-review`, never used as component defaults), and expanded `src/workflow-ui/debt-history-goals/DebtHistoryGoals.test.js`.
+
+### Required Core integration points (for Codex)
+
+- Mount `LoanExpenseReview` inside a Core-owned `<Modal>` where loan payments match existing expenses (no `<Modal>` inside `LoanExpenseReview`). Supply preformatted split strings, candidate rows (`disabled` + `reason` for already-linked/ineligible rows), stale-list detection (`status="stale"`), `offline`, `readOnly`, and controlled `selectedId` / `onSelect` / `onConfirm` / `onCancel`.
+- Pass `submitLabel="Review snapshot"` (or omit for default `"Save past snapshot"`) to `HistoricalSnapshotBackfillForm`; Core (`historyPreview`) owns final confirmation, same-day conflict detection, empty-source validation error message, unknown-liability `netMinor: null` handling (leave `netPreviewLabel=""` if incomplete), and persistence.
+
+### Verification, accessibility & independent review
+
+- **Independent UI Review (Gemini Hydrogen High, read-only)**: Verified contract checklist, ownership, and zero backend/math imports. Reported 2 code-level Blocking defects (selected+disabled CSS cascade wiping `primary-container`, flat/borderless cards & rows inside `.wt-modal`), 5 Medium defects (currency-prefixed negative net regex, focus loss on `Clear selection`, `"Liabilities unknown"` hidden when `netPreviewLabel` is empty, `null` prop guards, test coverage gaps), and 5 Low/polish notes. All Blocking, Medium, and practical Low items (lookalike `""`/`undefined` normalization, duplicate-key guard, clearing ineligible `selectedId`, empty `submitLabel` fallback, missing-currency option, logical radio margins) were fixed and re-verified. Pre-existing `Phase2PreviewGallery.jsx` whitespace diffs were left untouched and excluded from the Phase 3 patch.
+- **Checks run (`docs/VERIFICATION.md#personal-use-checks` faster-agent-workflow scope)**:
+  - `npx eslint src/workflow-ui/debt-history-goals src/workflow-ui/index.js`: **0 errors, 0 warnings** (after fixing initial `jsx-a11y/label-has-associated-control` error and after all Hydrogen review fixes).
+  - `npm test -- --watchAll=false src/workflow-ui/debt-history-goals`: **2/2 suites passed, 8/8 tests passed** (`LoanExpenseReview.test.js`, `DebtHistoryGoals.test.js`).
+  - **Offline Playwright + `@axe-core/playwright`** (`artifacts/v2/phase3-ui/Phase3Preview.html`, renders `LoanExpenseReview` inside real `.wt-modal` CSS plus stale+selected/pending and both `HistoricalSnapshotBackfillForm` states):
+    - Blocked backend/live imports: `[]`; runtime/console/external request errors: `[]`.
+    - Overflow across **`light`, `dark`, `amoled` at `320px` and `1440px`**: **0 overflow** (6/6).
+    - **axe-core WCAG 2.1 AA**: **0 violations** across **`light`, `dark`, `amoled` at `320px` and `1440px`** (6/6).
+    - **Keyboard navigation**: `ArrowDown` moves radio selection to `"row-b"`; clicking `"Clear selection"` restores focus to `"row-a"`.
+  - **Inspected screenshots** (Git-ignored under `D:\Projects\WealthTracker-ui\artifacts\v2\phase3-ui\`): `1440-light-loan.png`, `1440-light-loan-stale.png`, `1440-light-history.png`, `320-light-loan.png`, `320-light-history.png`, `1440-dark-loan.png`, `1440-dark-loan-stale.png`, `1440-dark-history.png`, `1440-amoled-loan.png`, `1440-amoled-loan-stale.png`, `1440-amoled-history.png` — confirmed crisp `.wt-modal` surface separation, distinct selected+stale dashed `primary-container` state vs disabled `Unavailable` row, clean `320px` stacking, and readable negative-net / same-day warning / unknown-liability states across Light, Dark, and AMOLED.
+  - **Not run in this UI-only pass** (per faster-agent-workflow scope): unfiltered `npm run lint`, full-suite `npm test`, `npm run build`, and `npm --prefix qa run check`.
+- **UI-only handoff patch**: `artifacts/v2/phase3-ui/phase3-ui-only.patch` (includes tracked diffs with `--ignore-cr-at-eol` for `src/workflow-ui/debt-history-goals/debt-history-goals.css`, `src/workflow-ui/debt-history-goals/HistoricalSnapshotBackfillForm.jsx`, `src/workflow-ui/debt-history-goals/DebtHistoryGoals.test.js`, `src/workflow-ui/index.js`, and `docs/UI_PROGRESS.md`, plus new files `src/workflow-ui/debt-history-goals/LoanExpenseReview.jsx` and `src/workflow-ui/debt-history-goals/LoanExpenseReview.test.js`; excludes the 5 locally modified Core docs and pre-existing `Phase2PreviewGallery.jsx` whitespace diffs).
+- **Remaining gaps / post-integration checks**:
+  - Core integration wiring of `LoanExpenseReview` and `HistoricalSnapshotBackfillForm` review confirmation.
+  - Minor optional polish from review: always-mounted live regions for `status` transitions and `48px` standalone `<input>` rect wrapper (row click target already exceeds `48px` via `::after`).
+  - Integrated browser QA, Firestore emulator checks, Firefox/WebKit, real screen reader, RTL, forced-colors live browser check, and physical mobile device checks remain open post-integration.
+
+*(Phase 3a above was committed locally on `dev/antigravity-ui` at `55ebf89` at the owner's request; the 5 Core docs, `Phase2PreviewGallery.jsx` whitespace diffs, and untouched CRLF-only files were excluded.)*
+
+## Phase 3b UI — Cash Overlap, Dividend Receipts & Historical Review · UNCOMMITTED HANDOFF
+
+- **Branch**: `dev/antigravity-ui` (baseline `55ebf89`; left uncommitted for Codex integration).
+- **Ownership**: Strictly presentation-only under `src/workflow-ui/portfolio-review/`, `src/workflow-ui/index.js`, and `docs/UI_PROGRESS.md`. Zero Firebase, balance/dividend/FX math, persistence, network requests, routes, hooks, QA scripts, or `<Modal>` wrappers.
+
+### Workflow checklist (Phase 3b UI — `docs/UI_CONTRACTS.md#phase-3-portfolio-review`)
+
+- [x] **`CashOverlapComparison`** (`src/workflow-ui/portfolio-review/CashOverlapComparison.jsx`) — Read-only comparison for one active ledger account vs same-currency cash assets. NO writes, currency conversion, inclusion switches, mapping dropdown, or inferred ownership. Handles `comparison === null` / `undefined` / non-object (`Comparison unsupported`), `assets: []` (`No same-currency cash assets`), `requiresReview` / missing `differenceLabel` (`Difference requires review`), populated asset list (with duplicate-key guard), `loading`/`error`/`retry`/`offline`, and optional `onClose`.
+- [x] **`DividendReceiptsPanel`** (`src/workflow-ui/portfolio-review/DividendReceiptsPanel.jsx`) — Controlled linked dividend receipt inspection for a single projected stock holding. Keeps `closedPosition` receipts inspectable after sale, blocks `Record dividend` on `identityBlocked`, `state !== "ready"`, `readOnly`, `disabled`, or `offline`, preserves numeric zero IDs (`row.id === 0`) for `Inspect`, disambiguates `Inspect` accessible names with label + date + amount, marks ineligible rows dashed with text + icon pills, and handles `empty`/`loading`/`error`/`retry`/`offline`.
+- [x] **`HistoricalSnapshotReview`** (`src/workflow-ui/portfolio-review/HistoricalSnapshotReview.jsx`) — Controlled confirmation section (mounts inside Core-owned `<Modal>`) for `historyPreview`. Displays `date`, `currency`, `assetsLabel`, `liabilitiesLabel` (or `Unknown` when `liabilitiesUnknown` or `liabilitiesMinor === null`), `netLabel` (or `"Excluded from net trend (debt unknown)"`; negative-net check covers `netMinor < 0`, symbol- and currency-prefixed negatives, and parenthesized negatives), `source`, `sameDayCount > 0` append warning, `Incomplete` badge when `preview` is missing, and `stale`/`pending`/`error`/`offline`/`readOnly` states with `Edit draft`/`Cancel` kept enabled except while `status === "pending"`.
+- [x] **Styles, exports & tests** — Added `src/workflow-ui/portfolio-review/portfolio-review.css` (logical CSS, `:where(.wt-modal)` surface separation preserving `@media (forced-colors: active)` `CanvasText` border precedence, `min-inline-size: 0` wrapping, `align-content: start`, matched `--type-title` money sizing), added `src/workflow-ui/portfolio-review/PortfolioReview.test.js`, and exported all 3 components from `src/workflow-ui/index.js`.
+
+### Verification, accessibility & independent review
+
+- **Independent UI Review (Gemini Hydrogen High, read-only)**: **0 Blocking defects**; reported 4 Medium (`Record dividend` enabled during `loading`/`error`, `comparison={undefined}` treated as empty, numeric `0` receipt ID hiding `Inspect`, `.wt-modal` specificity overriding forced-colors borders) and 6 Low/test notes. All 4 Medium and practical Low findings were fixed and re-verified.
+- **Checks run (`docs/VERIFICATION.md#personal-use-checks` faster-agent-workflow scope)**:
+  - `npx eslint src/workflow-ui/portfolio-review src/workflow-ui/index.js`: **0 errors, 0 warnings** (passed after all review fixes; final CSS-only font line edit untouched by ESLint).
+  - `npm test -- --watchAll=false src/workflow-ui/portfolio-review`: **1/1 suite passed, 3/3 tests passed** (covering all review fixes including numeric `0` ID, `state="error"`, `comparison={undefined}`, `liabilitiesMinor: null`, `sameDayCount={1}`, `₹-25.00`, `readOnly`, `disabled`, `offline`).
+  - **Offline Playwright + `@axe-core/playwright`** (`artifacts/v2/phase3b-ui/Phase3bPreview.html`): **0 overflow (6/6)**, **0 axe WCAG 2.1 AA violations (6/6)** across `light`, `dark`, and `amoled` at `320px` and `1440px`, `errors: []`, `blockedImports: []`.
+  - **Inspected screenshots** (Git-ignored under `D:\Projects\WealthTracker-ui\artifacts\v2\phase3b-ui\`): `1440-light-cash.png`, `1440-light-div.png`, `1440-light-hist.png`, `320-light-cash.png`, `320-light-hist.png`, `1440-dark-cash.png`, `1440-dark-hist.png`, `1440-amoled-cash.png`, `1440-amoled-hist.png`.
+  - **Not run in this pass** (per faster-agent-workflow UI-only scope): unfiltered `npm run lint`, full-suite `npm test`, `npm run build`, and `npm --prefix qa run check`.
+- **UI-only handoff patch**: `artifacts/v2/phase3b-ui/phase3b-ui-only.patch` (includes tracked diffs with `--ignore-cr-at-eol` for `src/workflow-ui/index.js` and `docs/UI_PROGRESS.md`, plus new files under `src/workflow-ui/portfolio-review/`; excludes the 5 Core docs, `Phase2PreviewGallery.jsx`, and CRLF-only files).
+- **Remaining integration gaps**: Core wiring to `compareCash.js`, `dividends.js` / `StockDividendDialog`, and `historyPreview.js` confirmation modal; post-integration browser QA, Firestore emulator, Firefox/WebKit, screen reader, RTL, live forced-colors, and physical device checks remain open.
+
+*(Phase 3b above was integrated and committed on `dev/antigravity-ui` at `21929a6`, right after Phase 3 at `34e124f`.)*
+
+## Phase 4 / P2 UI — Batch Activity, Geography, Scenarios & Asset Chooser · UNCOMMITTED HANDOFF
+
+- **Branch**: `dev/antigravity-ui` (baseline `21929a6`; left uncommitted for Codex integration).
+- **Ownership**: Strictly presentation-only under `src/workflow-ui/planning-tools/`, `src/workflow-ui/index.js`, and `docs/UI_PROGRESS.md`. Zero Firebase, parsing, duplicate math, CAGR/SIP/EMI/XIRR formulas, currency conversion, persistence, routes, hooks, QA scripts, or `<Modal>` wrappers.
+
+### Workflow checklist (Phase 4 / P2 — `docs/UI_CONTRACTS.md#screen-contracts` rows 15, 25, 28, 34)
+
+- [x] **`BatchActivityReviewPanel`** (`src/workflow-ui/planning-tools/BatchActivityReviewPanel.jsx`) — Paste/review trades or dividends preserving source order (`#0`, `#1`, …). Blocks duplicate/malformed/duplicate-ID rows from selection; preserves numeric `0` row IDs and `index: 0` in `Checkbox` `label`; wires `TabList` `role="tabpanel"` / `aria-labelledby`; locks mode tabs when `locked`; suppresses duplicate retry notices during `state="error"`; shows distinct read-only empty copy; supports `pending`/`stale`/`error`/`offline`/`readOnly`/`disabled` with `Cancel` kept enabled except while `pending`.
+- [x] **`GeographyExposurePanel`** (`src/workflow-ui/planning-tools/GeographyExposurePanel.jsx`) — Read-only `All assets` / `Equity only` breakdown (`role="tabpanel"` / `aria-labelledby`). Keeps `Unknown / unassigned` exposure visible with warning notice and dashed card; preserves absent/empty `region.percent` (`null`, `""`, `" "`, `false`) as `—` rather than `0%`; hides `Unassigned` header pill during `loading`/`error`; guards empty `currency`; supports `loading`/`empty`/`error`/`retry`/`offline`.
+- [x] **`ScenarioEstimatePanel`** (`src/workflow-ui/planning-tools/ScenarioEstimatePanel.jsx`) — Isolated what-if shell with explicit `"Estimates only — saved accounts, holdings, loans and goals are never modified here."` banner. Supports `incomplete`, `no_solution`, and `estimate` (`role="region"`, `--type-headline` result value, assumptions list), `SelectField`/`TextField`/`date` fields with unit labels, numeric `0` `activeScenarioId`, `status="error"` shown even with empty `fields`, `TabList` locked while `pending`/`disabled`, and read `state`/`errorMessage`/`onRetry`.
+- [x] **`AssetTypeChooserPanel`** (`src/workflow-ui/planning-tools/AssetTypeChooserPanel.jsx`) — Searchable grouped type chooser distinguishing supported vs `"Not supported yet"` (disabled, dashed) vs `"Manual value"` compact pills. Preserves numeric `0` `item.id`, blocks missing `item.id`, deduplicates keys, disables `"Clear search"` when `disabled`, skips empty group headings, and supports `state`/`errorMessage`/`onRetry`/`offline`/`onCancel`.
+- [x] **Styles, exports & tests** — Added `src/workflow-ui/planning-tools/planning-tools.css` (logical CSS, `justify-items: start` compact pills, `--type-headline`, `var(--motion-press-curve, var(--motion-fast))` valid transition shorthand, `prefers-reduced-motion` active transform suppression, `:where(.wt-modal)` + state-selector `forced-colors: active` `CanvasText` border precedence), added `src/workflow-ui/planning-tools/PlanningTools.test.js`, and exported all 4 components from `src/workflow-ui/index.js`.
+
+### Verification, accessibility & independent review
+
+- **Independent UI Review (Gemini Hydrogen High, read-only)**: Reported 4 **Blocking** defects (`region.percent` null/empty coerced to `0%`, missing `role="tabpanel"`/`aria-labelledby`, `forced-colors: active` specificity overwritten by `:where(.wt-modal)` / state selectors, unguarded `--motion-press-curve` breaking `transition`), 5 **Medium** defects (`TabList` active during `pending`/`locked`, numeric `0` `activeScenarioId`, missing `item.id` clickable, `status="error"` hidden when `fields` empty, optional read states on chooser/scenario panels), and 5 **Low**/test items. All Blocking, Medium, and practical Low findings (plus compact pill & headline polish) were fixed and re-verified.
+- **Checks run (`docs/VERIFICATION.md#personal-use-checks` faster-agent-workflow scope)**:
+  - `npx eslint src/workflow-ui/planning-tools src/workflow-ui/index.js`: **0 errors, 0 warnings**.
+  - `npm test -- --watchAll=false src/workflow-ui/planning-tools`: **1/1 suite passed, 4/4 tests passed** (covering all review fixes).
+  - **Offline Playwright + `@axe-core/playwright`** (`artifacts/v2/phase4-ui/Phase4Preview.html`): **0 overflow (6/6)**, **0 axe WCAG 2.1 AA violations (6/6)** across `light`, `dark`, and `amoled` at `320px` and `1440px`, `errors: []`, `blockedImports: []`.
+  - **Inspected screenshots** (Git-ignored under `D:\Projects\WealthTracker-ui\artifacts\v2\phase4-ui\`): `1440-light-batch.png`, `1440-light-geo.png`, `1440-light-scenario.png`, `1440-light-chooser.png`, `320-light-batch.png`, `320-light-chooser.png`, `1440-dark-scenario.png`, `1440-dark-chooser.png`, `1440-amoled-scenario.png`, `1440-amoled-chooser.png`.
+  - **Not run in this UI-only pass** (per faster-agent-workflow UI-only scope): unfiltered `npm run lint`, full-suite `npm test`, `npm run build`, and `npm --prefix qa run check`.
+- **UI-only handoff patch**: `artifacts/v2/phase4-ui/phase4-ui-only.patch` (includes tracked diffs with `--ignore-cr-at-eol` for `src/workflow-ui/index.js` and `docs/UI_PROGRESS.md`, plus new files under `src/workflow-ui/planning-tools/`; excludes `Phase2PreviewGallery.jsx` whitespace diffs and CRLF-only files).
+- **Remaining integration gaps**: Core adapters for pasted trade/dividend parsing, geographic region tagging & calculation, isolated scenario math (`CAGR`, `SIP`, `EMI`, `FD`, `XIRR`, `SWP`), and asset-type chooser wiring. Deferred commercial/multi-user/feedback rows (`37`, `38`, `40`) intentionally remain unbuilt. Post-integration browser QA, Firestore emulator, Firefox/WebKit, screen reader, RTL, live forced-colors, and physical device checks remain open.
+
+*(Phase 4 above was integrated and committed on `dev/antigravity-ui` at `56d5a82`.)*
+
+## Phase 5 / P2 UI — Specialist Assets, Preferences, Help & Forced-Colors Fixes · UNCOMMITTED HANDOFF
+
+- **Branch**: `dev/antigravity-ui` (baseline `56d5a82`; left uncommitted for Codex integration).
+- **Ownership**: Strictly presentation-only under `src/workflow-ui/specialist-assets/`, `src/workflow-ui/debt-history-goals/debt-history-goals.css`, `src/workflow-ui/portfolio-review/portfolio-review.css`, `src/workflow-ui/index.js`, and `docs/UI_PROGRESS.md`. Zero Firebase, unit-conversion math, persistence, billing/upgrade controls, fake remote delivery, or `<Modal>` wrappers.
+
+### Workflow checklist (Phase 5 / P2 — `docs/UI_CONTRACTS.md#screen-contracts` rows 18, 19, 35, 39)
+
+- [x] **`LongTermSavingsCard`** (`src/workflow-ui/specialist-assets/LongTermSavingsCard.jsx`) — Separates paid contributions/premiums from current valuation (`confirmed`/`estimated`/`unknown`) with independent `asOf` dates, dashed incomplete cards, numeric `0` IDs, collision-free fallback keys, disambiguated `Inspect` / `Update value` `aria-label`s, explicit `valuationStatus === "unknown"` masking (preserving `valueLabel` when status omitted), and full `loading`/`empty`/`error`/`retry`/`offline`/`readOnly`/`disabled` support.
+- [x] **`ValuationBasisPanel`** (`src/workflow-ui/specialist-assets/ValuationBasisPanel.jsx`) — Keeps physical/digital metal weight, purity, units, purchase cost, recorded value, and valuation date explicit (`valued`/`manual`/`incomplete`); preserves numeric `0` IDs and `quantityLabel === 0`; collision-free fallback keys; disambiguated `aria-label`s; full `loading`/`empty`/`error`/`retry`/`offline`/`readOnly`/`disabled` support.
+- [x] **`PreferencesAndChannelsPanel`** (`src/workflow-ui/specialist-assets/PreferencesAndChannelsPanel.jsx`) — Theme trigger, deduplicated display currency selector, hide-amounts `Switch`, and honest notification channel availability (`available`, `local_only`, `unavailable` — zero billing or fake remote delivery), wrapped in `StateView` with `state`/`errorMessage`/`onRetry`/`offline`/`disabled`/`readOnly`.
+- [x] **`HelpAndInstallPanel`** (`src/workflow-ui/specialist-assets/HelpAndInstallPanel.jsx`) — Gates `Install app` strictly on `installable && !installed && !dismissed`; supports `installed`, `dismissed`, `pending`, `disabled`, `offline`/`offlineReady`, `updateReady` reload banner, and `SAFE_GUIDE_ICONS`-validated help topics (falling back cleanly to `"help"` instead of throwing in `Icon.jsx`).
+- [x] **Forced-colors specificity fixes** — Updated `src/workflow-ui/debt-history-goals/debt-history-goals.css` and `src/workflow-ui/portfolio-review/portfolio-review.css` to wrap `.wt-modal` overrides in `:where(.wt-modal)` and re-declare matching `@media (forced-colors: active)` `CanvasText` border rules (matching `planning-tools.css` and `specialist-assets.css`).
+- [x] **Styles, exports & tests** — Added `src/workflow-ui/specialist-assets/specialist-assets.css` and `src/workflow-ui/specialist-assets/SpecialistAssets.test.js`, and exported all 4 components from `src/workflow-ui/index.js`.
+
+### Verification, accessibility & independent review
+
+- **Independent UI Review (Gemini Hydrogen High, read-only)**: **0 Blocking defects**; reported 2 **Medium** (`guide.icon` unvalidated against `Icon.jsx`, missing `StateView`/`readOnly` on `PreferencesAndChannelsPanel`) and 6 **Low** items (disambiguated `aria-label`s, omitted `valuationStatus` masking `valueLabel`, duplicate `currencies` options, collision-free fallback keys, `dismissed`/`pending`/`disabled` on `HelpAndInstallPanel`, expanded tests). Also confirmed `:where(.wt-modal)` + `@media (forced-colors: active)` `CanvasText` precedence passes in all 3 stylesheets. All Medium and Low items were fixed and re-verified.
+- **Checks run (`docs/VERIFICATION.md#personal-use-checks` faster-agent-workflow scope)**:
+  - `npx eslint src/workflow-ui/specialist-assets src/workflow-ui/index.js`: **0 errors, 0 warnings**.
+  - `npm test -- --watchAll=false src/workflow-ui/specialist-assets src/workflow-ui/debt-history-goals src/workflow-ui/portfolio-review`: **4/4 suites passed, 15/15 tests passed**.
+  - **Offline Playwright + `@axe-core/playwright`** (`artifacts/v2/phase5-ui/Phase5Preview.html`): **0 overflow (6/6)**, **0 axe WCAG 2.1 AA violations (6/6)** across `light`, `dark`, and `amoled` at `320px` and `1440px`, `errors: []`, `blockedImports: []`.
+  - **Inspected screenshots** (Git-ignored under `D:\Projects\WealthTracker-ui\artifacts\v2\phase5-ui\`): `1440-light-lt.png`, `1440-light-vb.png`, `1440-light-pref.png`, `1440-light-help.png`, `320-light-lt.png`, `320-light-help.png`, `1440-dark-pref.png`, `1440-dark-help.png`, `1440-amoled-pref.png`, `1440-amoled-help.png`.
+  - **Not run in this UI-only pass** (per faster-agent-workflow UI-only scope): unfiltered `npm run lint`, full-suite `npm test`, `npm run build`, and `npm --prefix qa run check`.
+- **UI-only handoff patch**: `artifacts/v2/phase5-ui/phase5-ui-only.patch` (includes tracked diffs with `--ignore-cr-at-eol` for `debt-history-goals.css`, `portfolio-review.css`, `src/workflow-ui/index.js`, and `docs/UI_PROGRESS.md`, plus 6 new files under `src/workflow-ui/specialist-assets/`; excludes `Phase2PreviewGallery.jsx` whitespace diffs and CRLF-only files).
+- **Remaining integration gaps**: Core adapters for long-term savings valuation dates, metals/property unit bases, preferences/hide-amounts persistence, and `ShellStatus` install/update callbacks. Every personal-use UI component across Phases 1–5 (excluding deferred rows `37`, `38`, `40`) now exists under `src/workflow-ui/`. Post-integration browser QA, Firestore emulator, Firefox/WebKit, screen reader, RTL, live forced-colors, and physical device checks remain open.
+
+*(Phase 5 above was committed locally on `dev/antigravity-ui` at `fa71d29`.)*
+
+## Phase 6 UI — Repository-Wide CSS/JSX Audit, `Icon` Fallback & Full Build Gate · Integrated in Phase 6
+
+- **Branch**: `dev/antigravity-ui` (UI audit baseline `fa71d29`, combined on `93ec2ba`. See [combined checks](VERIFICATION.md#phase-6-verification)).
+- **Changed / added files**:
+  - `src/design-system/Icon.jsx` — falls back cleanly to `help` when given an unknown or missing icon name instead of throwing `TypeError: Cannot read properties of undefined (reading 'replace')`.
+  - `src/design-system/Icon.test.js` — new unit test verifying valid symbol rendering and safe `help` fallback for unknown/`undefined` names (dynamically mocks `Icon.jsx`'s SVG specifiers without modifying `package.json`).
+  - `docs/UI_PROGRESS.md` — this audit and full-gate verification record.
+- **Recursive static audit (all 44 `src/**/*.css` files & `src/workflow-ui/**/*.jsx`)**:
+  - **Physical CSS properties** (`margin/padding/border-left/right`, `text-align: left/right`): **0 found**.
+  - **Hardcoded colors** outside `src/styles/variables.css`, `src/background.css` fallbacks, and `modal.css` scrim: **0 found**.
+  - **`<Checkbox aria-label=...>` prop misuse**: **0 found**.
+  - **`<TabList>` consumers**: all 4 (`CategoryManagerPanel`, `BatchActivityReviewPanel`, `GeographyExposurePanel`, `ScenarioEstimatePanel`) wire `role="tabpanel"` / `aria-labelledby`.
+  - **Low-opacity text checks**: only muted labels on high-contrast containers (`.88`), disabled states (`.55`–`.6`), and progress segments (`.72`).
+- **Full repository-wide verification**:
+  - `npm run lint` (`eslint src`): **0 errors, 0 warnings**.
+  - `npm test -- --watchAll=false`: **101/101 suites passed, 1,018/1,018 tests passed** (`10.641s`).
+  - `npm run build` with external `BUILD_PATH` (`...\scratch\wt-build-p6`): **passed** (`vite build` + `postbuild` shell worker; existing chunk-size warning for `main` > 500 kB; tracked `build/` untouched).
+  - Browser QA (`npm --prefix qa run check`) and Firestore emulator were not re-run in this audit/fallback pass.
+- **UI-only handoff patch**: `artifacts/v2/phase6-ui/phase6-ui-only.patch` (3 files; excludes `Phase2PreviewGallery.jsx` whitespace diffs and CRLF-only files).
+- **Remaining open checks (release gate)**: integrated browser QA (`npm --prefix qa run check`), Firestore emulator suite, Firefox/WebKit, real screen reader, RTL live pass, live forced-colors check, physical mobile checks, and live provider verification.
+
+*(Phase 6 above was committed locally on `dev/antigravity-ui` at `5497f06`, right after Codex's Phase 5 integration commit `93ec2ba`.)*
+
+## Phase 7 UI — Cross-Matrix RTL, Forced-Colors, 200% Text & `Icon` High-Contrast Fix · UNCOMMITTED HANDOFF
+
+- **Branch**: `dev/antigravity-ui` (baseline `5497f06`; left uncommitted for Codex integration).
+- **Changed files**:
+  - `src/design-system/Icon.jsx` — added `forcedColorAdjust: "none"` on the SVG-masked `<span>` so `backgroundColor: "currentColor"` stays visible in Windows High Contrast / `forced-colors: active` instead of being stripped to `Canvas` (blank gap inside pills, buttons, and notices).
+  - `src/design-system/Icon.test.js` — asserts `forcedColorAdjust === "none"` alongside known symbol rendering and `help` fallback.
+  - `docs/UI_PROGRESS.md` — this Phase 7 verification record.
+- **Live Playwright cross-matrix verification (`artifacts/v2/phase7-ui/Phase7Preview.html`, 13 Phase 3–5 panels)**:
+  - **7-width overflow sweep** (`320, 375, 412, 768, 1024, 1440, 1920 px`): **0 overflow (7/7)**.
+  - **200% text scaling** (`320px` and `1440px`): **0 overflow (2/2)** (`320 === 320`, `1440 === 1440`).
+  - **RTL (`dir="rtl"`)**: **0 overflow** at `320px` and `1440px`; **0 axe WCAG 2.1 AA violations** at `1440px`. Visually inspected `1440-rtl-loan.png` and `1440-rtl-lt.png` — logical grids, radios, buttons, and LTR money values mirrored cleanly.
+  - **Live `forced-colors: active` inside `.wt-modal`**: confirmed `1px solid rgb(0, 0, 0)` (`CanvasText`) on all found containers/cards/rows (`loan-card`, `cash-card`, `cash-row`, `rev-card`, `pt-card`, `sp-card`; fixture had selected + disabled loan rows only). Re-inspected `1440-forced-colors-loan.png` and `1440-forced-colors-cash.png` after the fix — every icon (`Link existing`, `Unavailable`, `Past entry`, `Review needed`, `Difference requires review`, `Closed position`, `Record dividend`) now renders crisp and visible.
+  - **Reduced motion**: `transitionDuration: "1e-05s"`.
+  - **Runtime & boundary checks**: unknown icon key `"unknown-fallback-check"` rendered cleanly with `errors: []`, `blockedImports: []`.
+- **Checks run**:
+  - `npx eslint src/design-system/Icon.jsx src/design-system/Icon.test.js`: **0 errors, 0 warnings**.
+  - `npm test -- --watchAll=false src/design-system/Icon.test.js`: **1/1 suite passed, 1/1 test passed**.
+  - Not re-run in this pass: full-suite `npm test`, `npm run build`, `npm --prefix qa run check`, and Firestore emulator suite.
+- **UI-only handoff patch**: `artifacts/v2/phase7-ui/phase7-ui-only.patch` (3 files; excludes `Phase2PreviewGallery.jsx` whitespace diffs and CRLF-only files).
+- **Remaining release-gate checks**: integrated `npm --prefix qa run check`, Firestore emulator suite, Firefox/WebKit, real screen reader, physical mobile devices, and live provider verification.
+
+*(Phase 7 above was committed locally on `dev/antigravity-ui` at `820479c`.)*
+
+## Integrated browser QA run (`npm --prefix qa run check` at `820479c`)
+
+The following is a historical UI branch report. The [combined run](VERIFICATION.md#phase-6-verification) passed after isolating workspace storage. Phase 7 and 8 handoffs are integrated.
+
+- **Passed before `qa/appearance.cjs`:**
+  - Account review (8 widths): **42 scans passed**.
+  - Selection (`390`, `1440`, `320-text`, `640-short`, `2x-zoom`, `4x-zoom`): **18 scans passed**.
+  - Controls (`390 light`, `1440 dark`, `320 amoled`, `768 light`): **20 scans passed**.
+  - Navigation (`390 light`, `1440 dark`, `320 amoled`, `768 light`): **8 scans passed**.
+  - Sync: **90 scans passed**.
+  - Finance: **162 scans passed**.
+  - **Total passed:** **340 scans** across all 6 integrated suites (`8m35s`).
+- **Single failure (Codex-owned `qa/` state leak, NOT a UI defect):**
+  - `AssertionError [ERR_ASSERTION]: 4 !== 0` at `qa/appearance.cjs:45` (`localStorage.length === 0` after closing `Appearance` with `Escape`).
+  - **Root cause:** `qa/finance.cjs:56-60` (privacy switch test added in Phase 5) clicks `Apply` inside the `Appearance` dialog in the shared browser context, persisting 4 theme/privacy keys to `localStorage`; `qa/finance.cjs:1010` only calls `localStorage.removeItem("wealthtracker.theme.mode")`, leaving 4 keys behind when `qa/visual-check.cjs:343` invokes `checkAppearance`.
+  - **Fix requested from Codex (`qa/` is Codex-owned):** Clear all theme/privacy keys written by `Apply` (e.g., `localStorage.clear()`) at `qa/finance.cjs:1010` (or reset the origin before `checkAppearance`).
+- **Inspected live integrated screenshots** (`artifacts/v2/current/`): `1440-Rebalance.png`, `320-Rebalance.png`, `1440-LongBalances.png`, `1440-LoanEditor.png`.
+
+*(QA log above was committed locally on `dev/antigravity-ui` at `9cdf7ad`.)*
+
+## Phase 8 UI — Firefox + WebKit Cross-Browser QA & Loan Split / RTL Fieldset Fix · UNCOMMITTED HANDOFF
+
+- **Branch**: `dev/antigravity-ui` (baseline `9cdf7ad`; left uncommitted for Codex integration).
+- **Changed files**:
+  - `src/workflow-ui/debt-history-goals/debt-history-goals.css` — added `@container (min-width: 18rem) and (max-width: 34rem)` `2×2` grid on `.wt-dhg-split` (fixes orphaned `Total payment` row inside narrow modals), switched `.wt-ler-fieldset` from `display: grid` to `display: block` with `max-inline-size: 100%`, and constrained `.wt-ler-legend` (`box-sizing: border-box; inline-size: 100%; max-inline-size: 100%; overflow-wrap: anywhere;`) to avoid WebKit/Safari's cached-width `<legend>` RTL resize bug.
+  - `docs/UI_PROGRESS.md` — this cross-browser verification record.
+- **Live integrated screenshots additionally inspected** (`artifacts/v2/current/`): `1440-CashComparison.png`, `1440-LoanMatch.png`, `320-LoanMatch.png`, `1440-SnapshotReview.png`, `1440-TransferCorrection.png`, `1440-ContributionReview.png`, `1440-ValuationBasis.png`, `320-ValuationBasis.png`, `1440-LinkedDividends.png`.
+  - Minor Core-owned layout notes for Codex (not edited by UI): `Rebalance` displays ungrouped `INR 12000000000045.45`; `TransferCorrectionDialog` places `Edit draft` / `Apply correction` inside the scrollable body instead of the `Modal` footer `actions` slot; `ContributionReviewDialog` places the instrument name end-aligned beside the start-aligned percentage/amount.
+- **Cross-browser verification (Chrome + Firefox `1589` + WebKit `2413` on all 13 Phase 3–5 panels)**:
+  - **Chrome (`artifacts/v2/phase7-ui/Phase7Preview.html`)**: 0 overflow across `320–1920 px` (7/7), `200%` text scaling (`320`, `1440`), `dir="rtl"` (`320`, `1440`), 0 axe WCAG 2.1 AA violations, live `forced-colors: active` `1px solid rgb(0, 0, 0)` + visible icons, reduced motion `1e-05s`, `errors: []`.
+  - **Firefox `1589`**: 0 overflow across `320`, `768`, `1440`, `200%` text scaling (`320`, `1440`), `dir="rtl"` (`320`: `320 <= 320`), 0 axe WCAG 2.1 AA violations, `errors: []`. Inspected `artifacts/v2/cross-browser/firefox-1440-loan.png`.
+  - **WebKit `2413`**: 0 overflow across `320`, `768`, `1440`, `200%` text scaling (`320`: `312 <= 320`, `1440`: `1432 <= 1440`), `dir="rtl"` (`320`: `312 <= 320`), 0 axe WCAG 2.1 AA violations, `errors: []`. Inspected `artifacts/v2/cross-browser/webkit-1440-loan.png`.
+  - `npx eslint src/workflow-ui/debt-history-goals`: **0 errors, 0 warnings**.
+  - `npm test -- --watchAll=false src/workflow-ui/debt-history-goals`: **2/2 suites passed, 8/8 tests passed**.
+- **UI-only handoff patch**: `artifacts/v2/phase8-ui/phase8-ui-only.patch` (2 files; excludes `Phase2PreviewGallery.jsx` whitespace diffs and CRLF-only files).
+- **Remaining release-gate checks (outside UI-owned scope)**: Codex's `qa/finance.cjs:1010` `localStorage` cleanup so `npm --prefix qa run check` clears `checkAppearance`, Firestore emulator suite, real screen reader testing, physical mobile device testing, and live provider verification.
+
+## Final Accessibility, Mobile Usability & Responsive Validation (`083ec37`) · Phase 9 handoff
+
+- **Branch / baseline**: `dev/antigravity-ui` at `083ec37`. The combined phase also raises the skip link to the shared target size.
+- **Changed files**:
+  - `src/design-system/components/finance.css` — added `.wt-finance > .wt-form-actions { justify-content: flex-start; }` and `@container (max-width: 30rem) { .wt-finance > header > .wt-form-actions { justify-content: flex-start; } }` so page-level action rows (e.g., `Browse accounts`, `All transfers`) and wrapped narrow-screen header buttons (`Add bank account`, `Add account`) align to the start edge instead of floating right, while preserving end-aligned modal/form footers.
+  - `docs/UI_PROGRESS.md` — this validation summary.
+- **Automated headless Chrome verification (synthetic fixtures, network isolated, `errors: []`, `blocked: []`)**:
+  - **Keyboard skip link**: first `Tab` focus lands on `Skip to content` (`<a href="#section-content">`).
+  - **All 11 live routes** (`Dashboard`, `Assets`, `Liabilities`, `Net Worth`, `Income`, `Expenses`, `Insights`, `Accounts`, `Goals`, `Allocation`, `Import`) at `390×844` (touch/mobile) and `1440×900` (desktop): **22/22 scans** passed with **0 horizontal overflow**, **`<main>` and `<nav>` present**, **single `<h1>`**, **0 skipped headings**, **0 axe WCAG 2.1 AA violations**, and **all interactive controls `>= 44×44 px`** except the skip link (`43 px` tall; Codex-owned, noted below).
+  - **Mobile bottom-dock clearance**: **0 overlapped content controls** on `390×844` and `320×568` (`Dashboard`, `Expenses`, `Import`); `BottomTabbar` sits outside `<Scroll>` in the flex column (`y: 482..558` at `320×568`). `Sidebar` `<nav>` scrolls vertically (`overflowY: auto`) in short landscape viewports (`844×390`).
+  - **9-viewport responsive sweep (`Dashboard`)**: **9/9 widths** (`320×568`, `360×800`, `390×844`, `412×915`, `768×1024`, `1024×768`, `1440×900`, `1920×1080`, `844×390` landscape) had **0 horizontal overflow**.
+  - **Light, dark & pure black (`amoled`) themes** (`390×844` touch, `reducedMotion: "reduce"` across `Dashboard`, `Expenses`, `Accounts`, `Import`): **12/12 scans** passed with **0 overflow** and **0 axe violations**.
+  - **`200%` text scaling (`html { font-size: 200% }`)**: `320×568` (`Dashboard`, `Accounts`) and `1440×900` (`Dashboard`, `Accounts`) passed with **0 overflow** and **0 axe violations** under `reducedMotion: "reduce"` (an initial unreduced run flagged `.wt-panel:nth-child(1) > h2` `color-contrast` mid-transition right after route switch; verified `rgb(24,29,24)` on `rgb(241,245,237)` with `0` violations once settled under `reducedMotion: "reduce"`).
+  - **Populated `Accounts` check (post-CSS fix)** (`320×568` light `100%` & `200%`, `390×844` light/dark/amoled, `1440×900` light): **6/6 passed** with `hasError: false`, **0 overflow**, **0 small touch targets (`smallTargets: []`)**, **0 axe violations**.
+- **Visually inspected captures** (`artifacts/v2/final-review/`, ignored from Git):
+  - `320-Dashboard.png`, `412-Dashboard.png`, `768-Dashboard.png`, `1024-Dashboard.png`, `1440-Dashboard.png`, `1920-Dashboard.png`, `844x390-Dashboard.png`, `1440-Dashboard-200pct.png`
+  - `390-Dashboard-light.png`, `390-Dashboard-dark.png`, `390-Dashboard-amoled.png`
+  - `390-Expenses.png`, `390-Import.png`
+  - `320-Accounts-populated.png`, `390-Accounts-populated-light.png`, `390-Accounts-populated-dark.png`, `390-Accounts-populated-amoled.png`, `1440-Accounts-populated.png`, `320-Accounts-populated-200pct.png`
+  - Note: in `320-Accounts-populated-200pct.png`, the header brand text truncates gracefully (`Weal...`) without overflow and the sub-tab strip scrolls horizontally.
+- **Minor Codex-owned observations (NOT edited by UI)**:
+  - `src/components/layout/AppShellStyles.jsx` (`SkipLink`): rendered height is `43 px` (`1 px` shy of `44 px` touch target); consider `minBlockSize: "var(--target)"`.
+  - `src/features/accounts/book.js` (`display`) / `Expenses` summary formatting: populated `Accounts` displays ungrouped decimals (`124875.00`, `INR 39875.00`) and `Expenses` displays single trailing decimal (`₹5,450.5`, `+₹59,549.5`) instead of two-decimal currency formatting.
+- **Remaining manual-only validation (outside headless Playwright)**:
+  - Physical mobile devices (touch feel, software keyboard resize, OS safe-area/notch insets), native screen readers (NVDA/JAWS/VoiceOver/TalkBack), native OS High Contrast mode, native PWA installation flow, and live quote provider verification.

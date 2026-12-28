@@ -89,6 +89,7 @@ export default function StatementReview({ initialAccountId, rows, incomes, expen
             {differences.has(row.line) && <strong>Expected {format.format(differences.get(row.line) / 100)}</strong>}
           </span>}
           {row.duplicate && <span className="wt-caption">{row.openingDay ? "Check opening balance before selecting" : "Possible duplicate"}</span>}
+          {row.missingReference && <span className="wt-caption">Same date, description and amount. One bank reference is missing.</span>}
           {row.error && <span className="wt-caption">Row {row.line} · {row.error}</span>}
         </span>
         {Boolean(row.minor) && <span className="money">{format.format(row.minor / 100)}</span>}

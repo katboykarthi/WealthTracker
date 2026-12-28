@@ -12,7 +12,7 @@ export default function RebalanceDialog({ assets, currency, allocation, notes, c
   const contribution = parsePaise(cash.trim() || "0");
   const limited = mode === "cash";
   const plan = rebalance(assets, currency, allocation.draft, contribution, limited);
-  const money = value => display(value, currency);
+  const money = value => display(value, currency, currency === "INR" ? "en-IN" : "en-US");
   return <Modal title="Rebalancing preview" onDismiss={close} contentLabel="Rebalancing plan"
     actions={<Button onClick={close}>Done</Button>}>
     <div className="wt-form">

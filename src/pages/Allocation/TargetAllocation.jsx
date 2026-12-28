@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Button, Slider } from "../../design-system/components/Controls";
+import { Button, Slider, TextField } from "../../design-system/components/Controls";
 import { categories, getDefaultTargets, redistribute } from "../../features/allocation/targets";
 
 export default function TargetAllocation({ allocation }) {
@@ -63,11 +63,9 @@ export default function TargetAllocation({ allocation }) {
               <div key={id} className="wt-target-row">
                 <span><span className="wt-mix-dot" style={{ background: color }} />{label}</span>
                 <Slider label={label + " target percentage"} value={draft[id]} aria-valuetext={draft[id] + "%"} {...events} />
-                <label className="wt-field">
-                  <input type="text" inputMode="numeric" aria-label={label + " exact percentage"}
-                    aria-invalid={invalidValue} aria-describedby={invalidValue ? id + "-hint" : undefined}
-                    value={invalid[id] ?? draft[id]} {...events} />%
-                </label>
+                <TextField suffix="%" inputMode="numeric" aria-label={label + " exact percentage"}
+                  aria-invalid={invalidValue} aria-describedby={invalidValue ? id + "-hint" : undefined}
+                  value={invalid[id] ?? draft[id]} {...events} />
                 {invalidValue && <span id={id + "-hint"} role="alert">Enter a whole number from 0 to 100.</span>}
               </div>
             );

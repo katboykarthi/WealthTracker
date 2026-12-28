@@ -23,7 +23,7 @@ function columns(row) {
   return {
     name: name < 0 ? symbol : name, symbol,
     type: find("asset type", "type", "segment", "product"),
-    value: find("current value", "market value", "value"),
+    value: find("current value", "market value", "present value", "value"),
     quantity: find("qty", "quantity", "holdings", "holding qty", "holding quantity", "total qty", "units"),
     cmp: find("ltp", "last traded price", "current price", "cmp", "market price", "nav"),
     average: find("avg cost", "average cost", "avg price", "average price", "avg purchase price", "buy avg", "cost price"),

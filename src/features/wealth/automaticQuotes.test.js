@@ -63,6 +63,25 @@ test("quota stops the batch and cancellation drops late responses", async () => 
   expect(publish).not.toHaveBeenCalled();
 });
 
+test("a rate-limited Indian holding gets the next scheduled lookup after cooldown", async () => {
+  const request = jest.fn().mockResolvedValueOnce(reply).mockResolvedValueOnce({ status: 429 })
+    .mockResolvedValue({ ok: true, json: async () => ({ ...await reply.json(), symbol: "TWO" }) });
+  const session = createQuoteSession("fixture", request);
+  const listings = new Map([[listing, "INR"], ["NSE:TWO", "INR"]]);
+  const publish = jest.fn();
+  const run = time => refreshListings(session, listings, () => false, publish, "timer", new Date(time));
+  jest.useFakeTimers();
+  try {
+    await run("2025-01-02T10:00:00Z");
+    jest.advanceTimersByTime(900000);
+    await run("2025-01-02T10:15:00Z");
+    expect(publish).toHaveBeenLastCalledWith("NSE:TWO", expect.objectContaining({ price: "20.01" }));
+    expect(request).toHaveBeenCalledTimes(3);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 test("the session limits Indian timer checks independently without blocking manual refresh", async () => {
   const session = createQuoteSession("fixture", jest.fn());
   session.lookup = jest.fn().mockResolvedValue(quote);

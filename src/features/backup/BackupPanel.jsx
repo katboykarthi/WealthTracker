@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { Button, TextField } from "../../design-system/components/Controls";
+import { Button, FileInput, TextField } from "../../design-system/components/Controls";
+import { RecoveryStatusBanner } from "../../workflow-ui/pricing-recovery/RecoveryStatusBanner";
 import { Checkbox } from "../../design-system/components/Checkbox";
 import { Modal } from "../../design-system/components/Modal";
 import { compareBackup, fileLimit } from "./archive";
@@ -100,10 +101,10 @@ function BackupDialog({ prepared, close }) {
         <Button disabled={!confirmed} onClick={download}>Download JSON</Button>
         <strong>Check a backup</strong>
         <span className="wt-caption">Compare locally. Saving changes requires a separate review and confirmation.</span>
-        <input ref={picker} hidden type="file" accept=".json,application/json" aria-label="Backup file"
-          onChange={event => { compare(event.target.files[0]); event.target.value = ""; }} />
+        <FileInput ref={picker} hidden disabled={busy} accept=".json,application/json" aria-label="Backup file"
+          onFiles={([file]) => compare(file)} />
         <Button variant="tonal" disabled={busy} onClick={() => picker.current.click()}>Compare JSON</Button>
-        {error && <span role="alert" className="wt-loss">{error}</span>}
+        {error && <RecoveryStatusBanner kind="read_failed" title="Review the backup" message={error} />}
         {report && <div role="status">
           <strong>{report.same ? "All profile fields match." : "The profiles differ. Check record details and settings."}</strong>
           <ul className="wt-delete-list">
@@ -116,7 +117,8 @@ function BackupDialog({ prepared, close }) {
           <h3>Review restore</h3>
           <span>Only the listed financial fields will be replaced. Your identity and other profile settings stay unchanged.</span>
           {plan.changes.map(row => <span key={row.key}>{row.key} · {row.added} added · {row.removed} removed · {row.updated} edited</span>)}
-          {plan.patch.accountBook && <strong>Replace account history, budgets and monthly templates</strong>}
+          {plan.patch.moneyPlan && <strong>Replace categories, limits, rules, skipped payments and planned contributions</strong>}
+          {plan.patch.accountBook && <strong>Replace account history, budgets and recurring templates</strong>}
           {plan.patch.allocationTargets && <strong>Replace allocation targets</strong>}
           <span className="wt-caption">Recorded totals before → after, excluding transfers. No conversion or projections.</span>
           {plan.summary.map(item => <span key={item}>{item}</span>)}
@@ -125,8 +127,8 @@ function BackupDialog({ prepared, close }) {
             {item.accounts.map(row => <span key={row}>{row}</span>)}
           </div>)}
           <span>Download the current JSON above and reopen it here to verify your recovery copy. Keep it to reverse this restore.</span>
-          <input aria-label="Verify recovery copy" type="file" style={{ maxInlineSize: "100%" }} accept=".json,application/json" disabled={busy || !downloaded || !confirmed}
-            onChange={e => { verify(e.target.files[0]); e.target.value = ""; }} />
+          <FileInput aria-label="Verify recovery copy" style={{ maxInlineSize: "100%" }} accept=".json,application/json" disabled={busy || !downloaded || !confirmed}
+            onFiles={([file]) => verify(file)} />
           {recovery && <TextField label="Recovery copy verified. Type RESTORE to replace the reviewed records"
             disabled={busy} value={confirmation} onChange={e => setConfirmation(e.target.value)} />}
           <Button disabled={busy || !confirmed || !recovery || confirmation !== "RESTORE"} onClick={restore}>
@@ -160,7 +162,7 @@ export function BackupPanel({ prepare }) {
     <h2>Profile backup</h2>
     <span className="wt-caption">Review your saved cloud profile before downloading or comparing a JSON backup.</span>
     <Button variant="tonal" aria-disabled={busy} onClick={open}>{busy ? "Reading cloud profile…" : "Prepare backup"}</Button>
-    {error && <span className="wt-loss" role="alert">{error}</span>}
+    {error && <RecoveryStatusBanner kind="read_failed" title="Backup unavailable" message={error} />}
     {prepared && <BackupDialog prepared={prepared} close={() => setPrepared(null)} />}
   </section>;
 }

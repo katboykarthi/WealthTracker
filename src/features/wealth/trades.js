@@ -68,33 +68,50 @@ export const isAction = kind => kind === "split" || kind === "bonus";
 function applyAction(row, shares, lots) {
   const { kind, count, per, market } = row;
   const ratio = n => typeof n === "string" && /^[1-9]\d{0,8}$/.test(n);
-  check(Object.keys(row).length === 7 && positive(market).toFixed() === market);
+  const cash = Object.hasOwn(row, "cashMinor");
+  check(Object.keys(row).length === (cash ? 9 : 7) && positive(market).toFixed() === market);
+  if (cash) {
+    check(validMinor(row.cashMinor) && row.cashMinor > 0, "Enter positive net proceeds with up to two decimal places.");
+    check(row.settledFrom === shares.toFixed(), "An earlier edit changed the shares used for a fractional settlement.");
+  }
   check(shares.gt(0), "This action requires an open position.");
   check(ratio(count) && ratio(per) && (kind !== "split" || count !== per),
     "Use positive whole numbers up to 9 digits. A split must change the share count.");
-  function scale(quantity) {
-    const numerator = quantity.times(count);
+  function divide(numerator) {
     const result = numerator.div(per);
     check(result.decimalPlaces() <= 18 && result.times(per).eq(numerator),
-      "This ratio needs more than 18 decimal places. Fractional settlements are unsupported.");
+      "A remaining lot would need more than 18 decimal places. Check the ratio and any cash settlement.");
     return result;
   }
+  // Work in numerator units until the fraction has been removed. This also
+  // handles non-terminating entitlements such as one third without rounding.
+  const total = shares.times(count);
+  const whole = total.div(per).toDecimalPlaces(0, Amount.ROUND_DOWN);
+  const fraction = total.minus(whole.times(per));
+  if (cash) check(fraction.gt(0), "This action has no fractional share to settle.");
+  const quantity = cash ? whole : divide(total);
+  const settlement = cash ? { fraction: fraction.toFixed() + " / " + per, basis: 0 } : {};
   if (kind === "bonus") {
-    const quantity = scale(shares);
-    lots.push({ quantity, remaining: quantity, cost: 0, used: 0 });
-    return shares.plus(quantity);
+    if (quantity.gt(0)) lots.push({ quantity, remaining: quantity, cost: 0, used: 0 });
+    return { ...settlement, shares: shares.plus(quantity) };
   }
   // Only the unsold portion participates. Carry each lot's exact unspent
   // minor units forward so a later sale cannot allocate any prior cost twice.
   for (const lot of lots) {
-    lot.quantity = lot.remaining = scale(lot.remaining);
+    lot.quantity = lot.remaining = lot.remaining.times(count);
     lot.cost -= lot.used;
     lot.used = 0;
   }
-  return scale(shares);
+  if (cash) settlement.basis = sell(lots, fraction);
+  for (const lot of lots) {
+    lot.quantity = lot.remaining = divide(lot.remaining);
+    lot.cost -= lot.used;
+    lot.used = 0;
+  }
+  return { ...settlement, shares: quantity };
 }
 
-function replay(rows, currency, today) {
+function replay(rows, currency, today, newActionsFrom = rows.length) {
   check(["INR", "USD"].includes(currency) && Array.isArray(rows) && rows.length > 0);
   const ids = new Set();
   const references = new Set();
@@ -120,9 +137,21 @@ function replay(rows, currency, today) {
       check(!actions.has(key), "This action is already recorded for that date. Correct it in history.");
       actions.add(key);
       const before = shares;
-      shares = applyAction(row, shares, lots);
+      // Only newly created rows may capture the pre-action quantity.
+      // Previously saved settlement quantities must match on every replay.
+      if (index >= newActionsFrom && Object.hasOwn(row, "cashMinor")) row.settledFrom = before.toFixed();
+      const result = applyAction(row, shares, lots);
+      shares = result.shares;
       check(shares.lt("1e18"), "The resulting share count is too large.");
-      return { ...row, before: before.toFixed(), after: shares.toFixed() };
+      const entry = { ...row, before: before.toFixed(), after: shares.toFixed() };
+      if (result.fraction) {
+        const gain = row.cashMinor - result.basis;
+        cost -= result.basis;
+        realized += gain;
+        check(validMinor(cost) && Number.isSafeInteger(realized));
+        return { ...entry, fraction: result.fraction, basis: result.basis, gain };
+      }
+      return entry;
     }
     const quantity = positive(row.quantity);
     check(row.quantity === quantity.toFixed());
@@ -135,7 +164,7 @@ function replay(rows, currency, today) {
       const imported = Object.hasOwn(row, "broker");
       check(Object.keys(row).length === (imported ? 9 : 8) && ["buy", "sell"].includes(kind));
       if (imported) {
-        check(validBroker(row.broker));
+        check(validBroker(row.broker, date, today));
         const key = brokerKey(row.broker.account, row.broker.reference);
         brokerAccount ??= normalized(row.broker.account);
         check(!references.has(key) && brokerAccount === normalized(row.broker.account));
@@ -202,14 +231,37 @@ export function repriceStock(stock, price) {
   return { ...stock, cmp, ...fields(state, cmp), ...priceFields(stock, cmp) };
 }
 
-export function recordAction(stock, input, originalId, today = localDay()) {
-  stockHistory(stock, today);
+function actionRow(input) {
   const { kind, id, date, currency, count, per } = input;
   check(isAction(kind));
   const market = positive(input.market);
   const action = { kind, id, date, currency, count, per, market: market.toFixed() };
+  if (input.cash !== undefined && input.cash !== "") action.cashMinor = parsePaise(input.cash);
+  return action;
+}
+
+// Replay the entire file group once, including intermediate fractional settlements.
+export function appendActions(stock, inputs, today = localDay()) {
+  stockHistory(stock, today);
+  check(inputs.length);
+  const existing = stock.trades ?? [opening(stock)];
+  const trades = [...existing, ...inputs.map(actionRow)];
+  const currency = stock.currency || "INR";
+  const state = replay(trades, currency, today, existing.length);
+  const cmp = stockDecimal(positive(trades.at(-1).market));
+  return { ...stock, trades, currency, cmp, ...fields(state, cmp), ...priceFields(null, cmp) };
+}
+
+export function recordAction(stock, input, originalId, today = localDay()) {
+  const history = stockHistory(stock, today);
+  const action = actionRow(input);
+  const { id, currency, market } = action;
   const trades = stock.trades?.slice() ?? [opening(stock)];
   const existing = trades.find(row => row.id === id);
+  if (Object.hasOwn(action, "cashMinor")) {
+    action.settledFrom = existing?.settledFrom ?? (originalId
+      ? history.activity.find(row => row.id === originalId)?.before : history.shares.toFixed());
+  }
   if (existing) {
     check(equal(existing, action), "This action ID already exists with different details.");
     return stock;
@@ -220,7 +272,7 @@ export function recordAction(stock, input, originalId, today = localDay()) {
     trades[index] = action;
   } else trades.push(action);
   const state = replay(trades, currency, today);
-  const cmp = stockDecimal(market);
+  const cmp = stockDecimal(positive(market));
   return { ...stock, trades, currency, cmp, ...fields(state, cmp), ...priceFields(originalId ? stock : null, cmp) };
 }
 

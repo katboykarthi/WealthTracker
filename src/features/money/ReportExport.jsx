@@ -5,7 +5,11 @@ import { Checkbox } from "../../design-system/components/Checkbox";
 import { display } from "../accounts/book";
 
 export function downloadReport(report, filename) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(report)], { type: "application/json" }));
+  downloadFile(new Blob([JSON.stringify(report)], { type: "application/json" }), filename);
+}
+
+export function downloadFile(blob, filename) {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.download = filename;
   link.href = url;

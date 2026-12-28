@@ -11,7 +11,8 @@ export function matchingRecords(records, terms, checks) {
   return records.filter(row => {
     if (!checks.every(check => check(row))) return false;
     if (!needles.length) return true;
-    const fields = [row.name, row.notes, row.label, row.statement?.account,
+    const fields = [row.name, row.notes, row.label, row.date, row.month,
+      row.statement?.account, row.statement?.reference,
       row.holdingImport?.account, row.symbol, row.isin].map(value => String(value ?? "").toLowerCase());
     return needles.every(text => fields.some(field => field.includes(text)));
   });

@@ -5,62 +5,83 @@
  * All page imports now come from their own dedicated files (no more AppPages.jsx).
  */
 
-import AssetAllocation from "./pages/Allocation/AssetAllocation";
-import Dashboard       from "./pages/Dashboard/Dashboard";
-import AssetsPage      from "./pages/Assets/Assets";
-import LiabilitiesPage from "./pages/Liabilities/Liabilities";
-import IncomePage      from "./pages/Income/Income";
-import ExpensesPage    from "./pages/Expenses/Expenses";
-import NetWorthPage    from "./pages/NetWorth/NetWorth";
-import GoalsPage       from "./pages/Goals/Goals";
-import InsightsPage    from "./pages/Insights/Insights";
-import ImportPage      from "./pages/Import/Import";
-import AccountPage from "./features/accounts/AccountPage";
+import { lazy, Suspense } from "react";
 import { EmptyState, FinancePage } from "./design-system/components/Finance";
+import { Button } from "./design-system/components/Controls";
 
-export function renderAppRoute({
-  activeNav,
-  dashboardTab,
-  statementAccountId,
-  openStatement,
-  assets,
-  wealth,
-  cash,
-  portfolioFx,
-  liabilities,
-  incomes,
-  expenses,
-  goals,
-  setGoals,
-  currency,
-  allocation,
-  snapshots,
-  isMobile,
-  takeSnapshot,
-  openAssetComposer,
-  pushToast,
-  setActiveNav,
-  addAsset,
-  updateAsset,
-  deleteAsset,
-  assetComposerRequest,
-  setAssetComposerRequest,
-  addLiability,
-  updateLiability,
-  deleteLiability,
-  addIncome,
-  updateIncome,
-  deleteIncome,
-  addExpense,
-  updateExpense,
-  deleteExpense,
-  accountBook,
-  saveEvent,
-  prepareBackup,
-  saveImport,
-  undoStatement,
-  onToast,
-}) {
+function PageUnavailable() {
+  return <section className="wt-finance-panel">
+    <h1>Page unavailable</h1>
+    <p role="alert">Check your connection and reload to try again.</p>
+    <Button onClick={() => window.location.reload()}>Reload WealthTracker</Button>
+  </section>;
+}
+
+function deferredPage(load) {
+  return lazy(() => load().catch(() => ({ default: PageUnavailable })));
+}
+
+const Dashboard = deferredPage(() => import("./pages/Dashboard/Dashboard"));
+const AssetAllocation = deferredPage(() => import("./pages/Allocation/AssetAllocation"));
+const AssetsPage = deferredPage(() => import("./pages/Assets/Assets"));
+const LiabilitiesPage = deferredPage(() => import("./pages/Liabilities/Liabilities"));
+const IncomePage = deferredPage(() => import("./pages/Income/Income"));
+const ExpensesPage = deferredPage(() => import("./pages/Expenses/Expenses"));
+const NetWorthPage = deferredPage(() => import("./pages/NetWorth/NetWorth"));
+const GoalsPage = deferredPage(() => import("./pages/Goals/Goals"));
+const InsightsPage = deferredPage(() => import("./pages/Insights/Insights"));
+const ImportPage = deferredPage(() => import("./pages/Import/Import"));
+const AccountPage = deferredPage(() => import("./features/accounts/AccountPage"));
+
+export function renderAppRoute(props) {
+  return <Suspense key={props.activeNav} fallback={<div role="status"><h1>Loading page...</h1></div>}>
+    {routeContent(props)}
+  </Suspense>;
+}
+
+function routeContent(props) {
+  const {
+    activeNav,
+    dashboardTab,
+    statementAccountId,
+    openStatement,
+    assets,
+    wealth,
+    cash,
+    portfolioFx,
+    liabilities,
+    incomes,
+    expenses,
+    goals,
+    setGoals,
+    currency,
+    allocation,
+    snapshots,
+    takeSnapshot,
+    openAssetComposer,
+    pushToast,
+    setActiveNav,
+    addAsset,
+    updateAsset,
+    deleteAsset,
+    assetComposerRequest,
+    setAssetComposerRequest,
+    addLiability,
+    updateLiability,
+    deleteLiability,
+    addIncome,
+    updateIncome,
+    deleteIncome,
+    addExpense,
+    updateExpense,
+    deleteExpense,
+    accountBook,
+    savePastSnapshot,
+    saveEvent,
+    prepareBackup,
+    saveImport,
+    undoStatement,
+  } = props;
   switch (activeNav) {
     case "dashboard":
       return (
@@ -81,6 +102,7 @@ export function renderAppRoute({
     case "assets":
       return (
         <AssetsPage
+          cash={cash} saveEvent={saveEvent} addIncome={addIncome}
           incomes={incomes}
           book={accountBook}
           saveTrades={saveImport}
@@ -98,6 +120,7 @@ export function renderAppRoute({
     case "liabilities":
       return (
         <LiabilitiesPage
+          matching={cash.matchPayment && { expenses, accountBook, save: cash.matchPayment }}
           liabilities={liabilities}
           day={wealth.day}
           currency={currency}
@@ -115,6 +138,7 @@ export function renderAppRoute({
           portfolioFx={portfolioFx}
           currency={currency}
           snapshots={snapshots}
+          savePastSnapshot={savePastSnapshot}
           onSnapshot={() => takeSnapshot(true)}
         />
       );
@@ -132,6 +156,7 @@ export function renderAppRoute({
     case "allocation":
       return (
         <AssetAllocation
+          saveRegions={saveImport} moneyPlan={cash.moneyPlan} savePlan={cash.savePlan}
           assets={wealth.holdings}
           currency={currency}
           allocation={allocation}
@@ -143,6 +168,7 @@ export function renderAppRoute({
         <IncomePage
           holdings={wealth.holdings}
           cash={cash}
+          book={accountBook} saveEvent={saveEvent}
           onAdd={addIncome}
           onUpdate={updateIncome}
           onDelete={deleteIncome}
@@ -153,6 +179,7 @@ export function renderAppRoute({
       return (
         <ExpensesPage
           cash={cash}
+          book={accountBook} saveEvent={saveEvent}
           onAdd={addExpense}
           onUpdate={updateExpense}
           onDelete={deleteExpense}
@@ -160,20 +187,23 @@ export function renderAppRoute({
       );
 
     case "accounts":
-      return <AccountPage openStatement={openStatement} book={accountBook} save={saveEvent} incomes={incomes} expenses={expenses} cash={cash} />;
+      return <AccountPage holdings={wealth.holdings} openStatement={openStatement} book={accountBook} save={saveEvent} incomes={incomes} expenses={expenses} cash={cash} />;
 
     case "insights":
-      return <InsightsPage {...{ cash, wealth, goals, snapshots }} />;
+      return <InsightsPage {...{ cash, wealth, goals, snapshots }} book={accountBook}
+        shortcut={(activeNav, returnToActivity) => renderAppRoute({ ...props, activeNav,
+          statementAccountId: "", cash: { ...cash, returnToActivity } })} />;
 
     case "import":
       return (
-        <ImportPage initialAccountId={statementAccountId}
+        <ImportPage liabilities={liabilities} initialAccountId={statementAccountId}
           book={accountBook}
           assets={assets}
           goals={goals}
           incomes={incomes}
           expenses={expenses}
           prepareBackup={prepareBackup}
+          onViewCash={page => { cash.setCurrency("INR"); setActiveNav(page); }}
           onImport={saveImport}
           onUndoStatement={undoStatement}
         />

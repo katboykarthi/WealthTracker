@@ -65,8 +65,8 @@ function position(asset, day, dividends) {
     return unavailable("Missing dated purchases for the opening shares.");
   }
   const state = stockHistory(stock, day);
-  const flows = state.activity.filter(row => ["buy", "sell"].includes(row.kind)).map(row => ({
-    date: row.date, amount: tradeAmount(row.kind, row.grossMinor, row.feeMinor),
+  const flows = state.activity.filter(row => row.cashMinor || ["buy", "sell"].includes(row.kind)).map(row => ({
+    date: row.date, amount: row.cashMinor ?? tradeAmount(row.kind, row.grossMinor, row.feeMinor),
   }));
   let priceDay;
   if (state.shares.gt(0)) {

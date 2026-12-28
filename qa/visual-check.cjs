@@ -15,6 +15,7 @@ const { checkSelection } = require("./selection.cjs");
 const { checkAccounts } = require("./accounts.cjs");
 const root = path.resolve(__dirname, "..");
 const baseline = process.argv.includes("--baseline");
+const workspaceOnly = process.argv.includes("--workspace");
 const financeOnly = process.argv.includes("--finance");
 const importOnly = process.argv.includes("--imports");
 const syncOnly = process.argv.includes("--sync");
@@ -24,7 +25,7 @@ const selectionOnly = process.argv.includes("--selection");
 const accountsOnly = process.argv.includes("--accounts");
 const engine = process.argv.includes("--firefox") ? firefox : process.argv.includes("--webkit") ? webkit : chromium;
 const out = path.join(root, "artifacts", "v2", engine === chromium ? "" : engine.name(),
-  accountsOnly ? "accounts" : selectionOnly ? "selection" : controlsOnly ? "controls" : navigationOnly ? "navigation" : syncOnly ? "sync" : importOnly ? "imports" : financeOnly ? "finance" : baseline ? "before" : "current");
+  workspaceOnly ? "workspace" : accountsOnly ? "accounts" : selectionOnly ? "selection" : controlsOnly ? "controls" : navigationOnly ? "navigation" : syncOnly ? "sync" : importOnly ? "imports" : financeOnly ? "finance" : baseline ? "before" : "current");
 const widths = [320, 360, 390, 412, 768, 1024, 1440, 1920];
 const sections = {
   Overview: ["Dashboard"], Wealth: ["Assets", "Liabilities", "Net Worth"],
@@ -163,10 +164,12 @@ const fixture = `
 `;
 
 async function bundle(development = false, sync = false) {
+  const worker = await build({ absWorkingDir: root, entryPoints: ["src/services/import.worker.js"],
+    bundle: true, write: false, format: "esm" });
   const result = await build({
     absWorkingDir: root, entryPoints: ["src/index.js"], outdir: "out",
     bundle: true, write: false, jsx: "automatic",
-    define: { "process.env.NODE_ENV": JSON.stringify(development ? "development" : "production"),
+    define: { "import.meta.url": "location.href", "process.env.NODE_ENV": JSON.stringify(development ? "development" : "production"),
       "process.env.PUBLIC_URL": JSON.stringify("") },
     loader: { ".svg": "dataurl", ".woff2": "dataurl", ".png": "dataurl" },
     plugins: [{
@@ -187,6 +190,7 @@ async function bundle(development = false, sync = false) {
     }]
   });
   const files = new Map(result.outputFiles.map(file => ["/" + path.basename(file.path), Buffer.from(file.contents)]));
+  files.set("/import.worker.js", Buffer.from(worker.outputFiles[0].contents));
   files.set("/", '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Preview</title><link rel="stylesheet" href="/index.css"></head><body><div id="root"></div><script src="/index.js"></script></body></html>');
   return files;
 }
@@ -198,7 +202,7 @@ async function run() {
   const results = [];
   const errors = [];
   try {
-    const context = await browser.newContext({ serviceWorkers: "block", colorScheme: "light", reducedMotion: "reduce",
+    const createContext = () => browser.newContext({ serviceWorkers: "block", colorScheme: "light", reducedMotion: "reduce",
       hasTouch: controlsOnly || selectionOnly });
     const isolate = target => target.route("**/*", route => {
       const url = new URL(route.request().url());
@@ -210,8 +214,9 @@ async function run() {
       const types = { ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript" };
       return route.fulfill({ body: file, contentType: types[path.extname(url.pathname)] || "text/html" });
     });
+    let context = await createContext();
     await isolate(context);
-    if (accountsOnly || !(baseline || selectionOnly || controlsOnly || navigationOnly || syncOnly || financeOnly || importOnly)) {
+    if (accountsOnly || !(workspaceOnly || baseline || selectionOnly || controlsOnly || navigationOnly || syncOnly || financeOnly || importOnly)) {
       const original = files;
       if (!accountsOnly) files = await bundle(true);
       const accounts = {};
@@ -224,7 +229,7 @@ async function run() {
         return;
       }
     }
-    if (!baseline && !importOnly && !financeOnly && !syncOnly && !navigationOnly && !controlsOnly) {
+    if (!workspaceOnly && !baseline && !importOnly && !financeOnly && !syncOnly && !navigationOnly && !controlsOnly) {
       const selection = {};
       const original = files;
       files = await bundle(false, true);
@@ -237,7 +242,7 @@ async function run() {
         return;
       }
     }
-    if (!baseline && !importOnly && !financeOnly && !syncOnly && !navigationOnly) {
+    if (!workspaceOnly && !baseline && !importOnly && !financeOnly && !syncOnly && !navigationOnly) {
       const controls = {};
       const original = files;
       files = await bundle(true);
@@ -250,7 +255,7 @@ async function run() {
         return;
       }
     }
-    if (!baseline && !importOnly && !financeOnly) {
+    if (!workspaceOnly && !baseline && !importOnly && !financeOnly) {
       const sync = {};
       const original = files;
       files = await bundle(false, true);
@@ -290,7 +295,7 @@ async function run() {
       console.log("Import checks passed.");
       return;
     }
-    if (!baseline) {
+    if (!workspaceOnly && !baseline) {
       const finance = {};
       await checkFinance(context, out, errors, finance);
       await fs.writeFile(path.join(out, "finance.json"), JSON.stringify(finance, null, 2));
@@ -300,6 +305,10 @@ async function run() {
         return;
       }
     }
+    // Appearance checks start with an unused device, independent of earlier saved preferences.
+    await context.close();
+    context = await createContext();
+    await isolate(context);
     for (const width of widths) {
       const page = await context.newPage();
       page.on("pageerror", error => { errors.push(error.message); console.error(error.message); });
@@ -431,6 +440,24 @@ async function run() {
         }
         await gatePage.close();
       }
+      const charts = await context.newPage();
+      charts.setDefaultTimeout(10000);
+      charts.on("pageerror", error => errors.push(error.message));
+      await charts.setViewportSize({ width: 390, height: 844 });
+      await charts.goto("https://fixture.test/?records=empty");
+      await charts.getByText("Add assets to populate allocation.").waitFor();
+      if (await charts.locator(".wt-dashboard .recharts-wrapper").count()) errors.push("Chart on empty Dashboard");
+      await charts.goto("https://fixture.test/?records=many");
+      await charts.getByRole("img", { name: /Net worth by snapshot/ }).locator("svg").first().waitFor();
+      await charts.locator(".wt-dashboard .recharts-pie-sector").first().waitFor();
+      if (await charts.locator(".dashboard-anim").evaluateAll(nodes => nodes.some(n => n.getAnimations().length))) {
+        errors.push("Dashboard entrance motion with reduced motion enabled");
+      }
+      await charts.emulateMedia({ reducedMotion: "no-preference" });
+      await charts.waitForFunction(() => document.querySelector(".wt-balance").getAnimations().length > 0);
+      await charts.emulateMedia({ reducedMotion: "reduce" });
+      await charts.waitForFunction(() => !document.querySelector(".wt-balance").getAnimations().length);
+      await charts.close();
       files = await bundle(true);
       const page = await context.newPage();
       page.setDefaultTimeout(10000);

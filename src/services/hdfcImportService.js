@@ -40,7 +40,9 @@ function signedAmount(row, col) {
   }
   const value = statementAmount(row[col.amount]);
   const direction = header(row[col.direction]);
-  if (!value || !direction) return value;
+  // A signed amount is sufficient only when the file has no direction column.
+  if (!value || col.direction < 0) return value;
+  if (!direction) return null;
   if (/^(?:dr|d|debit|withdrawal)$/.test(direction)) {
     if (amountDirection(row[col.amount]) === "cr") return null;
     return -Math.abs(value);

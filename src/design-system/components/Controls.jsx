@@ -18,6 +18,16 @@ export function IconButton({ icon, label, ...props }) {
   );
 }
 
+export function ActionRow({ leading, label, description, trailing, ...props }) {
+  return (
+    <button type="button" {...props}>
+      {leading}
+      <span>{label}<span className="wt-caption">{description}</span></span>
+      {trailing}
+    </button>
+  );
+}
+
 export function ConnectedGroup({ children }) {
   return <div className="wt-group">{children}</div>;
 }
@@ -40,23 +50,55 @@ export function Switch({ icon, label, description, checked, onChange, disabled }
   );
 }
 
-export function TextField({ label, hint, error, ...props }) {
+export function ColorField({ label, value, onChange }) {
+  return <input className="wt-color-field" type="color" aria-label={label} value={value}
+    onChange={event => onChange(event.target.value)} />;
+}
+
+export function FileInput({ onFiles, ...props }) {
+  function select(event) {
+    const files = Array.from(event.currentTarget.files);
+    // Reset the picker so the same file can be selected again after review.
+    event.currentTarget.value = "";
+    if (files.length) onFiles(files);
+  }
+  return <input {...props} type="file" onChange={select} />;
+}
+
+export function TextField({ label, hint, error, suffix, ...props }) {
   const id = useId();
   return (
     <label className="wt-field">
-      <span>{label}</span>
-      <input type="text" {...props} aria-invalid={Boolean(error)}
-        aria-describedby={error || hint ? id : undefined} />
+      {label && <span>{label}</span>}
+      <input type="text" {...props} aria-invalid={error ? true : props["aria-invalid"] ?? false}
+        aria-describedby={error || hint ? [props["aria-describedby"], id].filter(Boolean).join(" ") : props["aria-describedby"]} />{suffix}
       {(error || hint) && <span className="wt-caption" id={id} role={error ? "alert" : undefined}>{error || hint}</span>}
     </label>
   );
 }
 
-export function SelectField({ label, children, ...props }) {
+export function SelectField({ label, hint, error, children, ...props }) {
+  const id = useId();
   return (
     <label className="wt-field">
       <span>{label}</span>
-      <select {...props}>{children}</select>
+      <select {...props} aria-invalid={error ? true : props["aria-invalid"] || undefined}
+        aria-describedby={error || hint ? [props["aria-describedby"], id].filter(Boolean).join(" ") : props["aria-describedby"]}>
+        {children}
+      </select>
+      {(error || hint) && <span className="wt-caption" id={id} role={error ? "alert" : undefined}>{error || hint}</span>}
+    </label>
+  );
+}
+
+export function TextAreaField({ label, hint, error, rows = 3, ...props }) {
+  const id = useId();
+  return (
+    <label className="wt-field">
+      <span>{label}</span>
+      <textarea rows={rows} {...props} aria-invalid={error ? true : props["aria-invalid"] || undefined}
+        aria-describedby={error || hint ? [props["aria-describedby"], id].filter(Boolean).join(" ") : props["aria-describedby"]} />
+      {(error || hint) && <span className="wt-caption" id={id} role={error ? "alert" : undefined}>{error || hint}</span>}
     </label>
   );
 }

@@ -58,18 +58,40 @@ async function checkNavigation(context, out, errors, checks) {
       await button("Wealth").waitFor();
       await page.evaluate(() => sessionStorage.clear());
       const initial = await key();
+      await page.keyboard.press("Tab");
+      const skip = page.getByRole("link", { name: "Skip to content" });
+      assert(await skip.evaluate(node => node === document.activeElement), "Skip link should be first");
+      const skipBox = await skip.boundingBox();
+      assert(skipBox.width >= 44 && skipBox.height >= 44, "Skip link target at " + width);
+      await page.keyboard.press("Enter");
+      assert(await page.locator("#section-content").evaluate(node => node === document.activeElement));
+      assert.equal(await key(), initial);
+      assert.equal(page.url(), url);
+      if (width === 1440) {
+        await button("Wealth").focus();
+        for (const size of [390, 1440]) {
+          await page.setViewportSize({ width: size, height: 800 });
+          await page.locator(size === 390 ? "main nav" : "aside nav").waitFor();
+          assert(await button("Wealth").evaluate(node => node === document.activeElement),
+            "Lost focus on Wealth at " + size);
+          assert.equal(await key(), initial);
+        }
+      }
       await tab("Overview").press("ArrowRight");
       const holdings = await key();
       assert.notEqual(holdings, initial);
       await tab("Cash flow").click();
       await travel();
       await selected("Holdings");
+      assert.equal(await page.title(), "Holdings - Dashboard - WealthTracker");
       await travel(true);
       await selected("Cash flow");
+      assert.equal(await page.title(), "Cash flow - Dashboard - WealthTracker");
       await travel();
       await selected("Holdings");
       await button("Wealth").click();
       const assets = await key();
+      assert.equal(await page.title(), "Assets - WealthTracker");
       await tab("Assets").click();
       assert.equal(await key(), assets);
       // Focus before scrolling so Playwright cannot scroll the target back into view.

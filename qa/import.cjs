@@ -2,9 +2,160 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const XLSX = require("xlsx");
 const { audit } = require("./appearance.cjs");
+const archive = require("./archive.cjs");
+
+async function checkAngelUnlock(page, width, out, errors, checks) {
+  const button = name => page.getByRole("button", { name, exact: true });
+  const review = page.getByRole("dialog", { name: "Review holdings" });
+  const prompt = page.getByRole("dialog", { name: "Unlock file" });
+  const password = prompt.getByLabel("File password");
+  async function open(text, retry = false) {
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "angel.csv", mimeType: "text/csv", buffer: await archive(["portfolio.csv"], undefined, text),
+    });
+    if (retry) {
+      await password.fill("wrong");
+      await password.press("Enter");
+      await prompt.getByRole("alert").filter({ hasText: /Try again/ }).waitFor();
+      assert.equal(await password.inputValue(), "");
+    }
+    await password.fill("synthetic test");
+    await button("Unlock").click();
+  }
+  await open("Scrip Name,Present Value (Rs.),Qty,Avg Price,LTP\nWillow,120,12,9,10", true);
+  await review.getByText("Willow", { exact: true }).waitFor();
+  assert(await button("Import 1").isEnabled());
+  await button("Cancel").click();
+  await open("Trading Symbol,Qty,Value At Close,Avg Price,LTP\nWILLOW,12,120,9,10");
+  const mapping = page.getByRole("dialog", { name: "Map report" });
+  await mapping.getByText(/The file opened/).waitFor();
+  assert.equal(await mapping.getByLabel("Report type").inputValue(), "holdings_snapshot");
+  await page.screenshot({ path: path.join(out, width + "-AngelMapping.png") });
+  await mapping.getByRole("combobox", { name: /Current value/ }).selectOption({ index: 3 });
+  await button("Review rows").click();
+  await review.getByText("WILLOW", { exact: true }).waitFor();
+  await button("Cancel").click();
+  await open("Scrip Name,Current Value\n");
+  const failure = page.getByRole("dialog", { name: "Cannot import file" });
+  await failure.getByRole("alert").filter({ hasText: /No entries/ }).waitFor();
+  await audit(page, "Angel One import failure", errors, checks);
+  await button("Got it").click();
+  await page.getByText("No imports yet").waitFor();
+}
+
+async function checkLockedFile(page, width, out, errors, checks) {
+  const picker = page.locator('input[type="file"]');
+  const button = name => page.getByRole("button", { name, exact: true });
+  const prompt = page.getByRole("dialog", { name: "Unlock file" });
+  const input = prompt.getByLabel("File password");
+  const review = page.getByRole("dialog", { name: "Review statement" });
+  const zip = { name: "test.zip", mimeType: "application/zip", buffer: await archive() };
+  await picker.setInputFiles(zip);
+  await prompt.waitFor();
+  assert.equal(await input.getAttribute("type"), "password");
+  await audit(page, "file password", errors, checks);
+  await page.screenshot({ path: path.join(out, width + "-FilePassword.png") });
+  await button("Cancel").click();
+  await page.getByText("Import cancelled. No records saved.").waitFor();
+  for (const [file, expected] of [
+    [{ ...zip, name: "test.csv" }, "Bus fare"],
+    [{ ...zip, buffer: await archive(["demo.csv"], { password: "synthetic test", zipCrypto: true }) }, "Bus fare"],
+    [path.join(__dirname, "synthetic-locked.pdf"), "PDF page 2"],
+  ]) {
+    await picker.setInputFiles(file);
+    await input.fill("wrong");
+    await input.press("Enter");
+    await prompt.getByRole("alert").filter({ hasText: /Try again/ }).waitFor();
+    assert.equal(await input.inputValue(), "");
+    await input.fill("synthetic test");
+    await button("Unlock").click();
+    await review.getByText(expected).waitFor();
+    await button("Cancel").click();
+    await page.getByText("No imports yet").waitFor();
+  }
+  assert(await page.evaluate(() => [sessionStorage, localStorage].every(store =>
+    !JSON.stringify(store).includes("synthetic test"))));
+  for (const [file, message] of [
+    [{ ...zip, buffer: await archive(["a.csv", "b.csv"]) }, /exactly one CSV/],
+    [{ ...zip, buffer: Buffer.from("not a zip") }, /Cannot open this ZIP/],
+    [{ ...zip, name: "empty.csv", buffer: Buffer.alloc(0) }, /file is empty/],
+    [{ ...zip, name: "invalid.csv", buffer: Buffer.from('Date,"unclosed') }, /Cannot read this as CSV/],
+    [{ ...zip, name: "headers.csv", buffer: Buffer.from("A,B,C\n1,2,3") }, /Map bank statement/],
+  ]) {
+    await picker.setInputFiles(file);
+    const alert = page.getByRole("alert").filter({ hasText: message });
+    await alert.waitFor();
+    await page.waitForFunction(() => document.activeElement?.getAttribute("role") === "alert");
+  }
+}
+
+async function checkImportedCash(page, width, out, errors, checks) {
+  const button = name => page.getByRole("button", { name, exact: true });
+  const tab = name => page.getByRole("tab", { name, exact: true }).click();
+  const period = page.getByRole("combobox", { name: "Reporting period" });
+  const currency = page.getByRole("combobox", { name: "Cash flow currency" });
+  const totals = () => page.locator(".wt-summary strong.money").allTextContents();
+  await page.goto("https://fixture.test/?records=empty");
+  await button("Tools").click();
+  await button("Income & Expenses").click();
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "two-months.csv", mimeType: "text/csv",
+    buffer: Buffer.from("Date,Narration,Amount\n2023-12-31,Winter credit,120.25\n2024-01-01,Bus fare,-15.75\n2024-01-02,January pay,32.10"),
+  });
+  await button("Import 3").click();
+  await page.getByText("Saved 3 records.").waitFor();
+  await button("View expenses").waitFor();
+  await button("View income").press("Enter");
+  await button("Edit Winter credit").waitFor();
+  await button("Overview").click();
+  await button("View full insights").waitFor();
+  const dashboard = page.locator(".wt-dashboard .wt-financial-row");
+  for (const [label, amount] of [["Income", "₹152.35"], ["Expenses", "₹15.75"], ["Net cash flow", "+₹136.6"]]) {
+    await dashboard.filter({ hasText: label }).getByText(amount, { exact: true }).waitFor();
+  }
+  await button("Money").click();
+  assert.equal(await period.inputValue(), "all");
+  const expected = ["₹152.35", "₹15.75", "+₹136.60"];
+  assert.deepEqual(await totals(), expected);
+  await button("Edit Winter credit").waitFor();
+  await button("Edit January pay").waitFor();
+  await period.selectOption("2024-01");
+  assert.deepEqual(await totals(), ["₹32.10", "₹15.75", "+₹16.35"]);
+  assert.equal(await button("Edit Winter credit").count(), 0);
+  await button("Show all time").click();
+  assert.deepEqual(await totals(), expected);
+  await tab("Expenses");
+  assert.equal(await period.inputValue(), "all");
+  await button("Edit Bus fare").waitFor();
+  assert.deepEqual(await totals(), expected);
+  await audit(page, "CSV expenses", errors, checks);
+  await page.screenshot({ path: path.join(out, width + "-ImportedExpenses.png") });
+  await period.selectOption("2023-12");
+  await page.getByText("No expense entries").waitFor();
+  assert.deepEqual(await totals(), ["₹120.25", "₹0.00", "+₹120.25"]);
+  await button("Show all time").click();
+  await button("Edit Bus fare").waitFor();
+  await currency.selectOption("USD");
+  assert.equal(await button("Edit Bus fare").count(), 0);
+  await button("Tools").click();
+  await button("Income & Expenses").click();
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "expense.csv", mimeType: "text/csv",
+    buffer: Buffer.from("Date,Narration,Amount\n2024-01-03,Parking,-2.10"),
+  });
+  await button("Import 1").click();
+  await button("View expenses").waitFor();
+  assert.equal(await button("View income").count(), 0);
+  await button("View expenses").click();
+  await button("Edit Parking").waitFor();
+  assert.equal(await currency.inputValue(), "INR");
+  assert.deepEqual(await totals(), ["₹152.35", "₹17.85", "+₹134.50"]);
+}
 
 async function checkStatement(page, width, out, errors, checks) {
+  await checkAngelUnlock(page, width, out, errors, checks);
   await page.getByRole("button", { name: "Income & Expenses" }).click();
+  await checkLockedFile(page, width, out, errors, checks);
   const file = {
     name: "example.csv", mimeType: "text/csv",
     buffer: Buffer.from("Date,Narration,Amount,Ref No\n01/03/26,Cafe,-2.55,A\n02/03/26,Cafe,-3.99,B\n02/03/26,Refund,1.50,C\n31/02/26,Invalid,88.00,D")
@@ -63,6 +214,11 @@ async function checkStatement(page, width, out, errors, checks) {
   await audit(page, "running balances", errors, checks);
   await page.screenshot({ path: path.join(out, width + "-RunningBalance.png") });
   await button("Cancel").click();
+  await picker.setInputFiles({ ...file, buffer: Buffer.from("Txn Date & Time,Description,Amount,Dr/Cr Indicator\n24/12/26 17:30,Fee,10,\n24/12/26 18:30,Payment,20,DR") });
+  await dialog.getByText(/Check amount and direction/).waitFor();
+  assert.equal(await dialog.locator("input:disabled").count(), 1);
+  assert(await button("Import 1").isEnabled());
+  await button("Cancel").click();
   await button("Assets").click();
   await page.evaluate(() => {
     Object.defineProperty(window, "LanguageModel", { configurable: true, value: {
@@ -73,7 +229,11 @@ async function checkStatement(page, width, out, errors, checks) {
       }),
     } });
   });
-  const mappedTrade = "Trade No,Trade Date & Time,Instrument,B/S,Executed Quantity,Executed Price,Total Charges\nT1,01/03/26 10:12:13,DEMO,B,2,11,1";
+  const mappedTrade = [
+    "Trade No,Trade Date,Instrument,B/S,Executed Quantity,Executed Price,Total Charges,Exchange,Settlement Date,Order Time,Order Execution Time",
+    "T2,01/03/26,DEMO,S,1,15,0,NSE,03/03/26,09:00,01/03/26 11:12:13",
+    "T1,01/03/26,DEMO,B,2,11,1,NSE,02/03/26,10:00,01/03/26 10:12:13",
+  ].join("\n");
   await mapFile(mappedTrade);
   assert.equal(await page.evaluate(() => window.mappingPrompt), undefined);
   await mapDialog.getByRole("checkbox", { name: /redacted sample/ }).check();
@@ -84,13 +244,29 @@ async function checkStatement(page, width, out, errors, checks) {
   await button("Reject suggestion for Trading symbol").click();
   await mapDialog.getByRole("combobox", { name: /Trading symbol/ }).selectOption({ index: 3 });
   await button("Review rows").click();
-  await page.getByRole("dialog", { name: "Review stock trades" }).waitFor();
-  await button("Import 1").click();
-  await page.getByText("Saved 1 record.").waitFor();
-  await mapFile(mappedTrade.replace("Instrument", "Trading Symbol"));
+  const executionReview = page.getByRole("dialog", { name: "Review stock trades" });
+  await executionReview.getByText("Quote listing NSE:DEMO").waitFor();
+  await executionReview.getByText(/0 → 1 share/).waitFor();
+  await executionReview.getByText(/10:12:13/).waitFor();
+  await executionReview.getByRole("checkbox", { name: /10:12:13.*Settlement 2026-03-02/ }).waitFor();
+  assert.equal(await executionReview.getByText(/trades settle later/).count(), 0);
+  await page.screenshot({ path: path.join(out, width + "-TimedTrades.png") });
+  await audit(page, "timed trades", errors, checks);
+  await button("Import 2").click();
+  await page.getByText("Saved 2 records.").waitFor();
+  const overlap = mappedTrade.replace("Instrument", "Trading Symbol");
+  await mapFile(overlap + "\nT3,01/03/26,DEMO,B,1,12,0,NSE,03/03/26,09:00,01/03/26 10:30:00");
   await button("Review rows").click();
-  await page.getByText(/Already imported/).waitFor();
+  await page.getByText(/Already imported/).first().waitFor();
+  await executionReview.getByText(/before a saved trade/).waitFor();
+  assert(await executionReview.getByRole("checkbox", { name: /DEMO · T3/ }).isDisabled());
   assert(await button("Import 0").isDisabled());
+  await button("Cancel").click();
+  await mapFile(overlap.split("\n")[0] + "\nT4,01/03/26,DEMO,B,1,12,0,NSE,03/03/26,09:00,01/03/26 13:30:00");
+  await button("Review rows").click();
+  await executionReview.getByText(/after all saved activity/).waitFor();
+  const unverified = executionReview.getByRole("checkbox", { name: /DEMO · T4/ });
+  assert(await unverified.isEnabled() && !(await unverified.isChecked()));
   await button("Cancel").click();
   await mapFile("Company Name,Symbol,Qty,Current Value\nDemo Ltd,DEMO,2,22");
   await button("Review rows").click();
@@ -100,6 +276,11 @@ async function checkStatement(page, width, out, errors, checks) {
   await button("Review undo").click();
   await button("Undo stock import").click();
   await page.getByText("No imports yet").waitFor();
+  await mapFile(mappedTrade.replace("Instrument", "Trading Symbol").replace("01/03/26 11:12", "02/03/26 11:12"));
+  await button("Review rows").click();
+  await executionReview.getByText(/execution timestamp must match the trade date/).waitFor();
+  assert.equal(await executionReview.getByRole("checkbox", { name: /DEMO · T2/ }).isDisabled(), true);
+  await button("Cancel").click();
   await mapFile("Trade No,Trade Date,Trading Symbol,B/S,Trade Qty,Trade Rate,Brokerage,STT,GST\nT2,01/03/26,DEMO,B,2,11,1.01,0.20,0.04");
   await button("Review rows").click();
   await mapDialog.getByRole("alert").filter({ hasText: /Confirm the itemized fees/ }).waitFor();
@@ -182,6 +363,15 @@ async function checkStatement(page, width, out, errors, checks) {
   assert(await button("Import 0").isDisabled());
   await dialog.getByRole("textbox", { name: /Account nickname/ }).fill("Second account");
   assert(await button("Import 3").isEnabled());
+  await button("Cancel").click();
+  await picker.setInputFiles({ ...file, buffer: Buffer.from(
+    "Date,Narration,Amount,Ref No\n01/03/26,Cafe,-2.55,\n02/03/26,Cafe,-3.99,NEW\n02/03/26,Refund,1.50,") });
+  await dialog.getByText(/2 possible duplicates/).waitFor();
+  assert.equal(await dialog.getByText(/One bank reference is missing/).count(), 2);
+  assert(await dialog.getByRole("checkbox", { name: /Ref NEW/ }).isChecked());
+  assert.equal(await dialog.locator("input:checked").count(), 1);
+  await page.screenshot({ path: path.join(out, width + "-MissingReference.png") });
+  await audit(page, "missing reference", errors, checks);
   await button("Cancel").click();
   await button("Money").click();
   await page.getByRole("tab", { name: "Insights", exact: true }).click();
@@ -374,6 +564,7 @@ async function checkStatement(page, width, out, errors, checks) {
   await page.getByText("Broker · Trade ID B1", { exact: true }).waitFor();
   await page.getByText("Broker · Trade ID S1", { exact: true }).waitFor();
   await button("Close").click();
+  await checkImportedCash(page, width, out, errors, checks);
 }
 
 module.exports = { checkStatement };

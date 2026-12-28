@@ -16,6 +16,13 @@ test("sorts text positions, ignores bank details and page labels, checks running
   expect(parsePdfPages([page(second), page(first)])[0].minor).toBe(-820);
 });
 
+test("reads a combined cheque reference and requires the labeled PDF direction", () => {
+  const titles = ["Txn Date", "Description", "Ref No./Cheque No.", "Amount", "Dr/Cr Indicator"];
+  const payment = direction => page(["01-Feb-2024", "Payment", "007", "15", direction], titles);
+  expect(parsePdfPages([payment("DR")])[0]).toMatchObject({ reference: "007", minor: -1500 });
+  expect(() => parsePdfPages([payment("")])).toThrow();
+});
+
 test("accepts signed amounts, explicit direction and multi-token narration", () => {
   const items = page(["2024-02-01", "Bus", "-12.00"], ["Date", "Details", "Amount"]);
   items.push(token("ride", 135, 80.5));

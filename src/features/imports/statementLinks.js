@@ -19,7 +19,7 @@ export function statementLinks(state, batchId, accountId, reverse, today = local
   const { accounts, linked } = readBook(state.accountBook);
   const account = accounts.get(accountId);
   if (!canReceive(account)) return [];
-  const sources = availableCash(state);
+  const sources = availableCash(state, linked);
   const signatures = new Map();
   const rows = [];
   for (const group of groups) {

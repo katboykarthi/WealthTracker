@@ -1,4 +1,7 @@
 /** @jest-environment node */
+import { stockListing } from "../wealth/automaticQuotes";
+import { valueWealth } from "../wealth/valuation";
+import { removeBrokerBatch } from "../wealth/trades";
 import { brokerBatch, reviewBroker } from "./broker";
 import { reviewHoldings } from "./holdings";
 import { detectReport, layout, normalizeReport } from "./reports";
@@ -8,10 +11,29 @@ const trades = ["Trade No.", "Trade Date", "Trading Symbol", "B/S", "Trade Qty",
 const buy = ["000123", "01/03/24", "DEMO", "B", "2.5", "10.01", "0.35"];
 const cash = ["Voucher Date", "Particulars", "Debit", "Credit"];
 const holding = ["Company Name", "Symbol", "Current Value", "Qty", "LTP"];
+test("settlement follows the mapped date convention without replacing execution", () => {
+  const head = [...trades, "Settlement Dt"];
+  const rows = [head, [...buy, "01/04/24"]];
+  expect(normalize(rows)[0]).toMatchObject({ date: "2024-03-01", settlement: "2024-04-01" });
+  expect(normalize(rows, false, { format: "mdy" })[0]).toMatchObject({ date: "2024-01-03", settlement: "2024-01-04" });
+  const { mapping } = layout(head, "trade_book");
+  expect(() => normalize(rows, false, { mapping: { ...mapping, date: mapping.settlement, settlement: "" } }))
+    .toThrow(/trade date separately/);
+  expect(() => normalize([[...head, "Settle date"], [...buy, "", ""]])).toThrow(/one settlement/);
+});
+
 function normalize(rows, bank = false, options = {}) {
   const { index, report } = detectReport(rows, bank);
   return normalizeReport({ rows }, { report, index, ...layout(rows[index], report), ...options });
 }
+
+test("mapped holdings retain quantity, unit cost and market from a broker snapshot", () => {
+  const [row] = normalize([
+    ["Symbol", "Holding Quantity", "Cost Price", "Market", "Market Value", "LTP"],
+    ["DEMO", 3, 10, "NSE", 36, 12],
+  ]);
+  expect(row).toMatchObject({ quantity: "3", average: "10", exchange: "NSE", minor: 3600, error: "" });
+});
 
 test("mapped valuations respect date order and reject invalid dates", () => {
   const rows = normalize([[...holding, "Valuation Date"], ["Demo", "ABC", 30, 2, 15, "02/29/24"],
@@ -33,6 +55,131 @@ test("trade book keeps original lines, references and decimal precision through 
   expect(reviewHoldings(snapshot, additions, "Angel One", "update")[0].error).toMatch(/broker trades/);
   expect(reviewBroker(rows, [{ ...additions[0], trades: undefined, holdingImport: { account: "Angel One" } }],
     "Angel One")[0].error).toMatch(/snapshot/);
+});
+
+function importedTrade(rows, assets = []) {
+  return brokerBatch(reviewBroker(rows, assets, "Angel One"), "Angel One", assets.length ? "second" : "sample");
+}
+
+test("fill-based exports map individual fills without using the order quantity", () => {
+  const rows = normalize([
+    ["Fill ID", "Fill Date", "Symbol", "Side", "Order Qty", "Fill Qty", "Fill Price", "Fees"],
+    ["F1", "01/03/24", "DEMO", "BUY", 10, 3, 12, 0],
+  ]);
+  expect(rows[0]).toMatchObject({ reference: "F1", date: "2024-03-01", trade: { quantity: "3" } });
+  expect(importedTrade(rows).additions[0]).toMatchObject({ shares: 3, cmp: 12 });
+});
+
+test("a reverse-order trade book uses execution time, keeps source IDs and enables quotes", () => {
+  const rows = normalize([[...trades, "Exchange"],
+    ["S", "01/03/24 3:01 PM", "DEMO", "S", 1, 15, 0, "nse"],
+    ["B", "01/03/24 9:01 AM", "DEMO", "B", 2, 10, 0, "NSE"]]);
+  const [stock] = importedTrade(rows).additions;
+  expect(stock).toMatchObject({ symbol: "DEMO", exchange: "NSE", shares: 1, realizedMinor: 500, cmp: 10 });
+  expect(stock.trades.map(t => t.id)).toEqual(["fill-sample-3", "fill-sample-2"]);
+  expect(stock.trades[0].time).toBeUndefined();
+  expect(stockListing(stock, "INR")).toBe("NSE:DEMO");
+  const quote = { code: "NSE:DEMO", currency: "INR", price: "12.25", observation: {
+    priceSource: "twelvedata", priceAsOf: "2024-03-04", priceUpdatedAt: "2024-03-04T10:00:00.000Z" } };
+  const prices = { quotes: new Map([[quote.code, { quote }]]) };
+  expect(valueWealth([stock], [], "INR", "2024-03-04", prices).totalAssets).toBe(12.25);
+  expect(stock.value).toBe(10);
+  expect(reviewBroker(rows, [stock], "Angel One").every(row => row.error === "Already imported.")).toBe(true);
+  expect(removeBrokerBatch(stock, "sample")).toBeNull();
+});
+
+test.each(["Order Execution Time", "Execution Timestamp", "Fill Timestamp", "Trade Date & Time"])(
+  "%s beside a trade date orders fills and ignores placement time", label => {
+    const rows = normalize([[...trades, "Order Time", label, "Settlement Date"],
+      ["S", "01/03/24", "DEMO", "S", 1, 15, 0, "09:00", "01/03/24 11:12:13", "04/03/24"],
+      ["B", "01/03/24", "DEMO", "B", 2, 10, 0, "10:00", "01/03/24 10:12:13", "04/03/24"]]);
+    expect(rows[0]).toMatchObject({ date: "2024-03-01", time: { label: "11:12:13" }, settlement: "2024-03-04" });
+    const [stock] = importedTrade(rows).additions;
+    expect(stock.trades.map(t => t.broker.reference)).toEqual(["B", "S"]);
+    expect(stock.realizedMinor).toBe(500);
+    expect(reviewBroker(rows, [stock], "Angel One").every(row => row.error === "Already imported.")).toBe(true);
+  });
+
+test("a standalone execution timestamp supplies the day, while a mismatched separate day blocks the row", () => {
+  const header = [...trades];
+  header[1] = "Order Execution Time";
+  const [row] = normalize([header, ["B", "02/29/24 11:59 PM", ...buy.slice(2)]], false, { format: "mdy" });
+  expect(row).toMatchObject({ date: "2024-02-29", time: { label: "11:59 PM" } });
+  const combined = [...trades, "Execution Timestamp"];
+  const result = normalize([combined, [...buy, "02/03/24 00:00"], [...buy, "01/03/24"],
+    [...buy, 45352.5], [...buy, "2024-03-01T00:01:00+05:30"]]);
+  expect(result[0].error).toMatch(/must match the trade date/);
+  expect(result[1].error).toMatch(/execution time/);
+  expect(result[2].time.label).toBe("12:00:00");
+  expect(result[3]).toMatchObject({ date: "2024-03-01", time: { zoned: true } });
+  expect(() => normalize([[...combined, "Trade Time"], [...buy, "01/03/24 12:00", "11:00"]]))
+    .toThrow(/one execution time/);
+});
+
+test("sorts separate clocks, fractional Excel days, offsets and subsecond executions", () => {
+  const sale = ["S", "01/03/24", "DEMO", "S", 1, 12, 0];
+  for (const [later, earlier] of [[45352.75, 45352.5], ["01/03/24 10:00:01.072", "01/03/24 10:00:01.035"],
+    ["2024-03-01T06:30:00Z", "2024-03-01T11:00:00+05:30"]]) {
+    const rows = normalize([trades, ["S", later, ...sale.slice(2)], ["B", earlier, ...buy.slice(2)]]);
+    expect(importedTrade(rows).additions[0].shares).toBe(1.5);
+  }
+  for (const [later, earlier] of [["12:01 PM", "12:03 AM"], [0.75, 0.25]]) {
+    const rows = normalize([[...trades, "Trade Time"], [...sale, later], [...buy, earlier]]);
+    expect(importedTrade(rows).additions[0].trades[0].broker.reference).toBe(buy[0]);
+  }
+  const equal = normalize([[...trades, "Trade Time"], [...buy, "10:00"], [...sale, "10:00"]]);
+  expect(importedTrade(equal).additions[0].shares).toBe(1.5);
+  expect(() => importedTrade(normalize([[...trades, "Trade Time"], [...buy, ""], [...sale, "10:00"]])))
+    .toThrow(/consistent execution times/);
+  expect(normalize([[...trades, "Trade Time"], [...buy, "24:15"]])[0].error).toMatch(/execution time/);
+  expect(normalize([[...trades, "Trade Time"], ["B", "01/03/24 11:01", ...buy.slice(2), "11:02"]])[0].error)
+    .toMatch(/execution time/);
+});
+
+test("overlapping exports cannot append earlier fills behind an already recorded execution", () => {
+  const head = [...trades, "Execution time"];
+  const first = [...buy, "10:00"];
+  const sale = ["S", "01/03/24", "DEMO", "S", 1, 15, 0, "12:00"];
+  const [stock] = importedTrade(normalize([head, first, sale])).additions;
+  const fill = (id, time) => [id, "01/03/24", "DEMO", "B", 2, 5, 0, time];
+  const reviewed = reviewBroker(normalize([head, fill("early", "11:00"), first, sale,
+    fill("later", "12:01"), fill("zoned", "14:00+05:30")]), [stock], "Angel One");
+  expect(reviewed[0].error).toMatch(/before a saved trade/);
+  expect(reviewed[1].error).toBe("Already imported.");
+  expect(reviewed[2].error).toBe("Already imported.");
+  expect(reviewed[4].error).toMatch(/offset/);
+  expect(() => brokerBatch([reviewed[0]], "Angel One", "second")).toThrow();
+  const updated = brokerBatch([reviewed[3]], "Angel One", "second").changes.get(stock);
+  expect(updated.trades.map(row => row.broker.reference)).toEqual(["000123", "S", "later"]);
+  expect(updated.realizedMinor).toBe(stock.realizedMinor);
+  expect(removeBrokerBatch(updated, "second")).toEqual(stock);
+});
+
+test("incomplete overlap asks for order verification without borrowing clocks from unrelated trades", () => {
+  const head = [...trades, "Time"];
+  const [stock] = importedTrade(normalize([head, [...buy, "12:00"]])).additions;
+  const fill = ["new", "01/03/24", "DEMO", "B", 2, 5, 0, "11:00"];
+  const [unknown, other, next] = reviewBroker(normalize([head, fill,
+    ["other", fill[1], "SECOND", ...fill.slice(3)], ["next", "02/03/24", ...fill.slice(2)]]), [stock], "Angel One");
+  expect(unknown).toMatchObject({ duplicate: true, note: expect.stringMatching(/check.*after/i) });
+  expect(unknown.error).toBeUndefined();
+  expect(other.duplicate).toBe(false);
+  expect(next.note).toBe("Add to DEMO");
+  const [external] = reviewBroker(normalize([head, fill, [...buy, "12:00"]]), [stock], "Other");
+  expect(external.error).toBeUndefined();
+});
+
+test("missing, mixed and numeric BSE listings do not trigger guessed lookups", () => {
+  const header = [...trades, "Exchange"];
+  const make = (...rows) => importedTrade(normalize([header, ...rows])).additions[0];
+  expect(stockListing(make([...buy, "BSE"]), "INR")).toBe("BSE:DEMO");
+  for (const stock of [make([...buy, ""]), make([...buy, "NASDAQ"]),
+    make([...buy, "BSE"], ["B2", ...buy.slice(1), "NSE"]), make(["B", buy[1], "500209", ...buy.slice(3), "BSE"])]) {
+    expect(stockListing(stock, "INR")).toBe("");
+  }
+  const prior = { ...make([...buy, "BSE"]), quoteListing: "BSE:DEMO" };
+  const next = importedTrade(normalize([header, ["B2", ...buy.slice(1), "NSE"]]), [prior]).changes.get(prior);
+  expect(stockListing(next, "INR")).toBe("BSE:DEMO");
 });
 
 test("never assumes fees or reconstructs execution IDs", () => {
@@ -86,6 +233,12 @@ test("consent precedes model access and the exact sample contains only allowlist
   model.availability.mockResolvedValue("downloadable");
   await expect(suggest(model)).rejects.toThrow(/unavailable/);
   expect(model.create).toHaveBeenCalledTimes(1);
+});
+
+test("accept a fenced mapping while still validating its columns", async () => {
+  const fenced = json => mockModel("```json\n" + JSON.stringify(json) + "\n```").model;
+  await expect(suggest(fenced({ symbol: 2 }))).resolves.toEqual({ symbol: 2 });
+  await expect(suggest(fenced({ symbol: 1 }))).rejects.toThrow(/Invalid mapping/);
 });
 
 test.each(["invalid", "[]", '{"account":2}', '{"symbol":1}', '{"symbol":99}', '{"symbol":"2"}',

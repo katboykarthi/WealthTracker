@@ -1,0 +1,261 @@
+.wt-pt-panel {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.wt-pt-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-group);
+  background: var(--md-sys-color-surface-container);
+}
+
+.wt-pt-grid-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+@container (min-width: 32rem) {
+  .wt-pt-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.wt-pt-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-join);
+  background: var(--md-sys-color-surface-container);
+}
+
+.wt-pt-row[data-no-check="true"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.wt-wf-group > li:first-child > .wt-pt-row {
+  border-start-start-radius: var(--radius-group);
+  border-start-end-radius: var(--radius-group);
+}
+
+.wt-wf-group > li:last-child > .wt-pt-row {
+  border-end-start-radius: var(--radius-group);
+  border-end-end-radius: var(--radius-group);
+}
+
+.wt-wf-group > li:only-child > .wt-pt-row {
+  border-radius: var(--radius-group);
+}
+
+.wt-pt-row[data-blocked="true"] {
+  background: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface-variant);
+  border: 1px dashed var(--md-sys-color-outline-variant);
+}
+
+.wt-pt-row-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  min-inline-size: 0;
+}
+
+.wt-pt-row-main {
+  flex: 1 1 11rem;
+  min-inline-size: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.wt-pt-row-end {
+  min-inline-size: 0;
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  text-align: end;
+}
+
+.wt-pt-region {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-join);
+  background: var(--md-sys-color-surface-container);
+}
+
+.wt-wf-group > li:first-child > .wt-pt-region {
+  border-start-start-radius: var(--radius-group);
+  border-start-end-radius: var(--radius-group);
+}
+
+.wt-wf-group > li:last-child > .wt-pt-region {
+  border-end-start-radius: var(--radius-group);
+  border-end-end-radius: var(--radius-group);
+}
+
+.wt-wf-group > li:only-child > .wt-pt-region {
+  border-radius: var(--radius-group);
+}
+
+.wt-pt-region[data-unknown="true"] {
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px dashed var(--md-sys-color-outline-variant);
+}
+
+.wt-pt-result-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: var(--gap-join);
+}
+
+.wt-pt-metric {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--md-sys-color-surface-container-low);
+}
+
+.wt-pt-metric strong,
+.wt-pt-metric strong .wt-wf-money {
+  font: var(--type-title);
+}
+
+.wt-pt-headline,
+.wt-pt-headline .wt-wf-money {
+  font: var(--type-headline);
+}
+
+.wt-pt-assumptions {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  display: grid;
+  gap: 2px;
+  font: var(--type-caption);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.wt-pt-type-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-2);
+}
+
+.wt-pt-type-card {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: var(--target);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--radius-md);
+  background: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background var(--motion-effect), border-color var(--motion-effect), transform var(--motion-press-curve, var(--motion-fast));
+}
+
+.wt-pt-type-card:hover:not(:disabled) {
+  background: var(--md-sys-color-surface-container-high);
+  border-color: var(--md-sys-color-outline);
+}
+
+.wt-pt-type-card:active:not(:disabled) {
+  transform: scale(.98);
+}
+
+.wt-pt-type-card:focus-visible {
+  outline: 3px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.wt-pt-type-card:disabled {
+  background: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface-variant);
+  border-style: dashed;
+  cursor: default;
+}
+
+.wt-pt-type-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.wt-pt-type-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 36px;
+  flex: none;
+  border-radius: var(--radius-sm);
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.wt-pt-type-card:disabled .wt-pt-type-icon {
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+@container (max-width: 24rem) {
+  .wt-pt-row-end {
+    flex-basis: 100%;
+    justify-items: start;
+    text-align: start;
+  }
+}
+
+:where(.wt-modal) .wt-pt-card,
+:where(.wt-modal) .wt-pt-row:not([data-blocked="true"]),
+:where(.wt-modal) .wt-pt-region:not([data-unknown="true"]) {
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+:where(.wt-modal) .wt-pt-metric {
+  background: var(--md-sys-color-surface-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+@media (forced-colors: active) {
+  .wt-pt-card,
+  .wt-pt-row,
+  .wt-pt-region,
+  .wt-pt-metric,
+  .wt-pt-type-card,
+  :where(.wt-modal) .wt-pt-card,
+  :where(.wt-modal) .wt-pt-row:not([data-blocked="true"]),
+  :where(.wt-modal) .wt-pt-region:not([data-unknown="true"]),
+  :where(.wt-modal) .wt-pt-metric {
+    border: 1px solid CanvasText;
+  }
+  .wt-pt-row[data-blocked="true"],
+  .wt-pt-region[data-unknown="true"],
+  .wt-pt-type-card:disabled {
+    border-color: CanvasText;
+    border-style: dashed;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wt-pt-type-card:active:not(:disabled) {
+    transform: none;
+  }
+}

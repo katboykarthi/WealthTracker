@@ -62,11 +62,11 @@ export function PeriodSummary({ data, cash }) {
       </SelectField>
     </div>
     <Summary items={[
-      { label: "Income", icon: "income", tone: "success", value: formatBalance(income, currency), detail: count(earnings.length) },
-      { label: "Expenses", icon: "expense", tone: expense < 0 ? "success" : "error", value: formatBalance(expense, currency),
+      { label: "Income", icon: "income", tone: "success", value: formatBalance(income, currency, false, 2), detail: count(earnings.length) },
+      { label: "Expenses", icon: "expense", tone: expense < 0 ? "success" : "error", value: formatBalance(expense, currency, false, 2),
         detail: count(purchases.length) + (refunds.length ? " less " + refunds.length + (refunds.length === 1 ? " refund" : " refunds") : "") },
       { label: "Net cash flow", icon: net === null ? "money" : net >= 0 ? "up" : "down", tone: net < 0 ? "error" : "primary",
-        value: formatBalance(net, currency, true), detail: net === null ? "Unavailable" : net > 0 ? "Surplus" : net < 0 ? "Deficit" : "Balanced" },
+        value: formatBalance(net, currency, true, 2), detail: net === null ? "Unavailable" : net > 0 ? "Surplus" : net < 0 ? "Deficit" : "Balanced" },
     ]} />
     <CashWarning totals={data} />
     {transfers > 0 && <span className="wt-caption">Excluded from totals as transfers · {count(transfers)}</span>}

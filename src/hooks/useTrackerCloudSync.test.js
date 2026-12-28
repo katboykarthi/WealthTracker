@@ -1,3 +1,4 @@
+import { paymentLink, readBook } from "../features/accounts/book";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { onAuthStateChanged, signOut } from "firebase/auth";
@@ -19,6 +20,7 @@ jest.mock("firebase/auth", () => ({
   signOut: jest.fn(),
 }));
 jest.mock("firebase/firestore", () => ({
+  getFirestore: () => ({}),
   doc: (_, path, uid) => path + "/" + uid,
   runTransaction: jest.fn(),
   serverTimestamp: () => "timestamp",
@@ -63,6 +65,18 @@ afterEach(async () => {
   await act(async () => root.unmount());
   jest.restoreAllMocks();
   delete global.IS_REACT_ACT_ENVIRONMENT;
+});
+
+test("sign-out while the database module loads prevents the previous user's transaction", async () => {
+  await mount();
+  await act(async () => {
+    const pending = changeUser(alice);
+    await changeUser(null);
+    await pending;
+  });
+  expect(runTransaction).not.toHaveBeenCalled();
+  expect(state.cloudHydrated).toBe(false);
+  expect(state.authUser).toBeNull();
 });
 
 test.each(["unavailable", "permission-denied"])("a failed %s read cannot start saving", async code => {
@@ -116,6 +130,94 @@ test("a competing cash edit refreshes the trade review without publishing either
   await act(() => changeUser(alice));
   expect(state.assets).toEqual([stock]);
   expect(state.accountBook.events).toHaveLength(3);
+});
+
+test.each(["expenses", "incomes"])("new %s payment commits once even after a lost response", async group => {
+  await mount();
+  await act(() => changeUser(alice));
+  await act(() => state.saveEvent({ kind: "open", date: "2024-01-01", id: "cash", name: "Cash",
+    type: "Cash", group: "", currency: "INR", value: 10000 }));
+  const payment = { id: "payment", date: "2024-02-29", month: "2024-02", name: "Example",
+    currency: "INR", amount: 12.5 };
+  const event = paymentLink(group, payment, "cash", payment.id);
+  const transact = runTransaction.getMockImplementation();
+  runTransaction.mockImplementationOnce(async (...args) => {
+    await transact(...args);
+    throw Error("Lost response");
+  });
+  await expect(state.saveEvent(event, payment)).rejects.toThrow("Lost response");
+  expect(Object.keys(applyUpdate.mock.calls[1][1]).sort()).toEqual([group, "accountBook", "updatedAt"].sort());
+  await expect(state.saveEvent(event, { ...payment, name: "Changed" })).rejects.toMatchObject({ code: "book-stale" });
+  await act(() => state.saveEvent(event, payment));
+  expect(applyUpdate).toHaveBeenCalledTimes(2);
+  expect(state[group]).toEqual([payment]);
+  await act(() => changeUser(null));
+  await act(() => changeUser(alice));
+  expect(state[group]).toEqual([payment]);
+  expect(readBook(state.accountBook).accounts.get("cash").balance).toBe(group === "expenses" ? 8750 : 11250);
+  await act(() => state.saveEvent({ kind: "undo", original: event.id, date: payment.date, id: "reverse" }));
+  expect(readBook(state.accountBook).accounts.get("cash").balance).toBe(10000);
+  expect(state[group]).toEqual([payment]);
+});
+
+test("invalid historical totals block hydration and cannot trigger a default write", async () => {
+  await mount();
+  stored.snapshots = [{ historical: true, value: 10 }];
+  await act(() => changeUser(alice));
+  expect(state.cloudHydrated).toBe(false);
+  expect(applyUpdate).not.toHaveBeenCalled();
+  expect(create).not.toHaveBeenCalled();
+});
+
+test("historical totals retry once, reject competing snapshots and preserve current holdings", async () => {
+  await mount();
+  stored.assets = [{ id: 0, value: 20 }];
+  await act(() => changeUser(alice));
+  const row = { id: "past", historical: true, date: "2024-02-29", currency: "INR",
+    source: "Annual totals", assetsMinor: 100, liabilitiesMinor: 250, value: -1.5 };
+  const reviewed = state.snapshots;
+  const transact = runTransaction.getMockImplementation();
+  runTransaction.mockImplementationOnce(async (_, work) => {
+    await transact(_, work);
+    throw Error("Lost response");
+  });
+  await expect(state.savePastSnapshot(row, reviewed)).rejects.toThrow("Lost response");
+  await act(() => state.savePastSnapshot(row, reviewed));
+  expect(stored.snapshots).toEqual([row]);
+  expect(state.snapshots).toEqual([row]);
+  expect(stored.assets).toEqual([{ id: 0, value: 20 }]);
+  stored.snapshots = [...stored.snapshots, { ...row, id: "remote" }];
+  await expect(state.savePastSnapshot({ ...row, id: "second" }, state.snapshots))
+    .rejects.toMatchObject({ code: "tracker-conflict" });
+  expect(stored.snapshots[1].id).toBe("remote");
+});
+
+test("planning is opt-in, scoped to the owner, retryable and stale-safe", async () => {
+  await mount();
+  stored.expenses = [{ id: 0, month: "2024-01", amount: 3 }];
+  await act(() => changeUser(alice));
+  expect(stored.moneyPlan).toBeUndefined();
+  const action = { type: "create", kind: "expense", name: "Travel", id: "cat" };
+  const transact = runTransaction.getMockImplementation();
+  runTransaction.mockImplementationOnce(async (_, work) => {
+    await transact(_, work);
+    throw Error("Lost response");
+  });
+  await expect(state.savePlan(action)).rejects.toThrow("Lost response");
+  await act(() => state.savePlan(action));
+  expect(applyUpdate).toHaveBeenCalledTimes(1);
+  await act(() => state.savePlan({ type: "assign", assignments: [
+    { key: JSON.stringify(["expenses", 0]), categoryId: "cat" },
+  ] }));
+  expect(state.expenses).toEqual([{ id: 0, month: "2024-01", amount: 3, categoryId: "cat" }]);
+  expect(applyUpdate).toHaveBeenCalledTimes(2);
+  await act(() => changeUser(null));
+  expect(state.moneyPlan.categories).toEqual([]);
+  await act(() => changeUser(alice));
+  expect(state.moneyPlan.categories[0].name).toBe("Travel");
+  stored.moneyPlan = { ...stored.moneyPlan, categories: [{ ...stored.moneyPlan.categories[0], name: "Remote" }] };
+  await expect(state.savePlan({ type: "rename", id: "cat", name: "Other" })).rejects.toMatchObject({ code: "plan-stale" });
+  expect(stored.moneyPlan.categories[0].name).toBe("Remote");
 });
 
 test("account history persists, stops on a competing change and clears at sign-out", async () => {

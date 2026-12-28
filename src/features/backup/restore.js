@@ -1,8 +1,12 @@
+import { regions } from "../wealth/geography";
+import { loanMatches } from "../wealth/loanExpenseReview";
+import { validPastSnapshot } from "../wealth/historyPreview";
 import { equal } from "../../services/database/equal";
 import { checkImportCapacity } from "../../services/database/capacity";
 import { readBackup } from "./archive";
 import { availableCash, display, emptyBook, matchesSource, minor, readBook, scales } from "../accounts/book";
 import { calendarDay } from "../accounts/identity";
+import { validLoanRates } from "../wealth/loanRates";
 import { linkedAsset } from "../goals/progress";
 import { validEvent } from "../goals/contributions";
 import { validTargets } from "../allocation/targets";
@@ -13,6 +17,8 @@ import { validateMonthlyPlan } from "../wealth/monthlyPlans";
 import { validListing } from "../wealth/stockQuotes";
 import { brokerKey } from "../imports/brokerIdentity";
 import { checkTradeLinks } from "../accounts/tradeCash";
+
+import { readPlan, checkAssignments } from "../money/plan";
 
 const groups = ["assets", "liabilities", "incomes", "expenses", "goals", "snapshots"];
 const textFields = new Set(["name", "notes", "type", "typeId", "label", "icon", "templateId", "incomeType",
@@ -31,11 +37,23 @@ function check(ok) {
 
 function validateRow(group, row, nested = false) {
   check(row && idValid(row.id) && !Array.isArray(row));
+  if (group === "snapshots" && Object.hasOwn(row, "historical")) {
+    check(validPastSnapshot(row));
+    return row.currency;
+  }
   const unit = row.currency === undefined ? "INR" : row.currency;
   check(typeof unit === "string" && Object.hasOwn(scales, unit));
   for (const [key, value] of Object.entries(row)) {
     if (key === "id" || key === "currency") continue;
-    if (group === "assets" && key === "quoteListing") check(row.typeId === "stocks" && validListing(value, unit));
+    if (group === "assets" && key === "exposureRegion") check(regions.includes(value));
+    else if (group === "assets" && key === "metalType") check(row.typeId === "gold" && typeof value === "string");
+    else if (group === "assets" && key === "purityPercent") check(row.typeId === "gold" && typeof value === "string" &&
+      (value === "" || (/^\d{1,3}(?:\.\d{1,4})?$/.test(value) && Number(value) > 0 && Number(value) <= 100)));
+    else if (group === "assets" && ["paidThrough", "valuationDate"].includes(key)) {
+      check(["epf", "real_estate", "gold"].includes(row.typeId) && (value === "" || calendarDay(value)));
+    }
+    else if (group === "assets" && key === "quoteListing") check(row.typeId === "stocks" && validListing(value, unit));
+    else if (key === "categoryId") check(["incomes", "expenses"].includes(group) && typeof value === "string");
     else if (textFields.has(key)) check(typeof value === "string");
     else if (amounts.has(key)) {
       if (value === null && ["invested", "principal", "maturityAmount"].includes(key)) continue;
@@ -83,6 +101,8 @@ function validateRow(group, row, nested = false) {
     } else if (group === "assets" && key === "trades") {
       check(Array.isArray(value));
       stockHistory(row);
+    } else if (group === "liabilities" && ["rateChanges", "firstEmiDate", "subsequentEmiDates"].includes(key)) {
+      check(validLoanRates(row));
     } else if (group === "liabilities" && key === "payments") {
       check(Array.isArray(value));
       validatePaymentHistory(row);
@@ -159,11 +179,18 @@ export function reviewRestore(text, prepared) {
     check(validTargets(before.allocationTargets) && validTargets(file.allocationTargets));
     patch.allocationTargets = file.allocationTargets;
   }
+  if (file.moneyPlan !== undefined && !equal(file.moneyPlan, before.moneyPlan)) {
+    check(before.moneyPlan !== undefined);
+    patch.moneyPlan = readPlan(file.moneyPlan);
+  }
   const after = { ...before, ...patch };
   const details = [before, after].map(data => {
+    loanMatches(data);
+    const plan = readPlan(data.moneyPlan);
+    for (const group of ["incomes", "expenses"]) checkAssignments(plan, group, data[group] ?? []);
     const state = readBook(data.accountBook === undefined ? emptyBook : data.accountBook);
     checkTradeLinks(data.assets ?? [], state);
-    const cash = availableCash(data);
+    const cash = availableCash(data, state.linked);
     for (const event of state.linked.values()) check(matchesSource(event, cash));
     const linked = (data.goals ?? []).filter(goal => goal.trackBy === "asset" && !goal.linkedAssetDeleted);
     for (const goal of linked) {

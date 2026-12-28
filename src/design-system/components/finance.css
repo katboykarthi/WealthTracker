@@ -37,6 +37,15 @@
   color: var(--md-sys-color-on-surface-variant);
   padding-block: var(--space-8);
 }
+.wt-empty-compact {
+  margin: 0;
+  border: 1px dashed var(--md-sys-color-outline);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-3);
+  text-align: center;
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--type-caption);
+}
 .wt-empty h2 { color: var(--md-sys-color-on-surface); }
 .wt-empty .wt-leading { inline-size: 56px; block-size: 56px; border-radius: var(--radius-lg); }
 .wt-form, .wt-form-row {
@@ -47,6 +56,7 @@
 }
 .wt-form-row { grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); }
 .wt-form-actions { justify-content: flex-end; }
+.wt-finance > .wt-form-actions { justify-content: flex-start; }
 .wt-finance-preview {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -68,6 +78,9 @@
 .wt-loss { color: var(--md-sys-color-loss); }
 .wt-meter { display: grid; gap: var(--space-1); }
 .wt-meter .wt-progress { inline-size: 100%; max-inline-size: 8rem; margin-inline-start: auto; }
+@container (max-width: 30rem) {
+  .wt-finance > header > .wt-form-actions { justify-content: flex-start; }
+}
 @container (max-width: 21rem) {
   .wt-finance > header > .wt-button { padding-inline: var(--space-3); }
 }

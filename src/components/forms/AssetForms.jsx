@@ -144,6 +144,7 @@ function StocksForm({ onSave, onCancel, editData }) {
       </div>
       <NumericField label={"Current market price (" + unit + ")"} value={cmp} set={prefill.change} required />
       {prefill.status && <span className="wt-caption" role="status">{prefill.status}</span>}
+      {prefill.retry && <Button type="button" variant="text" onClick={prefill.retry}>Retry quote</Button>}
       {unit === "₹" && <PriceLookup key={symbol + exchange} symbol={symbol} exchange={exchange} set={prefill.change} />}
       <PnlPreview position={position} currency={editData?.currency} />
       <Notes value={notes} set={setNotes} />
@@ -326,6 +327,8 @@ function MutualFundForm({ onSave, onCancel, editData }) {
 function GoldForm({ onSave, onCancel, editData }) {
   const unit = editData?.currency && editData.currency !== "INR" ? editData.currency : "₹";
   const [error, setError] = useState("");
+  const [purity, setPurity] = useState(editData?.purityPercent ?? "");
+  const [valuationDate, setValuationDate] = useState(editData?.valuationDate ?? "");
   const METAL_TYPES = ["Gold", "Silver", "Platinum", "Other"];
   const [metalType, setMetalType] = useState(editData?.metalType || "Gold");
   const [holdingType, setHoldingType] = useState(editData?.holdingType || "physical");
@@ -352,11 +355,14 @@ function GoldForm({ onSave, onCancel, editData }) {
 
   const save = () => {
     if (!position) return setError(invalidPosition);
+    if (isPhysical && purity.trim() && (!/^\d{1,3}(?:\.\d{1,4})?$/.test(purity.trim()) ||
+        Number(purity) <= 0 || Number(purity) > 100)) return setError("Check purity. Enter a percentage above zero and up to 100.");
+    if (valuationDate > localDay()) return setError("Use a valuation date through today.");
     onSave({
       id: editData?.id ?? Date.now(),
       typeId: "gold",
       name: `${metalType} (${holdingType === "physical" ? "Physical" : "Digital"})`,
-      metalType, holdingType,
+      metalType, holdingType, purityPercent: isPhysical ? purity.trim() : "", valuationDate,
       weightGrams: isPhysical ? position.quantity : null,
       pricePerGram: isPhysical ? position.price : null,
       units: isPhysical ? null : position.quantity,
@@ -389,6 +395,8 @@ function GoldForm({ onSave, onCancel, editData }) {
           <NumericField label="Weight (grams)" value={weightGrams} set={setWeightGrams} required />
           <NumericField label={"Price per gram (" + unit + ")"} value={pricePerGram} set={setPricePerGram} required />
         </div>
+        <TextField label="Purity (%)" inputMode="decimal" value={purity} onChange={e => setPurity(e.target.value)}
+          hint="For reference only. Use a price per gram that already reflects purity." />
         <NumericField label={"Total invested (" + unit + ")"} value={physicalInvested} set={setPhysicalInvested} />
       </> : <>
         <div className="wt-form-row">
@@ -397,6 +405,7 @@ function GoldForm({ onSave, onCancel, editData }) {
         </div>
         <NumericField label={"Current price (" + unit + ")"} value={livePrice} set={setLivePrice} required />
       </>}
+      <TextField label="Valuation date" type="date" value={valuationDate} max={localDay()} onChange={e => setValuationDate(e.target.value)} />
       {unit === "₹" && <PriceLookup key={gfSymbol + holdingType} symbol={gfSymbol} exchange="COMMODITY" cacheExchange={isPhysical ? "GRAM" : "COMMODITY"}
         set={isPhysical ? setPricePerGram : setLivePrice} />}
       <PnlPreview position={position} currency={editData?.currency} />

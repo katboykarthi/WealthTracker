@@ -1,6 +1,6 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { Progress, Switch, TextField } from "./Controls";
+import { ActionRow, FileInput, Progress, Switch, TextField } from "./Controls";
 
 jest.mock("./controls.css", () => ({}));
 jest.mock("../Icon", () => () => null);
@@ -26,6 +26,43 @@ function render(node) {
     root.render(node);
   });
 }
+
+test("action rows activate without submitting and exact percentages keep their error link", () => {
+  const open = jest.fn();
+  render(<>
+    <ActionRow label="Stocks" description="INR 100" onClick={open} />
+    <TextField aria-label="Stocks exact percentage" suffix="%" aria-invalid aria-describedby="hint" />
+    <span id="hint">Enter a percentage</span>
+  </>);
+  const button = container.querySelector("button");
+  expect(button.type).toBe("button");
+  button.click();
+  expect(open).toHaveBeenCalledTimes(1);
+  const input = container.querySelector("input");
+  expect(input.parentElement.textContent).toBe("%");
+  expect(input.getAttribute("aria-invalid")).toBe("true");
+  expect(input.getAttribute("aria-describedby")).toBe("hint");
+});
+
+test("the file picker clears its selection and passes the selected files to review", () => {
+  const onFiles = jest.fn();
+  render(<FileInput aria-label="Import file" accept=".csv" onFiles={onFiles} />);
+  const input = container.querySelector('input[type="file"]');
+  const file = new File(["synthetic"], "demo.csv");
+  Object.defineProperty(input, "files", { value: [file] });
+  const reset = jest.spyOn(input, "value", "set");
+  act(() => input.dispatchEvent(new Event("change", { bubbles: true })));
+  expect(reset).toHaveBeenCalledWith("");
+  expect(onFiles).toHaveBeenCalledWith([file]);
+});
+
+test("password fields expose the masked input ref and associate validation errors", () => {
+  const ref = { current: null };
+  render(<TextField label="Session key" type="password" ref={ref} autoComplete="off" error="Check the key" />);
+  expect(ref.current.type).toBe("password");
+  expect(ref.current.autocomplete).toBe("off");
+  expect(ref.current.getAttribute("aria-describedby")).toBe(container.querySelector('[role="alert"]').id);
+});
 
 describe("Progress", () => {
   test.each([

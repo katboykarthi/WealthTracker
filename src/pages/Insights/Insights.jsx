@@ -1,3 +1,4 @@
+import { Activity } from "../../features/money/Activity";
 import { useMemo, useState } from "react";
 import { Wrapped2026 } from "../../features/wrapped/Wrapped2026";
 import { wrappedSummary } from "../../features/wrapped/summary";
@@ -19,7 +20,8 @@ function monthlyAverage(entries, total) {
   return total / Math.max(1, months.size);
 }
 
-export default function InsightsPage({ cash, wealth, goals, snapshots }) {
+export default function InsightsPage({ cash, wealth, goals, snapshots, book, shortcut }) {
+  const [activity, setActivity] = useState(false);
   const [recap, setRecap] = useState(false);
   const close = () => setRecap(false);
   const { incomes, expenses, currency } = cash;
@@ -42,11 +44,16 @@ export default function InsightsPage({ cash, wealth, goals, snapshots }) {
     { label: "Savings rate", numeric: true, render: row => savingsRate(row.income, row.expense) },
   ];
 
+  if (activity) return <FinancePage title="Money activity"
+    action={<Button variant="tonal" onClick={() => setActivity(false)}>Back to insights</Button>}>
+    <Activity cash={cash} book={book} shortcut={shortcut} />
+  </FinancePage>;
   return (
     <FinancePage title="Insights" action={<Button icon="timeline" onClick={() => setRecap(true)}>2026 Wrapped</Button>}>
       {recap && <Modal title="Annual recap" wide="table" onDismiss={close}>
         <Wrapped2026 initialRedacted summary={wrappedSummary({ cash, wealth, goals, snapshots })} onClose={close} />
       </Modal>}
+      {shortcut && <Button variant="tonal" onClick={() => setActivity(true)}>Explore activity</Button>}
       <PeriodSummary data={data} cash={cash} />
       {trend.length === 0
         ? <EmptyState icon="timeline" title="No monthly trend">Choose a period with dated records.</EmptyState>

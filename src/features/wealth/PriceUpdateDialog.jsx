@@ -2,10 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Button, TextField } from "../../design-system/components/Controls";
 import { Modal } from "../../design-system/components/Modal";
 import { formatBalance } from "../../utils/formatting";
-import { fundCode, latestFund, updatePrice } from "./priceUpdates";
-import { priceInfo } from "./prices";
-import { localDay } from "./calendar";
-import { exchangeDay, listingFor, quoteTiming, stockProvider, validListing } from "./stockQuotes";
+import { fundCode, latestFund, olderQuote, savedPriceInfo, updatePrice } from "./priceUpdates";
+import { listingFor, quoteTiming, stockProvider, validListing } from "./stockQuotes";
 
 export default function PriceUpdateDialog({ rows, save, close }) {
   const [quotes, setQuotes] = useState([]);
@@ -59,9 +57,7 @@ export default function PriceUpdateDialog({ rows, save, close }) {
     const next = rows.map((row, i) => {
       const result = results.get(keys[i]);
       if (quotes[i]?.price || !result) return quotes[i];
-      const priorDay = row.record.priceSource === "twelvedata" ? exchangeDay(currency) : localDay();
-      const prior = priceInfo(row.record, priorDay)?.day;
-      if ((prior && result.observation.priceAsOf < prior) || row.trades?.at(-1)?.date > result.observation.priceAsOf) {
+      if (olderQuote(row.record, currency, result) || row.trades?.at(-1)?.date > result.observation.priceAsOf) {
         older++;
         return quotes[i];
       }
@@ -106,7 +102,7 @@ export default function PriceUpdateDialog({ rows, save, close }) {
         <div>{before.name}</div>
         <div>Price <span>{before.cmp ?? "—"} → {after.cmp}</span></div>
         <div>Value <strong>{money(before.value)} → {money(after.value)}</strong></div>
-        <span className="wt-caption">{priceInfo(after, after.priceSource === "twelvedata" ? exchangeDay(currency) : localDay()).text}</span>
+        <span className="wt-caption">{savedPriceInfo(after, currency).text}</span>
       </div>)}
       {error && <span role="alert">{error}</span>}
     </div>
@@ -127,9 +123,8 @@ export default function PriceUpdateDialog({ rows, save, close }) {
           {rows.map((row, i) => row.typeId === "stocks" && <TextField key={i} label={"Listing for " + row.name}
             disabled={fetching} value={listings[i]} autoComplete="off" spellCheck={false} maxLength={38}
             onChange={event => changeListing(i, event.target.value)} />)}
-          <label className="wt-field"><span>Twelve Data API key</span>
-            <input type="password" ref={keyInput} autoComplete="off" disabled={fetching} />
-          </label>
+          <TextField label="Twelve Data API key" type="password" ref={keyInput}
+            autoComplete="off" disabled={fetching} />
           <Button variant="tonal" disabled={fetching || !blankCodes(listings).length}
             onClick={() => loadQuotes(true)}>Fetch stock prices</Button>
         </div>

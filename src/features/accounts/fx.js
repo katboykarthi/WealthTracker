@@ -6,9 +6,15 @@ function check(condition, message) {
   if (!condition) throw Object.assign(Error(message), { code: "book-invalid" });
 }
 
-function decimal(value, places) {
+export function accountLocale(currency) {
+  return currency === "INR" ? "en-IN" : "en-US";
+}
+
+function decimal(value, places, locale) {
   const digits = (value < 0n ? -value : value).toString().padStart(places + 1, "0");
-  return (value < 0n ? "-" : "") + (places ? digits.slice(0, -places) + "." + digits.slice(-places) : digits);
+  const whole = places ? digits.slice(0, -places) : digits;
+  const grouped = locale ? BigInt(whole).toLocaleString(locale) : whole;
+  return (value < 0n ? "-" : "") + grouped + (places ? "." + digits.slice(-places) : "");
 }
 
 export function rateRatio(rate) {
@@ -43,12 +49,12 @@ export function quote(sent, from, to, rate, source, date, latest) {
 }
 
 // Aggregate separately. Several individually safe balances can overflow Number.
-export function currencyBalances(accounts) {
+export function currencyBalances(accounts, { grouped = false } = {}) {
   const totals = new Map();
   for (const { archived, currency, balance } of accounts) {
     if (archived) continue;
     totals.set(currency, (totals.get(currency) ?? 0n) + BigInt(balance));
   }
   return [...totals].sort(([a], [b]) => a.localeCompare(b)).map(([currency, value]) =>
-    ({ currency, amount: decimal(value, scales[currency]) }));
+    ({ currency, amount: decimal(value, scales[currency], grouped && accountLocale(currency)) }));
 }

@@ -6,6 +6,7 @@ import PageContainer from "./PageContainer";
 import Sidebar from "./Sidebar";
 import TopNavbar from "./TopNavbar";
 
+jest.mock("../../design-system/components/controls.css", () => ({}));
 jest.mock("../../design-system/components/tabs.css", () => ({}));
 jest.mock("../../design-system/Icon", () => () => null);
 jest.mock("../../features/settings/appearance/ThemePicker", () => () => null);

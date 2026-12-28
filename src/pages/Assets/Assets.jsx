@@ -1,5 +1,12 @@
+import { DividendReceiptsPanel } from "../../workflow-ui/portfolio-review/DividendReceiptsPanel";
+import { useOffline } from "../../hooks/useOffline";
+import { StockDividendDialog } from "../../features/money/CashRecords";
+import { dividendStocks, linkedDividends } from "../../features/money/dividends";
 import { AutomaticPrices } from "../../features/wealth/AutomaticPrices";
 import { useEffect, useState } from "react";
+import { ValuationReview } from "../../features/wealth/ValuationReview";
+import { PortfolioBatchDialog } from "../../features/imports/PortfolioBatchDialog";
+import { AssetTypeChooserPanel } from "../../workflow-ui/planning-tools/AssetTypeChooserPanel";
 import { ASSET_TYPES } from "../../constants";
 import { AddAssetForm } from "../../components/forms/AssetForms";
 import { Button } from "../../design-system/components/Controls";
@@ -21,10 +28,17 @@ import { display } from "../../features/accounts/book";
 import { useTradeAccounts } from "../../features/accounts/TradeAccounts";
 import "./assets.css";
 
-const symbols = {
-  stocks: "up", mutual_funds: "wealth", real_estate: "home", gold: "metal", fd: "savings",
-  bonds: "bonds", crypto: "coin", epf: "shield", cash: "wallet", other: "box",
-};
+const assetGroups = [
+  { id: "plans", label: "Recurring investments", items: [
+    { id: "plan-fd", label: "Recurring deposit", icon: "calendar" },
+    { id: "plan-mutual_funds", label: "Mutual fund SIP", icon: "timeline" },
+  ] },
+  { id: "cash", label: "Cash, deposits and retirement", items: ASSET_TYPES.filter(t => ["cash", "fd", "epf"].includes(t.id)) },
+  { id: "markets", label: "Market investments", items: ASSET_TYPES.filter(t => ["stocks", "mutual_funds", "bonds", "crypto"].includes(t.id)) },
+  { id: "other", label: "Property, metals and other assets", items: ASSET_TYPES.filter(t =>
+    !["cash", "fd", "epf", "stocks", "mutual_funds", "bonds", "crypto"].includes(t.id)) },
+];
+
 const typeOf = asset => ASSET_TYPES.find(t => t.id === asset.typeId) || ASSET_TYPES.find(t => t.id === "other");
 function byKnown(field, direction = -1) {
   return (a, b) => a[field] == null || b[field] == null
@@ -60,14 +74,17 @@ function ReportDetails({ report, current }) {
 }
 
 export default function AssetsPage({
-  book, saveTrades, incomes,
+  book, saveTrades, incomes, cash, saveEvent, addIncome,
   holdings, goals, currency: primary, onAdd, onUpdate, onDelete, openAssetComposerRequest, onConsumeAssetComposerRequest,
 }) {
   const [editor, setEditor] = useState(null);
+  const offline = useOffline();
   const accounts = useTradeAccounts(book);
   const posted = new Set(accounts ? [...accounts.tradeLinks.values()].map(event => event.assetId) : []);
   const { rows: assets, currency, picker, setCurrency } = useCurrencyView(holdings, primary);
   const { totalAssets: total, cost, gain, covered } = assetSummary(assets);
+  const eligible = dividendStocks(holdings, currency);
+  const dividends = linkedDividends(holdings, currency, incomes ?? []);
   const report = portfolioReport(assets, currency);
   const prices = priceCandidates(assets);
   const close = () => setEditor(null);
@@ -99,6 +116,10 @@ export default function AssetsPage({
         onClick={() => setEditor({ instalments: true, record: a.record })}>Instalments</Button></div>}
       {a.trades && Number.isSafeInteger(a.realizedMinor) && ["INR", "USD"].includes(currency) &&
         <span className="wt-caption">Realized {display(a.realizedMinor || 0, currency)}</span>}
+      {cash && addIncome && eligible.get(a.id) === a && <div><Button variant="text"
+        aria-label={"Record dividend for " + a.name} onClick={() => setEditor({ dividend: a })}>Record dividend</Button></div>}
+      {dividends.has(a) && <div><Button variant="text" aria-label={"Dividends for " + a.name}
+        onClick={() => setEditor({ receipts: dividends.get(a), stock: a })}>Dividends</Button></div>}
       {a.typeId === "stocks" && ["INR", "USD"].includes(currency) &&
         <div><Button variant="text" aria-label={"Trades for " + a.name}
           onClick={() => setEditor({ trade: true, record: a.record })}>Trades</Button></div>}</> },
@@ -119,6 +140,8 @@ export default function AssetsPage({
   return (
     <FinancePage title="Assets" action={<div className="wt-form-actions">
       <Button variant="tonal" onClick={() => setEditor({ trade: true })}>Buy stock</Button>
+      {saveTrades && assets.some(row => row.typeId === "stocks") && ["INR", "USD"].includes(currency) &&
+        <Button variant="tonal" onClick={() => setEditor({ batch: true })}>Batch activity</Button>}
       <Button icon="add" onClick={() => setEditor({})}>Add asset</Button>
     </div>}>
       {picker}
@@ -141,6 +164,8 @@ export default function AssetsPage({
               {holdings.some(row => row.typeId === "stocks" && row.currency === "USD" && row.trades?.length) &&
                 <Button variant="tonal" onClick={() => setEditor({ combined: true })}>Combined stock returns</Button>}
               {prices.length > 0 && <Button variant="tonal" onClick={() => setEditor({ prices })}>Update prices</Button>}
+              {assets.some(row => ["epf", "gold", "real_estate"].includes(row.typeId)) &&
+                <Button variant="tonal" onClick={() => setEditor({ valuations: true })}>Review valuations</Button>}
               {report && <Button variant="text" onClick={() => setEditor({ report })}>Export portfolio</Button>}
             </div>}
             {total === null && <span role="alert">Check missing, invalid or out-of-range asset values.</span>}
@@ -170,7 +195,24 @@ export default function AssetsPage({
           close();
         }}
         save={asset => { save(asset); setCurrency(asset.currency); }} />}
+      {editor?.valuations && <ValuationReview assets={assets} close={close}
+        edit={record => setEditor({ record, typeId: record.typeId })} />}
+      {editor?.batch && <PortfolioBatchDialog {...{ holdings, incomes, currency, close }} save={saveTrades} />}
       {editor?.report && <PortfolioExport report={editor.report} close={close} />}
+      {editor?.dividend && <StockDividendDialog stock={editor.dividend}
+        {...{ cash, book, holdings, saveEvent, addIncome, close }} />}
+      {editor?.receipts && <Modal wide title={"Dividends for " + editor.stock.name} onDismiss={close}>
+        <DividendReceiptsPanel holdingName={editor.stock.name} currency={currency} offline={offline}
+          closedPosition={["0", 0].includes(editor.stock.shares)}
+          totalLabel={editor.receipts.total === null ? "Review amounts" : display(editor.receipts.total, currency)}
+          receipts={editor.receipts.rows.map(({ entry, amount }) => ({
+            id: JSON.stringify(entry.id), label: entry.name, date: entry.date, notes: entry.notes,
+            amountLabel: display(amount, currency), sourceLabel: entry.statement ? "Statement" : "",
+          }))}
+          onRecordDividend={cash && addIncome && eligible.get(editor.stock.id) === editor.stock
+            ? () => setEditor({ dividend: editor.stock }) : undefined} />
+        <Button onClick={close}>Back to holdings</Button>
+      </Modal>}
       {editor?.performance && <StockReturnsDialog holdings={holdings} currency={currency} incomes={incomes} close={close} />}
       {editor?.combined && <CombinedReturnsDialog holdings={holdings} incomes={incomes} close={close} />}
       {editor?.prices && <PriceUpdateDialog rows={editor.prices} save={saveTrades} close={close} />}
@@ -180,17 +222,8 @@ export default function AssetsPage({
       {editor?.instalments && <InstalmentsDialog asset={editor.record} save={save} close={close} />}
       {editor && Object.keys(editor).length === 0 && (
         <BottomSheet title="Choose asset type" wide onDismiss={close}>
-          <div className="wt-form-row">
-            <Button variant="tonal" icon="calendar" onClick={() => setEditor({ plan: "fd" })}>Recurring deposit</Button>
-            <Button variant="tonal" icon="timeline" onClick={() => setEditor({ plan: "mutual_funds" })}>Mutual fund SIP</Button>
-          </div>
-          <div className="wt-asset-types">
-            {ASSET_TYPES.map(t => (
-              <Button key={t.id} icon={symbols[t.id]} variant="tonal" onClick={() => setEditor({ typeId: t.id })}>
-                {t.label}
-              </Button>
-            ))}
-          </div>
+          <AssetTypeChooserPanel groups={assetGroups} onCancel={close}
+            onSelectType={id => setEditor(id.startsWith("plan-") ? { plan: id.slice(5) } : { typeId: id })} />
         </BottomSheet>
       )}
       {editor?.typeId && (

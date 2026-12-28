@@ -1,5 +1,5 @@
 import { conversion, currencyBalances, quote } from "./fx";
-import { readBook } from "./book";
+import { displayAccount, readBook } from "./book";
 
 test.each([
   [1005, "USD", "KWD", "0.31", 3116, "0.0005"],
@@ -45,6 +45,20 @@ test("replay rechecks the currency pair, quote date, source and rounding evidenc
     { to: "JPY" }, { residual: "0" }, { extra: "x" }]) {
     expect(() => replay({ ...move, fx: { ...fx, ...change } })).toThrow();
   }
+});
+
+test("account displays group exact balances without changing currency precision", () => {
+  expect(displayAccount(3987500, "INR")).toBe("INR 39,875.00");
+  expect(displayAccount(-12345670, "USD")).toBe("USD −123,456.70");
+  expect(displayAccount(125000, "JPY")).toBe("JPY 125,000");
+  expect(displayAccount(1234567, "KWD")).toBe("KWD 1,234.567");
+  const row = { balance: Number.MAX_SAFE_INTEGER, currency: "JPY" };
+  expect(currencyBalances([row, row, { currency: "INR", balance: 12487500 },
+    { currency: "KWD", balance: -1 }], { grouped: true })).toEqual([
+    { currency: "INR", amount: "1,24,875.00" },
+    { currency: "JPY", amount: "18,014,398,509,481,982" },
+    { currency: "KWD", amount: "-0.001" },
+  ]);
 });
 
 test("currency totals exclude archived accounts and remain exact above Number limits", () => {

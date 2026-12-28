@@ -1,10 +1,14 @@
+import { loanMatches } from "../../features/wealth/loanExpenseReview";
+import { validPastSnapshot } from "../../features/wealth/historyPreview";
+import { readPlan, checkAssignments } from "../../features/money/plan";
 import { checkStatementPatch } from "../../features/imports/statementPosting";
 import { runTransaction, serverTimestamp } from "firebase/firestore";
 import { equal } from "./equal";
 import { validTargets } from "../../features/allocation/targets";
 import { linkChanged } from "../../features/goals/progress";
 import { checkImportCapacity } from "./capacity";
-import { readBook } from "../../features/accounts/book";
+import { availableCash, cashKey, matchesSource, readBook } from "../../features/accounts/book";
+import { validLoanRates } from "../../features/wealth/loanRates";
 import { checkTradeAppend, checkTradeLinks } from "../../features/accounts/tradeCash";
 
 const groups = ["assets", "liabilities", "incomes", "expenses", "goals", "snapshots"];
@@ -15,6 +19,11 @@ export function readTracker(data) {
     if (data[key] !== undefined && !Array.isArray(data[key])) throw Error("Unexpected collection format");
     state[key] = data[key] ?? [];
   }
+  if (state.snapshots.some(row => row && Object.hasOwn(row, "historical") && !validPastSnapshot(row))) {
+    throw Error("Invalid historical snapshot");
+  }
+  loanMatches(state);
+  if (!state.liabilities.every(validLoanRates)) throw Error("Invalid loan rate changes");
   return state;
 }
 
@@ -69,6 +78,42 @@ export async function writeChanges(db, ref, baseline, changes, active, { importi
     if (patch.goals && !changes.assets &&
         patch.goals.some(goal => linkChanged(goal, baseline.assets, current.assets))) conflict("assets");
     if (!Object.keys(patch).length) return;
+    if (patch.expenses || patch.liabilities) {
+      if (patch.liabilities && !patch.liabilities.every(validLoanRates)) conflict("liabilities");
+      const before = loanMatches(current);
+      try {
+        const after = loanMatches({ ...current, ...patch });
+        if (before.size !== after.size || [...before].some(([key, match]) => !equal(match, after.get(key)))) {
+          throw Error("Loan links require explicit review");
+        }
+      } catch { conflict(patch.expenses ? "expenses" : "liabilities"); }
+    }
+    for (const group of ["incomes", "expenses"]) {
+      if (!patch[group]?.some(row => row?.categoryId !== undefined)) continue;
+      try { checkAssignments(readPlan(raw.moneyPlan), group, patch[group], current[group]); }
+      catch { conflict(group); }
+    }
+    // Another device may have linked an existing row without changing the cash arrays.
+    // Statement operations validate their own paired reversals above.
+    if (!posting && (patch.incomes || patch.expenses) && raw.accountBook) {
+      const { linked } = readBook(raw.accountBook);
+      // Ordinary edits can preserve or clear a reviewed exclusion. Creating
+      // one on a posted statement requires the two-sided review transaction.
+      const exclusions = new Set();
+      for (const group of ["incomes", "expenses"]) {
+        for (const row of current[group]) {
+          if (row?.cashTreatment === "transfer") {
+            const key = cashKey(group, row.id);
+            if (linked.has(key)) exclusions.add(key);
+          }
+        }
+      }
+      const before = availableCash(current, exclusions);
+      const after = availableCash({ ...current, ...patch }, exclusions);
+      for (const event of linked.values()) {
+        if (patch[event.group] && matchesSource(event, before) && !matchesSource(event, after)) conflict(event.group);
+      }
+    }
     if (!settling && patch.assets && raw.accountBook?.events?.some?.(event => event?.kind === "trade")) {
       checkTradeLinks(patch.assets, readBook(raw.accountBook));
     }

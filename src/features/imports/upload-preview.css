@@ -125,6 +125,11 @@
   color: var(--md-sys-color-on-error-container);
   font: var(--type-label);
 }
+@container (max-width: 18rem) {
+  .wt-upload-counts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @container (min-width: 28rem) {
   .wt-upload-counts {
     grid-template-columns: repeat(4, minmax(0, 1fr));

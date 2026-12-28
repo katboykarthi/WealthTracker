@@ -98,7 +98,7 @@ function MappingForm({ file, index, report, children, onDismiss, onReview }) {
     try {
       const rows = normalizeReport(file, { report, index, format, convention, mapping, zeroFees, combineFees });
       onReview({ rows, wealth: !file.bank, standard: file.bank, trades: report === "trade_book",
-        ledger: report === "broker_ledger", mode: "update" });
+        ledger: report === "broker_ledger", mode: file.fallback ? file.mode : "update" });
     } catch (problem) { setError(problem.message); }
   }
 
@@ -108,6 +108,10 @@ function MappingForm({ file, index, report, children, onDismiss, onReview }) {
     <Button disabled={ai?.busy} onClick={review}>Review rows</Button>
   </>}>
     <div className="wt-form">
+      {file.fallback && <p className="wt-mapping-note" role="status">
+        The file opened, but the headings didn’t match the Angel One holdings format.
+        Check the report type and header row, then match the columns below.
+      </p>}
       <UploadPreview institution={file.bank ? "" : "Angel One"} fileType={file.type} reportType={report}
         worksheet={["CSV", "TSV"].includes(file.type) ? "" : "First worksheet"}
         notice={report === "broker_ledger" ? "Review only. No ledger movements will be posted." :

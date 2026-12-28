@@ -1,5 +1,391 @@
 # Baseline and verification
 
+## Angel One after unlock
+
+On 28 December 2026 an isolated Vite session reproduced a generic header error after unlocking a synthetic holding report with **Present Value (Rs.)**. The same rows with **Current Value (Rs.)** reached review. After the change, both versions showed one holding worth ₹120. A custom value heading opened **Map report** without a second password prompt.
+
+The [Chrome checks](../qa/import.cjs) use encrypted ZIPs with a CSV suffix and synthetic rows. At 320, 390 and 1440 px, they verified retry after a wrong password, holdings review, explicit mapping of a custom heading and a persistent error for a report without data. The tests do not establish the format of a particular broker download.
+
+Integration passed lint, 1,127 tests in 107 suites in both Asia/Kolkata and America/Los_Angeles, ledger reconciliation, the external build, script size checks and the offline worker checks. The full Chrome import suite and eight navigation scans also passed.
+
+## Locked file imports
+
+On 28 December 2026 the [import checks](../qa/import.cjs) exercised protected ZIPs containing one CSV, a ZIP with a .csv suffix and a password-protected version of the synthetic two-page PDF. Chrome at 320, 390 and 1440 px handled cancellation, incorrect passwords, cleared retry fields and successful opening followed by review. The test checked that the fixture password was absent from local and session storage. Damaged and multi-file archives, empty CSVs, broken quotes and missing statement headers produced focused alerts.
+
+The [worker tests](../src/services/importFile.test.js) check safe error messages and file identification. A simulated workbook reader checks password forwarding, rejection, success and unsupported protection. Live bank files and encrypted Excel exports have not been tested. The [offline check](../qa/pwa.cjs) exercises the production ZIP reader with a synthetic password and no network.
+
+The clean Node 22 install passed lint, 1,126 tests in 107 suites in each of Asia/Kolkata and America/Los_Angeles, both integration tests, reconciliation, an external build, script size checks, offline checks and three dependency audits with zero vulnerabilities. The ZIP reader is a single deferred 134,439-byte module. Chrome also passed 20 control scans.
+
+## Statement totals in Money
+
+On 28 December 2026 the [CSV browser check](../qa/import.cjs) reproduced Income opening on the current month after a successful import of older transactions. The fix uses the same all-time default as the dashboard on Income and Expenses. Insights retains its three-month default.
+
+At 320, 390 and 1440 px, a synthetic CSV spanning December 2023 and January 2024 showed ₹152.35 income, ₹15.75 expenses and ₹136.60 net on the dashboard and both Money pages. Selecting January showed ₹16.35 net. December had no expenses, and **Show all time** brought the debit back. From a USD view a second import with only a ₹2.10 debit offered **View expenses**, opened INR and showed ₹17.85 total expenses. These checks exercise the existing records without rewriting dates or balances.
+
+Integration passed lint, 1,119 tests in 107 suites in each of Asia/Kolkata and America/Los_Angeles, both integration tests, ledger reconciliation, an external production build, script size checks and offline checks. Chrome passed the import suite, 168 finance scans, 18 selection scans and eight navigation scans.
+
+## Startup and import workers
+
+On 28 December 2026 the external production build passed without the large chunk warning. [Manifest measurements](../qa/dashboard-size.cjs) put the entry and its static JavaScript dependencies at 589,607 bytes, down 27.5% from 813,502. This includes 396,701 bytes for the main script and 192,906 for React. These are uncompressed file sizes and exclude service worker prefetch. Sign-in loads the 200,509-byte cloud module. Each application script stayed within 500,000 bytes and the worker and fallback share a single 356,175-byte spreadsheet module.
+
+The [offline test](../qa/pwa.cjs) passed with 69 cached files, 11 deferred pages, both charts, the manifest, private request bypass and an accepted service worker update. Excel and CSV parsed in workers offline and invalid input was rejected. [Unit tests](../src/services/importFile.test.js) cover cleanup, timeout and fallback.
+
+## Corporate action files and PR checks
+
+On 28 December 2026, lint, 1,119 tests in 107 suites in both Asia/Kolkata and America/Los_Angeles, two integration tests, [reconciliation](../qa/reconcile.cjs) and [historical reader checks](../qa/compatibility.cjs) passed. A clean install with Node 24.14 passed all three npm audits with zero vulnerabilities. Using the same dependencies with Node 22.24, the major version used by PR verification, lint, both time zones, integration tests, reconciliation, the manifest build, size checks and offline checks also passed locally. ESLint 9 emitted a deprecation warning. The React and JSX accessibility plugins still declare support through ESLint 9.
+
+The full synthetic Chrome run passed across eight widths from 320 to 1920 px. After adding session undo, 12 focused [Chrome scans](../qa/book.cjs) passed at 320 and 1440 px. The action file applied a split followed by a bonus, showed four shares and USD 6 cash, then restored the original holding and account balance. The [demo Firestore suite](../qa/firestore.cjs) passed using temporary QA copies on loopback port 57037 because 8189 was occupied. It verified an exact retry, a single settlement, duplicate protection and undo after a server read. These checks use synthetic files and demo accounts.
+
+## Fractional cash settlements
+
+On 28 December 2026, integration passed lint, 1,106 tests in 105 suites, reconciliation, the external build and Dashboard size checks. The 813,502-byte entry bundle still triggers a Vite warning. Tests cover FIFO cost across lots, repeating fractions, bonus cash, closed positions, annual returns, corrections, linked cash and invalid restore data.
+
+Ten focused [Chrome scans](../qa/book.cjs) passed at 320 and 1440 px. A 1 for 3 split of five shares settled two thirds for USD 21 against USD 20 FIFO cost. Correcting the proceeds to USD 22 reversed the first posting and left USD 30 invested and USD 2 realized. The [Firestore demo suite](../qa/firestore.cjs) passed on loopback port 53474 using temporary QA copies, including a linked settlement retried without duplicate cash. [Historical reader tests](../qa/compatibility.cjs) verified rejection by `388c693` and restore in both directions on the updated build.
+
+## Dated loan rates
+
+On 28 December 2026, integration passed lint, 1,100 tests in 105 suites, reconciliation, an external build and the Dashboard size check. Vite still warns about large chunks. The entry bundle measured 812,530 bytes. Tests cover leap February, changes on due dates, multiple changes within an EMI, half-paise rounding, prepayments, reminders, mixed timing and malformed backups.
+
+Eight focused [Chrome scans](../qa/book.cjs) passed at 320 and 1440 px. For the ₹1,000 loan opening on 31 January 2024, the first payment on 15 February included ₹6.58 interest from 10 days at 12% and 5 days at 24%. Editing and clearing dates preserved the ₹725.25 lender balance. The [Firestore demo suite](../qa/firestore.cjs) passed on loopback port 62541 using temporary QA copies, including invalid dates, replay, stale edits and reload. [Historical restore checks](../qa/compatibility.cjs) confirmed that `0310a2c` rejects effective dates and the updated reader restores both timing methods.
+
+## Irregular EMI dates
+
+On 28 December 2026, integration passed lint, 1,094 tests in 105 suites, reconciliation, the external build and Dashboard size checks. Vite still warns about large chunks. The entry bundle measured 812,015 bytes. Tests cover gaps, two payments in one month, leap-year rounding, due-month rates, reminders, partial periods in prepayment comparisons, payoff before the last date and malformed backups.
+
+Six focused [Chrome scans](../qa/book.cjs) passed at 320 and 1440 px. The test loan had 15 days to 15 February 2024 and 45 more to 31 March. Monthly payments resumed on 30 April. Removing both dates and the rate change preserved the ₹725.25 lender balance. The [Firestore demo suite](../qa/firestore.cjs) passed on loopback port 51863 using temporary QA copies. Checks included duplicate dates, retry, stale edits and reload. The [historical reader check](../qa/compatibility.cjs) confirmed that `1f38043` rejects additional dates and the updated reader restores either format.
+
+## First EMI date
+
+On 28 December 2026, lint, 1,089 tests in 105 suites, reconciliation, the external build and Dashboard size checks passed on integration. Vite still warns about large chunks. Tests cover a one-day rounding tie, short and long opening periods, leap day, month-end recovery, scheduled rates, insufficient EMI, reminders, future interest and invalid backup dates.
+
+Six focused [Chrome scans](../qa/book.cjs) passed at 320 and 1440 px. The loan opened on 31 January 2024 with ₹1,000 at 12%. Its 15 February EMI included ₹4.93 interest. The next EMI fell on 15 March at 0%. Clearing both options preserved the ₹725.25 lender balance. The [Firestore demo suite](../qa/firestore.cjs) passed on loopback port 62798 using temporary QA copies, including invalid date rejection, retry and reload. The [historical reader check](../qa/compatibility.cjs) confirmed that `a9ab02f` rejects the new field and the updated build restores both formats.
+
+## Scheduled loan rates
+
+On 28 December 2026, integration passed lint, 1,083 tests in 105 suites, ledger reconciliation, an external build and the Dashboard size check. Vite still warns about large chunks. The entry bundle measured 811,212 bytes. Tests cover month-end and year boundaries, a reset to zero, insufficient EMI, reminders, prepayment savings, invalid changes and restore.
+
+The focused [Chrome checks](../qa/book.cjs) passed six accessibility scans at 320 and 1440 px across quarterly, weekly and loan scenarios. Adding and removing a rate change preserved the saved lender balance. The [Firestore demo suite](../qa/firestore.cjs) passed on loopback port 49686 using temporary QA copies because 8189 was occupied. It checked replay, invalid rates and reload. The [compatibility check](../qa/compatibility.cjs) confirmed that `b63a69b` rejects a backup with scheduled rates and the updated reader restores both formats.
+
+## Weekly templates
+
+On 28 December 2026, integration passed lint, 1,079 tests in 105 suites, ledger reconciliation, an external build and the Dashboard size check. Vite still warns about the 810,334-byte entry bundle. Tests cover independent weekly dates, missed months across years, invalid weekdays, duplicate events, stopped templates and recurring activity labels.
+
+The focused [Chrome checks](../qa/book.cjs) passed four accessibility scans at 320 and 1440 px after aligning the visible and accessible posting labels. February 2024 had five Thursdays. Posting two and skipping one left two pending. March began with four pending dates. The [Firestore demo suite](../qa/firestore.cjs) passed on loopback port 55687 using temporary QA copies because 8189 was occupied. It verified retries, skip conflicts and reload. [Historical readers](../qa/compatibility.cjs) confirmed that `60bd463` rejects weekly history and the updated build restores both backups.
+
+## Recurring template frequencies
+
+On 28 December 2026, integration passed lint, 1,075 tests in 105 suites, ledger reconciliation, an external build and the Dashboard size check. Vite still warns about the 809,180-byte entry bundle. Tests cover two-, three-, six- and twelve-month intervals, year boundaries, leap day, invalid intervals, missed months, pending totals and duplicate posting.
+
+The focused [Chrome scenario](../qa/book.cjs) passed at 320 and 1440 px with two accessibility scans. It created a January 31 quarterly expense, verified February had no pending occurrence, skipped April and posted July 31 once. The [Firestore demo suite](../qa/firestore.cjs) passed on loopback port 52524 using temporary QA copies because 8189 was occupied. It rejected posting and skipping outside the schedule and verified skip conflicts, retries and reload. [Compatibility checks](../qa/compatibility.cjs) confirmed the previous reader rejects quarterly account history and the updated reader restores both monthly and quarterly backups.
+
+## Linked statement transfers
+
+On 28 December 2026, all 1,069 tests in 105 suites passed. Integration passed lint, ledger reconciliation, an external build and the Dashboard size check. Vite still warns about the 808,438-byte entry bundle. The [pair tests](../src/features/money/statementPairs.test.js) verify account identity, exact posting details, unchanged balances, link-only reversal and undo of one batch. The [recovery tests](../src/features/backup/restore.test.js) restore both classifications and reject missing or altered linked amounts.
+
+The [historical reader test](../qa/compatibility.cjs) confirmed that `db506fc` reads both balances but rejects restore of the transfer-marked profile. The updated build restores the previous and current backups. Three focused Chrome checks passed with accessibility scans at 320, 390 and 1440 px. The first two review posted statements and the last checks unlinked entries.
+
+Firefox passed all 90 sync scans. The [Firestore demo suite](../qa/firestore.cjs) passed with temporary QA copies on loopback port 61902 because 8189 was occupied. It checked stale review rejection, retries, unchanged postings, attempts to edit or delete a linked debit and clearing its reporting exclusion.
+
+## Statement transfer choices
+
+On 28 December 2026, integration passed lint, 1,065 tests in 105 suites, reconciliation, an external build and the Dashboard size check. The entry bundle warning remains at 807,851 bytes. All five [pair tests](../src/features/money/statementPairs.test.js) passed in Asia/Kolkata and America/Los_Angeles. They cover leap day, the three-calendar-day limit, reference requirements, reverse inspection and preserving other candidates.
+
+Chrome passed 90 sync scans. At 320, 390 and 1440 px the [browser fixture](../qa/sync.cjs) switched from a same-day credit to a next-month credit and checked that consent reset. On narrow screens the selector may shorten long labels. Both full entries appear below it. The full [demo emulator suite](../qa/firestore.cjs) passed on loopback port 62620 with temporary QA copies because port 8189 was occupied. Selecting the later credit left the competing same-day credit unchanged, including after a retry.
+
+## Statement transfer review
+
+On 28 December 2026, integration passed lint, 1,063 tests in 105 suites, reconciliation, an external build and the Dashboard size check. Vite still warns about the 807,587-byte entry bundle. The [pair tests](../src/features/money/statementPairs.test.js) check ambiguous amounts, linked postings, refunds, loan matches, conflicting references and unchanged net cash flow.
+
+Chrome passed 90 sync scans. The [synthetic review](../qa/sync.cjs) opens both sides at 320, 390 and 1440 px, cancels without saving and confirms both exclusions while preserving an unrelated expense. The full [Firestore demo suite](../qa/firestore.cjs) passed with temporary copies of the fixtures pointing to loopback port 56179 because 8189 was occupied. It checked stale expense and liability rejection, exact replay, both saved treatments and an unchanged account book.
+
+## Loan reminders
+
+On 28 December 2026, integration passed lint, 1,060 tests in 104 suites, ledger reconciliation, an external build and the Dashboard size check. The entry bundle warning remains at 806,108 bytes. All 21 schedule and reminder tests passed separately with Asia/Kolkata and America/Los_Angeles time zones. [Reminder tests](../src/features/wealth/loanReminder.test.js) cover leap days, month ends, the smaller final payment, same-day activity, settled loans and manual end dates.
+
+The [finance fixture](../qa/finance.cjs) checks the residual balance message on an expired schedule, then updates a synthetic loan and checks the upcoming EMI in Liabilities. The [in-app reminder](AUDIT.md#loan-reminders) uses existing records without adding a notification service or new storage fields.
+
+## Duplicate expense review
+
+On 28 December 2026, integration passed lint, 1,056 tests in 103 suites, ledger reconciliation, an external build and the Dashboard size check. The entry bundle warning remains at 806,108 bytes. [Matching tests](../src/features/money/expenseDuplicates.test.js) cover manual and imported expenses, mixed currencies, exact amounts, transfers, invalid days, repeated IDs, renamed accounts and missing or conflicting bank references.
+
+The [Chrome fixture](../qa/sync.cjs) activates **Possible duplicates** by keyboard, checks that two matching fares remain, clears the filter and verifies that the third expense returns without a profile write. The 320 px screenshot shows two of three rows with the original three-entry total.
+
+## Filtered activity export
+
+On 28 December 2026, integration passed lint, 1,052 tests in 102 suites, ledger reconciliation, an external build and the Dashboard size check. Vite still warns about the 806,108-byte entry bundle. Tests cover 65 matching refunds, unreadable amounts, omitted private metadata and a reversed INR to JPY transfer with independent scales.
+
+The [Chrome fixture](../qa/book.cjs) searches for Sample fare, dismisses the export after checking consent, confirms consent resets, and reads the downloaded JSON to verify the single matching expense and its category at 320 and 1440 px. The export uses synthetic records in these checks.
+
+## Missing statement references
+
+On 28 December 2026, two regression tests reproduced missed duplicates when a bank export omitted a reference. All 73 focused tests passed after the fix. Integration passed lint, 1,050 tests in 102 suites, reconciliation, an external build and the Dashboard size check. The main bundle warning remains at 806.10 kB.
+
+Chrome import checks passed with synthetic statements at 320, 390 and 1440 px. The 320 px screenshot showed the missing-reference warning and a single selected new debit. The test checked both possible duplicates and cancelled the review. Live account persistence remains unverified.
+
+## Repeated loan activity
+
+On 28 December 2026, 16 focused tests passed. Cases included same-ID retries, equivalent decimal amounts, changed splits, payments and prepayments after reconciliation, linked expenses and the difference between paid fees and unpaid charges. Integration passed lint, all 1,048 tests in 102 suites, an external build and the Dashboard size check. The main bundle warning remains at 806.10 kB.
+
+All 165 synthetic Chrome finance scans passed. At 390 px light, 1440 px dark and 320 px AMOLED, repeating a payment focused the warning and disabled saving. Changing a fee cleared confirmation. Cancelling preserved INR 700.25. After reconciliation to INR 690, two INR 5 charges reached INR 700 only after confirming the second. The 320 and 390 px captures showed the warning, balance comparison and checkbox together. This local review uses the current loan history and does not search bank statements or change the database schema.
+
+## Overlapping trade books
+
+On 28 December 2026, two regression tests reproduced an earlier same-day fill being available for append and a missing warning when the original file's times were unavailable. After the change, 49 focused tests passed. The checks covered unique manual links, repeated IDs, matching account and holding boundaries, mixed offsets, ties, prior days, later fills, realized gains and undo.
+
+Chrome import checks passed at 320, 390 and 1440 px. The synthetic overlapping report repeated a 10:12:13 buy and an 11:12:13 sale. The review disabled a 10:30 purchase. In a separate report without those matches, a 13:30 purchase required manual selection and displayed the order warning. Saved records still contain no execution clock. The integration checkout passed lint, all 1,045 tests in 102 suites, an external build and the Dashboard size check. The 805.80 kB entry warning remains.
+
+## Broker execution timestamps
+
+On 28 December 2026, 42 focused tests passed. Synthetic CSV, XLS and XLSX cases covered standalone timestamps, a separate trade day, fractional Excel dates, time-zone offsets, conflicting clocks, multiple candidate columns and settlement dates. Chrome import checks passed at 320, 390 and 1440 px. A sale appeared first in the file and had an earlier placement time, but its execution followed the buy. The resulting holding had one share, the reimport was blocked and a conflicting execution day disabled the affected row. The 320 px preview was inspected.
+
+Integration passed lint, all 1,042 tests in 102 suites, the external production build and the Dashboard dependency check. The main bundle warning remains at 805.80 kB. No live broker export or account was used.
+
+## Dashboard chart loading
+
+Lint and 1,036 tests in 102 suites passed. Chrome workspace checks passed across eight widths from 320 to 1920 px. At 390 px, a synthetic signed-in profile with no records rendered no chart, a populated profile rendered both charts, and the motion preference toggle started and cancelled the entrance animation. The 390 px Dashboard screenshot was inspected. Integration reproduced the size results and passed eight navigation scans and offline checks for 11 pages, both charts, 14 stylesheets and the service worker update.
+
+On 28 December 2026, fresh production builds at `7360eeb` and with deferred charts measured the following minified JavaScript bytes. Each row after entry excludes the entry bundle and counts shared imports once.
+
+| Code loaded | Before | After |
+|---|---:|---:|
+| Entry | 805,715 | 805,799 |
+| Dashboard without charts | 460,265 | 25,084 |
+| Dashboard with allocation only | 460,265 | 323,319 |
+| Dashboard with history only | 460,265 | 375,611 |
+| Dashboard with both charts | 460,265 | 391,750 |
+
+Set `BUILD_PATH` to a fresh external folder and run `npm run build -- --manifest`, then `node qa/dashboard-size.cjs "$env:BUILD_PATH"` in PowerShell. The check follows static imports from the Vite manifest and verifies that each chart can load independently. It measures code size, excluding service worker prefetch, CSS and fonts. Actual startup latency depends on the device, network, cache and authentication. Vite still warns about the entry size.
+
+## Broker settlement review
+
+The integration checkout passed Chrome import checks at 320, 390 and 1440 px. The mapped trades showed separate execution and settlement dates with cash disabled. The core and integration source and QA files matched.
+
+On 28 December 2026, lint, 1,036 tests in 102 suites, two local integration tests, reconciliation, an external production build and the PWA checks passed. The main bundle is 805.72 kB with a size warning. Synthetic CSV, XLS and XLSX tests checked optional dates, ambiguous columns, invalid dates, future settlement, unchanged default executions and duplicate detection.
+
+All 90 Chrome sync scans passed. At 320 and 1440 px, matching a manual buy retained its 2 January 2024 posting. Selecting a sale flagged one later settlement. Choosing settlement at 320 px posted the sale on 5 January. Switching back to trade date at 1440 px posted it on 3 January. Both cases retained amounts of −2,550 and +1,475 USD cents. The 320 px cash preview was visually inspected. No live brokerage data was used.
+
+Unit tests separated March executions from April cash, including settlements in reverse order. The tests checked FIFO gains, account opening dates, month-end balances, restore and undo. The demo Firestore emulator rejected a mismatched posting date and accepted a 31 March trade settling on 2 April. Retrying and reading from another client preserved both dates and a single posting.
+
+## Historical reader checks
+
+On 28 December 2026, `node qa/compatibility.cjs` passed using synthetic data. Run from the project root with both dependency sets installed and the pinned Git commits available. The script bundles historical source with the current installed libraries. It exercises reader functions and restore previews offline. It does not test installed clients, production persistence or deployment rollback.
+
+| Reader | Account and stock replay with trade-date cash | Money plan and recovery |
+|---|---|---|
+| PR #4 (`f2b0c41`) | Basic transfer accepted. Separate credit date, FX quote, trade posting and reversed trade history each rejected. | No restore test |
+| Main after PR #5 (`4781756`) | All tested fields accepted | Restore patch included assets and account history but omitted the changed money plan |
+| Phase 4 (`56d5a82`) | All tested fields accepted | Active and empty contribution arrays rejected. Clearing the last target with the current writer omitted the key and preserved the existing category. |
+| Phase 5 (`93ec2ba`), pre-settlement (`89ba910`) and current | All tested fields accepted | Active, empty and cleared plans accepted. Forward and reverse restore patches matched the expected assets, account history and money plan. |
+
+For a **separate settlement date**, PR #5, Phase 4, Phase 5 and `89ba910` could replay the cash balance but rejected the stock and its restore preview. The current reader restored both. Use an updated reader on every device before opting in. PR #4 already rejects the underlying trade cash event.
+
+The accepted cases verified the actual credit date and balances, a linked buy with fees, its cash reversal, and six final shares after a split and bonus. The restore previews used existing account and plan fields on both sides. These checks cover the selected fixtures only.
+
+## Dashboard loading
+
+On 28 December 2026, two fresh external builds in the core checkout without a local Firebase configuration measured the main JavaScript file at 1,264.42 kB before and 805.56 kB after deferring Dashboard (401.49 to 259.79 kB gzip). Vite still reports a large chunk. The service worker downloads route assets for offline use, so this measures the entry file only.
+
+Lint and all 1,031 tests in 102 suites passed. The [Chrome PWA check](../qa/pwa.cjs) found no workspace route modules in the entry page's resource list on first load or offline reload. All 11 modules imported offline, all 14 stylesheets were cached, private queries bypassed the cache and the worker update passed.
+
+Synthetic Chrome workspace checks passed at eight widths from 320 to 1920 px, including entry and onboarding checks at 320, 390 and 1440 px. All eight navigation scans passed across four widths.
+
+## Account and summary formatting
+
+The [account display](../src/features/accounts/book.js) uses Indian grouping for INR and three-digit groups for the other supported account currencies. [Currency totals](../src/features/accounts/fx.js) group whole digits as BigInt before reattaching the exact fraction. Raw amounts stay ungrouped for callers that parse or export them. [Period summaries](../src/features/money/Period.jsx) use two fraction digits and suppress a sign on zero.
+
+Lint, 369 related tests, 1,031 tests in 102 suites, both local integrations, reconciliation, external build and PWA checks passed. The main bundle size warning remains. Finance passed 162 scans with exact two-decimal assertions on income, refunds and net cash flow. The 90 sync scans passed, including grouped balance and amount search checks at 320 and 1440 px. All eight navigation scans passed, including keyboard access and a minimum 44 px skip target at four widths.
+
+## Phase 9 verification
+
+**27 December 2026.** The following results supersede the earlier open rule and provider checks for the specific cases tested.
+
+### Combined checks
+
+Lint, 109 related tests, 1,029 Jest tests in 102 suites, both local integrations, reconciliation, external build and PWA checks passed. The final Chrome run completed all 340 scans and eight workspace widths with no reported errors. The skip link passed the keyboard and minimum target checks at 320, 390, 768 and 1440 px. After closing an idle demo emulator from an earlier run, the Firestore suite passed, including the final removal and identical retry. No deployment was made.
+
+### Monthly plans and deployed rules
+
+The Firebase CLI read-only rules tool returned the active default Firestore policy for the project configured in the primary workspace. [Cloud sync](../src/hooks/useTrackerCloudSync.js) opens the signed-in user's document under `wealthtrackerUsers`. The policy requires the authenticated UID to match that document ID. It does not restrict plan keys, so the contribution field is permitted. It also does not validate contribution structure. The separate ledger paths are denied. The emulator exercises a different, stricter profile schema and additional ledger operations. Keep ledger migration disabled. No live document reads, writes or rules changes were performed.
+
+Tested the actual `56d5a82` plan reader with synthetic output from [changePlan](../src/features/money/plan.js). It rejected a populated list and accepted the Phase 9 result after final removal. Clearing one currency preserves the others. Existing stored empty arrays are still readable by current clients and are left untouched on load. Update every client before saving. Use a compatible build for rollback to retain active targets.
+
+### Startup and installation
+
+Ten routes now load on demand. The dashboard stays in the initial bundle. The external build measured 1,264.20 kB for main JavaScript (401.42 kB gzip), down from 1,666.87 kB (522.71 kB gzip). This measures the entry file only. The worker still downloads deferred assets when installing the offline shell.
+
+The first split build listed a removed CSS-only JavaScript entry. Generating the shell manifest after Vite finishes processing chunks fixed the missing file. [PWA checks](../qa/pwa.cjs) verified all ten modules load offline, all 11 stylesheets are cached, the 42-file cache excludes private queries, and the update replaces the prior cache. Offline asset availability does not provide offline account access.
+
+The first browser run reached three Assets audits before the deferred page was ready. Loading and failure states now include headings. The finance checks wait for the expected asset controls before running the accessibility audit.
+
+### Quote adapter
+
+Used [Twelve Data's public demo](https://twelvedata.com/docs/introduction/libraries) with a fixed NASDAQ sample in Node and isolated Chrome. The [application adapter](../src/features/wealth/stockQuotes.js) accepted the exchange, USD currency and 24 December 2026 observation date. No personal key or holdings were sent. This verifies the demo response and browser access. It does not establish paid entitlement, INR coverage or real-time freshness.
+
+## Combined UI hardening
+
+The four UI commits from `93ec2ba` through `0513367` are ancestors of the starting integration head `8d2f0c9`. The icon fallback and tests came from `5497f06`, forced colors from `820479c`, the original failure report from `9cdf7ad` and the loan split and RTL fieldset styles from `0513367`. The combined icon uses `preserve-parent-color` when supported and falls back to `none`. The pre-existing gallery diff remains outside integration.
+
+The privacy scenario applies settings to a synthetic device. Removing only the mode left four keys for the next suite. [Finance cleanup](../qa/finance.cjs) now clears storage only at the isolated fixture origin. [The browser runner](../qa/visual-check.cjs) also creates a fresh context before workspace checks. The [Escape assertion](../qa/appearance.cjs) still requires zero stored keys.
+
+Moving the correction buttons to the footer initially left the scrollable details without a focus target. Chrome flagged this at 320 and 1440 px. [Transfer correction](../src/features/accounts/TransferCorrectionDialog.jsx) now supplies the modal content label. [The browser test](../qa/book.cjs) verifies keyboard focusability, both footer actions and monthly review alignment. The rebalance check requires Indian digit grouping and exact minor units.
+
+### Serial checks
+
+| Command | Evidence |
+|---|---|
+| `npm run lint` | Passed |
+| `npm test -- --watchAll=false` | 102 suites, 1,029 tests passed, including the icon suite and exact grouped minor units |
+| `npm run build` | Fresh external BUILD_PATH and shell generation passed. Tracked build unchanged. Main bundle 1,666.87 kB before compression, 522.71 kB gzip. The size warning remains. |
+| `npm --prefix qa run check` | Passed all 340 scans (42 accounts, 18 selection, 20 controls, 8 navigation, 90 sync, 162 finance). Appearance passed after finance with zero stored keys on Escape. All eight workspace widths aligned. No errors in the final Chrome report. |
+| `npm --prefix qa run firestore` | Demo emulator passed. Verified moneyPlan.contributions, owner isolation, stale rejection, exact replay, recovery and clearing. |
+
+### Release dependencies
+
+Review deployed rules and reader compatibility using the [monthly plan rollout](#monthly-plan-rollout). Screen reader output, physical mobile use, PWA installation and live provider quotes require independent checks. Confirm the owner's cash overlap inclusion policy and insurance scope before changing totals or adding policy-specific behavior.
+
+## Phase 8 verification
+
+`node qa/loan-layout.cjs` renders the real loan expense review with synthetic data and bundled styles. Six cases per engine passed in Chrome, Firefox and WebKit. The check verifies the two-by-two split at 390 px and horizontal bounds at 320, 390, 768 and 1440 px, including RTL and 200% text cases. Jest found no related tests from the stylesheet path, so both loan suites ran directly and passed all eight tests. Lint, all 1,029 Jest tests, both integrations, reconciliation and external production build passed. The main bundle remains 1,666.72 kB before compression. Browser coverage in this phase is component-level. The full Chrome and Firestore runs are recorded under Phase 6.
+
+## Phase 7 verification
+
+The UI handoff kept SVG masks visible using `forced-color-adjust: none`. In a simulated light high-contrast palette, a pale foreground remained pale while surrounding text turned black. The combined version requests `preserve-parent-color` when available and keeps the original fallback otherwise.
+
+`node qa/icon-masks.cjs` passed eight icon cases per engine in Chrome, Firefox and WebKit. Chrome also compared every computed mask color with the surrounding forced foreground in both light and dark palettes. Native OS settings and unsupported-engine contrast remain open. All 18 Chrome selection scans, 157 related tests, lint, 1,029 Jest tests, two integration tests, reconciliation and external build passed. The bundle warning remains.
+
+## Phase 6 verification
+
+Combined local checks on `93ec2ba` plus the icon handoff and additional invalid-name coverage. All records were synthetic.
+
+- Lint and 157 related tests passed. The full run passed 1,029 tests across 102 suites and two local report integration tests. Reconciliation and the demo Firestore suite passed, including recovery, owner isolation, retry, stale data, rollback and contribution clearing.
+- The external Vite build and shell generation passed. The main bundle measured 1,666.58 kB before gzip and 522.59 kB compressed. The chunk warning remains.
+
+### Browser checks
+
+- Run `node qa/icon-masks.cjs` with Chrome and the Playwright Firefox and WebKit engines installed. Each passed eight cases with real SVG modules. The check compares computed masks, sizes and aria-hidden attributes for known, filled, missing and invalid names.
+- All three engines passed eight navigation scans each, including focus and history. Firefox and WebKit used the `--navigation` filter with their respective engine flags. Their results do not cover the full application.
+- Physical touch, real screen reader output, native installation and live provider behaviour remain unverified. Browser media emulation only covers the targeted states.
+
+The first combined Chrome run reached appearance with four entries in local storage from earlier scenarios. The runner now opens a fresh isolated browser context before testing an unused device. The empty-storage assertion remains. Use `npm --prefix qa run check -- --workspace` to repeat that group alone. It passed at all eight widths from 320 to 1920 px, including the two import scenarios at 390 and 1440 px.
+
+The unfiltered Chrome rerun passed end to end. It completed 42 account, 18 selection, 20 control, 8 navigation, 90 sync and 162 finance scans before the workspace checks, entry states and showcase. Navigation aligned at all eight widths.
+
+### Monthly plan rollout
+
+Using the bundled `readPlan` from each revision on the same synthetic version 1 plan gave these results. The older reader checks the exact key count, so the version number alone does not establish compatibility.
+
+| Reader | Field absent | Empty contributions | One valid contribution |
+|---|---|---|---|
+| `56d5a82` | Accepted | Rejected | Rejected |
+| `93ec2ba` | Accepted | Accepted | Accepted |
+
+1. Verify the actual rule set in an isolated environment, including owner checks, a plan without the field, a save, reload and clearing. Only [demo rules](../qa/firestore.rules) are in this checkout. The earlier demo rules reject the new key.
+2. Update all readers, including cached installations and other devices, before saving a monthly plan. [Cloud loading](../src/hooks/useTrackerCloudSync.js) reads the plan while opening the profile. A stale reader can fail to open the entire workspace.
+3. Keep a backup and a rollback build that supports both shapes. Before Phase 9, clearing the last target left an empty list. Rolling back to Phase 4 after a save can still block access. Preserve the records and reopen with a compatible build.
+
+## Phase 5 verification
+
+The combined checkpoint starts from `56d5a82` and includes the UI work from `fa71d29`. Checks used synthetic records and local services.
+
+- Core ran 125 targeted tests in 14 suites in both Asia/Kolkata and America/Los_Angeles. The demo Firestore emulator covered region saves, owner restrictions, stale monthly plans, replay, recovery and clearing.
+- Combined lint, 1,023 tests in 101 suites, two local integration tests, reconciliation, production build and shell generation passed. The external build produced a 1,667 kB main bundle before gzip and a chunk size warning.
+- Eight browser navigation scans passed across 320, 390, 768 and 1440 px. The first finance run flagged a savings action whose accessible name omitted the visible wording. The combined component and test now use the visible wording.
+- All 162 finance scans passed on rerun. Core and integration each passed 90 browser sync scans using synthetic data, including region persistence, monthly splits and repeat submission after a lost response.
+
+Production rules, compatibility with older clients, real device installation and assistive technology remain unverified. The privacy setting only conceals the financial page visually. Check the deployed rule envelope and reader compatibility before enabling monthly plans for existing users.
+
+## Phase 4 verification
+
+Combined on dev/integration from `21929a6`. The eight-file UI handoff was applied separately from Core. No production credentials, live records, tracked builds or deployment targets were used.
+
+- Lint passed. The combined Asia/Kolkata run passed 1,013 tests across 99 suites. Related runs passed 118 tests in 13 suites in both Asia/Kolkata and America/Los_Angeles. Both integration tests, reconciliation, external build and shell generation passed. The main bundle still triggers the large-chunk warning.
+- Synthetic Chrome passed 84 sync scans, 156 finance scans and eight navigation scans. Coverage included correction across two posting dates, editing the preview, a lost acknowledgement and an exact retry. Finance checks covered search recovery, selected trade and dividend imports, mixed valid and blocked rows, local regional assignment, reopening with cleared choices and invalidating old estimates. Navigation checked back, Escape, focus and draft handling at four widths.
+- The demo Firestore emulator rejected an invalid replacement without a partial reversal, denied cross-owner access and blocked a competing book edit. It preserved both new events through backup. Batch checks replayed purchased and sold lots in order and rejected a dividend after a competing asset edit. An identical retry left one receipt and no new ledger postings.
+- Calculator tests cover explicit model assumptions, zero interest, signed dated flows, unsupported inputs, withdrawal shortfalls and unsafe monetary output. No equivalence to another product, production recovery, physical-device or live assistive technology test is claimed.
+
+## Phase 3b verification
+
+The combined portfolio review passed lint, 988 tests in 94 suites, both integration tests, reconciliation and an external build with the existing chunk warning. Chrome passed 142 finance scans during development and 80 combined sync scans including an offline snapshot confirmation, unknown debt, a retry and mixed-currency cash comparison at both widths. The first combined run caught a preview initialization error, fixed before the successful run. No storage schema or repository writes changed.
+
+## Phase 3 verification
+
+The combined checkout on dev/integration starts at `22823c0`. The seven UI paths match `55ebf89`. The Core adapter supplies online status to the review and keeps removal unavailable offline.
+
+- Lint passed. All 985 tests in 93 suites passed in Asia/Kolkata. The related run passed 396 tests across 29 suites in America/Los_Angeles. Both local integration tests, reconciliation and the external production build with shell generation passed. Vite warned about large chunks. No tracked build output changed.
+- Demo Firestore checked owner isolation, exact retries, a stale expense, protected deletion and removal. A linked statement undo prepared before matching failed atomically. After explicit removal the same undo succeeded and restored the prior account balance. Backup tests rejected missing, differently typed and repriced expenses. The quote fixture uses the US exchange day.
+- Synthetic Chrome covered 142 finance scans during portfolio development and 78 sync scans on the combined checkout. At 320 and 1440 px, reviewed same-day history includes negative and unknown net worth. Loan selection survives an offline interval and cannot be confirmed until reconnection. Matching and removal preserve the original expenses and loan balance.
+- No live accounts, production permissions, deployment or physical-device tests were involved. Account inclusion remains disabled pending a mapping policy.
+
+## Phase 2 verification
+
+Combined on dev/integration from 13c4839 using the focused checks from chore/faster-agent-workflow. Applied the reviewed 31-file UI handoff and the Core patch separately. Integration owns final corrections to the budget action name, rename acknowledgement, rule locks, activity selection and calendar styling.
+
+- Lint passed. Related Jest tests passed in America/Los_Angeles (115 tests, 13 suites). The full Asia/Kolkata run passed 959 tests in 88 suites. Both local integration tests passed. The external production build and shell generation passed with a large-chunk warning. Tracked build files are unchanged.
+- Reconciliation verified integer bounds, 10,000 transfer pairs, 20,000 replays and 2,000 source links. Demo Firestore verified authorization, stale selection, limit copy, skip versus posting, retries, reload and exact recovery of a categorized profile. Statement tests rejected a stale reversal and accepted a refreshed review without breaking account links.
+- All 70 synthetic Chrome sync scans passed. The workflow covers 320 and 1440 px, keyboard cancel and restored focus, rule review, category rename, linked payment retry, rollover, calendar skip, drill-down and reviewed multi-selection. The bulk check compares every entry with its pre-selection value except the two selected category fields. Budget and activity scans include light, dark and AMOLED. Local captures are in the ignored artifacts/v2/sync directory.
+- Demo rules enforce ownership and the plan envelope. Nested validation is client-side. Restoring a different plan requires an existing plan for rollback. No production rules, live provider access or deployment were tested.
+
+## Personal use checks
+
+Choose checks by the change. Historical test counts below record past runs and do not set a minimum for each edit.
+
+| Change | Local checks |
+| --- | --- |
+| Markdown | Check links, current claims and git diff --check. |
+| UI | Test the changed interaction with keyboard and a narrow screen. Run relevant component tests. |
+| Ledger, quotes or imports | Run affected tests and reconciliation. Check duplicate imports and undo when relevant. Repeat date-sensitive tests in India and Los Angeles. |
+| Access or persistence | Use the demo Firestore emulator to check owner access, denied access and reload behavior. |
+| Build, caching or offline support | Build outside the checkout and run the offline shell check. |
+
+PR verification runs lint, the India unit suite, integration tests, reconciliation, a manifest build, [JavaScript size checks](../qa/dashboard-size.cjs) and dependency audits. Run **Verify WealthTracker** manually for the additional Los Angeles suite and offline check. Use the full browser matrix for broad UI changes or troubleshooting. Keep real records out of tests.
+
+## Phase 1 combined verification
+
+On `dev/integration` the final wiring covers the payment selector and preview, account list, paired transfer history, import history cards, quote consent and recovery notices. Tests use synthetic data. Live services, production permissions, physical device behavior and real screen readers are outside these results.
+
+- Lint passed. Jest passed 934 tests in 80 suites in each of Asia/Kolkata and America/Los_Angeles. Both local report integration tests passed. Reconciliation detected an omitted leg and reconciled 10,000 transfer pairs after 20,000 replays.
+- Chrome finance checks passed 139 scans. An initial inactive-session error was fixed by reading paused listings only after consent. The regression test renders an existing stock without a session and verifies no lookup occurs.
+- Chrome sync checks passed 54 scans. At 320 and 1440 pixels the browser filters accounts, opens details, reverses a transfer from history, verifies the reversal cannot be repeated and undoes a linked statement through the card view. Backup checks retain comparison, recovery confirmation and restore protections.
+- Chrome import checks passed at 320, 390 and 1440 pixels. The demo Firestore run passed atomic payment, retry, owner isolation, competing edits, statement undo, recovery and migration rollback checks.
+- The external production build and scoped offline shell check passed. Vite warned about large bundles. No deployment was performed.
+
+## Phase 1 UI handoff
+
+The UI patch is now in `dev/integration`. Confirmed all 41 workflow files are present. Only the selector and its tests differ from the UI snapshot to preserve keyboard and accessibility fixes. Shared controls retain the newer input suffix and validation behavior. All 933 tests in 80 suites passed. Lint and the external production build passed with the existing chunk size warning. Earlier browser results below cover the payment integration before the complete component handoff.
+
+## Phase 1 payment integration
+
+In `dev/integration`, the existing income and expense editor now uses the UI selector, preview and recovery banner. The UI checkout is still in progress. Only selected components, test fixtures, icons and narrow upload styling were brought across. The separate `qa/finance.cjs` edits were excluded.
+
+- Lint and the external production build passed with a bundle size warning. Jest passed 915 tests in 75 suites.
+- `npm --prefix qa run check -- --sync` passed 48 browser scans. At 320 and 1440 pixels the synthetic payment check searches by keyboard, closes with Escape, prevents Enter on an empty result, selects the intended account and verifies its projected balance. A simulated offline write leaves the amount locked. Retry creates one expense with the correct source, account and signed amount. A subsequent amount change is blocked until reversal.
+- `npm --prefix qa run check -- --imports` passed the statement and broker checks at 320, 390 and 1440 pixels with the narrow upload layout.
+- Reviewed `320-Payment.png` and `1440-Payment.png` under the ignored `artifacts/v2/sync/` directory. The initial accessibility scan flagged the selector trigger. Keeping its visible content in the accessible name fixed both widths.
+
+## Phase 1 payment checks
+
+Baseline `1f82067` plus pending Core changes. All records used for these checks were synthetic.
+
+- Lint passed. The India run passed 907 tests across 73 suites. The Los Angeles run passed 275 tests across 16 money, account and sync suites. The external production build passed with a chunk size warning. `node qa/reconcile.cjs` reconciled 10,000 pairs after 20,000 replays and detected an omitted leg.
+- `src/hooks/useTrackerCloudSync.test.js` simulates a lost response for income and expense. A changed retry is rejected. An identical retry recovers the saved payment without another write. Sign out and back in to verify the balance, then reverse only the account link.
+- `npm --prefix qa run firestore` passed on the isolated demo project. The new case in `qa/firestore.cjs` checks atomic expense creation, retry, server reload, rejection of an amount change or deletion while linked and denial for another owner. Existing statement, recovery and transfer checks also passed.
+- `npm --prefix qa run check -- --sync` passed 46 scans. The account flow in `qa/book.cjs` checks both transfer balances and a linked expense at 320 and 1440 pixels, including an attempted change to its amount.
+
+The finance browser suite (`npm --prefix qa run check -- --finance`) passed 139 scans after retaining the month editor for existing unlinked rows.
+
+Repeat the browser checks after merging the presentation components. These local checks do not establish production access or provider coverage.
+
+## PR #5 regression checks
+
+Four previously reproduced failures were retested with synthetic inputs on 26 December 2026.
+
+- A transaction for ₹10 with an empty Dr/Cr indicator was disabled in review and rejected at batch creation. A file with no direction column still accepts signed movements.
+- At 02:00 in India a US quote dated the previous day left a newer manual value of USD 200 intact across a session restart. A separate test confirmed that a quote observed at 17:14 UTC cannot replace a 17:15 UTC edit even when fetched at 18:00 UTC.
+- Both chronological and newest-first trade books produced one remaining share with the quote listing NSE:DEMO. A simulated market quote revalued the position while leaving the saved execution price intact. The emulator confirmed the stored listing, execution order, retry and duplicate checks on a fresh client.
+- Tests covered fractional Excel dates, separate execution times, AM/PM, offsets, fractions of a second, tied timestamps, missing times, inconsistent clocks and existing confirmed listing overrides. The browser preview showed a ₹11.50 remaining cost and ₹3.50 realized gain before saving. Reimport and undo passed.
+
+Lint, 889 unit tests in 72 suites in each of Asia/Kolkata and America/Los_Angeles, two integration tests, reconciliation, the demo Firestore suite, temporary production build and offline shell checks passed. Chrome passed 139 finance scans and import checks at 320, 390 and 1440 pixels. The same-day timestamp guard was added during the finance run and verified in both unit test runs. Local screenshots include `artifacts/v2/imports/320-TimedTrades.png` and `390-TimedTrades.png`. The existing main bundle size warning remains. No real financial records were used or rewritten.
+
 ## Quote timing, exchange-timezone dates, Codex and UI integration
 
 Merged `dev/antigravity-ui` (`7fcfd69`) cleanly and reconciled the uncommitted work from `D:\Projects\WealthTracker-codex` onto `rebuild/wealthtracker-v2` while keeping the `85b3f87` parser guards and BSE listing guidance.

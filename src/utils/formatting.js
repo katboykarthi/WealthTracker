@@ -4,13 +4,13 @@ import { CURRENCIES } from '../constants';
 
 // Use the full value for records, form previews, and chart tooltips. Only axes
 // and compact dashboard tiles use abbreviated values.
-export function formatBalance(value, currency = "INR", signed = false) {
+export function formatBalance(value, currency = "INR", signed = false, minimumFractionDigits = 0) {
   if (value == null) return "—";
   const amount = Number(value);
   if (!Number.isFinite(amount)) return "—";
   const symbol = CURRENCIES.find(item => item.code === currency)?.symbol ?? (currency + " ");
-  const digits = Math.abs(amount).toLocaleString("en-IN", { maximumFractionDigits: 2 });
-  const sign = digits === "0" ? "" : amount < 0 ? "−" : signed ? "+" : "";
+  const digits = Math.abs(amount).toLocaleString("en-IN", { minimumFractionDigits, maximumFractionDigits: 2 });
+  const sign = /^0(?:\.0+)?$/.test(digits) ? "" : amount < 0 ? "−" : signed ? "+" : "";
   return sign + symbol + digits;
 }
 
@@ -74,6 +74,9 @@ function getSnapshotDateObject(snapshot) {
     }
   }
 
+  if (snapshot.historical && /^\d{4}-\d{2}-\d{2}$/.test(snapshot.date)) {
+    return new Date(snapshot.date + "T12:00:00");
+  }
   if (snapshot.date) {
     const parsedDate = new Date(snapshot.date);
     if (!Number.isNaN(parsedDate.getTime())) {
@@ -113,6 +116,10 @@ export function formatSnapshotLabel(snapshot, { includeTime = false, fallbackInd
 }
 
 export function buildSnapshotChartData(snapshots = []) {
+  if (snapshots.some(row => row.historical)) {
+    const time = row => getSnapshotDateObject(row)?.getTime() ?? -Infinity;
+    snapshots = [...snapshots].sort((a, b) => time(a) - time(b));
+  }
   const totalByBaseLabel = snapshots.reduce((map, snapshot, index) => {
     const baseLabel = formatSnapshotLabel(snapshot, { includeTime: false, fallbackIndex: index });
     map.set(baseLabel, (map.get(baseLabel) || 0) + 1);

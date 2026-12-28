@@ -13,13 +13,13 @@ const Toggle = styled.button({ flexShrink: 0, inlineSize: "var(--target)", block
 const Nav = styled.nav({ display: "grid", alignContent: "start", gap: 4, padding: "8px 12px", overflowY: "auto", flex: 1 });
 const MenuButton = styled.button(({ $active, $collapsed }) => ({ minBlockSize: $collapsed ? 62 : 52, inlineSize: "100%", flexDirection: $collapsed ? "column" : "row", padding: $collapsed ? 0 : "0 14px", border: "none", borderRadius: $collapsed ? 20 : 26, display: "flex", gap: $collapsed ? 3 : 14, alignItems: "center", justifyContent: $collapsed ? "center" : "flex-start", color: $active ? "var(--md-sys-color-on-secondary-container)" : "var(--md-sys-color-on-surface-variant)", background: $active ? "var(--md-sys-color-secondary-container)" : "transparent", font: $collapsed ? "var(--type-caption)" : "var(--type-label)", fontWeight: $active ? 750 : 600, transition: "transform var(--motion-press-curve, var(--motion-fast)), background var(--motion-effect), color var(--motion-effect)", "&:hover": { background: $active ? "var(--md-sys-color-secondary-container)" : "var(--md-sys-color-surface-container-high)" } }));
 
-export default function Sidebar({ sections, activeSection, onNavigateSection }) {
+export default function Sidebar({ navigationRef, sections, activeSection, onNavigateSection }) {
   const compact = useIsMobile(1024);
   const [override, setOverride] = useState({});
   const collapsed = override[compact] ?? compact;
   const onToggleCollapsed = () => setOverride({ ...override, [compact]: !collapsed });
   return (
-    <Rail $collapsed={collapsed}>
+    <Rail ref={navigationRef} $collapsed={collapsed}>
       <RailTop $collapsed={collapsed}>
         <Toggle type="button" onClick={onToggleCollapsed} aria-expanded={!collapsed}
           aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}>
@@ -30,7 +30,7 @@ export default function Sidebar({ sections, activeSection, onNavigateSection }) 
         {sections.map(({ section, ...details }) => {
           const active = section === activeSection;
           return (
-            <MenuButton key={section} type="button" title={section} aria-label={section}
+            <MenuButton key={section} data-section={section} type="button" title={section} aria-label={section}
               aria-current={active ? "page" : undefined} $active={active} $collapsed={collapsed}
               onClick={() => onNavigateSection({ section, ...details })}>
               <Icon name={section.toLowerCase()} filled={active} />

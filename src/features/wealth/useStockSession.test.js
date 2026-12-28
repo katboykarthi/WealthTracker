@@ -1,10 +1,12 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { QuoteContext, useStockSession } from "./useStockSession";
-import { useStockPrefill } from "./AutomaticPrices";
+import { AutomaticPrices, useStockPrefill } from "./AutomaticPrices";
 
-jest.mock("../../design-system/components/Controls", () => ({}));
-jest.mock("../../design-system/components/Checkbox", () => ({}));
+const mockConsent = jest.fn(() => null);
+jest.mock("../../workflow-ui/pricing-recovery/AutoPriceConsentCard", () => ({
+  AutoPriceConsentCard: props => mockConsent(props),
+}));
 
 const originalFetch = global.fetch;
 const assets = [{ typeId: "stocks", shares: 2, exchange: "NSE", symbol: "DEMO" }];
@@ -36,6 +38,16 @@ afterEach(() => {
   act(() => root.unmount());
   global.fetch = originalFetch;
   jest.useRealTimers();
+});
+
+test("an existing listing does not access pause state or fetch before opt-in", () => {
+  act(() => root.render(<QuoteContext.Provider value={{ session: null }}>
+    <AutomaticPrices holdings={assets} currency="INR" />
+  </QuoteContext.Provider>));
+  expect(mockConsent).toHaveBeenCalledWith(expect.objectContaining({
+    sessionActive: false, status: "off", listings: [], missingListingsCount: 0,
+  }));
+  expect(fetch).not.toHaveBeenCalled();
 });
 
 test("consent is scoped to one owner and foreground refresh respects pauses", async () => {
@@ -77,4 +89,16 @@ test.each(["manual", "different listing", "disable"])("late lookup after %s neve
   await act(async () => finish(reply));
   expect(fetch.mock.calls[0][1].signal.aborted).toBe(reason === "disable");
   expect(setPrice.mock.calls).toEqual(reason === "manual" ? [["20", undefined]] : []);
+});
+
+test("retry fills the same new stock after a transient failure", async () => {
+  fetch.mockRejectedValueOnce(new Error("offline"));
+  await render("one", listing);
+  await act(async () => settings.enable("fixture"));
+  await act(async () => jest.advanceTimersByTimeAsync(650));
+  expect(setPrice).not.toHaveBeenCalled();
+  act(() => input.retry());
+  await act(async () => jest.advanceTimersByTimeAsync(650));
+  expect(setPrice).toHaveBeenCalledWith("15.75", expect.objectContaining({ quoteListing: listing }));
+  expect(input.retry).toBeNull();
 });

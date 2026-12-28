@@ -1,5 +1,25 @@
 # Import review and recovery
 
+## File processing
+
+CSV, TSV, XLS and XLSX uploads are parsed locally in a separate worker when the browser supports workers. Each file gets its own worker. It stops after returning rows, on failure or after 60 seconds. A worker failure leaves the review unsaved. Browsers without workers use the same parser on the page. Mapping, duplicate checks and the final review still run on the page. PDF statements use the separate PDF reader.
+
+## Password-protected imports
+
+Plain CSV and TSV files contain text and open without a password. If your bank supplied a ZIP, select the original ZIP under **Tools → Import → Income & Expenses**. Include exactly one CSV or TSV. Both the archive and its extracted file must be at most 10 MB. The importer checks for ZIP, PDF and binary Excel headers even on downloads named .csv or .tsv.
+
+When **Unlock file** appears, enter only the password supplied for that file. Never enter a banking login, PIN or one-time code. The app passes the password to the local reader for that attempt. It does not put it in the tracker, import history or backup. A rejected password clears the field for another attempt. **Cancel** leaves the records unchanged. Successful opening takes you to review or mapping before saving.
+
+Protected text PDFs and the workbook protection supported by the bundled Excel reader can also prompt. Some Excel encryption and ZIP formats are unsupported. If the reader reports unsupported protection, open the file in its original application and export a readable copy locally. For an unrecognized bank header, choose **Map bank statement** and match the columns.
+
+## Find imported income and expenses
+
+After saving a statement, use **View income** for credits or **View expenses** for debits. Each button opens the corresponding INR page in Money. The buttons appear only for the kinds of entries you saved.
+
+Income and Expenses open on **All time**, using the same records and totals as the dashboard for the selected currency. Choose **Reporting period** to narrow both the list and the totals. If a date filter hides records, **Show all time** restores them. To find statement rows among manual entries, use **Imported** in the list. The list filter leaves the period totals unchanged.
+
+For an earlier import, check **INR** and **All time** before uploading again. Transfers are excluded from totals, and credits marked as refunds reduce expenses.
+
 ## Bank account setup
 
 Go to **Money → Accounts → Add bank account**. Choose Savings or Current, enter the bank name, select a currency and record the opening balance and its date. A nickname and exactly four trailing digits are optional. Use a distinct nickname for each account at the same bank. Without one, the bank name and optional masked ending become the display name.
@@ -18,7 +38,7 @@ Use **Edit account** to change the nickname, bank details or account type. The o
 
 ## Link an earlier statement
 
-For statements previously imported under a nickname, open **Tools → Import history → Manage links** on the original statement. You can also use **Link record** in Accounts for individual entries.
+For statements previously imported under a nickname, open **Tools → Import history → Manage links** on the original statement. For one entry, choose **Accounts > Link record**. Check the transaction name, bank reference when available, amount and date. The preview shows the change and resulting account balance. Only **Confirm and save** posts the entry.
 
 1. Choose an active INR savings or current account. Check the account name and masked ending. The nickname alone never chooses the destination.
 2. Under **Link unposted records**, select individual rows or choose **Select eligible on page** for up to 25 displayed rows. The page action skips opening-day entries and possible duplicates. Inspect those individually. Records with ambiguous IDs, transfers, incompatible currency, dates outside the account period or an existing posting are unavailable.
@@ -30,14 +50,14 @@ To remove only the account postings, open **Manage links** again, select the acc
 
 ## Text PDF bank statements
 
-Choose an unlocked INR statement with selectable text. The app loads its bundled [PDF.js](https://mozilla.github.io/pdf.js/) reader when you choose a PDF under **Income & Expenses**. PDF processing stays on this device and bypasses AI and spreadsheet mapping. The same PDF reader is used with every bank source.
+Choose an INR statement with selectable text. The app loads its bundled [PDF.js](https://mozilla.github.io/pdf.js/) reader when you choose a PDF under **Income & Expenses**. PDF processing stays on this device and bypasses AI and spreadsheet mapping. The same PDF reader is used with every bank source.
 
 - Use up to 10 MiB, 50 pages and 2,000 transaction rows. Every page needs the same single-line column headings. Put the date first, followed by a description and either separate debit and credit columns or one signed amount. A direction column such as Dr/Cr can accompany Amount. References and running balances are optional. Short headings such as **Txn Dt**, **Txn ID** and **Closing Bal.** are recognized.
 - Use day-first or ISO dates and one horizontal line per transaction. Check the dates against the statement, especially when both day and month are below 13. The reader assumes INR if the currency is missing. Check the currency before continuing.
 - If the file has a running balance column, the reader compares adjacent balances with movements across pages in ascending or descending order. This cannot verify the first movement without an opening balance. Use **Check statement balances** to compare opening and closing figures.
 - Every PDF entry starts unchecked. Compare each row with the indicated source page and select the entries to save. Changing the account clears the PDF selection. The file and page numbers remain local. Selected records follow the normal statement save, duplicate review and undo workflow.
 
-For scanned, password-protected, rotated or complex layouts, use CSV or Excel. Missing headings, wrapped transactions, unrecognized columns or inconsistent balances can stop the entire PDF review. Never send a statement password to the tracker.
+For scanned, rotated or complex layouts, use CSV or Excel. Missing headings, wrapped transactions, unrecognized columns or inconsistent balances can stop the entire PDF review. See [password-protected imports](#password-protected-imports) for locked statements.
 
 ## Map bank and Angel One reports
 
@@ -53,7 +73,7 @@ For text exports use UTF-8 with a comma, semicolon or tab separator. The CSV rea
 | --- | --- |
 | Bank statement | Map date, description and cash movements. Check the selected entries against opening and closing balances. Choose the destination in [statement review](#post-a-statement-to-a-saved-account). |
 | Holdings snapshot | Map current value and either name or symbol. Include ISIN, trading symbol, quantity, average cost, exchange and market price when available. This path uses **Update matches**. |
-| Trade book | Use equity executions only. Map a unique trade ID, trade date, symbol, side (B/S or Buy/Sell), quantity, price and total fees. Store long IDs as text. Use a single consolidated fee or confirm the [itemized charges](#itemized-trade-charges). For a report that omits charges, you must explicitly confirm zero fees. This can understate costs. |
+| Trade book | Use equity executions only. Map a unique trade ID, trade date, symbol, side (B/S or Buy/Sell), quantity, price and total fees. Map **Exchange** and **Execution time** when available. A combined date and time can go in **Date**. Store long IDs as text. Use a single consolidated fee or confirm the [itemized charges](#itemized-trade-charges). For a report that omits charges, you must explicitly confirm zero fees. This can understate costs. |
 | Broker cash ledger | Inspect signed movements, estimated labels and totals. Map the running balance to check the file, or enter opening and closing balances manually. Repeated lines count toward these totals. Closing the preview discards it. Settlements, deposits, withdrawals and fees never post automatically. |
 
 The mapped trade review blocks matching imported snapshots in the same account. The holdings review also checks existing broker trades by nickname and available identifiers. Different nicknames, missing symbols and variant spellings can hide overlap. Compare the resulting positions before confirming. Use the existing **Import history** actions to undo saved batches.
@@ -83,6 +103,14 @@ Verify additional bank and broker layouts. Scanned statements and automatic brok
 
 ## Current upload workflow
 
+In **Accounts > Account history**, choose **History month** to see opening and closing balances, credits, debits and net movement. The saved opening balance is excluded from credits and debits. Credits minus debits gives the net movement. A reversal counts as a separate posting on its own date. Each side of a transfer uses its own posting date. Search filters the entries without changing the monthly totals. **All months** clears the month filter.
+
+Choose **Review statement export**, select **JSON** (default) or **CSV for spreadsheets**, confirm the private details and select **Download statement**. Both files include the account nickname and all balance-changing transactions, even when search hides them. The opening balance appears once. Running balances follow posting dates, with entries on the same day kept in ledger order. CSV uses decimal amounts, separate debit and credit columns and a running balance. Formula-like account names and descriptions get a leading apostrophe. JSON includes monthly totals and uses integer minor units. For example, with `scale` 2, `amountMinor` 2002 means 20.02. Store the file privately. It can include names, bank references and notes.
+
+You can search by transaction name, bank reference or posted amount (for example, `-2.15`). Names and references come from the matching income or expense. Reversed postings keep their reversal label. If the source is missing, ambiguous or no longer matches the posting, use the original record ID.
+
+In Income or Expenses, select the reporting period and currency, then search by bank reference. Press Enter to keep the reference and add a date such as `2026-04-02` to narrow the results. The list and deletion review show the saved reference when available.
+
 Start in Tools or use the bank account shortcut. The app reads a single file locally and shows a selection before changing records. The filename, file contents and client code column are not added to the profile. Selected record fields, including descriptions, references and account nicknames, sync through the existing tracker. Use a nickname without an account number. Reuse it for the same account. An account nickname is a user-supplied label and cannot establish account ownership.
 
 ## Saving and retrying
@@ -98,6 +126,22 @@ Confirming an import checks the latest cloud profile. Wait for the saved count b
 Select Income & Expenses → HDFC Bank. For Standard import, provide Date, Narration and Amount in INR with negative expenses. Standard mode uses the same date and amount conventions. Choose a CSV, TSV, XLS or XLSX file up to 10 MiB. The file is parsed locally. Give each account a distinct nickname and reuse it across uploads. A full account number is unnecessary. Check dates, signed values, transfers and duplicate warnings. Invalid rows are excluded and possible duplicates start unchecked. Confirm the selected count or cancel without changing the ledger.
 
 **Undo in Import history** removes the remaining entries with the matching statement batch ID after confirmation. This includes later edits. The list is rebuilt from income and expense records and survives navigation. Saved batches reappear after sign-in. Older batches without an import timestamp show “Date unavailable”. Manual entries and other batches remain. An earlier import that already overwrote a row cannot be reconstructed. A local action may still be waiting for cloud sync. Resolve any sync alert before leaving.
+
+### Possible duplicates
+
+For the same account, date and signed amount, review checks exact bank references first. If one export omits the reference and the normalized descriptions match, the row starts unchecked. Two different nonblank references stay separate. Each saved transaction can account for only one matching occurrence. Check the original statement before selecting a flagged row. The app never merges these rows automatically.
+
+### Review statement transfers
+
+Open **Money → Insights → Explore activity** after importing both statements. Choose **Inspect** on a row labelled **Possible transfer**. Check the two account nicknames, descriptions, bank references, date and amount. Only confirm if both entries represent the same movement between your accounts. Choose **Mark both as transfers** to exclude the credit from income and the debit from spending together.
+
+Both entries must have the same INR amount, different batches and distinct account nicknames. On the same day, one or both references can be missing. Two nonblank references must agree. A credit posted one to three calendar days after the debit requires the same nonblank reference on both entries. References are compared ignoring case and extra whitespace. The review skips loan matches, categorized records, refunds, classified investment income and previously excluded transfers.
+
+Both sides must be unlinked or both must have valid postings to different accounts. For posted entries, check the current account names as well as the original statement nicknames. Marking the transfer changes reporting only. The original postings and balances stay in place. Update installed clients and keep a [compatible recovery build](BACKUP.md#choosing-a-recovery-build) before using this option.
+
+If several entries qualify, choose **Matching statement entry** and check both dates before confirming. Identical options are disabled. Changing the selection clears confirmation. The review includes matches outside the current filters. Each side keeps its original posting date, so a transfer across a month boundary changes two monthly reports.
+
+Both entries retain their own IDs and import history. No account posting or permanent link is created. To reverse the classification, edit both entries individually. Undoing one import leaves the other side excluded. Review it separately if needed.
 
 ### Automatic running balances
 
@@ -117,7 +161,7 @@ Check excluded rows even when the totals match. Possible duplicates may already 
 
 ### Statement data contract
 
-- `services/hdfcImportService.js` reads the first worksheet or quoted CSV or TSV text, searches the first 25 rows for a known header (including combined date and time headings such as **Date & Time**, **Withdrawal (Dr.)**/**Withdrawals**, **Deposit (Cr.)**/**Deposits**, direction indicators and **UTR No.**) and prefers the transaction date over the value date. Debits are negative and credits positive. With a single Amount column, a direction marker takes precedence when compatible. An unsigned amount without a direction is interpreted as a credit. Conflicting sides and malformed amounts are excluded. Review entries manually when the source uses a different convention.
+- `services/hdfcImportService.js` reads the first worksheet or quoted CSV or TSV text, searches the first 25 rows for a known header (including combined date and time headings such as **Date & Time**, **Withdrawal (Dr.)**/**Withdrawals**, **Deposit (Cr.)**/**Deposits**, direction indicators and **UTR No.**) and prefers the transaction date over the value date. Debits are negative and credits positive. With a single Amount column, a direction marker takes precedence when compatible. If the file includes a direction column, a blank or missing direction makes that row unavailable. Only a signed-amount file with no direction column treats an unsigned value as a credit. Conflicting sides and malformed amounts are excluded. Review entries manually when the source uses a different convention.
 - `features/imports/statement.js` validates Gregorian dates, takes day first by default (or month first when selected in the mapper) for slash and hyphen dates, maps two-digit years into 2000–2099, and supports English month names, ISO days, combined date and time values (24-hour, 12-hour AM/PM, ISO `Z` on ISO dates and numeric offsets) and modern Excel serials with either epoch. Missing, malformed and impossible dates or times stay invalid. Calendar dates are stored as YYYY-MM-DD in the stated day with a matching YYYY-MM reporting month. No fallback to today's date or device timezone conversion is used.
 - INR values are parsed into signed integer paise for comparison and preview totals, including `Dr.` and `Cr.` suffixes (with or without a trailing period), parenthesized direction markers and leading `Dr.`/`Cr.` prefixes. The reader checks recognized currency columns and parenthesized units on the amount headings. Conflicting markers, explicit non-INR values and amounts with more than two decimal places are excluded. Unlabelled amounts are assumed to be INR. Verify the source currency before import. The write boundary converts to positive rupees in the existing income or expense array. Existing amounts, IDs, auth identities and older records are left in place.
 - For an explicit destination, active account links scope matches by stable ID even after renaming. Unlinked imports use normalized nickname. Both compare date, signed paise and reference, falling back to narration. Occurrences are matched against existing rows individually. Repeated references with the same key inside a file are flagged. Legacy rows with no statement metadata use date, signed amount and narration. Matching is advisory. Changes to references, nicknames, dates or amounts and historical timezone errors can defeat a match. Identical legitimate transactions can also be flagged. Review is required.
@@ -135,26 +179,72 @@ S1,2024-01-03,Oak,USD,Sell,1,15,0.25
 B2,2024-01-10,Pine,INR,Buy,3,100,1
 ```
 
+The direct reader also recognizes execution and exchange trade exports. For example, these two synthetic files use different column names.
+
+```csv
+Exec ID,Exec Date,Ticker,Trade Currency,Side,Fill Qty,Fill Price,Total Fees,Asset Class,Settle Date
+0009,2024-03-01,OAK,USD,B,2.5,10,0.50,STK,2024-03-05
+```
+
+```csv
+Exchange Trade No.,Trade_Date,TradingSymbol,Currency Code,B/S,Trade Qty,Trade Rate,Total Charges,Segment
+091,2024-03-01,TEST,INR,S,1,99,1,NSE-CM
+```
+
+Use **B** for buy or **S** for sell. Keep just one column per field. Order IDs cannot replace execution IDs. A supplied asset class or segment must describe an equity trade. Use report mapping to review itemized charges when your export has no total.
+
 - Use a unique, case-sensitive execution ID for each fill within the account. Preserve leading zeroes and long IDs as text. Keep one consistent name or symbol for each stock. Use ISO dates or Excel dates. Enter positive quantities and per-share prices without grouping commas. Fees are the total for the execution in the same currency, with up to two decimal places. Enter 0 for no fees.
 - Reuse the same broker nickname. A different nickname represents another account. Existing holdings start unchecked. Use the same name or symbol and currency as in Assets. Review new holdings carefully because a different spelling can create another position.
 - An exact, unique manual match by date, side, quantity, price and fees links the broker reference without posting again. Repeated IDs in a file, already imported IDs, conflicts, ambiguous matches and invalid rows cannot be selected. Review unresolved differences against your broker export before saving.
-- Purchases and sales are applied by date, then by file order on the same day. New executions follow previously recorded trades. An existing holding without trade history is one opening lot. Only select trades that occurred after that balance. Check the projected shares, remaining cost and total realized gain or loss before confirming. The first buy sets a new holding’s price. Existing market prices stay unchanged.
-- **Cash account** defaults to keeping cash unchanged. Choose an active account for each currency you want to post. The preview shows the balance change for new trades only. A purchase debits its price times quantity plus fees. A sale credits proceeds less fees. The account must be open on every applicable trade date. Leave cash unchanged if the balance already includes those trades.
+- For automatic pricing, use **Symbol** or **Trading symbol** with **Exchange**. Check the quote listing in the holdings preview. A stock name alone, mixed exchanges or a numeric BSE code cannot identify a new quote listing. Use **Wealth → Assets → Update prices** to confirm a listing for an older import or a position with missing details. Existing confirmed mappings take priority.
+- The app sorts new trades for each holding by the printed trade date and execution time, including fractional Excel dates. With a separate **Trade date**, map **Order Execution Time**, **Trade Timestamp**, **Execution Timestamp** or **Fill Timestamp** to **Execution time**. The printed days must agree. A timestamp containing both day and time can supply **Date** on its own. Use ISO dates or Excel cells for direct trade files and the selected date convention for mapped reports.
+- Check that the execution clock describes the fill. Order placement time can differ and is ignored by automatic mapping. Conflicting clocks require correction. Use consistent times for the same stock and day, with either all offsets specified or all times local. Ties and entirely untimed days retain file order. The saved trade history keeps the resulting order and source IDs. The clock itself is used only during import.
+- New executions follow previously recorded trades. An existing holding without trade history is one opening lot. Only select trades that occurred after that balance. Check the projected shares, remaining cost and total realized gain or loss before confirming. The first buy sets a new holding’s price. Existing market prices stay unchanged.
+- For a partial-day import, include the already imported rows for that holding and broker in the next report. Exact matches stay unavailable for duplicate import, but their times help check the new fills. If a saved sale executed at noon, an 11:00 purchase from that day cannot be appended after it. Review the earlier batch and its dependencies before attempting a corrected import.
+- When a clock is missing or tied, the row stays unchecked. Verify that the new fill followed all saved activity before selecting it. Local clocks and clocks with explicit offsets must be made consistent before comparison. A unique manual match can establish a saved execution time even when you leave the reference link unchecked.
+- **Settlement date** is optional. Add a Settlement Date column to the trade template using ISO dates or Excel dates. For mapped trade books, use the same date convention as the trade date. A supplied date can be in the future for preview but cannot precede execution.
+- **Cash account** defaults to keeping cash unchanged. Choose an active account for each currency you want to post. The preview shows the balance change for new trades only. A purchase debits its price times quantity plus fees. A sale credits proceeds less fees. The account must be open on each posting date. Leave cash unchanged if the balance already includes those trades.
+- **Cash posting date** defaults to **Trade date**. When a new trade for a chosen account settles later, you can select **Settlement date** for the batch. Each selected new cash posting then needs a settlement date through today. For example, a 31 March sale settling on 1 April credits April while the gain stays in March. Future cash is never scheduled. Changing the account resets the date choice.
+- Update all devices before using settlement posting. [Older versions](BACKUP.md#choosing-a-recovery-build) reject holdings with a saved later settlement date. Only new trades posted on a different date store the extra date. Matching a manual trade only adds a reference. Review the dates in trade history. Undo uses the original cash posting date.
 - The selected trades and cash entries save together. In **Money → Accounts**, **Reverse entry** reverses the cash movement only.
 - In **Import history**, choose **Review undo** for a stock import. Review the remaining shares and cash changes. Undo removes the imported fills, clears broker references from matched manual trades and reverses active cash postings for the removed fills. A new holding is removed only if it has no later trades, price edits, notes or linked goals. Later trades that depend on the import block undo. Reopen archived cash accounts before reversing their entries.
 - In **Assets → Trades**, choose **Correct trade** for a manual entry. Keep the date in sequence and review the recalculated totals. For a broker entry, undo the import first and reimport the corrected file. Older imports without an original valuation use the saved market price to value the restored opening quantity.
+
+## Corporate action files
+
+Open **Tools → Import → Assets → Corporate actions**. Download the template or supply the same columns in the first worksheet. Use at most 2,000 rows. The following synthetic example assumes an existing position of five shares.
+
+```csv
+Stock,Currency,Effective Date,Action,Count,Per,Market Price,Net Cash
+NYSE:OAK,USD,2024-02-29,Reverse split,1,3,20,21
+NYSE:OAK,USD,2024-03-01,Bonus,1,2,20,10
+```
+
+Use a unique holding name, symbol or listing and its currency. Supply an ISO date or an Excel date and the current market price after all actions. Repeat that price for the same stock. For a split, **Count** is the replacement share count. For a bonus, it is the number of additional shares. **Per** is the original share count for the ratio. Leave **Net Cash** empty to retain fractions or enter net [cash in lieu](#cash-in-lieu-of-fractions).
+
+The importer matches existing holdings, sorts actions by effective date and uses file order for ties. It applies every selected holding's actions together. Review the opening shares and resulting value, particularly when a holdings report may already include the action. Missing or ambiguous matches, repeated actions of the same kind on the same date, future dates and actions before saved trades cannot be applied. No holding starts selected. Optional cash postings use the action date and the selected account for that currency.
+
+Use **Review undo of latest actions** before leaving Import to restore the previous holdings and reverse active cash postings. Later edits to a holding block undo. After leaving the page, use **Correct action** in Trades. The app does not poll a broker feed.
 
 ## Splits and bonus shares
 
 Use **Assets → Trades → Trade type** on an existing holding. Apply actions in date order, after earlier purchases and before importing later trades. For a split, enter the replacement share count and the original count. For a bonus, enter the extra shares and the number held to earn them. Enter a current price per share after the action. Review shares, cost and value before saving. Use **Correct action** in history to fix the date or ratio.
 
-A 2 for 1 split converts 4 shares into 8. A 1 for 2 reverse split converts 4 into 2. A 1 for 2 bonus adds 2 to the original 4. Splits scale each remaining lot and keep its unsold cost. This tracker adds bonus shares as a separate zero-cost FIFO lot for personal reporting. Neither action posts cash. Each type can occur once per date per holding. Only exact quantities up to 18 decimal places are supported. Skip actions involving cash in lieu of fractions.
+A 2 for 1 split converts 4 shares into 8. A 1 for 2 reverse split converts 4 into 2. A 1 for 2 bonus adds 2 to the original 4. Splits scale each remaining lot and keep its unsold cost. This tracker adds bonus shares as a separate zero-cost FIFO lot for personal reporting. Each type can occur once per date per holding. Retained lot quantities must be exact within 18 decimal places.
+
+### Cash in lieu of fractions
+
+Leave **Net cash in lieu** blank to keep fractional shares. If the broker paid for the entire fractional entitlement, enter the positive net amount received in the holding currency. For a 1 for 3 split on five shares, this settles two thirds of a share and leaves one. The tracker allocates FIFO cost to the split fraction. A bonus settlement applies only to the newly awarded fraction at zero cost. Review the fraction, remaining cost and realized gain or loss against the broker statement.
+
+The amount enters performance once on the action date. Choose a cash account to post the net amount as sale proceeds on that date. Leave the account blank if cash is already recorded. Correcting a linked action reverses its posting before applying the new choice. Partial payouts, separate payment dates and individual lot rounding are unsupported.
 
 ## Holdings
 
 When a stock has trade history, **Update matches** blocks changes to that holding. Use **Assets → Trades** to record purchases and sales, or **Edit** for a market price. Appending the same stock creates a separate holding and can double count it. A holdings report alone cannot recover purchase dates, fees or past sales.
 
-Choose Assets → Angel One for a holdings report, or Standard import for a sheet with Name and Value in INR. Accepts CSV, TSV, XLS and XLSX up to 10 MiB, with up to 2,000 holding rows. Only the first worksheet is read. The header must be within the first 25 rows. Supported value headings include Current Value, Market Value and Value. Optional columns include Type, ISIN, Symbol, Exchange, Quantity, Avg Price and LTP. A missing type defaults to stocks for Angel One and Other for standard files. Unrecognized types, invalid quantities, unsupported currencies and nonpositive values are marked for review and excluded. An unrecognized report may need its headings adjusted in a copy.
+Choose Assets → Angel One for a holdings report, or Standard import for a sheet with Name and Value in INR. Accepts CSV, TSV, XLS and XLSX up to 10 MiB, with up to 2,000 holding rows. Only the first worksheet is read. The header must be within the first 25 rows. Supported value headings include Current Value, Market Value, Present Value and Value. Optional columns include Type, ISIN, Symbol, Exchange, Quantity, Avg Price and LTP. A missing type defaults to stocks for Angel One and Other for standard files. Unrecognized types, invalid quantities, unsupported currencies and nonpositive values are marked for review and excluded.
+
+For a [protected CSV in a ZIP](#password-protected-imports), enter the file password and wait for **Review holdings**. If Angel One headings are unfamiliar, **Map report** opens with the same file. Check the report type and header row. For a holdings snapshot, match the security name or symbol and the current value of the entire position. Avoid mapping invested cost or the price of one unit as current value. Choose **Review rows** and confirm the values before saving. If the reader cannot proceed, **Cannot import file** explains the problem.
 
 - **Update matches** offers a single match by ISIN within type, currency and portfolio nickname. A unique normalized name can match when at least one record has no ISIN. A legacy holding without a nickname can appear as a candidate. All matches start unchecked. Inspect each proposed update. Ambiguous matches and repeated identities cannot update a record.
 - **Append** keeps separate holdings, including individually selected repeated rows. Possible duplicates start unchecked. File lines are scoped by a fresh batch ID. Existing IDs and notes are preserved on updates. New rows do not copy a client code into notes. This does not remove notes written by older versions.
@@ -173,4 +263,4 @@ New imports keep [one recovery step per holding](architecture/0001-backend.md#ho
 
 ## Remaining limits
 
-The fixed and mapped formats were tested with synthetic files. Additional broker-specific variants, transfer pairing, worker isolation and user-facing restore remain open. Exclude transfers at review time or mark each imported side as a transfer in Money. Mark an incoming refund on its credit record. The [mixed profile checks](VERIFICATION.md#import-recovery-and-cash-flow) cover an estimate. File size and row count alone cannot predict whether a save will succeed. [Profile backups](BACKUP.md) are independent of import undo.
+The fixed and mapped formats were tested with synthetic files. Verify each real broker export before confirming entries. Exclude transfers at import time or [review eligible pairs](#review-statement-transfers) after saving. Mark an incoming refund on its credit record. The [mixed profile checks](VERIFICATION.md#import-recovery-and-cash-flow) cover an estimate. File size and row count alone cannot predict whether a save will succeed. [Profile backups](BACKUP.md) are independent of import undo.

@@ -8,6 +8,14 @@ const start = "2022-01-01";
 const end = "2023-01-01";
 const buy = { currency: "USD", kind: "buy", date: start, price: "10", quantity: "10", fee: "1", id: "b", name: "Test" };
 const stock = recordTrade(null, buy);
+test("a cash-only reverse split closes the holding with one receipt in performance", () => {
+  const closed = recordAction(stock, { kind: "split", id: "close", count: "1", per: "11",
+    date: end, market: "120", cash: "111.10", currency: "USD" });
+  expect(closed).toMatchObject({ shares: 0, invested: 0, realizedMinor: 1010 });
+  const result = stockPerformance(project([closed]), "USD", end);
+  expect(result.rows[0].flows).toEqual([{ date: start, amount: -10100 }, { date: end, amount: 11110 }]);
+  expect(result.xirr).toBeCloseTo(0.1, 9);
+});
 const project = (records, day = end) => valueWealth(records, [], "USD", day).holdings;
 const update = (record, price) => updatePrice(project([record])[0], { price }, new Date(2023, 0, 1));
 

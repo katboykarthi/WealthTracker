@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Cell, Pie, PieChart } from "recharts";
-import { Button } from "../../design-system/components/Controls";
+import { ActionRow, Button } from "../../design-system/components/Controls";
 import { Modal } from "../../design-system/components/Modal";
 import { Records } from "../../design-system/components/Records";
 import { useReducedMotion } from "../../design-system/motion/useReducedMotion";
@@ -38,11 +38,10 @@ export default function CurrentAllocation({ assets, total, targets, currency }) 
             </div>
             <div className="wt-portfolio-legend">
               {slices.map(row => (
-                <button type="button" key={row.id} onClick={() => setDetail(row)}>
-                  <span className="wt-mix-dot" style={{ background: row.color }} />
-                  <span>{row.label}<span className="wt-caption">{money(row.currValue)}</span></span>
-                  <strong>{percent(row.currPct)}%</strong>
-                </button>
+                <ActionRow key={row.id} onClick={() => setDetail(row)} aria-haspopup="dialog"
+                  leading={<span className="wt-mix-dot" style={{ background: row.color }} />}
+                  label={row.label} description={money(row.currValue)}
+                  trailing={<strong>{percent(row.currPct)}%</strong>} />
               ))}
             </div>
           </div>

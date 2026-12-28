@@ -1,11 +1,13 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { Button } from "../../design-system/components/Controls";
+import { DASHBOARD_TABS } from "../../constants/navigation";
 import { OverlayHistory } from "../../design-system/components/OverlayHistory";
 import { createWorkspaceHistory } from "../../features/navigation/workspaceHistory";
 import Sidebar from "./Sidebar";
 import TopNavbar from "./TopNavbar";
 import BottomTabbar from "./BottomTabbar";
 import PageContainer from "./PageContainer";
-import { AppShell, ToastStack, ToastChip } from "./AppShellStyles";
+import { AppShell, SkipLink, ToastStack, ToastChip } from "./AppShellStyles";
 
 export default function AppWorkspace({
   isMobile,
@@ -23,15 +25,56 @@ export default function AppWorkspace({
   renderedPage,
   toast,
 }) {
+  const [privateView, setPrivateView] = useState(() => {
+    try { return localStorage.getItem("wealthtracker.privacy") === "hidden"; } catch { return false; }
+  });
+  const [temporary, setTemporary] = useState(false);
+  function changePrivacy(hidden) {
+    setPrivateView(hidden);
+    try {
+      localStorage.setItem("wealthtracker.privacy", hidden ? "hidden" : "visible");
+      setTemporary(false);
+    } catch { setTemporary(true); }
+  }
+  const page = activeSectionItems.find(item => item.id === activeNav)?.label;
+  const view = activeNav === "dashboard" && DASHBOARD_TABS.find(tab => tab.id === dashboardTab)?.label;
+  const title = [view, page, "WealthTracker"].filter(Boolean).join(" - ");
+  useLayoutEffect(() => {
+    const original = document.title;
+    document.title = title;
+    return () => { document.title = original; };
+  }, [title]);
+
   const scroll = useRef(null);
+  const focusedSection = useRef(null);
+  // The rail and dock replace each other at the mobile breakpoint.
+  const navigationRef = useCallback(node => {
+    if (focusedSection.current) {
+      const target = [...node.querySelectorAll("[data-section]")].find(
+        button => button.dataset.section === focusedSection.current);
+      (target ?? node.querySelector('[aria-current="page"]'))?.focus();
+      focusedSection.current = null;
+    }
+    return () => {
+      const focused = node.ownerDocument.activeElement;
+      if (node.contains(focused)) focusedSection.current = focused.dataset.section || "toggle";
+    };
+  }, []);
   const [visits] = useState(createWorkspaceHistory);
   useLayoutEffect(() => visits.start(window, scroll.current, setActiveNav), [visits, setActiveNav]);
   useLayoutEffect(() => visits.show(activeNav, dashboardTab), [visits, activeNav, dashboardTab]);
 
   const shell = (
     <AppShell className="wt-workspace" $isMobile={isMobile}>
+      <SkipLink href="#section-content" tabIndex={0} onClick={event => {
+        event.preventDefault();
+        const content = scroll.current.querySelector("#section-content");
+        content.focus({ preventScroll: true });
+        content.scrollIntoView({ block: "start" });
+      }}>Skip to content</SkipLink>
       {!isMobile && (
         <Sidebar
+          navigationRef={navigationRef}
           sections={navSections}
           activeSection={activeSection}
           onNavigateSection={navigateToSection}
@@ -43,6 +86,7 @@ export default function AppWorkspace({
         isMobile={isMobile}
         topBar={(
           <TopNavbar
+            privacy={{ privateView, changePrivacy, temporary }}
             isMobile={isMobile}
             headerScrolled={headerScrolled}
             onDashboardClick={() => setActiveNav("dashboard")}
@@ -56,6 +100,7 @@ export default function AppWorkspace({
         onScroll={handleMainScroll}
         bottomBar={(
           <BottomTabbar
+            navigationRef={navigationRef}
             isMobile={isMobile}
             sections={navSections}
             activeSection={activeSection}
@@ -63,10 +108,15 @@ export default function AppWorkspace({
           />
         )}
       >
-        {renderedPage}
+        {privateView && <section className="wt-finance-panel">
+          <h2>Financial details hidden</h2>
+          <p>Anyone using this screen can reveal the current page.</p>
+          <Button onClick={() => changePrivacy(false)}>Show financial details</Button>
+        </section>}
+        <div style={{ display: privateView ? "none" : "contents" }}>{renderedPage}</div>
       </PageContainer>
 
-      {toast && (
+      {!privateView && toast && (
         <ToastStack>
           <ToastChip role={toast.type === "error" ? "alert" : "status"} $type={toast.type}>{toast.message}</ToastChip>
         </ToastStack>

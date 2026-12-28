@@ -24,6 +24,13 @@ test("all terms must match the same record but may use different fields", () => 
   expect(matchingRecords(rows, ["1"], [])).toEqual([one]);
 });
 
+test("bank references and dates distinguish similar payments without matching import metadata", () => {
+  const payment = { name: "Rent", date: "2026-04-02", statement: { account: "Savings", reference: "007ABC", batchId: "internal" } };
+  const entries = [payment, { ...payment, date: "2026-05-02" }, { ...payment, statement: { reference: "ABC" } }];
+  expect(matchingRecords(entries, ["007abc", "2026-04-02"], [])).toEqual([payment]);
+  expect(matchingRecords(entries, ["internal"], [])).toEqual([]);
+});
+
 test("quick filters intersect with search without mutating or cloning selected records", () => {
   const checks = holdingFilters.filter(item => ["imported", "review"].includes(item.id)).map(item => item.matches);
   const matches = matchingRecords(rows, ["fund"], checks);

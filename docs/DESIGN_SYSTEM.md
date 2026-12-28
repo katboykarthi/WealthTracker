@@ -2,6 +2,31 @@
 
 The [Essentials source map](ESSENTIALS.md) records the native references. The web controls use React, HTML and CSS. Open `/#design-system` directly on the development server, or append `#design-system` to the local app URL and reload. This gallery is loaded only by a development build. It renders examples without mounting the tracker or starting its cloud sync hook.
 
+## Designing from workflows
+
+Use the [desktop review](WORKFLOWS.md#desktop-workflow-map) to identify user decisions, required inputs and visible outcomes. Develop the presentation from WealthTracker’s own navigation, Material 3 Expressive tokens and accessible controls. Keep reference images out of product assets, visual regression baselines and fixtures. Write fresh labels and help, use the project’s licensed symbols or original icons, and keep WealthTracker naming and branding. Do not reproduce another product’s distinctive layout, artwork, copy, marks or code.
+
+These are proposed layouts for further work. Existing screens and controls remain in place.
+
+| Task | WealthTracker design direction | Narrow layout and feedback |
+|---|---|---|
+| Enter a payment from an account | Start from the selected account’s actions. Put amount and date first, then show the chosen account and its projected balance in a `FinancialRow`. Offer a clear way to leave it unlinked. | Use one `BottomSheet` with a visible title and action. Keep the full account label and currency visible when the amount wraps. Return focus to the trigger on cancellation. |
+| Understand a spending limit | Extend the existing Monthly plan with a total and a selectable category breakdown. Open the contributing entries with the same month and currency. | Use a labeled `Meter` and a signed amount. Distinguish no limit, no spending and an excess in text. Keep the month when returning. |
+| Review a holding | Keep value, cost coverage and quote date together. Offer trade history and receipt entry from the holding. Reveal instrument-specific inputs when relevant. | Use `RecordBrowser` cards with the same actions as the table. Show why a price needs review and keep a manual value visible during lookup failure. |
+| Correct or import records | Present the source, selected records and effect on balances before the final action. Keep skipped rows and warnings inspectable. | Stack summaries ahead of row details. Separate a reversible posting from permanent deletion. Retain review choices after a recoverable error. |
+
+For example, an account entry could use **Log a payment** as its title, **Balance after posting** for the computed amount and **Keep unlinked** for the alternative. Use the local wallet symbol alongside a text label. For a missing quote, keep the saved valuation in view and explain **Showing your saved price** next to the retry action. These are draft strings for WealthTracker.
+
+Use fresh synthetic examples for empty, populated, filtered, unavailable and pending states. Verify readable amounts, keyboard focus, reduced motion and theme contrast in WealthTracker. A desktop reference cannot establish mobile behavior.
+
+### Payment review layout
+
+Keep the current WealthTracker destination and selected period in view. Put amount and date first, followed by an optional account choice. On wide screens place a compact balance calculation beside the draft. On phones put it directly above confirmation in reading order. Use tabular numerals and an explicit currency. Pair each change with words and a sign so color is redundant.
+
+When no account is chosen, explain that only the spending report changes for an expense. When linked, show opening balance, signed change and resulting balance together. For transfers show one line per account and both currencies. Announce recalculation politely after a valid edit. On failure retain input and focus the first invalid field. Return focus to the initiating control on cancellation.
+
+Review at 320 CSS pixels and desktop width with keyboard navigation, enlarged text, reduced motion and all three surface themes. Use synthetic fixtures. Check asset licenses independently. Functional comparison provides no guarantee of copyright clearance.
+
 ## Appearance
 
 Open the palette button on an entry screen or in the workspace. Changes preview across the page. Apply saves them, Cancel, Escape, the close button and an outside click discard them. Reset previews the defaults and still needs Apply. A storage failure leaves a session-only selection with a warning.
@@ -72,6 +97,6 @@ The [standalone review](VERIFICATION.md#account-history-and-changed-statements) 
 
 ## Motion and remaining work
 
-The sampled CSS `linear()` curves in `variables.css` use a unit-mass step response sampled every 5% of the interval. Fast spatial uses damping 0.70 and stiffness 650 over 380 ms. Default spatial uses 0.82 and 300 over 500 ms. Effects use critical damping at 1300 over 220 ms. A cubic Bézier fallback and the 380 ms rail easing are provided. CSS transitions can reverse, but they do not maintain Compose's continuous spring velocity. Reduced motion shortens animations and transitions and suppresses dashboard GSAP and chart animation.
+The sampled CSS `linear()` curves in `variables.css` use a unit-mass step response sampled every 5% of the interval. Fast spatial uses damping 0.70 and stiffness 650 over 380 ms. Default spatial uses 0.82 and 300 over 500 ms. Effects use critical damping at 1300 over 220 ms. A cubic Bézier fallback and the 380 ms rail easing are provided. CSS transitions can reverse, but they do not maintain Compose's continuous spring velocity. Dashboard uses the Web Animations API for a 500 ms entrance with a 60 ms stagger. Reduced motion shortens animations and transitions and suppresses Dashboard entrance and chart animation.
 
-All ten active routes now use the shared design system. Allocation pairs each range input with an exact percentage field. Its decorative chart is inert and its legend opens keyboard-accessible holdings tables. The Import page shares radio controls, review sheets and responsive records. Audit leftover styles and inactive components. Validate screen readers, scaling and RTL across all routes, physical touch input and interrupted motion before retiring compatibility styles.
+All eleven routes, including Accounts, use the shared design system. The [saved account workflow](../src/features/accounts/AccountPage.jsx) is separate from the fictional review preview above. Allocation pairs each range input with an exact percentage field. Its decorative chart is inert and its legend opens keyboard-accessible holdings tables. The Import page shares radio controls, review sheets and responsive records. Audit leftover styles and inactive components. Validate screen readers, scaling and RTL across all routes, physical touch input and interrupted motion before retiring compatibility styles.

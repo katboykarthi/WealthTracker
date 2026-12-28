@@ -35,7 +35,17 @@ export function createQuoteSession(key, request = fetch) {
     indiaChecks.set(listing, now.getTime());
     return true;
   }
-  return { lookup, cancel, started, scheduled };
+  let interrupted;
+  function ordered(listings) {
+    const entries = [...listings];
+    const start = entries.findIndex(([code]) => code === interrupted);
+    return start > 0 ? entries.slice(start).concat(entries.slice(0, start)) : entries;
+  }
+  function retryFrom(listing) {
+    interrupted = listing;
+    indiaChecks.delete(listing);
+  }
+  return { lookup, cancel, started, scheduled, ordered, retryFrom };
 }
 
 // Regular weekday windows only. A provider can still return the previous close
@@ -53,7 +63,7 @@ export function refreshWindow(currency, now = new Date()) {
 }
 
 export async function refreshListings(session, listings, stopped, publish, mode, now = new Date()) {
-  for (const [listing, currency] of listings) {
+  for (const [listing, currency] of session.ordered(listings)) {
     if (stopped()) return;
     if (mode === "timer" && !session.scheduled(listing, currency, now)) continue;
     try {
@@ -62,7 +72,10 @@ export async function refreshListings(session, listings, stopped, publish, mode,
     } catch (error) {
       if (stopped()) return;
       publish(listing, null);
-      if (error.stop) return error.message;
+      if (error.stop) {
+        session.retryFrom(listing);
+        return error.message;
+      }
     }
   }
 }

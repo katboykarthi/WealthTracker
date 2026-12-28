@@ -52,6 +52,40 @@ async function checkFinance(context, out, errors, checks) {
     for (const [width, theme] of [[390, "light"], [1440, "dark"], [320, "amoled"]]) {
       await load(width, "empty", theme);
       await button("Wealth").click();
+      await button("Open theme settings").click();
+      await dialog.getByText("Privacy, help and installation").click();
+      await dialog.getByText("Recover a profile").waitFor();
+      await dialog.getByRole("switch", { name: "Hide monetary amounts" }).check();
+      await check("device-preferences", true);
+      await button("Apply").click();
+      await button("Show financial details").waitFor();
+      await page.reload();
+      await button("Show financial details").click();
+      await button("Wealth").click();
+      await button("Add asset").click();
+      await button("EPF / PPF / NPS").click();
+      await field("Name").fill("Pension");
+      await field("Value").fill("250");
+      await field("Total contributed").fill("200");
+      await field("Contributions through").fill("2024-01-31");
+      await field("Valuation date").fill("2024-02-01");
+      await button("Save asset").click();
+      await button("Add asset").click();
+      await button("Gold & Silver").click();
+      await field("Weight (grams)").fill("2");
+      await dialog.getByLabel(/Price per gram/).fill("50");
+      await dialog.getByRole("textbox", { name: /Purity/ }).fill("99.9");
+      await field("Valuation date").fill("2024-02-01");
+      await button("Save asset").click();
+      await button("Review valuations").click();
+      await dialog.getByText("INR 200.00", { exact: true }).waitFor();
+      await dialog.getByText("INR 250.00", { exact: true }).waitFor();
+      await dialog.getByText(/Purity: 99[.]9%/).waitFor();
+      await check("valuation-basis", true);
+      await shot("ValuationBasis");
+      await button("Close").click();
+      await load(width, "empty", theme);
+      await button("Wealth").click();
       for (const sip of [false, true]) {
         const name = sip ? "Monthly fund" : "Bank plan";
         const currency = sip ? "USD" : "INR";
@@ -108,8 +142,8 @@ async function checkFinance(context, out, errors, checks) {
       await button("Edit Local fee").click();
       await treatment.selectOption("transfer");
       await button("Save changes").click();
-      await summary.getByText("−₹0.1", { exact: true }).waitFor();
-      await summary.getByText("+₹0.3", { exact: true }).waitFor();
+      await summary.getByText("−₹0.10", { exact: true }).waitFor();
+      await summary.getByText("+₹0.30", { exact: true }).waitFor();
       await table.getByText("Transfer out").waitFor();
       await page.getByText("Excluded from totals as transfers · 1 entry").waitFor();
       await page.getByText("Expense updated successfully").waitFor({ state: "hidden" });
@@ -126,7 +160,7 @@ async function checkFinance(context, out, errors, checks) {
       await incomeType.selectOption("interest");
       const today = await field("Payment date").inputValue();
       await button("Save changes").click();
-      await summary.getByText("₹0.3", { exact: true }).waitFor();
+      await summary.getByText("₹0.30", { exact: true }).waitFor();
       const investment = page.getByRole("region", { name: "Investment income" });
       await investment.getByText("₹0.1", { exact: true }).first().waitFor();
       await button("Add income").click();
@@ -176,7 +210,7 @@ async function checkFinance(context, out, errors, checks) {
       await button("Record change").click();
       await table.getByText("0.0%").waitFor();
       await button("Money").click();
-      await summary.getByText("₹0.3", { exact: true }).waitFor();
+      await summary.getByText("₹0.30", { exact: true }).waitFor();
       await load(width, "cash", theme);
       const unit = page.getByRole("combobox", { name: "Cash flow currency" });
       const totals = page.locator(".wt-summary");
@@ -193,7 +227,7 @@ async function checkFinance(context, out, errors, checks) {
       assert.equal(await table.getByText("Local fee").count(), 0);
       await button("Money").click();
       await table.getByText("Undated bonus").waitFor();
-      await totals.getByText("+USD 80").waitFor();
+      await totals.getByText("+USD 80.00", { exact: true }).waitFor();
       await tab("Insights");
       await period.selectOption("all");
       await page.getByText(/Totals include 1 undated entry/).waitFor();
@@ -431,6 +465,19 @@ async function checkFinance(context, out, errors, checks) {
       assert.equal(await stockLink.locator("option:checked").innerText(), "Sample Equity · 2024-01-02");
       await button("Cancel").click();
       await button("Wealth").click();
+      await button("Record dividend for Sample Equity").click();
+      assert.equal(await field("Income source").inputValue(), "Sample Equity");
+      await field("Amount (USD)").fill("9.99");
+      await field("Payment date").fill("2024-01-01");
+      await button("Save income").click();
+      await dialog.getByText(/purchased by the payment date/).waitFor();
+      await button("Cancel").click();
+      await button("Dividends for Sample Equity").click();
+      await dialog.getByText("Broker credit", { exact: true }).waitFor();
+      await dialog.getByRole("listitem").filter({ hasText: "2024-02-29" }).getByText("USD 1.25").waitFor();
+      await check("linked-dividends", true);
+      await shot("LinkedDividends");
+      await button("Back to holdings").click();
       await button("Performance").click();
       const dividends = dialog.getByRole("switch", { name: "Include linked dividends" });
       await dialog.getByText("Sample Equity · 1 dividend").waitFor();
@@ -458,6 +505,15 @@ async function checkFinance(context, out, errors, checks) {
       await check("combined-returns", true);
       await shot("CombinedReturns");
       await button("Close").click();
+      await button("Record dividend for Sample Equity").click();
+      await field("Amount (USD)").fill("0.75");
+      await field("Payment date").fill("2024-03-01");
+      await button("Save income").click();
+      await button("Dividends for Sample Equity").click();
+      await dialog.getByText("USD 2.00", { exact: true }).waitFor();
+      await dialog.getByRole("listitem").filter({ hasText: "2024-03-01" }).getByText("USD 0.75").waitFor();
+      await button("Back to holdings").click();
+      await summary.getByText("USD 21", { exact: true }).waitFor();
       const quoteUrl = "https://api.twelvedata.com/quote?symbol=EXAMPLE&exchange=NASDAQ";
       const quoteDay = await page.evaluate(() => new Date().toLocaleDateString("sv-SE", { timeZone: "America/New_York" }));
       await page.route(quoteUrl, route => {
@@ -520,6 +576,31 @@ async function checkFinance(context, out, errors, checks) {
       await summary.getByText("USD 23.25", { exact: true }).waitFor();
       await page.unroute(quoteUrl);
       await page.unroute(newStockUrl);
+      await button("Batch activity").click();
+      await dialog.getByRole("tab", { name: "Batch dividends" }).click();
+      await page.getByLabel(/Paste dividend rows/).fill([
+        "2024-03-01,Sample Equity,0.75,USD", "2024-03-02,Sample Equity,1.50,USD", "invalid",
+      ].join("\n"));
+      await button("Preview rows").click();
+      await dialog.getByText("Duplicate", { exact: true }).waitFor();
+      assert(await button("Post 0 rows").isDisabled());
+      await button("Select ready").click();
+      await check("dividend-batch", true);
+      await button("Post 1 row").click();
+      await dialog.waitFor({ state: "hidden" });
+      await button("Dividends for Sample Equity").click();
+      await dialog.getByText("USD 3.50", { exact: true }).waitFor();
+      await button("Back to holdings").click();
+      await button("Batch activity").click();
+      await page.getByLabel(/Paste trade rows/).fill("2024-03-04,buy,Sample Equity,1,10,0.01");
+      await button("Preview rows").click();
+      await dialog.getByRole("checkbox").check();
+      await check("trade-batch", true);
+      await button("Post 1 row").click();
+      await dialog.waitFor({ state: "hidden" });
+      await button("Trades for Sample Equity").click();
+      await dialog.getByText(/2024-03-04/).first().waitFor();
+      await button("Close").click();
 
       await load(width, "empty", theme);
       await button("Wealth").click();
@@ -538,6 +619,7 @@ async function checkFinance(context, out, errors, checks) {
       await button("Save liability").click();
       await table.getByText("₹725.25", { exact: true }).waitFor();
       const schedule = button("Schedule for Training");
+      await table.getByText("Schedule ended. Check the saved balance.").waitFor();
       await schedule.press("Enter");
       await dialog.getByText("₹1,018.26", { exact: true }).waitFor();
       await dialog.getByText("2024-02-29").waitFor();
@@ -566,6 +648,25 @@ async function checkFinance(context, out, errors, checks) {
       await table.getByText("₹700.25", { exact: true }).waitFor();
       await button("Activity for Training").click();
       await dialog.getByText("INR 28.50", { exact: true }).waitFor();
+      await field("Principal repaid").fill("25.00");
+      await field("Interest paid").fill("2.5");
+      await field("Fee paid").fill("1.00");
+      await button("Record activity").click();
+      const warning = dialog.getByRole("alert").filter({ hasText: "Possible duplicate payment" });
+      await warning.getByText("INR 700.25", { exact: true }).waitFor();
+      await warning.getByText("INR 675.25", { exact: true }).waitFor();
+      assert(await warning.evaluate(node => document.activeElement === node));
+      assert(await button("Record activity").isDisabled());
+      await check("repeat-payment", true);
+      await shot("RepeatPayment");
+      await dialog.getByRole("checkbox", { name: "This is a separate payment" }).check();
+      assert(await button("Record activity").isEnabled());
+      await field("Fee paid").fill("2");
+      await warning.waitFor({ state: "hidden" });
+      await field("Fee paid").fill("1");
+      await button("Record activity").click();
+      await warning.waitFor();
+      assert(await button("Record activity").isDisabled());
       await page.keyboard.press("Escape");
       await button("Overview").click();
       await page.locator(".wt-balance").getByText("−₹700.25", { exact: true }).waitFor();
@@ -591,6 +692,27 @@ async function checkFinance(context, out, errors, checks) {
       await dialog.getByText("Settle in full").waitFor();
       await page.keyboard.press("Escape");
       await table.getByText("₹690", { exact: true }).waitFor();
+      for (let i = 0; i < 2; i++) {
+        await button("Activity for Training").click();
+        await dialog.getByRole("combobox", { name: "Activity" }).selectOption("charge");
+        await field("Charge amount").fill("5");
+        await button("Record activity").click();
+        if (i) {
+          await dialog.getByText("Possible duplicate charge").waitFor();
+          assert(await button("Record activity").isDisabled());
+          await dialog.getByRole("checkbox", { name: "This is a separate charge" }).check();
+          await button("Record activity").click();
+        }
+        await table.getByText(i ? "₹700" : "₹695", { exact: true }).waitFor();
+      }
+      await button("Edit Training").click();
+      await field("Start date").fill(financeDay);
+      await button("Save changes").click();
+      const reminder = table.getByText("Next scheduled EMI", { exact: true });
+      await reminder.waitFor();
+      await reminder.scrollIntoViewIfNeeded();
+      await shot("LoanReminder");
+      await check("loan-reminder", true);
     }
     await load(390, "invalid-amount", "light");
     await page.getByRole("alert").filter({ hasText: /Check missing/ }).waitFor();
@@ -606,6 +728,12 @@ async function checkFinance(context, out, errors, checks) {
       await check("empty", true);
       await button("Add asset").press("Enter");
       await check("picker", true);
+      const typeSearch = field("Search asset types");
+      await typeSearch.fill("unavailable-type");
+      await dialog.getByText("No matching asset types").waitFor();
+      await button("Clear search").click();
+      await typeSearch.fill("Savings");
+      assert.equal(await button("Stocks & Equity").count(), 0);
       await button("Cash & Savings").press("Enter");
       await field("Name").fill("Rainy day");
       await field("Value").fill("12500.25");
@@ -691,6 +819,7 @@ async function checkFinance(context, out, errors, checks) {
 
       await load(width, "many", "dark");
       await button("Wealth").click();
+      await page.getByRole("checkbox", { name: "Select page" }).waitFor();
       await check("long-balances", true);
       await shot("LongBalances");
       await page.getByRole("checkbox", { name: "Select page" }).check();
@@ -747,6 +876,7 @@ async function checkFinance(context, out, errors, checks) {
     }));
     await load(320, "many", "amoled");
     await button("Wealth").click();
+    await button("Add asset").waitFor();
     await check("amoled-assets", true);
     await button("Add asset").click();
     for (const type of ["Stocks & Equity", "Mutual Funds", "Gold & Silver", "FD & RD", "Crypto"]) {
@@ -824,6 +954,27 @@ async function checkFinance(context, out, errors, checks) {
       await load(width, "many", mode);
       await allocation();
       await check("allocation-" + mode, true);
+      await button("Explore scenarios").click();
+      await field("Starting amount (INR)").fill("1000");
+      await field("Annual rate (%)").fill("10");
+      await field("Duration (years)").fill("2");
+      await button("Calculate estimate").click();
+      await dialog.getByText("INR 1210.00", { exact: true }).waitFor();
+      await check("scenarios-" + mode, true);
+      await field("Duration (years)").fill("3");
+      assert.equal(await dialog.getByText("INR 1210.00").count(), 0);
+      await button("Done").click();
+      await button("Explore geographic exposure").click();
+      await dialog.getByText("Unassigned: 100.0%").waitFor();
+      const region = dialog.getByRole("combobox", { name: /^Region for / }).first();
+      await region.selectOption("Asia");
+      await dialog.getByRole("list").getByText("Asia", { exact: true }).waitFor();
+      await check("exposure-" + mode, true);
+      await dialog.getByRole("tab", { name: "Equity only" }).click();
+      await button("Done").click();
+      await button("Explore geographic exposure").click();
+      assert.equal(await region.inputValue(), "");
+      await button("Done").click();
       await button("Preview rebalancing").press("Enter");
       await field("New cash (INR)").fill("12.345");
       await dialog.getByRole("alert").waitFor();
@@ -832,6 +983,7 @@ async function checkFinance(context, out, errors, checks) {
       await dialog.getByText("INR 123.45", { exact: true }).first().waitFor();
       assert.equal(await dialog.getByText(/^Reduce /).count(), 0);
       await check("rebalance-" + mode, true);
+      await dialog.getByText("INR 1,20,00,00,00,00,045.45", { exact: true }).waitFor();
       await shot("Rebalance");
       await button("Done").click();
       const category = page.getByRole("button", { name: /^Cash & Savings/ });
@@ -899,7 +1051,10 @@ async function checkFinance(context, out, errors, checks) {
     assert.equal(await button("Edit targets").count(), 0);
     assert.equal(await page.getByText("Current vs target").count(), 0);
   } finally {
-    await page.evaluate(() => localStorage.removeItem("wealthtracker.theme.mode"));
+    // Apply writes multiple theme and privacy keys to this isolated fixture origin.
+    await page.evaluate(() => {
+      if (location.origin === "https://fixture.test") localStorage.clear();
+    });
     await page.close();
   }
 }

@@ -1,7 +1,11 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { ShellContext } from "../../navigation/ShellStatus";
+import { HelpAndInstallPanel } from "../../../workflow-ui/specialist-assets/HelpAndInstallPanel";
+import { PreferencesAndChannelsPanel } from "../../../workflow-ui/specialist-assets/PreferencesAndChannelsPanel";
+import { useOffline } from "../../../hooks/useOffline";
+import { useContext, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BottomSheet } from "../../../design-system/components/Modal";
-import { Button, ChoiceGroup, ConnectedGroup, IconButton, Switch, TextField } from "../../../design-system/components/Controls";
+import { ActionRow, Button, ChoiceGroup, ColorField, ConnectedGroup, FileInput, IconButton, Switch, TextField } from "../../../design-system/components/Controls";
 import Icon from "../../../design-system/Icon";
 import { useTheme } from "../../../design-system/theme/ThemeProvider";
 import { defaults, modes, normalizeHex, seedOf, seeds } from "../../../design-system/theme/preferences";
@@ -25,7 +29,10 @@ function Preview({ accent }) {
   );
 }
 
-function Appearance({ close }) {
+function Appearance({ close, privacy }) {
+  const shell = useContext(ShellContext);
+  const offline = useOffline();
+  const [hide, setHide] = useState(privacy?.privateView ?? false);
   const { theme, preview, commit } = useTheme();
   const [hex, setHex] = useState(() => seedOf(theme));
   const [reading, setReading] = useState(false);
@@ -62,10 +69,7 @@ function Appearance({ close }) {
     if (customAccent) update({ customAccent, accent: "custom" });
   }
 
-  async function readImage(event) {
-    const image = event.target.files?.[0];
-    event.target.value = "";
-    if (!image) return;
+  async function readImage([image]) {
     const id = ++request.current;
     setReading(true);
     setError("");
@@ -100,7 +104,7 @@ function Appearance({ close }) {
       <>
         <Button variant="text" icon="reset" onClick={reset}>Reset</Button>
         <Button variant="text" onClick={() => close()}>Cancel</Button>
-        <Button disabled={invalid || reading} onClick={() => close(commit())}>Apply</Button>
+        <Button disabled={invalid || reading} onClick={() => { if (privacy && hide !== privacy.privateView) privacy.changePrivacy(hide); close(commit()); }}>Apply</Button>
       </>
     }>
       <div className="wt-appearance">
@@ -111,19 +115,32 @@ function Appearance({ close }) {
           <TextField label="Hex color" value={hex} spellCheck={false} autoComplete="off"
             error={invalid ? "Enter six hex digits, like #386A42." : ""}
             onChange={event => custom(event.target.value)} />
-          <input aria-label="Custom accent color" type="color" value={seedOf(theme)}
-            onChange={event => custom(event.target.value)} />
+          <ColorField label="Custom accent color" value={seedOf(theme)} onChange={custom} />
         </div>
         <ConnectedGroup>
-          <button type="button" className="wt-image-row" onClick={() => file.current.click()}>
-            <span className="wt-leading"><Icon name="image" size={20} /></span>
-            <span>Pick from an image<span className="wt-caption">Processed on this device</span></span>
-            <Icon name="add" size={20} />
-          </button>
+          <ActionRow className="wt-image-row" onClick={() => file.current.click()}
+            leading={<span className="wt-leading"><Icon name="image" size={20} /></span>}
+            label="Pick from an image" description="Processed on this device"
+            trailing={<Icon name="add" size={20} />} />
           <Switch icon="type" label="Use system font" description={theme.systemFont ? "Device default" : "Roboto Flex"}
             checked={theme.systemFont} onChange={systemFont => update({ systemFont })} />
         </ConnectedGroup>
-        <input type="file" hidden ref={file} accept="image/jpeg,image/png,image/webp" onChange={readImage} />
+        {privacy && <details>
+          <summary>Privacy, help and installation</summary>
+          <PreferencesAndChannelsPanel themeLabel={modeNames[theme.mode]} hideAmounts={hide}
+            onToggleHideAmounts={setHide} channels={[
+              { id: "device", label: "In-app notices", availability: "local_only" },
+              { id: "external", label: "Email and push notifications", availability: "unavailable" },
+            ]} />
+          <p>Apply to hide the financial page on this device. Navigation stays available. Anyone with access to this screen can reveal the page.</p>
+          {privacy.temporary && <p role="alert">Storage unavailable. Privacy changes last for this session.</p>}
+          <HelpAndInstallPanel {...shell} offline={offline} guides={[
+            { id: "imports", title: "Review an import", summary: "Check dates, currency and duplicate rows before confirming the import." },
+            { id: "prices", title: "Check a valuation", summary: "Open Wealth and review the price source and observation date before saving a new value." },
+            { id: "backup", title: "Recover a profile", summary: "Open Import, save a recovery copy and review the proposed changes before restoring." },
+          ]} />
+        </details>}
+        <FileInput hidden ref={file} aria-label="Theme image" accept="image/jpeg,image/png,image/webp" onFiles={readImage} />
         {error && <span className="wt-caption" role="alert">{error}</span>}
         <span className="wt-caption" role="status">{reading ? "Reading colors…" : "Changes apply only on this device."}</span>
       </div>
@@ -131,7 +148,7 @@ function Appearance({ close }) {
   );
 }
 
-export default function ThemePicker() {
+export default function ThemePicker({ privacy }) {
   const [open, setOpen] = useState(false);
   const [temporary, setTemporary] = useState(false);
   function close(persisted) {
@@ -142,7 +159,7 @@ export default function ThemePicker() {
     <>
       <IconButton icon="palette" label="Open theme settings" aria-haspopup="dialog"
         aria-expanded={open} onClick={() => setOpen(true)} />
-      {open && <Appearance close={close} />}
+      {open && <Appearance close={close} privacy={privacy} />}
       {temporary && !open && createPortal(
         <div className="wt-storage-alert" role="alert">
           Device storage unavailable. This theme lasts for this session.

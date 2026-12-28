@@ -1,3 +1,4 @@
+import { hasMatch } from "../../features/wealth/loanExpenseReview";
 import { useState } from "react";
 import { Button } from "../../design-system/components/Controls";
 import { EmptyState, FinancePage, Meter, Summary } from "../../design-system/components/Finance";
@@ -15,7 +16,7 @@ import { scales } from "../../features/accounts/book";
 
 const sorts = recordSorts(recordedBalance);
 
-export default function LiabilitiesPage({ liabilities: loans, currency: primary, day, onAdd, onUpdate, onDelete }) {
+export default function LiabilitiesPage({ matching, liabilities: loans, currency: primary, day, onAdd, onUpdate, onDelete }) {
   const [editor, setEditor] = useState(null);
   const [activity, setActivity] = useState(null);
   const [comparison, setComparison] = useState(null);
@@ -32,13 +33,14 @@ export default function LiabilitiesPage({ liabilities: loans, currency: primary,
   const columns = [
     { label: "Liability", render: loan => <>{loan.name}
       <span className="wt-caption">{loan.label || "Liability"}</span>
-      {loan.interest != null && <span className="wt-caption">{loan.interest}% p.a.</span>}</> },
+      {loan.interest != null && <span className="wt-caption">{loan.rateChanges && "Variable · starts at "}{loan.interest}% p.a.</span>}</> },
     { label: "Principal", numeric: true, render: loan => formatBalance(loan.principal ?? recordedBalance(loan), currency) },
     { label: "Monthly EMI", numeric: true, render: loan => loan.emi ? formatBalance(loan.emi, currency) : "—" },
     { label: "Outstanding", numeric: true, render: loan => {
       const balance = recordedBalance(loan);
       return <>
         <span className={balance > 0 ? "wt-loss" : "wt-gain"}>{formatBalance(balance, currency)}</span>
+        {hasMatch(loan) && <span className="wt-caption">Unmatch expenses in Activity before deleting.</span>}
         {balance !== null && scales[currency] === 2 && <div><Button variant="text" aria-label={"Activity for " + loan.name}
           onClick={() => setActivity(loan)}>Activity</Button></div>}
         {balance > 0 && scales[currency] === 2 && Number(loan.emi) > 0 && loan.interest != null && loan.interest !== "" &&
@@ -79,10 +81,11 @@ export default function LiabilitiesPage({ liabilities: loans, currency: primary,
             <RecordBrowser key={currency} records={liabilities} label="liabilities" sorts={sorts} columns={columns}
               rowKey={row => liabilities.indexOf(row)} selectionKey={row => row}
               describe={loan => loan.name + " · " + formatBalance(recordedBalance(loan), currency) + " outstanding"}
+              canDelete={loan => !hasMatch(loan)}
               onEdit={record => setEditor({ record })} onDelete={onDelete} />
           </>}
-      {activity && <PaymentDialog loan={activity} today={day} close={() => setActivity(null)} save={onUpdate} />}
-      {comparison && <PrepaymentDialog loan={comparison} close={() => setComparison(null)} />}
+      {activity && <PaymentDialog matching={matching && { ...matching, liabilities: loans }} loan={activity} today={day} close={() => setActivity(null)} save={onUpdate} />}
+      {comparison && <PrepaymentDialog loan={comparison} day={day} close={() => setComparison(null)} />}
       {editor && (
         <Modal wide title={editor.record ? "Edit liability" : "Add liability"} onDismiss={close}>
           <LiabilityForm record={editor.record} currency={primary} day={day} onSave={save} onCancel={close} />

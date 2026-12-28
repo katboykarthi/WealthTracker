@@ -50,7 +50,11 @@ export function useTrackerRuntime() {
 
   const {
     allocation,
+    moneyPlan,
+    matchPayment,
+    savePlan,
     accountBook,
+    savePastSnapshot,
     saveEvent,
     prepareBackup,
     saveImport,
@@ -153,7 +157,7 @@ export function useTrackerRuntime() {
     stockSession,
     isMobile,
     currency,
-    cash,
+    cash: { ...cash, moneyPlan, savePlan, matchPayment, liabilities, allIncomes: incomes, allExpenses: expenses },
     portfolioFx: { quote: portfolioRate, setQuote: setPortfolioRate },
     allocation,
     toast,
@@ -189,6 +193,7 @@ export function useTrackerRuntime() {
     updateExpense,
     deleteExpense,
     accountBook,
+    savePastSnapshot,
     saveEvent,
     prepareBackup,
     saveImport,

@@ -38,20 +38,28 @@ export function TrackedStockEditor({ stock, save, close }) {
 
 function TradeDetails({ row, accounts }) {
   const money = amount => display(amount, row.currency);
+  const event = accounts?.tradeLinks.get(row.id);
   if (isAction(row.kind)) return <div className="wt-finance-preview">
     <div>{row.date} · {actionLabel(row)}</div>
     <div>Shares <strong>{row.before} → {row.after}</strong></div>
-    <span className="wt-caption">{row.kind === "bonus" ? "New zero-cost lot" : "Cost retained in each lot"} · No cash movement</span>
+    {row.cashMinor ? <>
+      <div>Fraction settled <strong>{row.fraction} share</strong></div>
+      <div>Net cash in lieu <span>{money(row.cashMinor)}</span></div>
+      <div>{row.kind === "bonus" ? "Bonus cost" : "FIFO cost"} <span>{money(row.basis)}</span></div>
+      <div>Realized gain / loss <strong>{money(row.gain)}</strong></div>
+      {event && <span>Posted to {accounts.accounts.get(event.account).name}</span>}
+      {accounts?.undone.has(row.id) && <span>Cash posting reversed</span>}
+    </> : <span className="wt-caption">{row.kind === "bonus" ? "New zero-cost lot" : "Cost retained in each lot"} · No cash movement</span>}
   </div>;
   if (row.kind === "opening") return <div className="wt-finance-preview">
     <div>Opening lot <strong>{shareLabel(row.quantity)}</strong></div>
     <div>Original cost <span>{money(row.basis)}</span></div>
   </div>;
   const sale = row.kind === "sell";
-  const event = accounts?.tradeLinks.get(row.id);
   return <div className="wt-finance-preview">
     <div>{row.date} · {sale ? "Sell" : "Buy"} <strong>{shareLabel(row.quantity)}</strong></div>
     {row.broker && <span className="wt-caption">{row.broker.account} · Trade ID {row.broker.reference}</span>}
+    {row.broker?.settlementDate && <span className="wt-caption">Settlement {row.broker.settlementDate}</span>}
     {event && <div>{accounts.accounts.get(event.account).name} <span>{money(event.value)}</span></div>}
     {accounts?.undone.has(row.id) && <span className="wt-caption">Cash posting reversed</span>}
     <div>Price per share <span>{row.currency} {row.price}</span></div>
@@ -71,7 +79,7 @@ export function TradeDialog({ stock, currency, save, close, book, accounts, save
   const [busy, setBusy] = useState(false);
   const [id] = useState(() => crypto.randomUUID());
   const [draft, setDraft] = useState({ currency: currency === "USD" ? "USD" : "INR", date: localDay(),
-    name: "", kind: "buy", quantity: "", price: "", fee: "", count: "", per: "1", market: "" });
+    name: "", kind: "buy", quantity: "", price: "", fee: "", count: "", per: "1", market: "", cash: "" });
   const action = isAction(draft.kind);
   const [review, setReview] = useState(null);
   const [error, setError] = useState("");
@@ -84,7 +92,7 @@ export function TradeDialog({ stock, currency, save, close, book, accounts, save
   if (problem) return <Modal title="Stock trades" onDismiss={close}><span role="alert">{problem}</span></Modal>;
   function edit(row) {
     setDraft(isAction(row.kind) ? { ...draft, kind: row.kind, date: row.date,
-      count: row.count, per: row.per, market: String(stock.cmp) }
+      count: row.count, per: row.per, market: String(stock.cmp), cash: row.cashMinor ? (row.cashMinor / 100).toFixed(2) : "" }
       : { name: stock.name, kind: row.kind, date: row.date, currency: row.currency,
       quantity: row.quantity, price: row.price, fee: (row.feeMinor / 100).toFixed(2) });
     setAccount(accounts?.tradeLinks.get(row.id)?.account || "");
@@ -93,7 +101,8 @@ export function TradeDialog({ stock, currency, save, close, book, accounts, save
   }
   function field(key) {
     return { value: draft[key], onChange: event => {
-      if (key === "currency") setAccount("");
+      if (key === "currency" || (key === "kind" && isAction(event.target.value) !== action) ||
+          (key === "cash" && !event.target.value)) setAccount("");
       setDraft({ ...draft, [key]: event.target.value });
       setError("");
     } };
@@ -113,7 +122,7 @@ export function TradeDialog({ stock, currency, save, close, book, accounts, save
       }
       const batch = withTradeCash({ reverseTrades: editing && id,
         changes: new Map(stock ? [[stock, next]] : []), additions: stock ? [] : [next] },
-        book, action ? {} : { [draft.currency]: account });
+        book, action && !draft.cash ? {} : { [draft.currency]: account });
       setError("");
       setReview({ next, state: stockHistory(next, today), batch });
     } catch (reason) { setError(reason.message); }
@@ -192,8 +201,16 @@ export function TradeDialog({ stock, currency, save, close, book, accounts, save
         <span className="wt-caption">{draft.kind === "split"
           ? "A 2 for 1 split replaces each share with two. Use 1 for 2 for a reverse split."
           : "A 1 for 2 bonus adds one share for every two held. Bonus shares form a new zero-cost FIFO lot."}
-          {" "}Check fractional shares in the preview. Cash settlements are excluded.</span>
+          {" "}Leave cash blank to keep fractional shares.</span>
         <TextField label={"Current market price (" + draft.currency + ")"} inputMode="decimal" required {...field("market")} />
+        <TextField label={"Net cash in lieu (" + draft.currency + ")"} inputMode="decimal" placeholder="Optional" {...field("cash")} />
+        {draft.cash && <>
+          <span className="wt-caption">Enter the net amount received for the entire fractional entitlement.
+            {draft.kind === "bonus" ? " Only the bonus fraction is settled at zero cost." : " The split fraction uses FIFO cost."}
+            {" "}An account posting records a sale on the effective date. Update all devices before saving.</span>
+          <TradeAccount state={accounts} currency={draft.currency} value={account}
+            select={value => { setAccount(value); setError(""); }} />
+        </>}
       </> : <>
       <div className="wt-form-row">
         <TextField label="Shares" inputMode="decimal" required {...field("quantity")} />
