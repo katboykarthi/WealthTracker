@@ -187,7 +187,7 @@ export function reviewRestore(text, prepared) {
     for (const group of ["incomes", "expenses"]) checkAssignments(plan, group, data[group] ?? []);
     const state = readBook(data.accountBook === undefined ? emptyBook : data.accountBook);
     checkTradeLinks(data.assets ?? [], state);
-    const cash = availableCash(data);
+    const cash = availableCash(data, state.linked);
     for (const event of state.linked.values()) check(matchesSource(event, cash));
     const linked = (data.goals ?? []).filter(goal => goal.trackBy === "asset" && !goal.linkedAssetDeleted);
     for (const goal of linked) {

@@ -67,8 +67,32 @@ function fixtures(api) {
     accountBook, reversed, stock, settledStock, settledBook, plan, active, cleared: save(active, []) }));
 }
 
+async function checkLinkedTransfers(current) {
+  const previous = await readers("db506fce35963ed71ed2b65e5f8962b1862e0cd6", "targets");
+  const date = "2024-02-29";
+  const open = id => ({ kind: "open", id, name: id, type: "Savings", currency: "INR", group: "", date, value: 5000 });
+  const leg = account => ({ id: account + "/1", name: "Move", amount: 10, date, month: "2024-02", currency: "INR",
+    statement: { account, batchId: account, reference: "Move", occurrence: 1, importedAt: "2024-03-01T00:00:00.000Z" } });
+  const debit = leg("Main");
+  const credit = leg("Reserve");
+  const accountBook = { version: 1, events: [open("Main"), open("Reserve"),
+    current.paymentLink("expenses", debit, "Main", "out"), current.paymentLink("incomes", credit, "Reserve", "in")] };
+  const before = { accountBook, incomes: [credit], expenses: [debit] };
+  const marked = { incomes: [{ ...credit, cashTreatment: "transfer" }], expenses: [{ ...debit, cashTreatment: "transfer" }] };
+  const text = await current.makeBackup("synthetic", { ...before, ...marked }).file.text();
+  const old = previous.makeBackup("synthetic", before);
+  assert.deepEqual([...previous.readBook(accountBook).accounts.values()].map(row => row.balance), [4000, 6000]);
+  assert.throws(() => previous.reviewRestore(text, old));
+  assert.deepEqual(current.reviewRestore(text, current.makeBackup("synthetic", before)).patch, marked);
+  const legacy = await old.file.text();
+  assert.deepEqual(current.reviewRestore(legacy, current.makeBackup("synthetic", { ...before, ...marked })).patch,
+    { incomes: [credit], expenses: [debit] });
+  console.log("Linked transfers preserve balances. Previous restore rejects exclusions. Current restore accepts both files.");
+}
+
 async function run() {
   const current = await readers(null, "targets");
+  await checkLinkedTransfers(current);
   const data = fixtures(current);
   assert.deepEqual(data.cleared, data.plan);
   const before = { assets: [], accountBook: data.basic, moneyPlan: data.plan };

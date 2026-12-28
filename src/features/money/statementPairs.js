@@ -1,4 +1,4 @@
-import { availableCash, cashKey, readBook } from "../accounts/book";
+import { availableCash, cashKey, matchesSource, readBook } from "../accounts/book";
 import { loanMatches } from "../wealth/loanExpenseReview";
 
 const normalize = value => String(value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
@@ -17,7 +17,8 @@ function compatible(row, other, delayed) {
 }
 
 export function statementPairs(profile) {
-  const { linked } = readBook(profile.accountBook);
+  const { linked, accounts } = readBook(profile.accountBook);
+  const postings = new Map();
   const matched = loanMatches(profile);
   const sources = availableCash(profile);
   const groups = { expenses: new Map(), incomes: new Map() };
@@ -28,7 +29,12 @@ export function statementPairs(profile) {
           row.incomeType || row.linkedAssetId != null || row.month !== row.date?.slice?.(0, 7)) continue;
       const key = cashKey(group, row.id);
       const source = sources.get(key);
-      if (!source || source.refund || source.currency !== "INR" || linked.has(key) || matched.has(key)) continue;
+      if (!source || source.refund || source.currency !== "INR" || matched.has(key)) continue;
+      const link = linked.get(key);
+      if (link) {
+        if (!matchesSource(link, sources)) continue;
+        postings.set(row, link);
+      }
       const day = Date.parse(source.date) / 86400000;
       const amount = Math.abs(source.value);
       const identity = day + "/" + amount;
@@ -48,7 +54,14 @@ export function statementPairs(profile) {
         const date = outgoing ? day + delay : day - delay;
         for (const other of opposite.get(date + "/" + amount) ?? []) {
           if (!compatible(row, other, delay > 0)) continue;
-          yield outgoing ? { debit: row, credit: other } : { debit: other, credit: row };
+          const debit = outgoing ? row : other;
+          const credit = outgoing ? other : row;
+          const from = postings.get(debit);
+          const to = postings.get(credit);
+          if (!from && !to) yield { debit, credit };
+          else if (from && to && from.account !== to.account) {
+            yield { debit, credit, from, to, fromName: accounts.get(from.account).name, toName: accounts.get(to.account).name };
+          }
         }
       }
     }
@@ -57,9 +70,10 @@ export function statementPairs(profile) {
   return pairs;
 }
 
-export function statementPairPatch(profile, { debit, credit }) {
+export function statementPairPatch(profile, { debit, credit, from, to }) {
   const choices = statementPairs(profile).get(debit);
-  if (!choices || !Array.from(choices()).some(pair => pair.debit === debit && pair.credit === credit)) {
+  if (!choices || !Array.from(choices()).some(pair => pair.debit === debit && pair.credit === credit &&
+      pair.from === from && pair.to === to)) {
     throw Object.assign(Error("Review the latest statement entries."), { code: "plan-stale" });
   }
   const mark = row => ({ ...row, cashTreatment: "transfer" });

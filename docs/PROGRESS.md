@@ -23,7 +23,8 @@ Reconciled 28 December 2026. Use this list for work that spans multiple phases. 
 - [x] Show [in-app loan reminders](VERIFICATION.md#loan-reminders) in Wealth → Liabilities.
 - [x] Review [unlinked INR statement transfers](IMPORTS.md#review-statement-transfers) and exclude both sides from cash flow together.
 - [x] Allow [multiple transfer choices and delayed credits](VERIFICATION.md#statement-transfer-choices) for unlinked INR imports.
-- [ ] Review linked-account statement transfers while preserving account balances, import undo and backup compatibility.
+- [x] Review [linked-account statement transfers](VERIFICATION.md#linked-statement-transfers) while preserving account balances, import undo and recovery in the updated build.
+- [ ] Update installed clients before marking posted transfers and keep a [compatible recovery build](BACKUP.md#choosing-a-recovery-build).
 - [ ] Review additional recurring frequencies, irregular loan periods, variable rates, corporate actions and fractional settlements. See the [financial audit](AUDIT.md#separate-financial-work-still-open).
 - [ ] Investigate the remaining bundle warning and import worker isolation. Keep commercial and shared-profile features deferred.
 

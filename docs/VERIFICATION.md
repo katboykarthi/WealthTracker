@@ -1,5 +1,13 @@
 # Baseline and verification
 
+## Linked statement transfers
+
+On 28 December 2026, all 1,069 tests in 105 suites passed. Integration passed lint, ledger reconciliation, an external build and the Dashboard size check. Vite still warns about the 808,438-byte entry bundle. The [pair tests](../src/features/money/statementPairs.test.js) verify account identity, exact posting details, unchanged balances, link-only reversal and undo of one batch. The [recovery tests](../src/features/backup/restore.test.js) restore both classifications and reject missing or altered linked amounts.
+
+The [historical reader test](../qa/compatibility.cjs) confirmed that `db506fc` reads both balances but rejects restore of the transfer-marked profile. The updated build restores the previous and current backups. Three focused Chrome checks passed with accessibility scans at 320, 390 and 1440 px. The first two review posted statements and the last checks unlinked entries.
+
+Firefox passed all 90 sync scans. The [Firestore demo suite](../qa/firestore.cjs) passed with temporary QA copies on loopback port 61902 because 8189 was occupied. It checked stale review rejection, retries, unchanged postings, attempts to edit or delete a linked debit and clearing its reporting exclusion.
+
 ## Statement transfer choices
 
 On 28 December 2026, integration passed lint, 1,065 tests in 105 suites, reconciliation, an external build and the Dashboard size check. The entry bundle warning remains at 807,851 bytes. All five [pair tests](../src/features/money/statementPairs.test.js) passed in Asia/Kolkata and America/Los_Angeles. They cover leap day, the three-calendar-day limit, reference requirements, reverse inspection and preserving other candidates.

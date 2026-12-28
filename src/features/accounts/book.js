@@ -132,7 +132,7 @@ export function cashKey(group, id) {
 
 // A typed source identity survives reordering. Ambiguous IDs and transfers
 // cannot be linked by guessing. A changed source requires an explicit undo.
-export function availableCash(profile) {
+export function availableCash(profile, existingLinks) {
   const result = new Map();
   for (const group of ["incomes", "expenses"]) {
     for (const row of profile[group] ?? []) {
@@ -143,8 +143,13 @@ export function availableCash(profile) {
         continue;
       }
       result.set(key, null);
-      if (!calendarDay(row.date) || ![undefined, "standard", ...(group === "incomes" ? ["refund"] : [])]
-        .includes(row.cashTreatment)) continue;
+      // Only readers validating an existing statement posting supply links.
+      // A reporting exclusion must never make a new payment or loan link eligible.
+      const postedTransfer = row.cashTreatment === "transfer" && existingLinks?.has(key) &&
+        row.statement?.batchId && row.statement.account?.trim?.() && row.month === row.date?.slice?.(0, 7) &&
+        cashUnit(row) === "INR";
+      if (!calendarDay(row.date) || (!postedTransfer && ![undefined, "standard", ...(group === "incomes" ? ["refund"] : [])]
+        .includes(row.cashTreatment))) continue;
       const currency = cashUnit(row);
       try {
         const value = minor(row.amount, currency);

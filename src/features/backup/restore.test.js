@@ -7,11 +7,34 @@ import { recordAction, recordTrade } from "../wealth/trades";
 import { makePlan, setInstalment } from "../wealth/monthlyPlans";
 import { emptyPlan, changePlan } from "../money/plan";
 import { withTradeCash } from "../accounts/tradeCash";
+import { paymentLink } from "../accounts/book";
+import { statementPairPatch, statementPairs } from "../money/statementPairs";
 
 global.Blob = NodeBlob;
 const row = { id: 1, name: "Test", date: "2024-02-29", amount: 100 };
 const base = { expenses: [row], incomes: [], goals: [], snapshots: [], assets: [], liabilities: [] };
 const prepared = makeBackup("owner", base);
+test("linked statement exclusions round-trip while missing and changed sources fail restore", async () => {
+  const leg = account => ({ ...row, id: account + "/1", currency: "INR", month: "2024-02",
+    statement: { account, batchId: account, occurrence: 1, reference: "Move", importedAt: "2024-03-01T00:00:00.000Z" } });
+  const debit = leg("Main");
+  const credit = leg("Other");
+  const open = id => ({ kind: "open", id, name: id, currency: "INR", date: row.date, type: "Savings", group: "", value: 20000 });
+  const accountBook = { version: 1, events: [open("Main"), open("Other"),
+    paymentLink("expenses", debit, "Main", "out"), paymentLink("incomes", credit, "Other", "in")] };
+  const original = { ...base, accountBook, expenses: [debit], incomes: [credit] };
+  const [choice] = statementPairs(original).get(debit)();
+  const paired = { ...original, ...statementPairPatch(original, choice) };
+  const before = makeBackup("owner", original);
+  const after = makeBackup("owner", paired);
+  expect(reviewRestore(await after.file.text(), before).patch.expenses).toEqual(paired.expenses);
+  expect(reviewRestore(await before.file.text(), after).patch.incomes).toEqual(original.incomes);
+  for (const expenses of [[], [{ ...paired.expenses[0], amount: 9 }]]) {
+    const bad = makeBackup("owner", { ...paired, expenses });
+    const text = await bad.file.text();
+    expect(() => reviewRestore(text, before)).toThrow();
+  }
+});
 async function review(patch, uid = "owner") {
   return reviewRestore(await makeBackup(uid, { ...base, ...patch }).file.text(), prepared);
 }

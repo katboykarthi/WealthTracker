@@ -1,4 +1,6 @@
-import { cashKey, paymentLink } from "../accounts/book";
+import { availableCash, cashKey, paymentLink, readBook } from "../accounts/book";
+import { checkStatementPatch, statementPatch } from "../imports/statementPosting";
+import { linkStatementPatch, statementLinks } from "../imports/statementLinks";
 import { cashTotals } from "./cashFlow";
 import { statementPairs, statementPairPatch } from "./statementPairs";
 
@@ -65,7 +67,7 @@ test("review can choose either direction without changing the other candidates",
   expect(() => statementPairPatch(patch, { debit, credit })).toThrow();
 });
 
-test("stale, reversed, linked and loan-matched entries cannot be marked", () => {
+test("stale, reversed, partially linked and loan-matched entries cannot be marked", () => {
   const apply = state => statementPairPatch(state, { debit, credit });
   expect(() => apply({ ...profile, incomes: [{ ...credit }] })).toThrow();
   expect(() => statementPairPatch(profile, { debit: credit, credit: debit })).toThrow();
@@ -75,4 +77,52 @@ test("stale, reversed, linked and loan-matched entries cannot be marked", () => 
   const payment = { kind: "payment", id: "p", date, before: 2000, principal: 1234, interest: 0,
     fee: 0, after: 766, currency: "INR", scale: 2, expenseKey: cashKey("expenses", debit.id) };
   expect(statementPairs({ ...profile, liabilities: [{ id: 1, value: 7.66, payments: [payment] }] }).size).toBe(0);
+});
+
+const bank = { kind: "open", id: "one", name: "Main", type: "Savings", currency: "INR", value: 5000, group: "", date };
+const reserve = { ...bank, id: "two", name: "Vault" };
+const from = paymentLink("expenses", debit, bank.id, "sent");
+const to = paymentLink("incomes", credit, reserve.id, "received");
+const posted = { ...profile, accountBook: { version: 1, events: [bank, reserve, from, to] } };
+
+test("review requires both current postings, distinct accounts and exact source values", () => {
+  const [choice] = statementPairs(posted).get(debit)();
+  expect(choice).toMatchObject({ fromName: "Main", toName: "Vault" });
+  expect(() => statementPairPatch(posted, { debit, credit })).toThrow();
+  for (const changed of [{ ...to, account: bank.id }, { ...to, value: 1200 }, { ...to, date: "2026-01-03" }]) {
+    const stale = { ...posted, accountBook: { version: 1, events: [bank, reserve, from, changed] } };
+    expect(statementPairs(stale).size).toBe(0);
+    expect(() => statementPairPatch(stale, choice)).toThrow();
+  }
+});
+
+test("classification preserves balances and import undo reverses only the selected batch", () => {
+  const [choice] = statementPairs(posted).get(credit)();
+  const paired = { ...posted, ...statementPairPatch(posted, choice) };
+  const balances = state => [...readBook(state.accountBook).accounts.values()].map(account => account.balance);
+  expect(balances(paired)).toEqual([3766, 6234]);
+  expect(availableCash(paired).get(from.key)).toBeNull();
+  expect(statementPairs(paired).size).toBe(0);
+  expect(statementLinks(paired, "Daily", bank.id, true)[0].error).toBe("");
+  const undone = statementPatch(paired, { undoStatement: "Daily", reviewedBook: paired.accountBook });
+  checkStatementPatch(paired, undone);
+  expect(undone.expenses).toEqual([]);
+  expect(undone.incomes).toEqual(paired.incomes);
+  expect(balances(undone)).toEqual([5000, 6234]);
+  expect(statementLinks(undone, "Reserve", reserve.id, true)[0].error).toBe("");
+});
+
+test("reversing just the posting keeps both exclusions and prevents a second link", () => {
+  const [choice] = statementPairs(posted).get(debit)();
+  const paired = { ...posted, ...statementPairPatch(posted, choice) };
+  const reversed = linkStatementPatch(paired, {
+    reviewedBook: paired.accountBook, reviewedExpenses: paired.expenses, reviewedIncomes: paired.incomes,
+    linkStatement: { batchId: "Daily", accountId: bank.id, reverse: true, keys: [from.key], operationId: "unlink" },
+  });
+  checkStatementPatch(paired, reversed);
+  expect(reversed.expenses).toBe(paired.expenses);
+  expect(reversed.incomes).toBe(paired.incomes);
+  expect(readBook(reversed.accountBook).accounts.get(bank.id).balance).toBe(5000);
+  expect(statementLinks(reversed, "Daily", bank.id, false)[0].error).toMatch(/transfer status/);
+  expect(() => paymentLink("expenses", reversed.expenses[0], bank.id, "again")).toThrow();
 });

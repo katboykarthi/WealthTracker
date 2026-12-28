@@ -298,7 +298,7 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
   const state = useMemo(() => {
     try { return readBook(book); } catch { return null; }
   }, [book]);
-  const sources = useMemo(() => availableCash({ incomes, expenses }), [incomes, expenses]);
+  const sources = useMemo(() => availableCash({ incomes, expenses }, state?.linked), [incomes, expenses, state]);
   const labels = useMemo(() => cashLabels({ incomes, expenses }, sources), [incomes, expenses, sources]);
   if (!state || !save) return <FinancePage title="Accounts"><span role="alert">Account history unavailable. Saving is paused.</span></FinancePage>;
   const rows = [...state.accounts.values()].sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name));

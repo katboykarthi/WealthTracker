@@ -13,6 +13,7 @@ This is a snapshot of one signed-in owner's saved tracker document. It excludes 
 
 Keep the original JSON and a build that supports every feature in the backup. Check the proposed changes for accounts, holdings and monthly targets before confirming a restore. A successful file preview alone does not establish compatibility.
 
+- For a [statement transfer](IMPORTS.md#review-statement-transfers) with active account postings, use a build with linked statement transfer support. Restore in `db506fc` treats transfer-marked cash entries as unavailable for verifying those postings. Keep the original JSON and update all devices before using this classification.
 - The PR #4 account reader rejects transfers with separate credit dates, dated FX quotes and trade cash postings. Reversing a trade posting leaves the original event in history.
 - The PR #5 restore preview omits money plan changes. Phase 4 rejects a contributions list even when empty.
 - Phase 5 and the current reader reproduced the tested trade-date postings, holdings and monthly target changes in both directions.

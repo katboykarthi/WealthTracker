@@ -16,7 +16,9 @@ export function StatementPairReview({ entry, choices, save, close }) {
   const index = choices.findIndex(item => other(item) === selected);
   const pair = choices.length === 1 ? choices[0] : counts.get(labels[index]) === 1 ? choices[index] : null;
   const [reviewed, setReviewed] = useState(null);
-  const confirmed = Boolean(pair && reviewed?.debit === pair.debit && reviewed?.credit === pair.credit);
+  const confirmed = Boolean(pair && reviewed?.debit === pair.debit && reviewed?.credit === pair.credit &&
+    reviewed.from === pair.from && reviewed.to === pair.to &&
+    reviewed.fromName === pair.fromName && reviewed.toName === pair.toName);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function apply() {
@@ -48,6 +50,7 @@ export function StatementPairReview({ entry, choices, save, close }) {
       <span className="wt-caption">{row.date} · {row.statement.reference || "No bank reference"}</span>
     </div>)}
     {pair.debit.month !== pair.credit.month && <strong>These entries affect two reporting months.</strong>}
+    {pair.from && <span>Already posted from {pair.fromName} to {pair.toName}. Both account balances stay unchanged.</span>}
     <span>Exclude both entries from income and spending. They stay separate in Activity.
       No money moves. To reverse this choice, edit each entry.</span>
     <Checkbox checked={confirmed} disabled={busy} onChange={checked => setReviewed(checked ? pair : null)}>

@@ -147,7 +147,8 @@ function CashForm({ stock, ledger, saveEvent, pending, setPending, record, incom
     if (categoryId && !categories.some(item => item.id === categoryId)) return setError("Review the category.");
     if (categoryId) entry.categoryId = categoryId;
     else delete entry.categoryId;
-    if (record && (!ledger || (linked && !matchesSource(linked, availableCash({ [group]: [entry] }))))) {
+    const existing = record?.cashTreatment === "transfer" ? ledger?.linked : undefined;
+    if (record && (!ledger || (linked && !matchesSource(linked, availableCash({ [group]: [entry] }, existing))))) {
       return setError("Review the account history and reverse the link before changing this posting.");
     }
     if (!accountId) return onSave(entry);

@@ -7,7 +7,7 @@ import { equal } from "./equal";
 import { validTargets } from "../../features/allocation/targets";
 import { linkChanged } from "../../features/goals/progress";
 import { checkImportCapacity } from "./capacity";
-import { availableCash, matchesSource, readBook } from "../../features/accounts/book";
+import { availableCash, cashKey, matchesSource, readBook } from "../../features/accounts/book";
 import { checkTradeAppend, checkTradeLinks } from "../../features/accounts/tradeCash";
 
 const groups = ["assets", "liabilities", "incomes", "expenses", "goals", "snapshots"];
@@ -93,9 +93,21 @@ export async function writeChanges(db, ref, baseline, changes, active, { importi
     // Another device may have linked an existing row without changing the cash arrays.
     // Statement operations validate their own paired reversals above.
     if (!posting && (patch.incomes || patch.expenses) && raw.accountBook) {
-      const before = availableCash(current);
-      const after = availableCash({ ...current, ...patch });
-      for (const event of readBook(raw.accountBook).linked.values()) {
+      const { linked } = readBook(raw.accountBook);
+      // Ordinary edits can preserve or clear a reviewed exclusion. Creating
+      // one on a posted statement requires the two-sided review transaction.
+      const exclusions = new Set();
+      for (const group of ["incomes", "expenses"]) {
+        for (const row of current[group]) {
+          if (row?.cashTreatment === "transfer") {
+            const key = cashKey(group, row.id);
+            if (linked.has(key)) exclusions.add(key);
+          }
+        }
+      }
+      const before = availableCash(current, exclusions);
+      const after = availableCash({ ...current, ...patch }, exclusions);
+      for (const event of linked.values()) {
         if (patch[event.group] && matchesSource(event, before) && !matchesSource(event, after)) conflict(event.group);
       }
     }

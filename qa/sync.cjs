@@ -69,6 +69,16 @@ const firebase = `
     profile.incomes[0].date = "2024-03-01";
     profile.incomes[0].month = "2024-03";
     profile.incomes.push({ ...leg("Other credit", "Travel"), date: "2024-02-29", month: "2024-02" });
+    if (location.search.includes("posted-pair")) {
+      const open = (id, name) => ({ kind: "open", id, name, type: "Savings", currency: "INR",
+        date: "2024-01-01", group: "", value: 50000 });
+      const post = (row, group, account) => ({ kind: "link", id: "link-" + account, account, group,
+        date: row.date, currency: "INR", sourceId: row.id, key: JSON.stringify([group, row.id]),
+        refund: false, value: group === "incomes" ? 15000 : -15000 });
+      profile.accountBook = { version: 1, events: [open("a", "Main bank"), open("b", "Savings bank"),
+        open("c", "Travel bank"), post(profile.expenses.at(-1), "expenses", "a"),
+        post(profile.incomes[0], "incomes", "b"), post(profile.incomes[1], "incomes", "c")] };
+    }
   }
   if (location.search.includes("duplicates")) {
     profile.assets = [{ id: 7, name: "First wallet", typeId: "cash", value: 15 },
@@ -220,7 +230,8 @@ async function checkSync(context, out, errors, checks) {
       await table.getByText("Lunch", { exact: true }).waitFor({ state: "hidden" });
       assert.deepEqual((await saved()).map(row => [row.id, row.name, row.amount]), [[1, "Train pass", 175.5]]);
 
-      await page.goto("https://fixture.test/?scenario=statement-pair&mode=" + theme);
+      const postedPair = width !== 1440;
+      await page.goto("https://fixture.test/?scenario=statement-pair&mode=" + theme + (postedPair ? "&posted-pair" : ""));
       await page.evaluate(() => sessionStorage.removeItem("fixture.written"));
       await button("Money").click();
       await page.getByRole("tab", { name: "Insights", exact: true }).click();
@@ -231,10 +242,11 @@ async function checkSync(context, out, errors, checks) {
       assert.equal(await alternative.inputValue(), "-1");
       assert(await button("Mark both as transfers").isDisabled());
       await alternative.selectOption("0");
-      await pair.getByText("To Travel").waitFor();
+      await pair.getByText("To Travel", { exact: true }).waitFor();
       await pair.getByRole("checkbox").check();
       await alternative.selectOption("1");
       await pair.getByText("To Reserve").waitFor();
+      if (postedPair) await pair.getByText(/Already posted from Main bank to Savings bank/).waitFor();
       await pair.getByText("These entries affect two reporting months.").waitFor();
       assert(await button("Mark both as transfers").isDisabled());
       await pair.getByRole("checkbox").check();
@@ -253,6 +265,7 @@ async function checkSync(context, out, errors, checks) {
       assert.equal(paired.incomes[1].cashTreatment, undefined);
       assert.equal(paired.expenses.at(-1).cashTreatment, "transfer");
       assert.equal(paired.expenses[0].cashTreatment, undefined);
+      if (postedPair) assert.equal(paired.accountBook.events.length, 6);
       assert.equal(await page.getByText("Excluded cash entry", { exact: true }).count(), 2);
 
       await page.goto("https://fixture.test/?scenario=repeat-charge&mode=" + theme);

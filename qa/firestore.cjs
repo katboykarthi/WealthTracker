@@ -239,6 +239,28 @@ async function checkMoneyPlan(alice) {
     assert.deepEqual(savedPair[group], [{ ...pairBase[group][0], cashTreatment: "transfer" }, ...pairBase[group].slice(1)]);
   }
   assert.deepEqual(savedPair.accountBook, pairBase.accountBook);
+  const { paymentLink, readBook } = require(path.join(outdir, "accounts.cjs"));
+  const open = id => ({ id, kind: "open", date: "2025-01-01", currency: "INR",
+    name: id, type: "Savings", group: "", value: 5000 });
+  const from = paymentLink("expenses", pairAction.debit, "main", "sent");
+  const to = paymentLink("incomes", pairAction.credit, "reserve", "received");
+  const posted = { ...pairBase, accountBook: { version: 1, events: [open("main"), open("reserve"), from, to] } };
+  const markPosted = () => saveMoneyPlan(pairRef.firestore, pairRef, posted, { ...pairAction, from, to }, () => true);
+  await assert.rejects(markPosted(), { code: "plan-stale" });
+  await setDoc(pairRef, { phase: "app", ...posted });
+  const change = expenses => writeChanges(pairRef.firestore, pairRef, posted, { expenses }, () => true);
+  await assert.rejects(change(markedPair.expenses), { code: "tracker-conflict" });
+  const result = await markPosted();
+  assert.deepEqual(await markPosted(), result);
+  const refreshed = (await getDocFromServer(pairRef)).data();
+  assert.deepEqual(refreshed.accountBook, posted.accountBook);
+  assert.deepEqual([...readBook(refreshed.accountBook).accounts.values()].map(row => row.balance), [3500, 6500]);
+  for (const expenses of [[], [{ ...refreshed.expenses[0], amount: 16 }]]) {
+    await assert.rejects(writeChanges(pairRef.firestore, pairRef, refreshed, { expenses }, () => true),
+      { code: "tracker-conflict" });
+  }
+  await writeChanges(pairRef.firestore, pairRef, refreshed, { expenses: posted.expenses }, () => true);
+  assert.deepEqual((await getDocFromServer(pairRef)).data().accountBook, posted.accountBook);
   const planRows = [{ id: 0, month: "2025-02", name: "Rail", amount: 3 }];
   const basePlan = { moneyPlan: emptyPlan, incomes: [], expenses: planRows };
   await setDoc(planRef, { phase: "app", incomes: [], expenses: planRows });
