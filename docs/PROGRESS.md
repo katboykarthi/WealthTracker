@@ -18,7 +18,8 @@ Reconciled 28 December 2026. Use this list for work that spans multiple phases. 
 
 ### Local backlog
 
-- [ ] Review transfer pairing and duplicate expenses beyond statement reimports. Add filtered activity export and loan reminders.
+- [x] Add [filtered activity export](VERIFICATION.md#filtered-activity-export) with a local JSON download and consent.
+- [ ] Review transfer pairing and duplicate expenses beyond statement reimports. Add loan reminders.
 - [ ] Review additional recurring frequencies, irregular loan periods, variable rates, corporate actions and fractional settlements. See the [financial audit](AUDIT.md#separate-financial-work-still-open).
 - [ ] Investigate the remaining bundle warning and import worker isolation. Keep commercial and shared-profile features deferred.
 
@@ -144,7 +145,7 @@ Next is workflow 06, guided transfer correction. Keep both original postings vis
 - [x] Stable assignments, archive, rename and reviewed rules preserve history. Checked bulk assignment and statement undo after classification.
 - [x] Category limits support refunds, credit, previous-month copy and optional carry. Monthly templates support calendar review, missed months, confirmation, skip and stop.
 - [x] Filter activity, inspect both transfer legs, return from quick actions and reconcile category details with monthly cash flow. See [verification](VERIFICATION.md#phase-2-verification) for results.
-- [ ] Before deployment, verify production permissions and recovery on older profiles. Extra frequencies, permanent category deletion and filtered activity export remain outside this phase.
+- [ ] Before deployment, verify production permissions and recovery on older profiles. Extra frequencies and permanent category deletion remain outside this phase.
 
 ## Phase 1 - Accounts and transaction integrity
 

@@ -1,4 +1,4 @@
-import { activityRows, filterActivity, spending, totalsFor } from "./activityData";
+import { activityReport, activityRows, filterActivity, spending, totalsFor } from "./activityData";
 import { changePlan, emptyPlan } from "./plan";
 
 const date = "2024-02-29";
@@ -11,6 +11,26 @@ const entry = { date, amount: 1.2, id: 0, name: "Ticket", categoryId: "trip" };
 const cash = { moneyPlan: changePlan(emptyPlan, { type: "create", id: "trip", kind: "expense", name: "Trips" }),
   currency: "INR", allExpenses: [entry, { ...entry, id: "0", categoryId: undefined, amount: 4 }],
   allIncomes: [{ ...entry, cashTreatment: "refund", amount: 2 }, { ...entry, id: 1, currency: "USD" }] };
+
+test("filtered report retains both transfer scales and reversal without private metadata", () => {
+  const { rows } = activityRows(cash, book);
+  const report = activityReport(filterActivity(rows, { accountId: "b" }), "INR");
+  expect(report.transactions).toEqual([{ date, name: "Daily to Travel", kind: "transfer", creditDate: date,
+    reversedOn: date, debit: { account: "Daily", currency: "INR", scale: 2, amountMinor: 10 },
+    credit: { account: "Travel", currency: "JPY", scale: 0, amountMinor: 1 } }]);
+});
+
+test("export includes every match, preserves refunds and flags unreadable amounts", () => {
+  const allIncomes = Array.from({ length: 65 }, (_, id) => ({ ...entry, id, cashTreatment: "refund",
+    notes: "Private", statement: { reference: "Private" }, amount: id ? 1.2 : "bad" }));
+  const { rows } = activityRows({ ...cash, allIncomes }, book);
+  const report = activityReport(filterActivity(rows, { kind: "refund", query: "Private" }), "INR");
+  expect(report.transactions).toHaveLength(65);
+  expect(report.transactions[0].amountMinor).toBeNull();
+  expect(report.transactions[64]).toEqual({ date, name: "Ticket", kind: "refund", category: "Trips",
+    direction: "credit", currency: "INR", scale: 2, amountMinor: 120 });
+  expect(JSON.stringify(report)).not.toContain("Private");
+});
 
 test("one reversed pair, two inspectable legs, no cash flow and typed source keys", () => {
   const { rows } = activityRows(cash, book);

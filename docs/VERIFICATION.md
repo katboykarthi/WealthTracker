@@ -1,5 +1,11 @@
 # Baseline and verification
 
+## Filtered activity export
+
+On 28 December 2026, integration passed lint, 1,052 tests in 102 suites, ledger reconciliation, an external build and the Dashboard size check. Vite still warns about the 806,108-byte entry bundle. Tests cover 65 matching refunds, unreadable amounts, omitted private metadata and a reversed INR to JPY transfer with independent scales.
+
+The [Chrome fixture](../qa/book.cjs) searches for Sample fare, dismisses the export after checking consent, confirms consent resets, and reads the downloaded JSON to verify the single matching expense and its category at 320 and 1440 px. The export uses synthetic records in these checks.
+
 ## Missing statement references
 
 On 28 December 2026, two regression tests reproduced missed duplicates when a bank export omitted a reference. All 73 focused tests passed after the fix. Integration passed lint, 1,050 tests in 102 suites, reconciliation, an external build and the Dashboard size check. The main bundle warning remains at 806.10 kB.

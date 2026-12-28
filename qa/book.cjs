@@ -466,6 +466,18 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await button("Explore activity").click();
       const query = field("Search activity");
       await query.fill("Sample fare");
+      await button("Export filtered").click();
+      assert(await button("Download activity").isDisabled());
+      await page.getByRole("checkbox", { name: /Include private names/ }).check();
+      await page.keyboard.press("Escape");
+      await button("Export filtered").click();
+      assert(await button("Download activity").isDisabled());
+      await page.screenshot({ path: path.join(out, width + "-ActivityExport.png") });
+      await page.getByRole("checkbox", { name: /Include private names/ }).check();
+      const [activityFile] = await Promise.all([page.waitForEvent("download"), button("Download activity").click()]);
+      const activity = JSON.parse(await fs.readFile(await activityFile.path(), "utf8"));
+      assert.deepEqual(activity.transactions.map(row => row.name), ["Sample fare"]);
+      assert.equal(activity.transactions[0].category, "Trips");
       await button("Inspect Sample fare").click();
       await page.getByRole("dialog").getByText(/Trips/).waitFor();
       await button("Back to results").click();

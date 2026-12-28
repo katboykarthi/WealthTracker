@@ -1,5 +1,5 @@
-import { cashKey, display, readBook } from "../accounts/book";
-import { cashAmount, cashTotals, cashUnit } from "./cashFlow";
+import { cashKey, display, readBook, scales } from "../accounts/book";
+import { cashAmount, cashMinor, cashTotals, cashUnit } from "./cashFlow";
 import { getMonthValueFromEntry } from "../../utils/dateFilters";
 import { formatBalance } from "../../utils/formatting";
 
@@ -45,10 +45,28 @@ export function activityRows(cash, book) {
       kindLabel: reversals.has(event.id) ? "Reversed transfer" : "Transfer",
       month: event.date.slice(0, 7), dateLabel: event.date, accountIds: [from.id, to.id],
       amountLabel: display(event.value, from.currency) + " to " + display(event.received, to.currency),
+      transfer: { from: from.name, to: to.name, debitMinor: event.value, creditMinor: event.received,
+        debitCurrency: from.currency, creditCurrency: to.currency },
       note: event.note, credit, reversal: reversals.get(event.id) });
   }
   return { accounts, rows: rows.sort((a, b) => String(b.month || "").localeCompare(a.month || "") ||
     String(b.dateLabel).localeCompare(String(a.dateLabel))) };
+}
+
+export function activityReport(rows, currency) {
+  const transactions = rows.map(row => {
+    const base = { date: row.dateLabel, kind: row.kind, name: row.name };
+    if (row.transfer) {
+      const { from, to, debitMinor, creditMinor, debitCurrency, creditCurrency } = row.transfer;
+      return { ...base, creditDate: row.credit, reversedOn: row.reversal,
+        debit: { account: from, currency: debitCurrency, scale: scales[debitCurrency], amountMinor: debitMinor },
+        credit: { account: to, currency: creditCurrency, scale: scales[creditCurrency], amountMinor: creditMinor } };
+    }
+    return { ...base, account: row.accountName, category: row.categoryName,
+      direction: row.group === "incomes" ? "credit" : "debit",
+      currency: cashUnit(row.entry), scale: 2, amountMinor: cashMinor(row.entry) };
+  });
+  return { format: "wealthtracker-activity-v1", currency, transactions };
 }
 
 export function filterActivity(rows, filters) {

@@ -90,7 +90,11 @@ Use string category IDs. Cash references are opaque keys from Core, preserving t
 
 **Integrated behavior**. [Activity](../src/features/money/Activity.jsx) opens from Insights. Quick actions use existing routes and retain the filter view until return. The selectionControl callback offers checkboxes only for unassigned, uniquely identified cash rows with an available category. One selection has one direction. The confirmation lists the exact entries. Changing filters or source arrays invalidates the selection. [Activity data](../src/features/money/activityData.js) includes transfers once by debit month, with credit and reversal dates in details. Monthly comparisons exclude undated rows and suppress percentages for nonpositive or missing bases.
 
-[Schedule](../src/features/money/Schedule.jsx) shows the selected month and earliest outstanding month per template. Opening a month never posts a payment. The calendar marks scheduled dates and the list supplies amounts and states. [Budget calculations](../src/features/money/budgets.js) preserve negative spending as credit. Custom category icons, permanent deletion, extra recurrence frequencies and activity export remain outside this phase.
+[Schedule](../src/features/money/Schedule.jsx) shows the selected month and earliest outstanding month per template. Opening a month never posts a payment. The calendar marks scheduled dates and the list supplies amounts and states. [Budget calculations](../src/features/money/budgets.js) preserve negative spending as credit. Custom category icons, permanent deletion and extra recurrence frequencies remain outside this phase.
+
+In [Activity](../src/features/money/Activity.jsx), choose **Export filtered** after filtering. The JSON file contains a snapshot of every matching row. Checkboxes for category assignment and spending drill-down choices do not narrow the export. With no matches, export is disabled. Each download requires consent. Keep the file private because transaction descriptions and account names can identify people.
+
+The `wealthtracker-activity-v1` report omits notes, bank reference fields, search terms and internal IDs. Dates retain month-only and undated labels. Divide each integer amount by 10 raised to its scale. An unreadable cash amount is null. Paired transfers include both legs with their own currencies and scales, the credit date and any reversal date. A cash entry marked as a transfer retains its original direction without creating another leg.
 
 ### Data conventions
 

@@ -8,8 +8,31 @@ import { Modal } from "../../design-system/components/Modal";
 import TrendChart from "../../design-system/components/TrendChart";
 import { Records } from "../../design-system/components/Records";
 import { formatBalance } from "../../utils/formatting";
-import { activityRows, filterActivity, spending, totalsFor } from "./activityData";
+import { activityReport, activityRows, filterActivity, spending, totalsFor } from "./activityData";
+import { downloadReport } from "./ReportExport";
 import { CashCurrency } from "./Period";
+
+function ActivityExport({ report, close }) {
+  const [consent, setConsent] = useState(false);
+  function download() {
+    if (!consent) return;
+    downloadReport(report, "wealthtracker-activity.json");
+    close();
+  }
+  return <Modal title="Export filtered activity" onDismiss={close} actions={<>
+      <Button variant="text" onClick={close}>Cancel</Button>
+      <Button disabled={!consent} onClick={download}>Download activity</Button>
+    </>}>
+      <div className="wt-form">
+        <strong>{report.transactions.length} matching {report.transactions.length === 1 ? "record" : "records"} / {report.currency}</strong>
+        <span>This local JSON file includes all filtered results, regardless of checkbox selection.
+          Transfers include both currencies. Notes and bank reference fields are omitted.</span>
+        {report.transactions.some(row => row.amountMinor === null) &&
+          <span>Amounts that need review appear as null in the file.</span>}
+        <Checkbox checked={consent} onChange={setConsent}>Include private names, dates, categories, accounts and amounts</Checkbox>
+      </div>
+    </Modal>;
+}
 
 function Comparison({ rows, period, money, currency }) {
   const groups = new Map();
@@ -77,6 +100,7 @@ function BatchCategory({ marked, cash, categories, clear }) {
 export function Activity({ cash, book, shortcut }) {
   const [filters, setFilters] = useState({});
   const [detail, setDetail] = useState(null);
+  const [report, setReport] = useState(null);
   const [selected, setSelected] = useState(null);
   const [selection, setSelection] = useState(null);
   const [action, setAction] = useState(null);
@@ -139,12 +163,14 @@ export function Activity({ cash, book, shortcut }) {
         <Checkbox label={"Select " + row.name} checked={chosen.has(row.id)}
           disabled={Boolean(targetKind && targetKind !== direction(row))} onChange={checked => toggle(row, checked)} />}
         rows={filtered} totalRecords={rows.length} filters={filters} activeChips={chips}
+        onExport={() => setReport(activityReport(filtered, cash.currency))}
         periods={[{ id: "", label: "All months" }, ...periods]} accounts={options} categories={categories}
         onChangeFilter={change} onRemoveChip={id => change(id, "")}
         onClearFilters={() => { setFilters({}); setSelected(null); }}
         onSelectRow={id => setDetail(filtered.find(row => row.id === id))}
         totals={{ incomeLabel: money(totals.income), expenseLabel: money(totals.expense), netLabel: money(totals.net),
           excludedTransfersLabel: String(filtered.filter(row => row.kind === "transfer").length) }} />
+      {report && <ActivityExport report={report} close={() => setReport(null)} />}
       {detail && <Modal title={detail.name} onDismiss={() => setDetail(null)}>
         <p>{detail.kindLabel} / {detail.dateLabel} / {detail.amountLabel}</p>
         <p>{detail.accountName || (detail.unlinked && "Unlinked")} {detail.categoryName}</p>
