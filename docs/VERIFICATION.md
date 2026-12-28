@@ -1,5 +1,11 @@
 # Baseline and verification
 
+## Repeated loan activity
+
+On 28 December 2026, 16 focused tests passed. Cases included same-ID retries, equivalent decimal amounts, changed splits, payments and prepayments after reconciliation, linked expenses and the difference between paid fees and unpaid charges. Integration passed lint, all 1,048 tests in 102 suites, an external build and the Dashboard size check. The main bundle warning remains at 806.10 kB.
+
+All 165 synthetic Chrome finance scans passed. At 390 px light, 1440 px dark and 320 px AMOLED, repeating a payment focused the warning and disabled saving. Changing a fee cleared confirmation. Cancelling preserved INR 700.25. After reconciliation to INR 690, two INR 5 charges reached INR 700 only after confirming the second. The 320 and 390 px captures showed the warning, balance comparison and checkbox together. This local review uses the current loan history and does not search bank statements or change the database schema.
+
 ## Overlapping trade books
 
 On 28 December 2026, two regression tests reproduced an earlier same-day fill being available for append and a missing warning when the original file's times were unavailable. After the change, 49 focused tests passed. The checks covered unique manual links, repeated IDs, matching account and holding boundaries, mixed offsets, ties, prior days, later fills, realized gains and undo.

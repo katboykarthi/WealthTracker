@@ -1,5 +1,10 @@
 # WealthTracker V2 progress
 
+## Core follow-up - Repeated loan activity
+
+- [x] Review matching same-day amounts before recording another payment, prepayment or unpaid charge. Show the balance effect and clear confirmation when the entry changes. See [repeat checks](VERIFICATION.md#repeated-loan-activity).
+- [x] Preserve same-ID retries, existing payment links and the stored record format. This check applies to a single loan's activity history.
+
 ## Core follow-up - Overlapping trade books
 
 - [x] Use exact matches in overlapping broker reports to check same-day order before appending trades. Disable earlier fills and warn when timing is incomplete. Preserve saved history, cash records and existing manual matches. See [ordering checks](VERIFICATION.md#overlapping-trade-books).

@@ -71,3 +71,15 @@ export function recordPayment(loan, input, today) {
   validatePaymentHistory(updated);
   return updated;
 }
+
+// Retries keep their ID. A fresh ID can still describe the same lender entry.
+// Principal-only payments and prepayments can represent the same cash outflow.
+export function reviewPayment(loan, input, today) {
+  const updated = recordPayment(loan, input, today);
+  if (updated === loan) return { updated, repeat: null };
+  const next = updated.payments.at(-1);
+  const repeated = loan.payments?.some(row =>
+    row.date === next.date && (row.kind === "charge") === (next.kind === "charge") &&
+    row.principal === next.principal && row.interest === next.interest && row.fee === next.fee);
+  return { updated, repeat: repeated ? next : null };
+}

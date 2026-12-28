@@ -647,6 +647,25 @@ async function checkFinance(context, out, errors, checks) {
       await table.getByText("₹700.25", { exact: true }).waitFor();
       await button("Activity for Training").click();
       await dialog.getByText("INR 28.50", { exact: true }).waitFor();
+      await field("Principal repaid").fill("25.00");
+      await field("Interest paid").fill("2.5");
+      await field("Fee paid").fill("1.00");
+      await button("Record activity").click();
+      const warning = dialog.getByRole("alert").filter({ hasText: "Possible duplicate payment" });
+      await warning.getByText("INR 700.25", { exact: true }).waitFor();
+      await warning.getByText("INR 675.25", { exact: true }).waitFor();
+      assert(await warning.evaluate(node => document.activeElement === node));
+      assert(await button("Record activity").isDisabled());
+      await check("repeat-payment", true);
+      await shot("RepeatPayment");
+      await dialog.getByRole("checkbox", { name: "This is a separate payment" }).check();
+      assert(await button("Record activity").isEnabled());
+      await field("Fee paid").fill("2");
+      await warning.waitFor({ state: "hidden" });
+      await field("Fee paid").fill("1");
+      await button("Record activity").click();
+      await warning.waitFor();
+      assert(await button("Record activity").isDisabled());
       await page.keyboard.press("Escape");
       await button("Overview").click();
       await page.locator(".wt-balance").getByText("−₹700.25", { exact: true }).waitFor();
@@ -672,6 +691,19 @@ async function checkFinance(context, out, errors, checks) {
       await dialog.getByText("Settle in full").waitFor();
       await page.keyboard.press("Escape");
       await table.getByText("₹690", { exact: true }).waitFor();
+      for (let i = 0; i < 2; i++) {
+        await button("Activity for Training").click();
+        await dialog.getByRole("combobox", { name: "Activity" }).selectOption("charge");
+        await field("Charge amount").fill("5");
+        await button("Record activity").click();
+        if (i) {
+          await dialog.getByText("Possible duplicate charge").waitFor();
+          assert(await button("Record activity").isDisabled());
+          await dialog.getByRole("checkbox", { name: "This is a separate charge" }).check();
+          await button("Record activity").click();
+        }
+        await table.getByText(i ? "₹700" : "₹695", { exact: true }).waitFor();
+      }
     }
     await load(390, "invalid-amount", "light");
     await page.getByRole("alert").filter({ hasText: /Check missing/ }).waitFor();
