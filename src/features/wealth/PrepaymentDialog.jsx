@@ -32,8 +32,10 @@ export default function PrepaymentDialog({ loan, day, close }) {
     <form className="wt-form" onSubmit={calculate} onChange={() => { setInvalid(false); setResult(null); }}>
       <strong>{loan.name} · {unit} {loan.value ?? loan.principal} outstanding · {loan.rateChanges && "Starting at "}{loan.interest}% per year</strong>
       {loan.rateChanges && <span>Annual rates by EMI month {loan.rateChanges.map(row => row.month + " · " + row.rate + "%").join(", ")}</span>}
-      <span className="wt-caption">Estimate only. Assumes a payment today, each EMI month's annual rate divided by 12,
-        monthly rounding and the next EMI in one month. Enter fees and taxes as amounts paid upfront.
+      <span className="wt-caption">Estimate only. Assumes a payment today. {loan.firstEmiDate > day
+        ? "Future interest through " + loan.firstEmiDate + " uses days from today over 365, excluding accrued interest. Later EMIs use the annual rate divided by 12."
+        : "The next EMI is in one month. Each EMI uses its month's annual rate divided by 12."}
+        {" "}Enter fees and taxes as amounts paid upfront.
         Comparing does not change this loan.</span>
       <TextField label="Extra principal" inputMode="decimal" name="principal" required />
       <div className="wt-form-row">
@@ -47,7 +49,7 @@ export default function PrepaymentDialog({ loan, day, close }) {
         <div className="wt-finance-preview">
           <div>Upfront payment <strong>{money(result.upfront)}</strong></div>
           <div>Remaining principal <strong>{money(result.remaining)}</strong></div>
-          <div>Without prepayment <strong>{result.baseline.months} months · {money(result.baseline.interest)} interest</strong></div>
+          <div>Without prepayment <strong>{result.baseline.months} payments · {money(result.baseline.interest)} interest</strong></div>
         </div>
         <div className="wt-form-row">
           {option(result.remaining ? "Keep current EMI" : "Settle in full", result.keepPayment)}

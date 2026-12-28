@@ -3,6 +3,30 @@ import { calcEndDate, calcOutstanding, recordedBalance } from "../../utils/liabi
 
 const loan = Object.freeze({ principal: 1000, emi: 400, interest: 12, startDate: "2024-01-31", value: 725.25 });
 
+test("short opening period uses actual days only once, then the first EMI day each month", () => {
+  const terms = { ...loan, firstEmiDate: "2024-02-15", interest: 36.5 };
+  const result = paymentSchedule(terms, "2024-02-14");
+  expect(result).toMatchObject({ openingDays: 15, outstanding: 1000, endDate: "2024-04-15" });
+  expect(result.rows[0]).toMatchObject({ date: "2024-02-15", interest: 15, balance: 615 });
+  expect(result.rows[1]).toMatchObject({ date: "2024-03-15", interest: 18.71 });
+  expect(paymentSchedule(terms, "2024-02-15").outstanding).toBe(615);
+});
+
+test("long first period includes leap day, takes the due month's rate and preserves the 31st", () => {
+  const result = paymentSchedule({ ...loan, firstEmiDate: "2024-03-31",
+    rateChanges: [{ month: "2024-03", rate: 36.5 }, { month: "2024-04", rate: 0 }] });
+  expect(result.openingDays).toBe(60);
+  expect(result.rows.map(row => [row.date, row.interest])).toEqual([
+    ["2024-03-31", 60], ["2024-04-30", 0], ["2024-05-31", 0],
+  ]);
+});
+
+test("one day rounds a half paise up and a long opening charge can exceed the EMI", () => {
+  const tiny = paymentSchedule({ ...loan, firstEmiDate: "2024-02-01", principal: 5, interest: 36.5 });
+  expect(tiny.rows[0].interest).toBe(0.01);
+  expect(paymentSchedule({ ...loan, emi: 15, firstEmiDate: "2024-04-01" }).error).toContain("2024-04-01");
+});
+
 test("apply changes by due month without replacing the saved balance", () => {
   const rateChanges = [{ month: "2024-03", rate: "24" }, { month: "2024-04", rate: 0 }];
   const result = paymentSchedule({ ...loan, rateChanges }, "2024-03-31");

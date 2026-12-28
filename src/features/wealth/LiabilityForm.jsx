@@ -15,6 +15,7 @@ export default function LiabilityForm({ record, currency, day, onSave, onCancel 
   const [principal, setPrincipal] = useState(String(record?.principal ?? record?.value ?? ""));
   const [emi, setEmi] = useState(String(record?.emi ?? ""));
   const [startDate, setStart] = useState(record?.startDate || "");
+  const [firstEmi, setFirstEmi] = useState(record?.firstEmiDate || "");
   const [interest, setInterest] = useState(String(record?.interest ?? ""));
   const [changes, setChanges] = useState(record?.rateChanges ?? []);
   function updateChange(index, patch) {
@@ -24,8 +25,9 @@ export default function LiabilityForm({ record, currency, day, onSave, onCancel 
   const [balance, setBalance] = useState(String(recordedBalance(record) ?? ""));
   const [error, setError] = useState("");
   const schedule = useMemo(() => principal && Number(emi) > 0 && startDate
-    ? paymentSchedule({ principal, emi, interest, startDate, rateChanges: changes.length ? changes : undefined }, day)
-    : null, [principal, emi, interest, startDate, changes, day]);
+    ? paymentSchedule({ principal, emi, interest, startDate, firstEmiDate: firstEmi || undefined,
+      rateChanges: changes.length ? changes : undefined }, day)
+    : null, [principal, emi, interest, startDate, firstEmi, changes, day]);
   const estimate = schedule ? schedule.outstanding : recordedBalance({ principal });
   const code = record?.currency || currency;
   const type = record?.type || (record ? "other" : LIABILITY_TYPES[0].id);
@@ -45,7 +47,8 @@ export default function LiabilityForm({ record, currency, day, onSave, onCancel 
       return setError("Enter a positive principal and valid amounts with up to two decimal places.");
     }
     if (endDate && startDate && endDate < startDate) return setError("End date must follow the start date.");
-    if (changes.length && !schedule?.rows) return setError(schedule?.error || "Enter the start date and EMI for rate changes.");
+    if (firstEmi && endDate && firstEmi > endDate) return setError("First EMI must be on or before the end date.");
+    if ((firstEmi || changes.length) && !schedule?.rows) return setError(schedule?.error || "Enter the start date and EMI.");
     if (changes.length && changes.at(-1).month > schedule.endDate.slice(0, 7)) {
       return setError("Remove rate changes after the estimated final payment.");
     }
@@ -63,6 +66,8 @@ export default function LiabilityForm({ record, currency, day, onSave, onCancel 
     };
     if (changes.length) updated.rateChanges = storedRates(startDate, changes);
     else delete updated.rateChanges;
+    if (firstEmi) updated.firstEmiDate = firstEmi;
+    else delete updated.firstEmiDate;
     if (!record?.payments) return onSave(updated);
     try {
       onSave(reconcileLoan(record, updated, day, crypto.randomUUID()));
@@ -92,6 +97,8 @@ export default function LiabilityForm({ record, currency, day, onSave, onCancel 
         <TextField label="Start date" type="date" value={startDate} onChange={event => setStart(event.target.value)} />
         <TextField label="End date" type="date" value={endDate} onChange={event => setEnd(event.target.value)} />
       </div>
+      <TextField label="First EMI date" aria-label="First EMI date" type="date" value={firstEmi} onChange={event => setFirstEmi(event.target.value)}
+        hint="Leave blank for monthly payments from one month after opening. Enter a date to use actual days over 365 for the first period, then monthly payments on that day. Update all devices before using this option." />
       {changes.length > 0 && <span className="wt-caption">Annual interest above is the starting rate.
         Each new rate applies to the full EMI month you choose and continues until the next change.
         Enter changes in date order. Update all devices before saving.</span>}
@@ -106,7 +113,7 @@ export default function LiabilityForm({ record, currency, day, onSave, onCancel 
       <Button type="button" variant="tonal" disabled={changes.length >= 1200}
         onClick={() => setChanges([...changes, { month: "", rate: "" }])}>Add rate change</Button>
       {schedule?.error && <span className="wt-loss" role="status">{schedule.error}
-        {!changes.length && " You can still save a lender balance."}</span>}
+        {!changes.length && !firstEmi && " You can still save a lender balance."}</span>}
       {schedule?.rows && <LoanPreview schedule={schedule} currency={code} />}
       <TextField label={"Outstanding balance (" + code + ")"} inputMode="decimal" value={balance}
         placeholder={formatBalance(estimate, code)} onChange={event => setBalance(event.target.value)}

@@ -19,8 +19,26 @@ export function readRateChanges(startDate, changes) {
   return result;
 }
 
+export function openingPeriod(startDate, firstEmiDate) {
+  if (firstEmiDate === undefined) return null;
+  const start = calendarDay(startDate);
+  const first = calendarDay(firstEmiDate);
+  if (!start || start.getUTCFullYear() < 100 || !first || first <= start) {
+    return { error: "Enter a first EMI date after the loan start date." };
+  }
+  return { first, days: (first - start) / 86400000 };
+}
+
+// Multiply before division so exact half-paise ties round up once per payment.
+export function interestCharge(balance, annual, days) {
+  const amount = annual.times(balance);
+  return (days === undefined ? amount.div(1200) : amount.times(days).div(36500))
+    .toDecimalPlaces(0).toNumber();
+}
+
 export function validLoanRates(loan) {
-  if (loan?.rateChanges === undefined) return true;
+  if (loan?.rateChanges === undefined && loan?.firstEmiDate === undefined) return true;
+  if (openingPeriod(loan.startDate, loan.firstEmiDate)?.error) return false;
   return Boolean(parsePaise(loan.principal) && parsePaise(loan.emi) && decimal(loan.interest) &&
     readRateChanges(loan.startDate, loan.rateChanges));
 }

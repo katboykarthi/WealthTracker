@@ -7,6 +7,12 @@ const reminder = (day, changes = {}) => {
   return loanReminder(record, paymentSchedule(record, day), day);
 };
 
+test("the reminder follows the first EMI date and the new monthly anchor", () => {
+  const terms = { firstEmiDate: "2024-02-15" };
+  expect(reminder("2024-02-14", terms)).toMatchObject({ days: 1, date: "2024-02-15" });
+  expect(reminder("2024-02-16", terms)).toMatchObject({ date: "2024-03-15" });
+});
+
 test("uses the original month-end anchor and the smaller final payment", () => {
   expect(reminder("2024-04-29", { rateChanges: [{ month: "2024-03", rate: 24 },
     { month: "2024-04", rate: 0 }] })).toMatchObject({ date: "2024-04-30", payment: 222.2 });

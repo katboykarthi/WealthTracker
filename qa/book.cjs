@@ -858,6 +858,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await button("Add liability").click();
       const rateDialog = page.getByRole("dialog");
       await field("Loan name").fill("Variable");
+      await field("First EMI date").fill("2024-02-15");
       await field("Principal (INR)").fill("1000");
       await field("Annual interest (%)").fill("12");
       await field("Monthly EMI (INR)").fill("400");
@@ -869,6 +870,8 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await lenderBalance.fill("725.25");
       await button("Save liability").click();
       await button("Schedule for Variable").click();
+      await rateDialog.getByText(/15 calendar days over 365/).waitFor();
+      await rateDialog.getByText("2024-03-15", { exact: true }).waitFor();
       await rateDialog.getByText("0%", { exact: true }).first().waitFor();
       await page.screenshot({ path: path.join(out, width + "-VariableLoan.png") });
       await audit(page, width + "-variable-loan", errors, checks);
@@ -876,6 +879,8 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await button("Edit Variable").click();
       assert.equal(await lenderBalance.inputValue(), "725.25");
       assert.equal(await field("First EMI month 1").inputValue(), "2024-03");
+      assert.equal(await field("First EMI date").inputValue(), "2024-02-15");
+      await field("First EMI date").fill("");
       await button("Remove rate change 1").click();
       await button("Save changes").click();
       await rateDialog.waitFor({ state: "hidden" });
@@ -885,6 +890,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       });
       const cleared = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
       assert.equal(cleared.liabilities[0].rateChanges, undefined);
+      assert.equal(cleared.liabilities[0].firstEmiDate, undefined);
       assert.equal(cleared.liabilities[0].value, 725.25);
     }
   } finally {

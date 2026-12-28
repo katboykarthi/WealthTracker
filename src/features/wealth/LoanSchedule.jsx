@@ -16,8 +16,12 @@ export function LoanPreview({ schedule, currency }) {
       <div>Total interest <strong className="money">{money(schedule.totalInterest)}</strong></div>
       <div>{schedule.rows.length} {schedule.rows.length === 1 ? "payment" : "payments"} in total
         <strong className="money">{money(schedule.totalPayments)}</strong></div>
-      <span className="wt-caption">Each payment uses the annual rate for its due month divided by 12.
-        Payments start one month after the start date. Fees and extra payments are excluded.</span>
+      <span className="wt-caption">{schedule.openingDays
+        ? "First EMI on " + schedule.rows[0].date + " uses the due month's annual rate for " +
+          schedule.openingDays + (schedule.openingDays === 1 ? " calendar day" : " calendar days") +
+          " over 365. Later payments use the annual rate divided by 12."
+        : "Each payment uses the annual rate for its due month divided by 12. Payments start one month after the start date."}
+        {" "}Fees and extra payments are excluded.</span>
     </div>
   );
 }
