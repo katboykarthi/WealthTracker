@@ -1,6 +1,17 @@
 import { comparePrepayment } from "./prepayment";
 
 const loan = Object.freeze({ principal: 2000, value: 1000, emi: 400, interest: 12 });
+test("compare the same future rates for all repayment options from the saved balance", () => {
+  const record = { ...loan, startDate: "2024-01-01",
+    rateChanges: [{ month: "2024-03", rate: 24 }, { month: "2024-04", rate: 0 }] };
+  const input = { principal: "250", fee: "2" };
+  const result = comparePrepayment(record, input, "2024-01-31");
+  expect(result.baseline.interest).toBe(2220);
+  expect(result.keepPayment).toMatchObject({ months: 2, interest: 1465, avoided: 755, net: 555 });
+  expect(result.reducePayment.months).toBe(3);
+  expect(result.reducePayment.net).toBe(2020 - result.reducePayment.interest);
+  expect(comparePrepayment(record, input, "2024-04-30").baseline.interest).toBe(0);
+});
 test("compares the saved balance under fixed EMI and fixed term with explicit costs", () => {
   const result = comparePrepayment(loan, { principal: "250", fee: "2", tax: "0.25" });
   expect(result.baseline).toEqual({ months: 3, interest: 1826, emi: 40000 });

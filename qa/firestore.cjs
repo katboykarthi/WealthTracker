@@ -147,6 +147,17 @@ async function checkTransferCorrection(alice) {
 }
 
 async function checkLoanMatch(alice) {
+  const variable = ref(client("variable-owner"), "variable-owner");
+  const loanRow = { id: 1, currency: "INR", name: "Variable", principal: 1000, value: 725.25,
+    interest: 12, emi: 400, startDate: "2024-01-31" };
+  const fixed = { phase: "app", liabilities: [loanRow] };
+  const change = rate => ({ liabilities: [{ ...loanRow, rateChanges: [{ month: "2024-03", rate }] }] });
+  await setDoc(variable, fixed);
+  const update = (before, rate) => writeChanges(variable.firestore, variable, before, change(rate), () => true);
+  await update(fixed, 0);
+  await update(fixed, 0);
+  await assert.rejects(update({ ...fixed, ...change(0) }, -1), { code: "tracker-conflict" });
+  assert.deepEqual((await getDocFromServer(variable)).data().liabilities, change(0).liabilities);
   const { saveLoanMatch } = require(path.join(outdir, "loanMatch.cjs"));
   const target = ref(client("loan-owner"), "loan-owner");
   const date = "2025-03-10";

@@ -3,6 +3,23 @@ import { calcEndDate, calcOutstanding, recordedBalance } from "../../utils/liabi
 
 const loan = Object.freeze({ principal: 1000, emi: 400, interest: 12, startDate: "2024-01-31", value: 725.25 });
 
+test("apply changes by due month without replacing the saved balance", () => {
+  const rateChanges = [{ month: "2024-03", rate: "24" }, { month: "2024-04", rate: 0 }];
+  const result = paymentSchedule({ ...loan, rateChanges }, "2024-03-31");
+  expect(result.rows.map(row => [row.annualRate, row.interest, row.balance])).toEqual([
+    ["12", 10, 610], ["24", 12.2, 222.2], ["0", 0, 0],
+  ]);
+  expect(result).toMatchObject({ outstanding: 222.2, totalInterest: 22.2, totalPayments: 1022.2 });
+  expect(recordedBalance({ ...loan, rateChanges })).toBe(725.25);
+});
+
+test("carry the last rate across years and reject an EMI that stops covering interest", () => {
+  const rateChanges = [{ month: "2024-12", rate: "2.1234567890123456" }];
+  const result = paymentSchedule({ ...loan, startDate: "2024-11-30", rateChanges });
+  expect(result.rows[1]).toMatchObject({ date: "2025-01-30", annualRate: rateChanges[0].rate });
+  expect(paymentSchedule({ ...loan, rateChanges: [{ month: "2024-03", rate: 900 }] }).error).toContain("2024-03-31");
+});
+
 test("each payment covers interest first and stops at the actual final amount", () => {
   const result = paymentSchedule(loan, "2024-03-30");
   expect(result.rows).toEqual([

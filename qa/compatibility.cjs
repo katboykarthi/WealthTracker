@@ -128,6 +128,17 @@ async function checkWeeklyTemplates(current) {
 
 async function run() {
   const current = await readers(null, "targets");
+  const previous = await readers("b63a69b07fbe0f6ab2e9cb54218421f125dbb6ba", "targets");
+  const loan = { id: 1, currency: "INR", name: "Variable", principal: 1000, value: 725.25,
+    interest: 12, emi: 400, startDate: "2024-01-31" };
+  const fixed = { liabilities: [loan] };
+  const variable = { liabilities: [{ ...loan, rateChanges: [{ month: "2024-03", rate: 0 }] }] };
+  const oldLoan = previous.makeBackup("synthetic", fixed);
+  const newLoan = current.makeBackup("synthetic", variable);
+  const loanFile = await newLoan.file.text();
+  assert.throws(() => previous.reviewRestore(loanFile, oldLoan));
+  assert.deepEqual(current.reviewRestore(loanFile, oldLoan).patch, variable);
+  assert.deepEqual(current.reviewRestore(await oldLoan.file.text(), newLoan).patch, fixed);
   await checkWeeklyTemplates(current);
   await checkRecurringTemplates(current);
   await checkLinkedTransfers(current);

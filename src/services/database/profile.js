@@ -8,6 +8,7 @@ import { validTargets } from "../../features/allocation/targets";
 import { linkChanged } from "../../features/goals/progress";
 import { checkImportCapacity } from "./capacity";
 import { availableCash, cashKey, matchesSource, readBook } from "../../features/accounts/book";
+import { validLoanRates } from "../../features/wealth/loanRates";
 import { checkTradeAppend, checkTradeLinks } from "../../features/accounts/tradeCash";
 
 const groups = ["assets", "liabilities", "incomes", "expenses", "goals", "snapshots"];
@@ -22,6 +23,7 @@ export function readTracker(data) {
     throw Error("Invalid historical snapshot");
   }
   loanMatches(state);
+  if (!state.liabilities.every(validLoanRates)) throw Error("Invalid loan rate changes");
   return state;
 }
 
@@ -77,6 +79,7 @@ export async function writeChanges(db, ref, baseline, changes, active, { importi
         patch.goals.some(goal => linkChanged(goal, baseline.assets, current.assets))) conflict("assets");
     if (!Object.keys(patch).length) return;
     if (patch.expenses || patch.liabilities) {
+      if (patch.liabilities && !patch.liabilities.every(validLoanRates)) conflict("liabilities");
       const before = loanMatches(current);
       try {
         const after = loanMatches({ ...current, ...patch });

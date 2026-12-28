@@ -1,16 +1,19 @@
 import { parsePaise } from "../../utils/amounts";
 import { decimal } from "./amounts";
 import { anniversary, calendarDay, localDay } from "./calendar";
+import { rateForMonth, readRateChanges } from "./loanRates";
 
 // Limit work for a malformed or exceptionally small EMI. Never return a
 // partial schedule as a payoff estimate.
 const maxMonths = 1200;
 
-export function paymentSchedule({ principal, emi, startDate, interest }, day = localDay()) {
+export function paymentSchedule({ principal, emi, startDate, interest, rateChanges }, day = localDay()) {
   const original = parsePaise(principal);
   const instalment = parsePaise(emi);
   const rate = decimal(interest === "" ? 0 : interest ?? 0);
   const start = calendarDay(startDate);
+  const changes = readRateChanges(startDate, rateChanges);
+  if (!changes) return { error: "Enter nonnegative rates in increasing EMI months after the loan start month." };
   if (!original || !instalment || !rate || !start || start.getUTCFullYear() < 100 || !calendarDay(day)) {
     return { error: "Check the principal, monthly EMI, annual rate and start date." };
   }
@@ -24,8 +27,9 @@ export function paymentSchedule({ principal, emi, startDate, interest }, day = l
     const date = due.toISOString().slice(0, 10);
     // A nominal annual percentage divided into 12 equal monthly periods.
     // Multiply before division so exact half-paise ties round up.
-    const charge = rate.times(balance).div(1200).toDecimalPlaces(0).toNumber();
-    if (charge >= instalment) return { error: "The EMI must exceed the first month’s interest to reduce principal." };
+    const annual = rateForMonth(rate, changes, date.slice(0, 7));
+    const charge = annual.times(balance).div(1200).toDecimalPlaces(0).toNumber();
+    if (charge >= instalment) return { error: "The EMI must exceed the interest for " + date + " to reduce principal." };
     const reduction = Math.min(balance, instalment - charge);
     balance -= reduction;
     totalInterest += charge;
@@ -34,6 +38,7 @@ export function paymentSchedule({ principal, emi, startDate, interest }, day = l
     }
     if (date <= day) outstanding = balance;
     rows.push({
+      ...(changes.length ? { annualRate: annual.toFixed() } : {}),
       date, payment: (reduction + charge) / 100, interest: charge / 100,
       principal: reduction / 100, balance: balance / 100,
     });

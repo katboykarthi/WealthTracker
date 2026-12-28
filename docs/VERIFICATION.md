@@ -1,5 +1,11 @@
 # Baseline and verification
 
+## Scheduled loan rates
+
+On 28 December 2026, integration passed lint, 1,083 tests in 105 suites, ledger reconciliation, an external build and the Dashboard size check. Vite still warns about large chunks. The entry bundle measured 811,212 bytes. Tests cover month-end and year boundaries, a reset to zero, insufficient EMI, reminders, prepayment savings, invalid changes and restore.
+
+The focused [Chrome checks](../qa/book.cjs) passed six accessibility scans at 320 and 1440 px across quarterly, weekly and loan scenarios. Adding and removing a rate change preserved the saved lender balance. The [Firestore demo suite](../qa/firestore.cjs) passed on loopback port 49686 using temporary QA copies because 8189 was occupied. It checked replay, invalid rates and reload. The [compatibility check](../qa/compatibility.cjs) confirmed that `b63a69b` rejects a backup with scheduled rates and the updated reader restores both formats.
+
 ## Weekly templates
 
 On 28 December 2026, integration passed lint, 1,079 tests in 105 suites, ledger reconciliation, an external build and the Dashboard size check. Vite still warns about the 810,334-byte entry bundle. Tests cover independent weekly dates, missed months across years, invalid weekdays, duplicate events, stopped templates and recurring activity labels.

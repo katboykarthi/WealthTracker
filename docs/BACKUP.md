@@ -11,6 +11,8 @@ This is a snapshot of one signed-in owner's saved tracker document. It excludes 
 
 ## Choosing a recovery build
 
+Update every device before saving [scheduled loan rates](VERIFICATION.md#scheduled-loan-rates). Keep a compatible recovery build. Version `b63a69b` rejects backups containing rate changes and its estimates use only the starting rate. The updated reader accepts both fixed and changing rates.
+
 Keep the original JSON and a build that supports every feature in the backup. Check the proposed changes for accounts, holdings and monthly targets before confirming a restore. A successful file preview alone does not establish compatibility.
 
 - Before saving a weekly template, update all devices and keep a recovery build with [weekly support](VERIFICATION.md#weekly-templates). Version `60bd463` rejects weekly account history and cannot restore it. Stopping a weekly template leaves its history in the account book.

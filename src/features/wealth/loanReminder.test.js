@@ -8,6 +8,8 @@ const reminder = (day, changes = {}) => {
 };
 
 test("uses the original month-end anchor and the smaller final payment", () => {
+  expect(reminder("2024-04-29", { rateChanges: [{ month: "2024-03", rate: 24 },
+    { month: "2024-04", rate: 0 }] })).toMatchObject({ date: "2024-04-30", payment: 222.2 });
   expect(reminder("2024-02-28")).toEqual({ date: "2024-02-29", payment: 400, days: 1, recorded: false });
   expect(reminder("2024-02-29")).toMatchObject({ date: "2024-02-29", days: 0 });
   expect(reminder("2024-03-01")).toMatchObject({ date: "2024-03-31", days: 30 });

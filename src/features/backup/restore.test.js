@@ -38,6 +38,18 @@ test("linked statement exclusions round-trip while missing and changed sources f
 async function review(patch, uid = "owner") {
   return reviewRestore(await makeBackup(uid, { ...base, ...patch }).file.text(), prepared);
 }
+test("restore loan rate changes only in strict chronological order after the start month", async () => {
+  const first = { month: "2024-02", rate: "2.1234567890123456" };
+  const second = { month: "2024-03", rate: 0 };
+  const liabilities = rateChanges => [{ id: 1, name: "Variable", principal: 1000, emi: 400,
+    startDate: "2024-01-31", interest: 12, value: 725.25, rateChanges }];
+  const valid = liabilities([first, second]);
+  expect((await review({ liabilities: valid })).patch.liabilities).toEqual(valid);
+  for (const invalid of [null, [], [first, first], [second, first], [{ ...first, rate: -1 }],
+    [{ ...first, month: "2024-01" }], [{ ...first, month: "2024-13" }], [{ ...second, extra: true }]]) {
+    await expect(review({ liabilities: liabilities(invalid) })).rejects.toThrow();
+  }
+});
 test("asset review fields round-trip and reject malformed purity and dates", async () => {
   const metal = { id: 1, name: "Gold", typeId: "gold", metalType: "Gold", holdingType: "physical",
     weightGrams: 2, pricePerGram: 10, valuationDate: "2024-02-29", purityPercent: "99.9", value: 20 };

@@ -1,6 +1,8 @@
 import { parsePaise } from "../../utils/amounts";
 import { decimal } from "./amounts";
 import { scales } from "../accounts/book";
+import { anniversary, calendarDay, localDay } from "./calendar";
+import { readRateChanges, rateForMonth } from "./loanRates";
 
 function check(ok) {
   if (!ok) throw Error("Check the balance, EMI, rate and prepayment amounts.");
@@ -8,11 +10,11 @@ function check(ok) {
 
 // Start with the saved lender balance on a payment boundary. Use integer
 // hundredths through the last (possibly smaller) instalment.
-function projection(balance, emi, rate, months) {
+function projection(balance, emi, rateAt, months) {
   let interest = 0;
   let periods = 0;
   while (balance && periods < months) {
-    const charge = rate.times(balance).div(1200).toDecimalPlaces(0).toNumber();
+    const charge = rateAt(periods).times(balance).div(1200).toDecimalPlaces(0).toNumber();
     if (charge >= emi) return null;
     interest += charge;
     check(Number.isSafeInteger(interest));
@@ -22,15 +24,29 @@ function projection(balance, emi, rate, months) {
   return balance ? null : { months: periods, interest, emi: periods ? emi : 0 };
 }
 
-export function comparePrepayment(loan, input) {
+export function comparePrepayment(loan, input, day = localDay()) {
   const currency = loan.currency || "INR";
   const balance = parsePaise(loan.value ?? loan.principal);
   const emi = parsePaise(loan.emi);
-  const rate = decimal(loan.interest);
+  const initial = decimal(loan.interest);
+  const changes = readRateChanges(loan.startDate, loan.rateChanges);
+  const today = calendarDay(day);
+  check(initial && changes && today && (!changes.length || day >= loan.startDate));
+  // All comparisons use the same future EMI months, even when the term shortens.
+  const rates = [];
+  function rate(index) {
+    if (!changes.length) return initial;
+    if (!rates[index]) {
+      const due = anniversary(today, index + 1);
+      check(due.getUTCFullYear() <= 9999);
+      rates[index] = rateForMonth(initial, changes, due.toISOString().slice(0, 7));
+    }
+    return rates[index];
+  }
   const principal = parsePaise(input.principal);
   const fee = parsePaise(input.fee || "0");
   const tax = parsePaise(input.tax || "0");
-  check(scales[currency] === 2 && balance && emi && rate && principal && principal <= balance &&
+  check(scales[currency] === 2 && balance && emi && principal && principal <= balance &&
     fee !== null && tax !== null);
   const baseline = projection(balance, emi, rate, 1200);
   check(baseline);

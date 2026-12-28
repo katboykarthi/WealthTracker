@@ -33,7 +33,7 @@ export default function LiabilitiesPage({ matching, liabilities: loans, currency
   const columns = [
     { label: "Liability", render: loan => <>{loan.name}
       <span className="wt-caption">{loan.label || "Liability"}</span>
-      {loan.interest != null && <span className="wt-caption">{loan.interest}% p.a.</span>}</> },
+      {loan.interest != null && <span className="wt-caption">{loan.rateChanges && "Variable · starts at "}{loan.interest}% p.a.</span>}</> },
     { label: "Principal", numeric: true, render: loan => formatBalance(loan.principal ?? recordedBalance(loan), currency) },
     { label: "Monthly EMI", numeric: true, render: loan => loan.emi ? formatBalance(loan.emi, currency) : "—" },
     { label: "Outstanding", numeric: true, render: loan => {
@@ -85,7 +85,7 @@ export default function LiabilitiesPage({ matching, liabilities: loans, currency
               onEdit={record => setEditor({ record })} onDelete={onDelete} />
           </>}
       {activity && <PaymentDialog matching={matching && { ...matching, liabilities: loans }} loan={activity} today={day} close={() => setActivity(null)} save={onUpdate} />}
-      {comparison && <PrepaymentDialog loan={comparison} close={() => setComparison(null)} />}
+      {comparison && <PrepaymentDialog loan={comparison} day={day} close={() => setComparison(null)} />}
       {editor && (
         <Modal wide title={editor.record ? "Edit liability" : "Add liability"} onDismiss={close}>
           <LiabilityForm record={editor.record} currency={primary} day={day} onSave={save} onCancel={close} />

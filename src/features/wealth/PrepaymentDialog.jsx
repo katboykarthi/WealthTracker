@@ -4,7 +4,7 @@ import { Modal } from "../../design-system/components/Modal";
 import { display } from "../accounts/book";
 import { comparePrepayment } from "./prepayment";
 
-export default function PrepaymentDialog({ loan, close }) {
+export default function PrepaymentDialog({ loan, day, close }) {
   const [result, setResult] = useState(null);
   const [invalid, setInvalid] = useState(false);
   const unit = loan.currency || "INR";
@@ -13,7 +13,7 @@ export default function PrepaymentDialog({ loan, close }) {
     event.preventDefault();
     setInvalid(false);
     try {
-      setResult(comparePrepayment(loan, Object.fromEntries(new FormData(event.currentTarget))));
+      setResult(comparePrepayment(loan, Object.fromEntries(new FormData(event.currentTarget)), day));
     } catch {
       setInvalid(true);
     }
@@ -30,8 +30,9 @@ export default function PrepaymentDialog({ loan, close }) {
   }
   return <Modal title="Compare prepayment" onDismiss={close} contentLabel="Prepayment estimate" wide>
     <form className="wt-form" onSubmit={calculate} onChange={() => { setInvalid(false); setResult(null); }}>
-      <strong>{loan.name} · {unit} {loan.value ?? loan.principal} outstanding · {loan.interest}% per year</strong>
-      <span className="wt-caption">Estimate only. Assumes a payment today, a fixed annual rate divided by 12,
+      <strong>{loan.name} · {unit} {loan.value ?? loan.principal} outstanding · {loan.rateChanges && "Starting at "}{loan.interest}% per year</strong>
+      {loan.rateChanges && <span>Annual rates by EMI month {loan.rateChanges.map(row => row.month + " · " + row.rate + "%").join(", ")}</span>}
+      <span className="wt-caption">Estimate only. Assumes a payment today, each EMI month's annual rate divided by 12,
         monthly rounding and the next EMI in one month. Enter fees and taxes as amounts paid upfront.
         Comparing does not change this loan.</span>
       <TextField label="Extra principal" inputMode="decimal" name="principal" required />

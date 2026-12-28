@@ -27,7 +27,8 @@ Reconciled 28 December 2026. Use this list for work that spans multiple phases. 
 - [ ] Update installed clients before marking posted transfers and keep a [compatible recovery build](BACKUP.md#choosing-a-recovery-build).
 - [x] Add [recurring income and expense frequencies](VERIFICATION.md#recurring-template-frequencies) every two, three, six or twelve months. Update all clients before using them.
 - [x] Add [weekly income and expenses](VERIFICATION.md#weekly-templates) with independent posting and skipping by date.
-- [ ] Review irregular loan periods, variable rates, corporate actions and fractional settlements. See the [financial audit](AUDIT.md#separate-financial-work-still-open).
+- [x] Apply [scheduled annual rates](VERIFICATION.md#scheduled-loan-rates) by EMI month to loan estimates, reminders and prepayment comparisons.
+- [ ] Review irregular loan periods, mid-month rate changes, corporate actions and fractional settlements. See the [financial audit](AUDIT.md#separate-financial-work-still-open).
 - [ ] Investigate the remaining bundle warning and import worker isolation. Keep commercial and shared-profile features deferred.
 
 ## Core follow-up - Statement references

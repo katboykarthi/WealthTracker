@@ -6,6 +6,7 @@ import { checkImportCapacity } from "../../services/database/capacity";
 import { readBackup } from "./archive";
 import { availableCash, display, emptyBook, matchesSource, minor, readBook, scales } from "../accounts/book";
 import { calendarDay } from "../accounts/identity";
+import { validLoanRates } from "../wealth/loanRates";
 import { linkedAsset } from "../goals/progress";
 import { validEvent } from "../goals/contributions";
 import { validTargets } from "../allocation/targets";
@@ -100,6 +101,8 @@ function validateRow(group, row, nested = false) {
     } else if (group === "assets" && key === "trades") {
       check(Array.isArray(value));
       stockHistory(row);
+    } else if (group === "liabilities" && key === "rateChanges") {
+      check(validLoanRates(row));
     } else if (group === "liabilities" && key === "payments") {
       check(Array.isArray(value));
       validatePaymentHistory(row);

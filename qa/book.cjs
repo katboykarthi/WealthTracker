@@ -851,6 +851,41 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await field("Plan month").fill("2024-03");
       await awaiting(4);
       await button("Post Weekly fare on 2024-03-07").waitFor();
+
+      await page.goto("https://fixture.test/?variable-loan");
+      await button("Wealth").click();
+      await tab("Liabilities");
+      await button("Add liability").click();
+      const rateDialog = page.getByRole("dialog");
+      await field("Loan name").fill("Variable");
+      await field("Principal (INR)").fill("1000");
+      await field("Annual interest (%)").fill("12");
+      await field("Monthly EMI (INR)").fill("400");
+      await field("Start date").fill("2024-01-31");
+      await button("Add rate change").click();
+      await field("First EMI month 1").fill("2024-03");
+      await field("New annual rate (%) 1").fill("0");
+      const lenderBalance = rateDialog.getByRole("textbox", { name: /Outstanding balance/ });
+      await lenderBalance.fill("725.25");
+      await button("Save liability").click();
+      await button("Schedule for Variable").click();
+      await rateDialog.getByText("0%", { exact: true }).first().waitFor();
+      await page.screenshot({ path: path.join(out, width + "-VariableLoan.png") });
+      await audit(page, width + "-variable-loan", errors, checks);
+      await button("Done").click();
+      await button("Edit Variable").click();
+      assert.equal(await lenderBalance.inputValue(), "725.25");
+      assert.equal(await field("First EMI month 1").inputValue(), "2024-03");
+      await button("Remove rate change 1").click();
+      await button("Save changes").click();
+      await rateDialog.waitFor({ state: "hidden" });
+      await page.waitForFunction(() => {
+        const profile = JSON.parse(sessionStorage.getItem("fixture.profile"));
+        return profile?.liabilities?.[0] && !profile.liabilities[0].rateChanges;
+      });
+      const cleared = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
+      assert.equal(cleared.liabilities[0].rateChanges, undefined);
+      assert.equal(cleared.liabilities[0].value, 725.25);
     }
   } finally {
     await page.close();

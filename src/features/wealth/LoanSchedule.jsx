@@ -16,8 +16,8 @@ export function LoanPreview({ schedule, currency }) {
       <div>Total interest <strong className="money">{money(schedule.totalInterest)}</strong></div>
       <div>{schedule.rows.length} {schedule.rows.length === 1 ? "payment" : "payments"} in total
         <strong className="money">{money(schedule.totalPayments)}</strong></div>
-      <span className="wt-caption">Assumes a fixed annual rate divided by 12, applied to the remaining principal.
-        Payments start one month after the start date. Fees, rate changes and extra payments are excluded.</span>
+      <span className="wt-caption">Each payment uses the annual rate for its due month divided by 12.
+        Payments start one month after the start date. Fees and extra payments are excluded.</span>
     </div>
   );
 }
@@ -40,10 +40,11 @@ export default function LoanSchedule({ loan, day = localDay(), currency }) {
       <Modal title="Estimated payments" wide="table" contentLabel="Payment schedule" onDismiss={() => setOpen(false)}
         actions={<Button onClick={() => setOpen(false)}>Done</Button>}>
         <div className="wt-form">
-          <strong>{loan.name} · {loan.interest || 0}% p.a.</strong>
+          <strong>{loan.name} · {loan.rateChanges && "Starting at "}{loan.interest || 0}% p.a.</strong>
           <LoanPreview schedule={schedule} currency={currency} />
           <Records rows={schedule.rows} rowKey={row => row.date} label="Monthly payments" columns={[
             { label: "Due date", render: row => row.date },
+            ...(loan.rateChanges ? [{ label: "Annual rate", numeric: true, render: row => row.annualRate + "%" }] : []),
             { label: "Payment", numeric: true, render: row => money(row.payment) },
             { label: "Interest", numeric: true, render: row => money(row.interest) },
             { label: "Principal", numeric: true, render: row => money(row.principal) },
