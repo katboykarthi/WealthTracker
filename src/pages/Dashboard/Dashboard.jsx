@@ -1,17 +1,12 @@
-import { useState, useEffect, useRef, useMemo } from "react";
+import { lazy, Suspense, useState, useEffect, useRef, useMemo } from "react";
 import styled from "@emotion/styled";
 import Icon from "../../design-system/Icon";
 import { Button, ConnectedGroup, Progress, SelectField } from "../../design-system/components/Controls";
 import { FinancialRow } from "../../design-system/components/FinancialRow";
 import { BottomSheet } from "../../design-system/components/Modal";
 import { TabList } from "../../design-system/components/Tabs";
-import TrendChart from "../../design-system/components/TrendChart";
 import "./dashboard.css";
 import { useReducedMotion } from "../../design-system/motion/useReducedMotion";
-import { gsap } from "gsap";
-import {
-  PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
-} from "recharts";
 import { DASHBOARD_TABS } from "../../constants/navigation";
 import { ASSET_TYPES } from "../../constants";
 import { formatCurrency } from "../../utils/formatCurrency";
@@ -35,10 +30,14 @@ const PanelCard = ({ children, className }) => (
 const PanelTitle = styled.h2({ marginBlock: "0 8px", marginInline: 0, font: "var(--type-title)", color: "var(--md-sys-color-on-surface)" });
 const PanelHint  = styled.div({ font: "var(--type-caption)", color: "var(--md-sys-color-on-surface-variant)", marginBlockEnd: 14 });
 
-const tooltipStyle = {
-  contentStyle: { background: "var(--md-sys-color-surface-container-high)", borderColor: "var(--md-sys-color-outline-variant)", borderRadius: 16 },
-  itemStyle: { color: "var(--md-sys-color-on-surface)" },
-};
+function deferredChart(load) {
+  return lazy(() => load().catch(() => ({
+    default: () => <PanelHint role="status">Chart unavailable. Reload to try again.</PanelHint>,
+  })));
+}
+
+const TrendChart = deferredChart(() => import("../../design-system/components/TrendChart"));
+const AllocationChart = deferredChart(() => import("./AllocationChart"));
 
 export default function Dashboard({
   wealth, cash, goals,
@@ -82,16 +81,14 @@ export default function Dashboard({
   }, [incomes, expenses]);
 
   const snapshotChartData = useMemo(() => snapshotTrend(buildSnapshotChartData(snapshots), currency), [snapshots, currency]);
-  // ── GSAP entrance animation ────────────────────────────────────────────────
   useEffect(() => {
-    if (reducedMotion || !dashboardRef.current) return;
-    const ctx = gsap.context(() => {
-      gsap.fromTo(".dashboard-anim",
-        { autoAlpha: 0, y: 12 },
-        { autoAlpha: 1, y: 0, duration: 0.5, stagger: 0.06, ease: "power3.out", clearProps: "opacity,transform" }
-      );
-    }, dashboardRef);
-    return () => ctx.revert();
+    if (reducedMotion || !dashboardRef.current?.animate) return;
+    const panels = dashboardRef.current.querySelectorAll(".dashboard-anim");
+    const animations = Array.from(panels, (panel, i) => panel.animate([
+      { opacity: 0, transform: "translateY(12px)" },
+      { opacity: 1, transform: "translateY(0)" },
+    ], { duration: 500, delay: i * 60, easing: "cubic-bezier(.165,.84,.44,1)", fill: "backwards" }));
+    return () => animations.forEach(animation => animation.cancel());
   }, [reducedMotion]);
 
   // ── Handlers ───────────────────────────────────────────────────────────────
@@ -152,8 +149,10 @@ export default function Dashboard({
                 </div>
               ) : (
                 <>
-                  <TrendChart data={snapshotChartData} currency={currency} height={200}
-                    label="Net worth by snapshot. Open snapshot history for all amounts." />
+                  <Suspense fallback={<div style={{ height: 200 }} role="status">Loading history chart…</div>}>
+                    <TrendChart data={snapshotChartData} currency={currency} height={200}
+                      label="Net worth by snapshot. Open snapshot history for all amounts." />
+                  </Suspense>
                   <Button variant="tonal" onClick={() => onNavigate?.("networth")}>Snapshot history</Button>
                 </>
               )}
@@ -167,16 +166,9 @@ export default function Dashboard({
                 <EmptyState compact>{totalAssets == null ? "Check asset values to see allocation." : "Add assets to populate allocation."}</EmptyState>
               ) : (
                 <>
-                  <div inert aria-hidden="true">
-                    <ResponsiveContainer width="100%" height={180}>
-                      <PieChart>
-                        <Pie stroke="var(--md-sys-color-surface-container-low)" strokeWidth={3} data={allocationData} dataKey="value" cx="50%" cy="50%" outerRadius={60} innerRadius={36} isAnimationActive={!reducedMotion}>
-                          {allocationData.map((slice, i) => <Cell key={`${slice.name}-${i}`} fill={slice.color} />)}
-                        </Pie>
-                        <Tooltip {...tooltipStyle} formatter={(v) => formatCurrency(v, currency)} />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
+                  <Suspense fallback={<div style={{ height: 180 }} role="status">Loading allocation chart…</div>}>
+                    <AllocationChart data={allocationData} currency={currency} animate={!reducedMotion} />
+                  </Suspense>
                   <div className="wt-alloc-legend">
                     {allocationData.map((slice) => (
                       <div key={slice.name} className="wt-alloc-legend-row">

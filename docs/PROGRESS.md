@@ -1,5 +1,10 @@
 # WealthTracker V2 progress
 
+## Core follow-up - Dashboard charts
+
+- [x] Load allocation and history charts independently when data is available. Keep the allocation list and snapshot history link outside the chart loading boundary.
+- [x] Replace Dashboard's GSAP dependency with native entrance animations that respect reduced motion. See [Dashboard measurements](VERIFICATION.md#dashboard-chart-loading).
+
 ## Core follow-up - Broker settlement review
 
 - [x] Preview settlement dates from direct files and mapped trade books. Keep trade-date posting as the default. Save a later date only for opted-in new cash postings. Preserve matching, execution order and realized gains.
@@ -13,7 +18,7 @@
 ## Core follow-up - Dashboard loading
 
 - [x] Defer Dashboard charts and animation code until the workspace requests the page. Check all 11 routes on first load and offline reload. See [startup checks](VERIFICATION.md#dashboard-loading).
-- [ ] The main bundle still exceeds the Vite warning threshold. Measure signed-in startup separately before further splitting.
+- [x] Measure the JavaScript dependencies for the signed-in Dashboard separately from the entry page. The main bundle still exceeds the Vite warning threshold.
 
 ## Core follow-up - Account and cash summary formatting
 

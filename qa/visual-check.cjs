@@ -437,6 +437,24 @@ async function run() {
         }
         await gatePage.close();
       }
+      const charts = await context.newPage();
+      charts.setDefaultTimeout(10000);
+      charts.on("pageerror", error => errors.push(error.message));
+      await charts.setViewportSize({ width: 390, height: 844 });
+      await charts.goto("https://fixture.test/?records=empty");
+      await charts.getByText("Add assets to populate allocation.").waitFor();
+      if (await charts.locator(".wt-dashboard .recharts-wrapper").count()) errors.push("Chart on empty Dashboard");
+      await charts.goto("https://fixture.test/?records=many");
+      await charts.getByRole("img", { name: /Net worth by snapshot/ }).locator("svg").first().waitFor();
+      await charts.locator(".wt-dashboard .recharts-pie-sector").first().waitFor();
+      if (await charts.locator(".dashboard-anim").evaluateAll(nodes => nodes.some(n => n.getAnimations().length))) {
+        errors.push("Dashboard entrance motion with reduced motion enabled");
+      }
+      await charts.emulateMedia({ reducedMotion: "no-preference" });
+      await charts.waitForFunction(() => document.querySelector(".wt-balance").getAnimations().length > 0);
+      await charts.emulateMedia({ reducedMotion: "reduce" });
+      await charts.waitForFunction(() => !document.querySelector(".wt-balance").getAnimations().length);
+      await charts.close();
       files = await bundle(true);
       const page = await context.newPage();
       page.setDefaultTimeout(10000);

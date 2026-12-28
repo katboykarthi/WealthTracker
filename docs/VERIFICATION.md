@@ -1,5 +1,21 @@
 # Baseline and verification
 
+## Dashboard chart loading
+
+Lint and 1,036 tests in 102 suites passed. Chrome workspace checks passed across eight widths from 320 to 1920 px. At 390 px, a synthetic signed-in profile with no records rendered no chart, a populated profile rendered both charts, and the motion preference toggle started and cancelled the entrance animation. The 390 px Dashboard screenshot was inspected. Integration reproduced the size results and passed eight navigation scans and offline checks for 11 pages, both charts, 14 stylesheets and the service worker update.
+
+On 28 December 2026, fresh production builds at `7360eeb` and with deferred charts measured the following minified JavaScript bytes. Each row after entry excludes the entry bundle and counts shared imports once.
+
+| Code loaded | Before | After |
+|---|---:|---:|
+| Entry | 805,715 | 805,799 |
+| Dashboard without charts | 460,265 | 25,084 |
+| Dashboard with allocation only | 460,265 | 323,319 |
+| Dashboard with history only | 460,265 | 375,611 |
+| Dashboard with both charts | 460,265 | 391,750 |
+
+Set `BUILD_PATH` to a fresh external folder and run `npm run build -- --manifest`, then `node qa/dashboard-size.cjs "$env:BUILD_PATH"` in PowerShell. The check follows static imports from the Vite manifest and verifies that each chart can load independently. It measures code size, excluding service worker prefetch, CSS and fonts. Actual startup latency depends on the device, network, cache and authentication. Vite still warns about the entry size.
+
 ## Broker settlement review
 
 The integration checkout passed Chrome import checks at 320, 390 and 1440 px. The mapped trades showed separate execution and settlement dates with cash disabled. The core and integration source and QA files matched.
