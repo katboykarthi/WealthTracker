@@ -6,7 +6,6 @@
  */
 
 import { lazy, Suspense } from "react";
-import Dashboard from "./pages/Dashboard/Dashboard";
 import { EmptyState, FinancePage } from "./design-system/components/Finance";
 import { Button } from "./design-system/components/Controls";
 
@@ -22,6 +21,7 @@ function deferredPage(load) {
   return lazy(() => load().catch(() => ({ default: PageUnavailable })));
 }
 
+const Dashboard = deferredPage(() => import("./pages/Dashboard/Dashboard"));
 const AssetAllocation = deferredPage(() => import("./pages/Allocation/AssetAllocation"));
 const AssetsPage = deferredPage(() => import("./pages/Assets/Assets"));
 const LiabilitiesPage = deferredPage(() => import("./pages/Liabilities/Liabilities"));

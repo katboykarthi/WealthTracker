@@ -7,6 +7,9 @@ import { importPatch } from "./patch";
 import { recordTrade, stockHistory } from "../wealth/trades";
 import { makeBackup } from "../backup/archive";
 import { reviewRestore } from "../backup/restore";
+import { readBook, historyMonth } from "../accounts/book";
+import { withTradeCash, checkTradeAppend } from "../accounts/tradeCash";
+import { undoTrades } from "./undoTrades";
 
 const day = "2025-01-01";
 const header = "Trade ID,Date,Stock,Currency,Side,Shares,Price,Fees";
@@ -15,7 +18,71 @@ const sell = "S1,2024-03-02,Oak,USD,Sell,1,15,0.25";
 const pine = "P1,2024-03-01,Pine,INR,Buy,3,100,1";
 const file = (...lines) => parseBrokerFile({ name: "sample.csv", text: async () => lines.join("\n") }, day);
 const parse = (...lines) => file(header, ...lines);
-const batch = rows => brokerBatch(rows, "Demo", "batch", "2025-01-01T12:00:00.000Z", day);
+
+test("by default settlement dates stay in the preview and do not change fill matching or saved history", async () => {
+  const rows = await file(header + ",Settlement_Date", buy + ",2024-03-05", sell + ",2024-03-04", pine + ",");
+  expect(rows.map(row => row.settlement)).toEqual(["2024-03-05", "2024-03-04", undefined]);
+  const reviewed = reviewBroker(rows, [], "Demo");
+  const saved = batch(reviewed);
+  expect(saved).toEqual(batch(reviewBroker(await parse(buy, sell, pine), [], "Demo")));
+  expect(reviewBroker(rows, saved.additions, "Demo")[0].error).toMatch(/already imported/i);
+});
+
+test("direct broker files require unambiguous dates and allow future settlement", async () => {
+  const dates = ["2024-02-29", "2024-02-31", "03/04/2024", "2025-01-02", "2024-03-01"];
+  const rows = await file(header + ",Settle Date", ...dates.map(date => buy + "," + date));
+  for (const row of rows.slice(0, 3)) expect(row.error).toMatch(/settlement date/);
+  expect(rows.slice(3).map(row => row.settlement)).toEqual(dates.slice(3));
+  await expect(file(header + ",Settle Date,Settlement Date")).rejects.toThrow(/ambiguous settlement/);
+});
+const batch = rows => brokerBatch(rows, "Demo", "batch", { importedAt: "2025-01-01T12:00:00.000Z", today: day });
+
+const settlementAccounts = { USD: "daily" };
+const settledBatch = rows => brokerBatch(reviewBroker(rows, [], "Demo"), "Demo", "late", { today: day, settlementAccounts });
+
+test("settlement moves only new cash across months and survives restore and undo", async () => {
+  global.Blob = Blob;
+  const rows = await file(header + ",Settlement Date", buy + ",2024-04-02", sell + ",2024-04-01", pine + ",");
+  const accountBook = { version: 1, events: [{ kind: "open", date: "2024-03-15", name: "Daily", type: "Cash",
+    id: "daily", value: 10000, group: "", currency: "USD" }] };
+  const base = { assets: [], goals: [], accountBook };
+  const patch = importPatch(base, withTradeCash(settledBatch(rows), accountBook, settlementAccounts));
+  checkTradeAppend(accountBook, patch.accountBook, [], patch.assets);
+  const [oak, other] = patch.assets;
+  expect(other.trades[0].broker).not.toHaveProperty("settlementDate");
+  expect(oak.trades.map(row => row.date)).toEqual(["2024-03-01", "2024-03-02"]);
+  expect(oak.realizedMinor).toBe(455);
+  expect(patch.accountBook.events.slice(1).map(row => [row.date, row.value]))
+    .toEqual([["2024-04-01", 1475], ["2024-04-02", -2550]]);
+  const account = readBook(patch.accountBook).accounts.get("daily");
+  expect(historyMonth(account, "2024-03").closing).toBe(10000);
+  expect(historyMonth(account, "2024-04").closing).toBe(8925);
+  const review = async () => reviewRestore(await makeBackup("owner", patch).file.text(), makeBackup("owner", base));
+  expect((await review()).patch).toEqual(patch);
+  const state = { ...base, ...patch };
+  const undone = importPatch(state, undoTrades(state.assets, state.goals, state.accountBook, "late", "undo"));
+  checkTradeAppend(state.accountBook, undone.accountBook, state.assets, undone.assets);
+  expect(undone.assets).toEqual([]);
+  expect(undone.accountBook.events.slice(-2).map(row => row.date)).toEqual(["2024-04-01", "2024-04-02"]);
+  expect(readBook(undone.accountBook).accounts.get("daily").balance).toBe(10000);
+  const changed = { ...rows[0], settlement: "2024-04-03" };
+  expect(reviewBroker([changed], patch.assets, "Demo")[0].error).toMatch(/conflicts with the saved settlement/);
+  patch.accountBook.events[1].date = "2024-04-03";
+  await expect(review()).rejects.toThrow();
+  for (const invalid of ["2024-02-29", "2024-03-01", "2024-04-31", "2025-01-02", null]) {
+    oak.trades[0].broker.settlementDate = invalid;
+    expect(() => stockHistory(oak, day)).toThrow();
+  }
+});
+
+test("settlement mode requires completed dates only on new cash postings", async () => {
+  const rows = await file(header + ",Settlement Date", buy + ",", sell + ",2025-01-02");
+  expect(() => settledBatch(rows)).toThrow(/Row 2 needs/);
+  rows[0].settlement = rows[0].date;
+  expect(() => settledBatch(rows)).toThrow(/Row 3 needs/);
+  const [sameDay] = settledBatch(rows.slice(0, 1)).additions;
+  expect(sameDay.trades[0].broker).not.toHaveProperty("settlementDate");
+});
 const manual = recordTrade(null, { id: "manual", name: "Oak", currency: "USD", date: "2024-03-01",
   kind: "buy", quantity: "2.5", price: "10", fee: "0.5" }, day);
 
@@ -71,13 +138,14 @@ test("sorts by date, respects file order within the day and blocks impossible se
 test.each(["xls", "xlsx"])("reads reordered %s columns and ignores client data", async bookType => {
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([
-    ["Symbol", "Execution ID", "Trade_Date", "Trade Type", "Qty", "CCY", "Total fees", "Price", "Client code"],
-    ["Oak", "00001", 45352, "BUY", "1.000000000000000001", "usd", 0, 10, "Private"],
-    ["Oak", 1234567890123456, 45352, "BUY", 1, "USD", 0, 10, "Private"],
+    ["Symbol", "Execution ID", "Trade_Date", "Trade Type", "Qty", "CCY", "Total fees", "Price", "Client code", "Settlement Date"],
+    ["Oak", "00001", 45352, "BUY", "1.000000000000000001", "usd", 0, 10, "Private", 45355],
+    ["Oak", 1234567890123456, 45352, "BUY", 1, "USD", 0, 10, "Private", 45355],
   ]));
   const rows = await parseBrokerFile({ name: "test." + bookType,
     arrayBuffer: async () => XLSX.write(book, { bookType, type: "array" }) }, day);
-  expect(rows[0]).toMatchObject({ date: "2024-03-01", reference: "00001", trade: { quantity: "1.000000000000000001" } });
+  expect(rows[0]).toMatchObject({ date: "2024-03-01", settlement: "2024-03-04", reference: "00001",
+    trade: { quantity: "1.000000000000000001" } });
   expect(rows[1].error).toMatch(/as text/);
   expect(JSON.stringify(rows)).not.toContain("Private");
 });

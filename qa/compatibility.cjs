@@ -1,0 +1,141 @@
+// Run from a checkout with the release history available. No profiles or network.
+const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
+const path = require("node:path");
+const { build } = require("esbuild");
+
+const root = path.resolve(__dirname, "..");
+const releases = [
+  ["PR 4", "f2b0c4170ee5d0e38b198e38db3c7a7430025057", "book"],
+  ["PR 5", "4781756db83ac7abaee259cadbd284c05d75eb6b", "trades"],
+  ["Phase 4", "56d5a82ca1c33441bec3e9e7d52709dcb3d4519f", "plan"],
+  ["Phase 5", "93ec2ba1e4a8bec67f4f8420335064c9f7c9946b", "targets"],
+  ["Pre-settlement", "89ba91013765f5c3594b95506aecddc863a7078f", "targets"],
+  ["Working tree", null, "targets"],
+];
+
+// Read every local dependency from the same revision. Only third-party
+// libraries resolve from the installed dependencies in this checkout.
+async function readers(revision, level) {
+  const modules = ["accounts/book"];
+  if (level !== "book") modules.push("accounts/tradeCash", "wealth/trades", "backup/archive", "backup/restore");
+  if (["plan", "targets"].includes(level)) modules.push("money/plan");
+  if (!revision) modules.push("allocation/contributions", "accounts/fx");
+  const historical = {
+    name: "historical-source",
+    setup(builder) {
+      builder.onLoad({ filter: /[\\/]src[\\/].*\.js$/ }, ({ path: file }) => {
+        const name = path.relative(root, file).split(path.sep).join("/");
+        if (!name.startsWith("src/")) return;
+        return { contents: execFileSync("git", ["show", revision + ":" + name], { cwd: root }) };
+      });
+    },
+  };
+  const result = await build({
+    stdin: { contents: modules.map(name => 'export * from "./src/features/' + name + '";').join("\n"), resolveDir: root },
+    bundle: true, platform: "node", format: "esm", write: false, plugins: revision ? [historical] : [],
+  });
+  return import("data:text/javascript;base64," + Buffer.from(result.outputFiles[0].contents).toString("base64"));
+}
+
+function fixtures(api) {
+  const date = "2024-01-01";
+  const cash = { kind: "open", id: "cash", name: "Daily", type: "Cash", date, currency: "INR", group: "", value: 10000 };
+  const usd = { ...cash, id: "us", name: "Broker", currency: "USD", value: 0 };
+  const move = { kind: "transfer", id: "m", date, account: "cash", to: "us", value: 1000, received: 12, note: "" };
+  const transfer = extra => ({ version: 1, events: [cash, usd, { ...move, ...extra }] });
+  const bought = api.recordTrade(null, { kind: "buy", name: "Oak", id: "buy1", date, currency: "INR",
+    quantity: "2", price: "10", fee: "0.50" });
+  const split = api.recordAction(bought, { id: "s", kind: "split", date: "2024-02-01", currency: "INR",
+    count: "2", per: "1", market: "5" });
+  const stock = api.recordAction(split, { id: "b", kind: "bonus", date: "2024-03-01", currency: "INR",
+    count: "1", per: "2", market: "4" });
+  const { accountBook } = api.withTradeCash({ changes: new Map(), additions: [stock] },
+    { version: 1, events: [cash, usd] }, { INR: "cash" });
+  const settledStock = structuredClone(stock);
+  settledStock.trades[0].broker = { account: "Demo", reference: "B1", batchId: "file",
+    importedAt: "2024-03-01T12:00:00.000Z", settlementDate: "2024-01-03" };
+  const settledBook = api.withTradeCash({ changes: new Map(), additions: [settledStock] },
+    { version: 1, events: [cash, usd] }, { INR: "cash" }).accountBook;
+  const reversed = api.bookPatch({ accountBook }, { kind: "undo", original: "buy1", date, id: "undo1" }).accountBook;
+  const plan = api.changePlan(api.emptyPlan, { type: "create", id: "food", kind: "expense", name: "Food" });
+  const { rows } = api.reviewContributions([{ assetId: null, name: "Fund", amount: "2.15" }], "INR", []);
+  const save = (base, items) => api.changePlan(base, { type: "setContributions", currency: "INR", rows: items });
+  const active = save(plan, rows);
+  return JSON.parse(JSON.stringify({ basic: transfer({}), dated: transfer({ creditDate: "2024-02-01" }),
+    quoted: transfer({ fx: api.quote(1000, "INR", "USD", "0.012", "Example", date, date) }),
+    accountBook, reversed, stock, settledStock, settledBook, plan, active, cleared: save(active, []) }));
+}
+
+async function run() {
+  const current = await readers(null, "targets");
+  const data = fixtures(current);
+  assert.deepEqual(data.cleared, data.plan);
+  const before = { assets: [], accountBook: data.basic, moneyPlan: data.plan };
+  const after = { assets: [data.stock], accountBook: data.accountBook, moneyPlan: data.active };
+  const backup = profile => current.makeBackup("synthetic", profile).file.text();
+  const original = await backup(before);
+  const saved = await backup(after);
+  const clearedFile = await backup({ ...after, moneyPlan: data.cleared });
+  const settlement = { assets: [data.settledStock], accountBook: data.settledBook };
+  const settlementFile = await backup(settlement);
+  for (const [label, revision, level] of releases) {
+    const api = revision ? await readers(revision, level) : current;
+    const { basic, dated, quoted, accountBook, reversed, stock, plan, active, cleared } = structuredClone(data);
+    const balances = book => [...api.readBook(book).accounts.values()].map(row => row.balance);
+    assert.deepEqual(balances(basic), [9000, 12]);
+    if (level === "book") {
+      for (const book of [dated, quoted, accountBook, reversed]) {
+        assert.throws(() => api.readBook(book), { code: "book-invalid" });
+      }
+      console.log(label, "basic transfer passed, dated credit, FX, posted and reversed trades rejected as expected");
+      continue;
+    }
+    for (const book of [dated, quoted]) assert.deepEqual(balances(book), [9000, 12]);
+    assert.equal(api.readBook(dated).accounts.get("us").history[1].postingDate, "2024-02-01");
+    assert.deepEqual(balances(accountBook), [7950, 0]);
+    assert.deepEqual(balances(reversed), [10000, 0]);
+    assert.equal(api.readBook(reversed).tradeLinks.size, 0);
+    const state = api.readBook(accountBook);
+    assert.equal(state.tradeLinks.size, 1);
+    api.checkTradeLinks([stock], state);
+    assert.equal(api.stockHistory(stock).shares.toFixed(), "6");
+    console.log(label, "transfers, trade cash, reversal, split and bonus passed");
+    const baseline = api.makeBackup("synthetic", before);
+    assert.deepEqual(balances(data.settledBook), [7950, 0]);
+    if (revision) {
+      assert.throws(() => api.stockHistory(data.settledStock), /reconciliation/);
+      assert.throws(() => api.reviewRestore(settlementFile, baseline));
+      console.log(label, "settlement cash readable, stock replay and restore rejected as expected");
+    } else {
+      assert.equal(data.settledBook.events.at(-1).date, "2024-01-03");
+      assert.deepEqual(api.reviewRestore(settlementFile, baseline).patch, settlement);
+      console.log(label, "settlement cash and holding restored");
+    }
+    if (level === "trades") {
+      // Reading a file successfully does not guarantee every field was restored.
+      assert.deepEqual(api.reviewRestore(saved, baseline).patch, { assets: [stock], accountBook });
+      console.log(label, "restore review omits the money plan");
+      continue;
+    }
+    assert.deepEqual(api.reviewRestore(clearedFile, baseline).patch, { assets: [stock], accountBook });
+    assert.deepEqual(api.readPlan(cleared), plan);
+    if (level === "plan") {
+      assert.throws(() => api.reviewRestore(saved, baseline), { code: "plan-invalid" });
+      for (const value of [active, { ...plan, contributions: [] }]) {
+        assert.throws(() => api.readPlan(value), { code: "plan-invalid" });
+      }
+      console.log(label, "cleared plan passed, populated and empty contribution lists rejected as expected");
+    } else {
+      const patch = api.reviewRestore(saved, baseline).patch;
+      assert.deepEqual(patch, after);
+      const restored = api.makeBackup("synthetic", { ...before, ...patch });
+      assert.deepEqual(api.reviewRestore(original, restored).patch, before);
+      assert.deepEqual(api.readPlan(active), active);
+      assert.deepEqual(api.readPlan({ ...plan, contributions: [] }).contributions, []);
+      console.log(label, "active, empty and cleared plans passed");
+    }
+  }
+}
+
+run().catch(error => { console.error(error); process.exitCode = 1; });

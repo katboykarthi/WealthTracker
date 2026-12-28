@@ -9,11 +9,13 @@ import { statementTime, statementTimestamp } from "./statement";
 import { exchanges, validStockSymbol } from "../wealth/stockQuotes";
 
 export const brokerTemplate = "Trade ID,Date,Stock,Currency,Side,Shares,Price,Fees\r\n";
+export const settlementHeaders = ["settlement date", "settlement dt", "settle date", "settled date", "settlementdate"];
 
 const headers = {
   reference: ["trade id", "execution id", "fill id"],
   date: ["date", "trade date", "trade date & time", "trade date time"],
   time: ["time", "trade time", "execution time", "fill time"],
+  settlement: settlementHeaders,
   exchange: ["exchange", "exch", "exchange name"],
   name: ["stock", "symbol", "trading symbol", "name"],
   currency: ["currency", "ccy"],
@@ -27,7 +29,7 @@ function columns(header) {
   const result = {};
   for (const [field, aliases] of Object.entries(headers)) {
     const matches = header.flatMap((value, i) => aliases.includes(normalized(value).replace(/_/g, " ")) ? [i] : []);
-    if (!matches.length && ["time", "exchange"].includes(field)) continue;
+    if (!matches.length && ["time", "exchange", "settlement"].includes(field)) continue;
     if (matches.length !== 1) {
       throw Object.assign(Error("Missing or ambiguous " + field + " column. Use the CSV template headings."),
         { code: "broker-header" });
@@ -40,15 +42,18 @@ function columns(header) {
 
 const clean = value => String(value ?? "").trim();
 
+function brokerTimestamp(value, date1904, format) {
+  if (!format && typeof value !== "number" && !/^\d{4}-\d\d-\d\d(?:$|T| |,)/.test(clean(value))) return null;
+  return statementTimestamp(value, date1904, format);
+}
+
 function parseLine(cells, col, line, date1904, today, width, format) {
   const raw = cells[col.reference];
   const reference = clean(raw);
   const name = clean(cells[col.name]);
   const currency = clean(cells[col.currency]).toUpperCase();
   const kind = normalized(cells[col.kind]);
-  const rawDate = cells[col.date];
-  const supported = format || typeof rawDate === "number" || /^\d{4}-\d\d-\d\d(?:$|T| |,)/.test(clean(rawDate));
-  const stamp = supported ? statementTimestamp(rawDate, date1904, format) : null;
+  const stamp = brokerTimestamp(cells[col.date], date1904, format);
   const date = stamp?.date ?? null;
   const separate = clean(cells[col.time]) ? statementTime(cells[col.time]) : null;
   const time = separate || stamp?.time;
@@ -61,6 +66,13 @@ function parseLine(cells, col, line, date1904, today, width, format) {
   if (!name || sanitizeInput(name) !== name) return fail("Check the stock name or symbol.");
   if (!["INR", "USD"].includes(currency)) return fail("Choose INR or USD.");
   if (!date || date > today) return fail("Use a valid trade date through today.");
+  // Keep settlement separate from fill identity and FIFO order.
+  const settlement = cells[col.settlement];
+  if (clean(settlement)) {
+    const day = brokerTimestamp(settlement, date1904, format)?.date;
+    if (!day || day < date) return fail("Use a valid settlement date on or after the trade date.");
+    row.settlement = day;
+  }
   if (clean(cells[col.time]) && (!separate || (stamp.time &&
       (stamp.time.zoned !== separate.zoned || stamp.time.seconds !== separate.seconds)))) {
     return fail("Check the execution time and date columns.");
@@ -145,6 +157,10 @@ export function reviewBroker(rows, assets, account) {
     const prior = saved.get(brokerKey(account, row.reference));
     if (prior) {
       const exact = prior.length === 1 && stock === prior[0].stock && fillKey(row.trade) === fillKey(prior[0].trade);
+      const settled = prior[0].trade.broker.settlementDate;
+      if (exact && settled && row.settlement && settled !== row.settlement) {
+        return { ...row, error: "Trade ID conflicts with the saved settlement date." };
+      }
       return { ...row, error: exact ? "Already imported." : "Trade ID conflicts with a saved execution." };
     }
     const group = stock || key;
@@ -201,7 +217,9 @@ function applyListing(updated, rows) {
   return { ...updated, symbol, exchange };
 }
 
-export function brokerBatch(selected, account, batchId, importedAt = new Date().toISOString(), today = localDay()) {
+export function brokerBatch(selected, account, batchId, {
+  importedAt = new Date().toISOString(), today = localDay(), settlementAccounts = {},
+} = {}) {
   if (invalidNickname(account) || !selected.length) throw Error("Check the account and selection.");
   const groups = new Map();
   const seen = new Set();
@@ -219,6 +237,13 @@ export function brokerBatch(selected, account, batchId, importedAt = new Date().
     const fills = [];
     for (const row of rows) {
       const broker = { batchId, importedAt, account, reference: row.reference };
+      if (!row.link && settlementAccounts[row.currency]) {
+        if (!row.settlement || row.settlement < row.trade.date || row.settlement > today) {
+          throw Error("Row " + row.line + " needs a settlement date from the trade date through today.");
+        }
+        // Same-day posts retain the original record shape for older readers.
+        if (row.settlement !== row.trade.date) broker.settlementDate = row.settlement;
+      }
       if (row.link) links.set(row.link, broker);
       else fills.push({ ...row.trade, id: "fill-" + batchId + "-" + row.line, broker });
     }

@@ -78,7 +78,7 @@ async function checkStatement(page, width, out, errors, checks) {
       }),
     } });
   });
-  const mappedTrade = "Trade No,Trade Date & Time,Instrument,B/S,Executed Quantity,Executed Price,Total Charges,Exchange\nT2,01/03/26 11:12:13,DEMO,S,1,15,0,NSE\nT1,01/03/26 10:12:13,DEMO,B,2,11,1,NSE";
+  const mappedTrade = "Trade No,Trade Date & Time,Instrument,B/S,Executed Quantity,Executed Price,Total Charges,Exchange,Settlement Date\nT2,01/03/26 11:12:13,DEMO,S,1,15,0,NSE,03/03/26\nT1,01/03/26 10:12:13,DEMO,B,2,11,1,NSE,02/03/26";
   await mapFile(mappedTrade);
   assert.equal(await page.evaluate(() => window.mappingPrompt), undefined);
   await mapDialog.getByRole("checkbox", { name: /redacted sample/ }).check();
@@ -93,6 +93,8 @@ async function checkStatement(page, width, out, errors, checks) {
   await executionReview.getByText("Quote listing NSE:DEMO").waitFor();
   await executionReview.getByText(/0 → 1 share/).waitFor();
   await executionReview.getByText(/10:12:13/).waitFor();
+  await executionReview.getByRole("checkbox", { name: /10:12:13.*Settlement 2026-03-02/ }).waitFor();
+  assert.equal(await executionReview.getByText(/trades settle later/).count(), 0);
   await page.screenshot({ path: path.join(out, width + "-TimedTrades.png") });
   await audit(page, "timed trades", errors, checks);
   await button("Import 2").click();

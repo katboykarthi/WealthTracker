@@ -52,6 +52,7 @@ function TradeDetails({ row, accounts }) {
   return <div className="wt-finance-preview">
     <div>{row.date} · {sale ? "Sell" : "Buy"} <strong>{shareLabel(row.quantity)}</strong></div>
     {row.broker && <span className="wt-caption">{row.broker.account} · Trade ID {row.broker.reference}</span>}
+    {row.broker?.settlementDate && <span className="wt-caption">Settlement {row.broker.settlementDate}</span>}
     {event && <div>{accounts.accounts.get(event.account).name} <span>{money(event.value)}</span></div>}
     {accounts?.undone.has(row.id) && <span className="wt-caption">Cash posting reversed</span>}
     <div>Price per share <span>{row.currency} {row.price}</span></div>

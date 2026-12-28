@@ -534,14 +534,23 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await page.getByRole("combobox", { name: "Source" }).selectOption("trades");
       await page.locator('input[type="file"]').setInputFiles({
         name: "trades.csv", mimeType: "text/csv", buffer: Buffer.from([
-          "Trade ID,Date,Stock,Currency,Side,Shares,Price,Fees",
-          "B1,2024-01-02,Oak,USD,Buy,2.5,10,0.50",
-          "S1,2024-01-03,Oak,USD,Sell,1,15,0.25",
+          "Trade ID,Date,Stock,Currency,Side,Shares,Price,Fees,Settlement Date",
+          "B1,2024-01-02,Oak,USD,Buy,2.5,10,0.50,2024-01-04",
+          "S1,2024-01-03,Oak,USD,Sell,1,15,0.25,2024-01-05",
         ].join("\n")),
       });
       await account.selectOption("daily");
       await dialog.getByRole("checkbox").first().check();
+      // The buy only links an existing manual posting. Only the new sale moves cash.
+      assert.equal(await dialog.getByText(/settles? later/).count(), 0);
       await dialog.getByRole("checkbox").last().check();
+      await dialog.getByText(/1 trade settles later/).waitFor();
+      await dialog.getByText("Cash date 2024-01-03").waitFor();
+      const postingDate = dialog.getByRole("combobox", { name: "Cash posting date" });
+      await postingDate.selectOption("settlement");
+      await dialog.getByText(/Update all devices before importing/).waitFor();
+      await dialog.getByText("Cash date 2024-01-05").waitFor();
+      if (width === 1440) await postingDate.selectOption("trade");
       await dialog.getByText("USD 174.50 → USD 189.25").waitFor();
       await audit(page, width + "-broker-cash", errors, checks);
       await page.screenshot({ path: path.join(out, width + "-BrokerCash.png") });
@@ -549,6 +558,11 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await page.getByText("Saved 2 records.").waitFor();
       const result = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
       assert.deepEqual(result.accountBook.events.filter(row => row.kind === "trade").map(row => row.value), [-2550, 1475]);
+      const settled = width !== 1440;
+      assert.deepEqual(result.accountBook.events.filter(row => row.kind === "trade").map(row => row.date),
+        ["2024-01-02", settled ? "2024-01-05" : "2024-01-03"]);
+      assert.equal(result.assets[0].trades[0].broker.settlementDate, undefined);
+      assert.equal(result.assets[0].trades[1].broker.settlementDate, settled ? "2024-01-05" : undefined);
       assert.equal(result.assets[0].shares, 1.5);
       assert.equal(result.expenses.length, 2);
       await button("Wealth").click();

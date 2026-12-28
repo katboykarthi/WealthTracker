@@ -9,7 +9,8 @@ function check(condition) {
 // Trade IDs are also posting IDs. A broker reference added to a manual
 // execution changes neither its identity nor the amount posted.
 function posting(stock, trade, account) {
-  const { id, date, kind, currency, grossMinor, feeMinor } = trade;
+  const { id, kind, currency, grossMinor, feeMinor } = trade;
+  const date = trade.broker?.settlementDate ?? trade.date;
   return { kind: "trade", id, account, assetId: stock.id, name: stock.name, date, currency, side: kind,
     grossMinor, feeMinor, value: tradeAmount(kind, grossMinor, feeMinor) };
 }

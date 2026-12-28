@@ -1,5 +1,38 @@
 # Baseline and verification
 
+## Broker settlement review
+
+The integration checkout passed Chrome import checks at 320, 390 and 1440 px. The mapped trades showed separate execution and settlement dates with cash disabled. The core and integration source and QA files matched.
+
+On 28 December 2026, lint, 1,036 tests in 102 suites, two local integration tests, reconciliation, an external production build and the PWA checks passed. The main bundle is 805.72 kB with a size warning. Synthetic CSV, XLS and XLSX tests checked optional dates, ambiguous columns, invalid dates, future settlement, unchanged default executions and duplicate detection.
+
+All 90 Chrome sync scans passed. At 320 and 1440 px, matching a manual buy retained its 2 January 2024 posting. Selecting a sale flagged one later settlement. Choosing settlement at 320 px posted the sale on 5 January. Switching back to trade date at 1440 px posted it on 3 January. Both cases retained amounts of −2,550 and +1,475 USD cents. The 320 px cash preview was visually inspected. No live brokerage data was used.
+
+Unit tests separated March executions from April cash, including settlements in reverse order. The tests checked FIFO gains, account opening dates, month-end balances, restore and undo. The demo Firestore emulator rejected a mismatched posting date and accepted a 31 March trade settling on 2 April. Retrying and reading from another client preserved both dates and a single posting.
+
+## Historical reader checks
+
+On 28 December 2026, `node qa/compatibility.cjs` passed using synthetic data. Run from the project root with both dependency sets installed and the pinned Git commits available. The script bundles historical source with the current installed libraries. It exercises reader functions and restore previews offline. It does not test installed clients, production persistence or deployment rollback.
+
+| Reader | Account and stock replay with trade-date cash | Money plan and recovery |
+|---|---|---|
+| PR #4 (`f2b0c41`) | Basic transfer accepted. Separate credit date, FX quote, trade posting and reversed trade history each rejected. | No restore test |
+| Main after PR #5 (`4781756`) | All tested fields accepted | Restore patch included assets and account history but omitted the changed money plan |
+| Phase 4 (`56d5a82`) | All tested fields accepted | Active and empty contribution arrays rejected. Clearing the last target with the current writer omitted the key and preserved the existing category. |
+| Phase 5 (`93ec2ba`), pre-settlement (`89ba910`) and current | All tested fields accepted | Active, empty and cleared plans accepted. Forward and reverse restore patches matched the expected assets, account history and money plan. |
+
+For a **separate settlement date**, PR #5, Phase 4, Phase 5 and `89ba910` could replay the cash balance but rejected the stock and its restore preview. The current reader restored both. Use an updated reader on every device before opting in. PR #4 already rejects the underlying trade cash event.
+
+The accepted cases verified the actual credit date and balances, a linked buy with fees, its cash reversal, and six final shares after a split and bonus. The restore previews used existing account and plan fields on both sides. These checks cover the selected fixtures only.
+
+## Dashboard loading
+
+On 28 December 2026, two fresh external builds in the core checkout without a local Firebase configuration measured the main JavaScript file at 1,264.42 kB before and 805.56 kB after deferring Dashboard (401.49 to 259.79 kB gzip). Vite still reports a large chunk. The service worker downloads route assets for offline use, so this measures the entry file only.
+
+Lint and all 1,031 tests in 102 suites passed. The [Chrome PWA check](../qa/pwa.cjs) found no workspace route modules in the entry page's resource list on first load or offline reload. All 11 modules imported offline, all 14 stylesheets were cached, private queries bypassed the cache and the worker update passed.
+
+Synthetic Chrome workspace checks passed at eight widths from 320 to 1920 px, including entry and onboarding checks at 320, 390 and 1440 px. All eight navigation scans passed across four widths.
+
 ## Account and summary formatting
 
 The [account display](../src/features/accounts/book.js) uses Indian grouping for INR and three-digit groups for the other supported account currencies. [Currency totals](../src/features/accounts/fx.js) group whole digits as BigInt before reattaching the exact fraction. Raw amounts stay ungrouped for callers that parse or export them. [Period summaries](../src/features/money/Period.jsx) use two fraction digits and suppress a sign on zero.

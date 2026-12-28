@@ -1,5 +1,20 @@
 # WealthTracker V2 progress
 
+## Core follow-up - Broker settlement review
+
+- [x] Preview settlement dates from direct files and mapped trade books. Keep trade-date posting as the default. Save a later date only for opted-in new cash postings. Preserve matching, execution order and realized gains.
+- [x] Check cross-month balances, reversal, restore, retry and older readers. See [settlement checks](VERIFICATION.md#broker-settlement-review). Update all devices before using this option.
+
+## Core follow-up - Recovery compatibility
+
+- [x] Compare synthetic transfers, trade cash, reversals, stock actions and plan changes against [historical readers](VERIFICATION.md#historical-reader-checks). Document recovery limits in [Backup](BACKUP.md#choosing-a-recovery-build).
+- [ ] Verify installed client versions and live persistence separately before rollout. Keep ledger migration disabled.
+
+## Core follow-up - Dashboard loading
+
+- [x] Defer Dashboard charts and animation code until the workspace requests the page. Check all 11 routes on first load and offline reload. See [startup checks](VERIFICATION.md#dashboard-loading).
+- [ ] The main bundle still exceeds the Vite warning threshold. Measure signed-in startup separately before further splitting.
+
 ## Core follow-up - Account and cash summary formatting
 
 - [x] Group account totals and balance labels by currency while keeping the original minor units. History search accepts amounts with or without separators.
@@ -196,7 +211,8 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 - [x] Import [standard broker executions](IMPORTS.md#stock-trades) from CSV, XLS and XLSX. Link matching manual trades, reject conflicting references and preview FIFO results. [Verification](VERIFICATION.md#broker-trade-imports) covers two currencies, offline retry and replay from another client.
 - [x] [Post stock trade cash](VERIFICATION.md#stock-trade-cash-postings) to a selected INR or USD account. Save holdings and cash together, reconcile active links during restore and support cash-only reversals.
 - [x] [Correct manual trades and undo broker imports](VERIFICATION.md#trade-corrections-and-import-undo). Keep matched manual trades, recalculate FIFO gains and reverse linked cash once.
-- [ ] Confirm older clients can read trade postings and stock actions before release. Broker-specific formats, automatic actions and fractional cash settlements remain open. Holdings reports supply opening balances only.
+- [x] PR #5 and the tested later readers replayed linked trade postings, splits and bonus shares. PR #4 rejects trade postings even after reversal.
+- [ ] Broker-specific formats, automatic actions and fractional cash settlements remain open. Holdings reports supply opening balances only.
 
 ## Account currencies and exchange rates · 25 December 2026
 
@@ -206,7 +222,7 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 - [x] Monthly plan separates pending recurring income and expenses from recorded totals. Six account tests, lint and an external build passed with the existing size warning. Skipped browser and emulator checks. Posting still requires confirmation.
 - [x] Focus income, expenses, monthly budgets, recurring items and new accounts on INR and USD. Both currencies are available from the first entry. Cash reporting and planning share the selection during a session. Existing records in other currencies remain accessible.
 - [x] Show [combined INR and USD net worth](VERIFICATION.md#combined-inr-and-usd-net-worth) using a dated manual rate. Keep the original balances visible and snapshots in INR.
-- [ ] Confirm older client compatibility before releasing the optional transfer quote field. Additional currency precision work is deferred per owner preference.
+- [x] PR #4 rejects the optional transfer quote. PR #5 and the tested later readers accepted it. Additional currency precision work is deferred per owner preference.
 
 Repeatable migration runs and a trusted migration review service are deferred at the owner's request. Production cutover remains pending.
 
@@ -224,7 +240,7 @@ Repeatable migration runs and a trusted migration review service are deferred at
 - [x] Recover INR transfers with different debit and credit dates in the demo, including month boundaries. Keep one transfer ID and reconcile each account on its own posting day.
 - [x] Rehearse a [writable transfer session](architecture/0001-backend.md#writable-transfer-session) in the demo with paired INR postings, reversal, restart, journal verification and a reviewed return.
 - [x] Rehearse [unmatched account recovery](architecture/0001-backend.md#unmatched-account-recovery) with explicit destinations, new opening entries and preservation of other accounts.
-- [ ] Verify client compatibility before enabling cross-day recovery. New ledger accounts and other ledger entry types remain outside the writable session.
+- [x] PR #4 rejects separate credit dates. PR #5 and the tested later readers preserved the credit posting date. Cross-day recovery remains demo-only. New ledger accounts and other ledger entry types remain outside the writable session.
 
 ## Phase checklist
 

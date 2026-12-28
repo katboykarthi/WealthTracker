@@ -31,6 +31,8 @@ async function run() {
     await page.route("**/*", route => route.request().url().startsWith(url) ? route.continue() : route.abort());
     await page.goto(url);
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+    const entryResources = () => page.evaluate(() => performance.getEntriesByType("resource").map(r => r.name));
+    const online = await entryResources();
     const manifest = await page.evaluate(async () => (await fetch("manifest.webmanifest")).json());
     assert.equal(manifest.display, "standalone");
     assert(manifest.icons.some(icon => icon.sizes === "512x512" && icon.purpose === "maskable"));
@@ -48,14 +50,16 @@ async function run() {
     await page.context().setOffline(true);
     await page.reload();
     await page.getByText(/Offline\. Reconnect/).waitFor();
-    // The initial entry screen must not execute secondary routes. The shell still
+    // The entry screen must not execute workspace routes. The shell still
     // caches their modules and CSS for an offline visit after installation.
-    const routes = ["AccountPage", "AssetAllocation", "Assets", "Expenses", "Goals",
+    const routes = ["AccountPage", "AssetAllocation", "Assets", "Dashboard", "Expenses", "Goals",
       "Import", "Income", "Insights", "Liabilities", "NetWorth"];
-    const loaded = await page.evaluate(() => performance.getEntriesByType("resource").map(r => r.name));
+    const offline = await entryResources();
     for (const name of routes) {
       const moduleUrl = current.urls.find(u => u.startsWith(url + "static/js/" + name + "."));
-      assert(moduleUrl && !loaded.includes(moduleUrl), name + " should be deferred and cached");
+      assert(moduleUrl, name + " should be cached");
+      assert(!online.includes(moduleUrl), name + " should be deferred on first load");
+      assert(!offline.includes(moduleUrl), name + " should be deferred on offline reload");
       assert(await page.evaluate(async src => {
         const chunk = await import(src);
         // Shared chunks can expose the page through a nested module namespace.
@@ -64,7 +68,7 @@ async function run() {
     }
     const styles = fs.readdirSync(path.join(root, "static/css"));
     for (const file of styles) assert(current.urls.includes(url + "static/css/" + file), file);
-    console.log("Verified all ten deferred pages offline and cached styles", styles.length);
+    console.log("Verified deferred pages offline", routes.length, "and cached styles", styles.length);
     await page.context().setOffline(false);
     update = true;
     await page.evaluate(async () => { await (await navigator.serviceWorker.ready).update(); });

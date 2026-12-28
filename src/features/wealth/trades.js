@@ -135,7 +135,7 @@ function replay(rows, currency, today) {
       const imported = Object.hasOwn(row, "broker");
       check(Object.keys(row).length === (imported ? 9 : 8) && ["buy", "sell"].includes(kind));
       if (imported) {
-        check(validBroker(row.broker));
+        check(validBroker(row.broker, date, today));
         const key = brokerKey(row.broker.account, row.broker.reference);
         brokerAccount ??= normalized(row.broker.account);
         check(!references.has(key) && brokerAccount === normalized(row.broker.account));

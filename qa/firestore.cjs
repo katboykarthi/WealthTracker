@@ -623,6 +623,23 @@ async function run() {
   console.log("Passed atomic trade cash posting, replay, competing balance and owner isolation checks.");
   console.log("Passed cross-device stock trade replay and stale edit checks.");
 
+  const delayed = await parseBrokerFile({ name: "settlement.csv", text: async () =>
+    "Trade ID,Date,Stock,Currency,Side,Shares,Price,Fees,Settlement Date\nD1,2024-03-31,Pine,USD,Buy,1,10,0.50,2024-04-02" });
+  const settlementAccounts = { USD: opening.id };
+  const delayedBatch = brokerBatch(reviewBroker(delayed, withPlans.assets, "Demo"), "Demo", "late", { settlementAccounts });
+  const delayedPatch = importPatch(withPlans, withTradeCash(delayedBatch, withPlans.accountBook, settlementAccounts));
+  const badDate = structuredClone(delayedPatch);
+  badDate.accountBook.events.at(-1).date = "2024-03-31";
+  await assert.rejects(settle(withPlans, badDate), { code: "book-invalid" });
+  await settle(withPlans, delayedPatch);
+  await settle(withPlans, delayedPatch);
+  const settledProfile = await readCash();
+  assert.deepEqual(settledProfile.accountBook, delayedPatch.accountBook);
+  assert.equal(settledProfile.assets.at(-1).trades[0].date, "2024-03-31");
+  assert.equal(settledProfile.assets.at(-1).trades[0].broker.settlementDate, "2024-04-02");
+  assert.equal(settledProfile.accountBook.events.at(-1).date, "2024-04-02");
+  console.log("Passed settlement date validation, atomic retry and fresh client read.");
+
   const mixed = {
     assets: Array.from({ length: 350 }, (_, i) => ({ ...position, id: "lot-" + i, name: "Synthetic stock " + i,
       holdingImport: { batchId: "00000000-0000-4000-8000-000000000000", importedAt: "2026-12-23T16:15:00.000Z", account: "Broker" } })),

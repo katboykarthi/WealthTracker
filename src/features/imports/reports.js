@@ -1,7 +1,7 @@
 import { parseHoldingRows } from "../../services/angelOneImportService";
 import { parseStatementRows } from "../../services/hdfcImportService";
 import { feeComponents, sumCharges } from "./tradeCharges";
-import { parseBrokerRows } from "./broker";
+import { parseBrokerRows, settlementHeaders } from "./broker";
 import { statementDay } from "./statement";
 
 const text = value => String(value ?? "").trim();
@@ -32,6 +32,7 @@ export const reports = {
   trade_book: [
     field("reference", "Execution ID", "trade id|trade number|trade no|trade num|exchange trade number|exchange trade id|exchange trade no|exchange trade num|execution id|fill id", true),
     { ...date, aliases: [...date.aliases, "fill date", "fill date time"] }, field("time", "Execution time", "time|trade time|execution time|fill time|traded time"),
+    field("settlement", "Settlement date", settlementHeaders.join("|")),
     { ...symbol, required: true }, field("exchange", "Exchange", "exchange|exch|exchange name"), currency,
     field("side", "Side", "side|buy sell|b s|buy sell indicator|buy sell type|trade type|buy or sell|transaction type", true),
     { ...quantity, required: true, aliases: [...quantity.aliases, "fill qty", "fill quantity", "filled qty", "filled quantity"] },
@@ -83,7 +84,7 @@ function day(value, format, date1904) {
 }
 
 const canonical = {
-  trade_book: ["Trade ID", "Date", "Symbol", "Currency", "Side", "Shares", "Price", "Fees", "Exchange", "Execution time"],
+  trade_book: ["Trade ID", "Date", "Symbol", "Currency", "Side", "Shares", "Price", "Fees", "Exchange", "Execution time", "Settlement date"],
   holdings_snapshot: ["Name", "Current Value", "Symbol", "Quantity", "Avg Price", "LTP", "ISIN", "Exchange", "Type", "Currency", "As of"],
   split: ["Date", "Narration", "Debit", "Credit", "Ref No", "Currency"],
   signed: ["Date", "Narration", "Amount", "Ref No", "Currency"],
@@ -109,6 +110,10 @@ export function normalizeReport({ rows, date1904 }, { report, index, mapping, co
   const directed = convention === "direction";
   const fees = trades && feeComponents(header);
   if (trades && suggestions.time && !mapping.time) throw Error("Choose one execution time column.");
+  if (trades && settlementHeaders.includes(heading(header[columns.date]))) {
+    throw Error("Map the trade date separately from the settlement date.");
+  }
+  if (trades && suggestions.settlement && columns.settlement === undefined) throw Error("Choose one settlement date column.");
   if (trades && fees.parts.some(part => used.has(part.index))) {
     throw Error("An itemized charge cannot be used as a trade field or total fees.");
   }
@@ -155,7 +160,7 @@ export function normalizeReport({ rows, date1904 }, { report, index, mapping, co
       const side = text(get("side")).toLowerCase();
       row = [get("reference"), get("date"), get("symbol"), unit, side === "b" ? "buy" : side === "s" ? "sell" : side,
         get("quantity"), get("price"), mapping.fee ? get("fee") : combineFees ? sumCharges(cells, fees.parts) : "0",
-        get("exchange"), get("time")];
+        get("exchange"), get("time"), get("settlement")];
     } else if (holdings) {
       row = [get("name") || get("symbol"), get("value"), get("symbol"), get("quantity"), get("average"),
         get("price"), get("isin"), get("exchange"), get("type"), unit,

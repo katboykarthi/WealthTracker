@@ -11,6 +11,17 @@ const trades = ["Trade No.", "Trade Date", "Trading Symbol", "B/S", "Trade Qty",
 const buy = ["000123", "01/03/24", "DEMO", "B", "2.5", "10.01", "0.35"];
 const cash = ["Voucher Date", "Particulars", "Debit", "Credit"];
 const holding = ["Company Name", "Symbol", "Current Value", "Qty", "LTP"];
+test("settlement follows the mapped date convention without replacing execution", () => {
+  const head = [...trades, "Settlement Dt"];
+  const rows = [head, [...buy, "01/04/24"]];
+  expect(normalize(rows)[0]).toMatchObject({ date: "2024-03-01", settlement: "2024-04-01" });
+  expect(normalize(rows, false, { format: "mdy" })[0]).toMatchObject({ date: "2024-01-03", settlement: "2024-01-04" });
+  const { mapping } = layout(head, "trade_book");
+  expect(() => normalize(rows, false, { mapping: { ...mapping, date: mapping.settlement, settlement: "" } }))
+    .toThrow(/trade date separately/);
+  expect(() => normalize([[...head, "Settle date"], [...buy, "", ""]])).toThrow(/one settlement/);
+});
+
 function normalize(rows, bank = false, options = {}) {
   const { index, report } = detectReport(rows, bank);
   return normalizeReport({ rows }, { report, index, ...layout(rows[index], report), ...options });
