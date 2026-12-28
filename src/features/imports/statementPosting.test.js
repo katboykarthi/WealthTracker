@@ -28,6 +28,11 @@ test("posted statement links survive nickname changes and distinguish accounts a
     .map(row => row.duplicate);
   expect(duplicates(accounts.get("one"))).toEqual([true, true]);
   expect(duplicates(accounts.get("two"))).toEqual([false, false]);
+  const withoutRefs = rows.map(row => ({ ...row, reference: "" }));
+  for (const account of accounts.values()) {
+    const result = reviewStatement(withoutRefs, imported.incomes, imported.expenses, account.name, account, linked);
+    expect(result.map(row => row.duplicate)).toEqual(account.id === "one" ? [true, true] : [false, false]);
+  }
   expect(activeStatementLinks(imported, "batch")).toHaveLength(2);
 });
 

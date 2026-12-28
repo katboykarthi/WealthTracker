@@ -126,7 +126,8 @@ function legacyDate(value) {
 }
 
 export function reviewStatement(rows, incomes, expenses, account, destination, links) {
-  const counts = new Map();
+  const referenced = new Map();
+  const withoutReference = new Map();
   function count(map, key) {
     const n = (map.get(key) || 0) + 1;
     map.set(key, n);
@@ -140,24 +141,49 @@ export function reviewStatement(rows, incomes, expenses, account, destination, l
       const minor = statementAmount(item.amount);
       const date = legacyDate(item.date);
       if (!minor || !date) continue;
-      count(counts, identity(link ? account : item.statement?.account, date, sign * minor, item.statement?.reference, item.name));
+      const owner = link ? account : item.statement?.account;
+      const reference = normalize(item.statement?.reference);
+      const description = identity(owner, date, sign * minor, "", item.name);
+      if (!reference) count(withoutReference, description);
+      else {
+        const key = identity(owner, date, sign * minor, reference);
+        if (!referenced.has(key)) referenced.set(key, []);
+        referenced.get(key).push(description);
+      }
     }
   }
-  function consume(key) {
+  function consume(counts, key) {
     const remaining = counts.get(key);
     if (!remaining) return false;
     counts.set(key, remaining - 1);
     return true;
   }
   const occur = new Map();
-  return rows.map(row => {
+  // Reserve exact bank IDs first, even when a reference-free row appears earlier.
+  const reviewed = rows.map(row => {
     if (row.error) return row;
-    const { date, minor, reference, name } = row;
+    const { date, minor, name } = row;
+    const reference = normalize(row.reference);
     const key = identity(account, date, minor, reference, name);
     const occurrence = count(occur, key);
-    const legacy = identity("", date, minor, "", name);
-    const duplicate = consume(key) || consume(legacy) || (Boolean(reference) && occurrence > 1);
+    const duplicate = reference ? Boolean(referenced.get(key)?.pop()) || occurrence > 1 : consume(withoutReference, key);
     return { ...row, occurrence, duplicate };
+  });
+  const unmatchedReferences = new Map();
+  for (const descriptions of referenced.values()) {
+    for (const key of descriptions) count(unmatchedReferences, key);
+  }
+  return reviewed.map(row => {
+    if (row.error || row.duplicate) return row;
+    const { date, minor, name } = row;
+    const key = identity(account, date, minor, "", name);
+    // Compare descriptions only when one side has no reference. Each saved
+    // transaction can flag at most one incoming occurrence.
+    if (consume(normalize(row.reference) ? withoutReference : unmatchedReferences, key)) {
+      return { ...row, duplicate: true, missingReference: true };
+    }
+    if (consume(withoutReference, identity("", date, minor, "", name))) return { ...row, duplicate: true };
+    return row;
   });
 }
 

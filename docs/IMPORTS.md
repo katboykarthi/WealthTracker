@@ -107,6 +107,10 @@ Select Income & Expenses → HDFC Bank. For Standard import, provide Date, Narra
 
 **Undo in Import history** removes the remaining entries with the matching statement batch ID after confirmation. This includes later edits. The list is rebuilt from income and expense records and survives navigation. Saved batches reappear after sign-in. Older batches without an import timestamp show “Date unavailable”. Manual entries and other batches remain. An earlier import that already overwrote a row cannot be reconstructed. A local action may still be waiting for cloud sync. Resolve any sync alert before leaving.
 
+### Possible duplicates
+
+For the same account, date and signed amount, review checks exact bank references first. If one export omits the reference and the normalized descriptions match, the row starts unchecked. Two different nonblank references stay separate. Each saved transaction can account for only one matching occurrence. Check the original statement before selecting a flagged row. The app never merges these rows automatically.
+
 ### Automatic running balances
 
 For CSV, TSV, XLS and XLSX bank statements and mapped broker ledgers, use a balance column that records the balance **after each transaction**. Common headings include Balance, Running Balance, Closing Balance and Ledger Balance. Use **Map bank statement** to correct the choice. Where multiple columns match, choose one in the mapper. An undated row with **Opening Balance** or **Closing Balance** in the description and an amount in the balance column supplies an endpoint.
@@ -189,4 +193,4 @@ New imports keep [one recovery step per holding](architecture/0001-backend.md#ho
 
 ## Remaining limits
 
-The fixed and mapped formats were tested with synthetic files. Additional broker-specific variants, transfer pairing, worker isolation and user-facing restore remain open. Exclude transfers at review time or mark each imported side as a transfer in Money. Mark an incoming refund on its credit record. The [mixed profile checks](VERIFICATION.md#import-recovery-and-cash-flow) cover an estimate. File size and row count alone cannot predict whether a save will succeed. [Profile backups](BACKUP.md) are independent of import undo.
+The fixed and mapped formats were tested with synthetic files. Additional broker-specific variants, transfer pairing, and worker isolation remain open. Exclude transfers at review time or mark each imported side as a transfer in Money. Mark an incoming refund on its credit record. The [mixed profile checks](VERIFICATION.md#import-recovery-and-cash-flow) cover an estimate. File size and row count alone cannot predict whether a save will succeed. [Profile backups](BACKUP.md) are independent of import undo.

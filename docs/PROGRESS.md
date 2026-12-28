@@ -1,5 +1,31 @@
 # WealthTracker V2 progress
 
+## Current priorities
+
+Reconciled 28 December 2026. Use this list for work that spans multiple phases. Earlier sections record the scope and evidence for each phase.
+
+### Release and device checks
+
+- [x] Review the [deployed owner rules](VERIFICATION.md#monthly-plans-and-deployed-rules) and test [historical readers](VERIFICATION.md#historical-reader-checks) with synthetic records. The deployed profile policy allows monthly plans without validating their contents. Separate ledger paths are denied.
+- [ ] Update installed clients before saving monthly contributions or settlement dates. Verify [live persistence](BACKUP.md#check-persistence-after-sign-in), isolated sign-in and rollback with a compatible build. Keep production ledger migration disabled.
+- [ ] Check screen readers, native contrast, mobile touch, keyboard resizing, safe areas, physical Back and installed PWA behavior on target devices.
+- [ ] Verify an authorized INR quote, additional broker exports and real on-device mapping. The public USD example has passed.
+
+### Owner decisions
+
+- [ ] Decide how to count overlapping ledger and portfolio cash. Keep totals separate until then.
+- [ ] Define insurance tracking scope and decide how to classify loan principal in expense reporting.
+
+### Local backlog
+
+- [ ] Review transfer pairing and duplicate expenses beyond statement reimports. Add filtered activity export and loan reminders.
+- [ ] Review additional recurring frequencies, irregular loan periods, variable rates, corporate actions and fractional settlements. See the [financial audit](AUDIT.md#separate-financial-work-still-open).
+- [ ] Investigate the remaining bundle warning and import worker isolation. Keep commercial and shared-profile features deferred.
+
+## Core follow-up - Statement references
+
+- [x] Check incoming credits and debits against saved statements when one bank reference is missing. Preserve exact matches, occurrence counts and account boundaries. See [verification](VERIFICATION.md#missing-statement-references).
+
 ## Core follow-up - Repeated loan activity
 
 - [x] Review matching same-day amounts before recording another payment, prepayment or unpaid charge. Show the balance effect and clear confirmation when the entry changes. See [repeat checks](VERIFICATION.md#repeated-loan-activity).
@@ -26,7 +52,7 @@
 ## Core follow-up - Recovery compatibility
 
 - [x] Compare synthetic transfers, trade cash, reversals, stock actions and plan changes against [historical readers](VERIFICATION.md#historical-reader-checks). Document recovery limits in [Backup](BACKUP.md#choosing-a-recovery-build).
-- [ ] Verify installed client versions and live persistence separately before rollout. Keep ledger migration disabled.
+- See [release and device checks](#release-and-device-checks) for installed clients and live persistence.
 
 ## Core follow-up - Dashboard loading
 
@@ -48,7 +74,7 @@
 - [x] Added a warning before the first monthly target save. Removing the last target omits the optional key. Active targets still require updated readers on every device.
 - [x] Deferred ten secondary pages. Initial main JavaScript fell from 1,666.87 to 1,264.20 kB. Verified cached modules and styles, offline reload and update handling. The bundle warning remains.
 - [x] Verified the public USD demo quote through the application adapter in Chrome and Node. See [release evidence](VERIFICATION.md#phase-9-verification).
-- [ ] Verify real-device accessibility and installation, refresh older clients and check a user-authorized INR quote with provider access. Decide cash overlap and insurance scope before expanding those workflows.
+- Remaining checks and decisions are tracked under [current priorities](#current-priorities).
 
 ## Combined UI hardening checkpoint
 
@@ -57,14 +83,13 @@
 - [x] Verified that `dev/integration` at `8d2f0c9` already included the four requested UI commits. Kept the existing high-contrast refinement. No gallery or line-ending edits were imported.
 - [x] Clear the isolated finance fixture's theme and privacy settings on exit. The workspace also starts in a new browser context.
 - [x] Group rebalancing amounts without rounding minor units, keep transfer correction actions in the modal footer and align monthly instrument names with their amounts. See [combined verification](VERIFICATION.md#combined-ui-hardening).
-- [ ] Verify deployed Firestore rules and update older readers before saving monthly plans. Check a real screen reader, mobile touch, PWA installation and a live quote provider.
-- [ ] Owner decisions remain on which cash balances to include when holdings overlap ledger accounts and what insurance tracking should cover.
+- Phase 9 reviewed deployed rules and the USD example. See [current priorities](#current-priorities) for remaining checks and decisions.
 
 ## Phase 8 - Loan layout and cross-browser checks
 
 - [x] Integrated the responsive payment split and right-to-left expense picker. The [layout check](../qa/loan-layout.cjs) passed 18 cases across Chrome, Firefox and WebKit.
 - [x] Confirmed the storage failure reported by UI was already resolved in the Phase 6 combined run.
-- [ ] Before rollout, verify the deployed rules and upgrade older clients. Check native contrast, screen readers, touch and installation on target devices.
+- See [release and device checks](#release-and-device-checks) for rollout status.
 
 ## Phase 7 - High contrast icons
 
@@ -77,8 +102,7 @@
 
 - [x] Combined the UI audit and fallback with checks for inherited property names and invalid inputs. Existing icon sizes and accessible control labels are unchanged.
 - [x] Verified actual icon masks and navigation with Chrome, Firefox and WebKit. Local data tests, emulator, lint, build and full Chrome run passed after isolating browser preferences between suites.
-- [ ] Release depends on checking deployed rules and updating all readers. A Phase 4 reader rejects even an empty contributions list. Keep a compatible rollback build.
-- [ ] Follow up with physical-device accessibility and installation checks. The main bundle size warning remains.
+- Phase 4 rejects even an empty contributions list. Phase 9 omits that key after final removal. See [current priorities](#current-priorities) for rollout and performance work.
 
 ## Phase 5 - Saved allocation plans and asset details
 
@@ -87,8 +111,7 @@
 - [x] Plan > Allocation saves region assignments and monthly investment splits by currency. Reviewing a split leaves balances and transactions unchanged.
 - [x] Wealth > Assets supports dated values for retirement savings, precious metals and property, with manual review and backup validation.
 - [x] Workspace preferences offer device privacy, channel status, help and installation when supported. Anyone with access can reveal a hidden page.
-- [ ] Before rollout, check deployed rules and older readers against moneyPlan.contributions. Only demo rules were exercised. Verify installation on supported devices.
-- [ ] Next decisions include cash overlap and the scope of insurance tracking. Automatic pricing and outbound delivery remain outside this phase.
+- Phase 9 reviewed the deployed rules and older readers. See [current priorities](#current-priorities) for device checks and decisions. Outbound delivery remains deferred.
 
 ## Phase 4 - Corrections and planning tools
 
@@ -155,7 +178,7 @@ For the [personal scope](MASTER_PLAN.md#personal-use-takes-priority), treat broa
 
 - **Done** - Reviewed 156/156 PNGs at contact-sheet scale. [40 workflow groups](WORKFLOWS.md#desktop-gap-register) cover four implemented tasks, 26 partial flows, nine missing flows and one unverified group. Counts refer to source scope, not passing tests. The existing workflow filename and links were already current.
 - **Done** - Phase 1 local implementation and integrated checks are tracked above.
-- **Next** - Start the next phase with stable category identities before budgets and classification rules. Keep account cash outside wealth totals pending an overlap decision.
+- Phase 2 delivered stable category identities, budgets and reviewed classification rules. The [cash overlap decision](#owner-decisions) remains open.
 - **Decisions** - Should linking require an explicit payment day even for legacy rows? Should one account replace a matching cash asset in wealth totals or remain ledger-only? Proposed defaults are an explicit day for new links and ledger-only inclusion until a mapping is confirmed.
 
 ## PR #5 fixes · 26 December 2026
@@ -286,7 +309,7 @@ Repeatable migration runs and a trusted migration review service are deferred at
 - [ ] 5. Financial expansion. Saved accounts, paired transfers, cash links, history, budgets, recurring templates, actual loan activity and [reviewed restore](BACKUP.md#restore-reviewed-records) are implemented. Production rules, separate ledger migration, [remaining portfolio and cash features](AUDIT.md#separate-financial-work-still-open), automation and sharing remain open.
   - [x] Reviewed the [desktop workflow map](WORKFLOWS.md#desktop-workflow-map) against the eleven active routes and existing finance components. All 156 local web PNGs were inspected, including menus, forms, dialogs, empty and populated states and alternate views. Kept the images out of Git. No browser session or account changes were needed.
   - [x] Reconciled the earlier public capability matrix with the source, including monthly limits and templates, account history, paired transfers, loan activity, SIP/RD payments, returns and reviewed recovery. Checked local filenames, coverage counts, Markdown links and the Git diff. Documentation only. Lint, app tests, build, browser and emulator runs skipped.
-  - [ ] Follow the [personal workflow priorities](MASTER_PLAN.md#workflow-priorities-after-the-desktop-review). Ordinary entry still needs optional date and account selection together. Category budgets, rule review, historical total entry and statement-linked loan payments are open. Resolve account and cash asset overlap before combining totals.
+  - [x] The [personal workflow priorities](MASTER_PLAN.md#workflow-priorities-after-the-desktop-review) now include exact payment dates and optional accounts for new cash entries, category budgets, reviewed rules, historical totals and manual loan matching to existing expenses. Phases 1–3 record implementation and checks. Cash inclusion remains an [owner decision](#owner-decisions).
 - [ ] 6. Advanced integrations. A scoped offline shell, monthly and portfolio exports, read-only MCP server and local model adapter have isolated verification. See [local setup](INTEGRATIONS.md). Live provider and device checks remain open.
 - [ ] 7. Quality. Cleanup, security, accessibility, visual coverage and performance.
 - [ ] 8. Release. [PR #4](https://github.com/katboykarthi/WealthTracker/pull/4) merged and deployed. Existing-account login confirmed by the owner. Verify live persistence and release rollback before closing this phase.
@@ -469,7 +492,7 @@ Resumed from `15a1749a4275ed75ddde5c0c16ad2fded3578b36` on 24 December after fet
 - [x] `d2faa75` adds [restore and reversal](BACKUP.md#restore-reviewed-records). The emulator verified the write, stale rejection and rollback.
 - [x] `6e87160` supplies the payment module missing from `05b0d7d`, records principal, interest, fees and unpaid charges, and checks the full balance chain on restore. Later balance edits create reconciliation entries. `cb6bc0e` checks monthly export consent and contents. `25b1091` incorporates the statement exclusions from main.
 - [x] `a716a44` compares early settlement, keeping the existing EMI and reducing the EMI within the original term. User-entered fees and taxes reduce estimated savings. No scenario posts a transaction.
-- [ ] Verify deployed owner rules, [production migration boundaries](architecture/0001-backend.md#migration-and-rollback-boundary), isolated OAuth, physical Back and assistive technology before release. Do not deploy the mock reviewer rules.
+- The owner rule review is complete. Keep the [production migration boundaries](architecture/0001-backend.md#migration-and-rollback-boundary) and [release checks](#release-and-device-checks) in place. Do not deploy the mock reviewer rules.
 
 ### PWA and local integrations
 

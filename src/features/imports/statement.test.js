@@ -102,6 +102,34 @@ test("foreign units in headers and rows cannot be posted or displayed as rupees"
   }
 });
 
+test("a missing bank reference on either side warns without merging different references", () => {
+  const date = "2026-03-01";
+  const row = { date, name: "City  Cafe", minor: -1050, reference: "A", line: 2 };
+  const saved = { date, name: " city cafe ", amount: 10.5, statement: { account: "Bank", reference: "A" } };
+  const review = (incoming, existing) => reviewStatement(incoming, [], existing, " bank ");
+  const blank = { ...row, reference: "" };
+  const unnumbered = { ...saved, statement: { account: "Bank", reference: "" } };
+  expect(review([blank], [saved])[0]).toMatchObject({ duplicate: true, missingReference: true });
+  expect(review([row], [unnumbered])[0]).toMatchObject({ duplicate: true, missingReference: true });
+  for (const patch of [{ reference: "B" }, { ...blank, minor: 1050 }, { ...blank, minor: -1051 },
+    { ...blank, name: "Other" }, { ...blank, date: "2026-03-02" }]) {
+    expect(review([{ ...row, ...patch }], [saved])[0].duplicate).toBe(false);
+  }
+  const entries = review([blank, { ...blank, line: 3 }], [saved]);
+  expect(entries.map(r => [r.duplicate, r.occurrence])).toEqual([[true, 1], [false, 2]]);
+  expect(statementBatch(entries, "Bank", "new").expenseEntries[0].statement).not.toHaveProperty("missingReference");
+});
+
+test("reserve exact references before description matches regardless of file order", () => {
+  const rows = parseStatementCsv("Date,Description,Amount,Ref No\n1/3/26,Cafe,-10,\n1/3/26,Renamed,-10,A");
+  const saved = { date: "2026-03-01", name: "Cafe", amount: 10, statement: { account: "Bank", reference: "A" } };
+  for (const inputs of [rows, [...rows].reverse()]) {
+    const result = reviewStatement(inputs, [], [saved], "Bank");
+    expect(result.find(r => r.reference === "A").duplicate).toBe(true);
+    expect(result.find(r => !r.reference).duplicate).toBe(false);
+  }
+});
+
 test("missing references use occurrence counts, including older entries", () => {
   const entries = parseStatementCsv("Date,Description,Amount\n1/3/26,Shop,-10.5\n1/3/26,SHOP,-10.50");
   const existing = [{ name: "shop", amount: 10.5, date: "2026-03-01" }];

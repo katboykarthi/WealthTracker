@@ -1,5 +1,11 @@
 # Baseline and verification
 
+## Missing statement references
+
+On 28 December 2026, two regression tests reproduced missed duplicates when a bank export omitted a reference. All 73 focused tests passed after the fix. Integration passed lint, 1,050 tests in 102 suites, reconciliation, an external build and the Dashboard size check. The main bundle warning remains at 806.10 kB.
+
+Chrome import checks passed with synthetic statements at 320, 390 and 1440 px. The 320 px screenshot showed the missing-reference warning and a single selected new debit. The test checked both possible duplicates and cancelled the review. Live account persistence remains unverified.
+
 ## Repeated loan activity
 
 On 28 December 2026, 16 focused tests passed. Cases included same-ID retries, equivalent decimal amounts, changed splits, payments and prepayments after reconciliation, linked expenses and the difference between paid fees and unpaid charges. Integration passed lint, all 1,048 tests in 102 suites, an external build and the Dashboard size check. The main bundle warning remains at 806.10 kB.

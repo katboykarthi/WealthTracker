@@ -213,6 +213,15 @@ async function checkStatement(page, width, out, errors, checks) {
   await dialog.getByRole("textbox", { name: /Account nickname/ }).fill("Second account");
   assert(await button("Import 3").isEnabled());
   await button("Cancel").click();
+  await picker.setInputFiles({ ...file, buffer: Buffer.from(
+    "Date,Narration,Amount,Ref No\n01/03/26,Cafe,-2.55,\n02/03/26,Cafe,-3.99,NEW\n02/03/26,Refund,1.50,") });
+  await dialog.getByText(/2 possible duplicates/).waitFor();
+  assert.equal(await dialog.getByText(/One bank reference is missing/).count(), 2);
+  assert(await dialog.getByRole("checkbox", { name: /Ref NEW/ }).isChecked());
+  assert.equal(await dialog.locator("input:checked").count(), 1);
+  await page.screenshot({ path: path.join(out, width + "-MissingReference.png") });
+  await audit(page, "missing reference", errors, checks);
+  await button("Cancel").click();
   await button("Money").click();
   await page.getByRole("tab", { name: "Insights", exact: true }).click();
   await button("2026 Wrapped").click();
