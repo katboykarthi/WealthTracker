@@ -1,8 +1,8 @@
 import { parsePaise } from "../../utils/amounts";
 import { decimal } from "./amounts";
 import { scales } from "../accounts/book";
-import { anniversary, calendarDay, localDay } from "./calendar";
-import { interestCharge, openingPeriod, readRateChanges, rateForMonth } from "./loanRates";
+import { calendarDay, localDay } from "./calendar";
+import { emiPeriod, interestCharge, readEmiDates, readRateChanges, rateForMonth } from "./loanRates";
 
 function check(ok) {
   if (!ok) throw Error("Check the balance, EMI, rate and prepayment amounts.");
@@ -31,19 +31,19 @@ export function comparePrepayment(loan, input, day = localDay()) {
   const initial = decimal(loan.interest);
   const changes = readRateChanges(loan.startDate, loan.rateChanges);
   const today = calendarDay(day);
-  const opening = openingPeriod(loan.startDate, loan.firstEmiDate);
-  check(initial && changes && today && !opening?.error && (!(opening || changes.length) || day >= loan.startDate));
-  const first = opening?.first > today ? opening.first : null;
+  const dates = readEmiDates(loan);
+  check(initial && changes && today && dates && (!(dates.length || changes.length) || day >= loan.startDate));
+  const future = dates.filter(date => date > today);
   // All comparisons use the same future EMI months, even when the term shortens.
-  const rates = [];
+  const periods = [];
   function chargeAt(index, balance) {
-    if (!changes.length && !first) return interestCharge(balance, initial);
-    if (!rates[index]) {
-      const due = first ? anniversary(first, index) : anniversary(today, index + 1);
+    if (!changes.length && !future.length) return interestCharge(balance, initial);
+    if (!periods[index]) {
+      const { due, days } = emiPeriod(today, future, index);
       check(due.getUTCFullYear() <= 9999);
-      rates[index] = rateForMonth(initial, changes, due.toISOString().slice(0, 7));
+      periods[index] = { annual: rateForMonth(initial, changes, due.toISOString().slice(0, 7)), days };
     }
-    return interestCharge(balance, rates[index], first && index === 0 ? (first - today) / 86400000 : undefined);
+    return interestCharge(balance, periods[index].annual, periods[index].days);
   }
   const principal = parsePaise(input.principal);
   const fee = parsePaise(input.fee || "0");

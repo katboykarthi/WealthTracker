@@ -1,5 +1,11 @@
 # Baseline and verification
 
+## Irregular EMI dates
+
+On 28 December 2026, integration passed lint, 1,094 tests in 105 suites, reconciliation, the external build and Dashboard size checks. Vite still warns about large chunks. The entry bundle measured 812,015 bytes. Tests cover gaps, two payments in one month, leap-year rounding, due-month rates, reminders, partial periods in prepayment comparisons, payoff before the last date and malformed backups.
+
+Six focused [Chrome scans](../qa/book.cjs) passed at 320 and 1440 px. The test loan had 15 days to 15 February 2024 and 45 more to 31 March. Monthly payments resumed on 30 April. Removing both dates and the rate change preserved the ₹725.25 lender balance. The [Firestore demo suite](../qa/firestore.cjs) passed on loopback port 51863 using temporary QA copies. Checks included duplicate dates, retry, stale edits and reload. The [historical reader check](../qa/compatibility.cjs) confirmed that `1f38043` rejects additional dates and the updated reader restores either format.
+
 ## First EMI date
 
 On 28 December 2026, lint, 1,089 tests in 105 suites, reconciliation, the external build and Dashboard size checks passed on integration. Vite still warns about large chunks. Tests cover a one-day rounding tie, short and long opening periods, leap day, month-end recovery, scheduled rates, insufficient EMI, reminders, future interest and invalid backup dates.

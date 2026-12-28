@@ -101,7 +101,7 @@ function validateRow(group, row, nested = false) {
     } else if (group === "assets" && key === "trades") {
       check(Array.isArray(value));
       stockHistory(row);
-    } else if (group === "liabilities" && (key === "rateChanges" || key === "firstEmiDate")) {
+    } else if (group === "liabilities" && ["rateChanges", "firstEmiDate", "subsequentEmiDates"].includes(key)) {
       check(validLoanRates(row));
     } else if (group === "liabilities" && key === "payments") {
       check(Array.isArray(value));

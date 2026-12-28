@@ -8,6 +8,7 @@ export default function PrepaymentDialog({ loan, day, close }) {
   const [result, setResult] = useState(null);
   const [invalid, setInvalid] = useState(false);
   const unit = loan.currency || "INR";
+  const upcoming = [loan.firstEmiDate, ...(loan.subsequentEmiDates ?? [])].filter(date => date > day);
   const money = value => display(value, unit);
   function calculate(event) {
     event.preventDefault();
@@ -32,8 +33,9 @@ export default function PrepaymentDialog({ loan, day, close }) {
     <form className="wt-form" onSubmit={calculate} onChange={() => { setInvalid(false); setResult(null); }}>
       <strong>{loan.name} · {unit} {loan.value ?? loan.principal} outstanding · {loan.rateChanges && "Starting at "}{loan.interest}% per year</strong>
       {loan.rateChanges && <span>Annual rates by EMI month {loan.rateChanges.map(row => row.month + " · " + row.rate + "%").join(", ")}</span>}
-      <span className="wt-caption">Estimate only. Assumes a payment today. {loan.firstEmiDate > day
-        ? "Future interest through " + loan.firstEmiDate + " uses days from today over 365, excluding accrued interest. Later EMIs use the annual rate divided by 12."
+      <span className="wt-caption">Estimate only. Assumes a payment today. {upcoming.length
+        ? "Next EMI on " + upcoming[0] + ". Future interest uses actual days over 365 from today through " +
+          upcoming.at(-1) + ", excluding accrued interest. Later EMIs use the annual rate divided by 12."
         : "The next EMI is in one month. Each EMI uses its month's annual rate divided by 12."}
         {" "}Enter fees and taxes as amounts paid upfront.
         Comparing does not change this loan.</span>

@@ -29,7 +29,8 @@ Reconciled 28 December 2026. Use this list for work that spans multiple phases. 
 - [x] Add [weekly income and expenses](VERIFICATION.md#weekly-templates) with independent posting and skipping by date.
 - [x] Apply [scheduled annual rates](VERIFICATION.md#scheduled-loan-rates) by EMI month to loan estimates, reminders and prepayment comparisons.
 - [x] Support [short or long opening periods](VERIFICATION.md#first-emi-date) with an optional first EMI date and actual days over 365.
-- [ ] Review irregular periods after the first EMI, mid-month rate changes, corporate actions and fractional settlements. See the [financial audit](AUDIT.md#separate-financial-work-still-open).
+- [x] Support [irregular EMI dates](VERIFICATION.md#irregular-emi-dates) after the first payment, then return to a monthly schedule.
+- [ ] Review mid-month rate changes, corporate actions and fractional settlements. See the [financial audit](AUDIT.md#separate-financial-work-still-open).
 - [ ] Investigate the remaining bundle warning and import worker isolation. Keep commercial and shared-profile features deferred.
 
 ## Core follow-up - Statement references

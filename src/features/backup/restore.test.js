@@ -38,6 +38,16 @@ test("linked statement exclusions round-trip while missing and changed sources f
 async function review(patch, uid = "owner") {
   return reviewRestore(await makeBackup(uid, { ...base, ...patch }).file.text(), prepared);
 }
+test("later EMIs require strictly ordered calendar dates after the first payment", async () => {
+  const loan = { id: 1, name: "Loan", principal: 1000, emi: 400, interest: 12, value: 725.25,
+    startDate: "2024-01-31", firstEmiDate: "2024-02-15", subsequentEmiDates: ["2024-02-29", "2024-04-01"] };
+  expect((await review({ liabilities: [loan] })).patch.liabilities).toEqual([loan]);
+  for (const patch of [{ firstEmiDate: undefined }, { endDate: "2024-03-01" },
+    ...[null, [], "2024-03-01", ["2024-02-15"], ["2024-02-30"], ["2024-03-15", "2024-03-15"],
+      ["2024-04-15", "2024-03-15"]].map(subsequentEmiDates => ({ subsequentEmiDates }))]) {
+    await expect(review({ liabilities: [{ ...loan, ...patch }] })).rejects.toThrow();
+  }
+});
 test("restore a first EMI only with a valid date after opening and a positive monthly payment", async () => {
   const loan = { id: 1, name: "Loan", principal: 1000, emi: 400, interest: 12, value: 725.25,
     startDate: "2024-01-31", firstEmiDate: "2024-02-29" };

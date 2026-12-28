@@ -11,6 +11,8 @@ This is a snapshot of one signed-in owner's saved tracker document. It excludes 
 
 ## Choosing a recovery build
 
+Update all devices and keep a recovery build with [irregular EMI dates](VERIFICATION.md#irregular-emi-dates) before adding a second or later date. Version `1f38043` supports the first date only and rejects backups containing later dates. The updated build restores both formats.
+
 Before entering a [first EMI date](VERIFICATION.md#first-emi-date), update all devices and retain the updated recovery build. Version `a9ab02f` estimates the first payment one month after opening and rejects backups with an explicit first EMI date. The updated reader also accepts loans without this field.
 
 Update every device before saving [scheduled loan rates](VERIFICATION.md#scheduled-loan-rates). Keep a compatible recovery build. Version `b63a69b` rejects backups containing rate changes and its estimates use only the starting rate. The updated reader accepts both fixed and changing rates.

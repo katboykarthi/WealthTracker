@@ -147,6 +147,14 @@ async function run() {
   assert.throws(() => monthly.reviewRestore(datedFile, newLoan));
   assert.deepEqual(current.reviewRestore(datedFile, newLoan).patch, dated);
   assert.deepEqual(current.reviewRestore(loanFile, opening).patch, variable);
+  const firstOnly = await readers("1f380439a1d776efc916efc6ff3ee9b55df3ff59", "targets");
+  const irregular = { liabilities: [{ ...dated.liabilities[0], subsequentEmiDates: ["2024-03-31"] }] };
+  const irregularBackup = current.makeBackup("synthetic", irregular);
+  const irregularFile = await irregularBackup.file.text();
+  assert.deepEqual(firstOnly.reviewRestore(datedFile, newLoan).patch, dated);
+  assert.throws(() => firstOnly.reviewRestore(irregularFile, opening));
+  assert.deepEqual(current.reviewRestore(irregularFile, opening).patch, irregular);
+  assert.deepEqual(current.reviewRestore(datedFile, irregularBackup).patch, dated);
   await checkWeeklyTemplates(current);
   await checkRecurringTemplates(current);
   await checkLinkedTransfers(current);

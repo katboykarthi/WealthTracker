@@ -1,6 +1,17 @@
 import { comparePrepayment } from "./prepayment";
 
 const loan = Object.freeze({ principal: 2000, value: 1000, emi: 400, interest: 12 });
+test("use only future explicit EMIs and count remaining days from the comparison date", () => {
+  const terms = { ...loan, startDate: "2024-01-01", firstEmiDate: "2024-02-10",
+    subsequentEmiDates: ["2024-03-01", "2024-03-16"], interest: 36.5, rateChanges: [{ month: "2024-04", rate: 0 }] };
+  const input = { principal: "250" };
+  const result = comparePrepayment(terms, input, "2024-02-20");
+  expect(result.baseline.interest).toBe(1915);
+  expect(result.keepPayment).toMatchObject({ months: 2, interest: 1286, avoided: 629 });
+  expect(result.reducePayment.months).toBe(3);
+  expect(comparePrepayment(terms, input, "2024-03-01").baseline.interest).toBe(1500);
+  expect(comparePrepayment(terms, input, "2024-03-16").baseline.interest).toBe(0);
+});
 test("prepayment counts only days still left before the first EMI and resumes monthly periods", () => {
   const terms = { ...loan, startDate: "2024-01-01", firstEmiDate: "2024-03-01",
     rateChanges: [{ month: "2024-03", rate: 36.5 }, { month: "2024-04", rate: 0 }] };

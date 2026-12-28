@@ -164,6 +164,14 @@ async function checkLoanMatch(alice) {
   await setFirst("2024-02-15");
   await setFirst("2024-02-15");
   assert.deepEqual((await getDocFromServer(variable)).data().liabilities, dated("2024-02-15").liabilities);
+  const firstPayment = dated("2024-02-15");
+  const later = date => ({ liabilities: [{ ...firstPayment.liabilities[0], subsequentEmiDates: [date] }] });
+  const setLater = date => writeChanges(variable.firestore, variable, { ...fixed, ...firstPayment }, later(date), () => true);
+  await assert.rejects(setLater("2024-02-15"), { code: "tracker-conflict" });
+  await setLater("2024-03-31");
+  await setLater("2024-03-31");
+  await assert.rejects(setLater("2024-03-30"), { code: "tracker-conflict" });
+  assert.deepEqual((await getDocFromServer(variable)).data().liabilities, later("2024-03-31").liabilities);
   const { saveLoanMatch } = require(path.join(outdir, "loanMatch.cjs"));
   const target = ref(client("loan-owner"), "loan-owner");
   const date = "2025-03-10";

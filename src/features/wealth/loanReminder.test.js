@@ -7,6 +7,12 @@ const reminder = (day, changes = {}) => {
   return loanReminder(record, paymentSchedule(record, day), day);
 };
 
+test("reminders skip months without an explicit payment and then return to monthly dates", () => {
+  const terms = { firstEmiDate: "2024-02-15", subsequentEmiDates: ["2024-04-30"] };
+  expect(reminder("2024-03-15", terms)).toMatchObject({ date: "2024-04-30", days: 46 });
+  expect(reminder("2024-05-01", terms)).toMatchObject({ date: "2024-05-30" });
+});
+
 test("the reminder follows the first EMI date and the new monthly anchor", () => {
   const terms = { firstEmiDate: "2024-02-15" };
   expect(reminder("2024-02-14", terms)).toMatchObject({ days: 1, date: "2024-02-15" });

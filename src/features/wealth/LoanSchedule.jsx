@@ -16,7 +16,9 @@ export function LoanPreview({ schedule, currency }) {
       <div>Total interest <strong className="money">{money(schedule.totalInterest)}</strong></div>
       <div>{schedule.rows.length} {schedule.rows.length === 1 ? "payment" : "payments"} in total
         <strong className="money">{money(schedule.totalPayments)}</strong></div>
-      <span className="wt-caption">{schedule.openingDays
+      <span className="wt-caption">{schedule.lastExplicitDate
+        ? "Payments through " + schedule.lastExplicitDate + " use actual days over 365 at each due month's rate. Later payments use the annual rate divided by 12."
+        : schedule.openingDays
         ? "First EMI on " + schedule.rows[0].date + " uses the due month's annual rate for " +
           schedule.openingDays + (schedule.openingDays === 1 ? " calendar day" : " calendar days") +
           " over 365. Later payments use the annual rate divided by 12."
@@ -46,8 +48,10 @@ export default function LoanSchedule({ loan, day = localDay(), currency }) {
         <div className="wt-form">
           <strong>{loan.name} · {loan.rateChanges && "Starting at "}{loan.interest || 0}% p.a.</strong>
           <LoanPreview schedule={schedule} currency={currency} />
-          <Records rows={schedule.rows} rowKey={row => row.date} label="Monthly payments" columns={[
+          <Records rows={schedule.rows} rowKey={row => row.date} label={schedule.lastExplicitDate ? "Scheduled payments" : "Monthly payments"} columns={[
             { label: "Due date", render: row => row.date },
+            ...(schedule.lastExplicitDate ? [{ label: "Period", render: row => row.days
+              ? row.days + (row.days === 1 ? " day" : " days") : "Monthly" }] : []),
             ...(loan.rateChanges ? [{ label: "Annual rate", numeric: true, render: row => row.annualRate + "%" }] : []),
             { label: "Payment", numeric: true, render: row => money(row.payment) },
             { label: "Interest", numeric: true, render: row => money(row.interest) },

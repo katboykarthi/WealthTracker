@@ -3,6 +3,25 @@ import { calcEndDate, calcOutstanding, recordedBalance } from "../../utils/liabi
 
 const loan = Object.freeze({ principal: 1000, emi: 400, interest: 12, startDate: "2024-01-31", value: 725.25 });
 
+test("consecutive dates count actual days once and resume monthly on the last anchor", () => {
+  const terms = { ...loan, firstEmiDate: "2024-02-15", subsequentEmiDates: ["2024-03-31"], interest: 36.5 };
+  const result = paymentSchedule(terms, "2024-03-30");
+  expect(result.rows.map(row => [row.date, row.days, row.interest])).toEqual([
+    ["2024-02-15", 15, 15], ["2024-03-31", 45, 27.68], ["2024-04-30", undefined, 7.38],
+  ]);
+  expect(result.outstanding).toBe(615);
+  expect(paymentSchedule(terms, "2024-03-31").outstanding).toBe(242.68);
+});
+
+test("two instalments in a month and a gap use the correct due month's rate", () => {
+  const terms = { ...loan, firstEmiDate: "2024-02-15", subsequentEmiDates: ["2024-02-16", "2024-05-01"],
+    rateChanges: [{ month: "2024-02", rate: 36.5 }, { month: "2024-04", rate: 0 }] };
+  expect(paymentSchedule(terms).rows.map(row => [row.days, row.interest])).toEqual([
+    [15, 15], [1, 0.62], [75, 0],
+  ]);
+  expect(paymentSchedule({ ...terms, emi: 600 }).error).toMatch(/after the estimated final/);
+});
+
 test("short opening period uses actual days only once, then the first EMI day each month", () => {
   const terms = { ...loan, firstEmiDate: "2024-02-15", interest: 36.5 };
   const result = paymentSchedule(terms, "2024-02-14");
