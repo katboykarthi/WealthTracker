@@ -16,13 +16,14 @@ import StatementExport from "./StatementExport";
 import ReportExport from "../money/ReportExport";
 import { getMonthValueFromEntry } from "../../utils/dateFilters";
 import { localDay } from "../wealth/calendar";
+import { frequencies } from "../money/occurrences";
 import { accountStatement, availableCash, cashLabels, displayAccount as display, earliestReversalDay, historyMonth, matchesSource, minor, monthlyTemplates, pendingTotals, planMonthEnd, readBook, recurringDate, scales, statementPreview, types } from "./book";
 import { conversion, currencyBalances, quote } from "./fx";
 
 const titles = {
   open: "Add account", edit: "Edit account", archive: "Archive", reopen: "Reopen",
   check: "Reconcile", transfer: "Transfer", adjust: "Adjustment", link: "Link record", undo: "Reverse entry",
-  budget: "Set budget", template: "New monthly template", stop: "Stop template", repeat: "Post this month",
+  budget: "Set budget", template: "New recurring template", stop: "Stop template", repeat: "Post this month",
 };
 
 function TransferPreview({ account, destination, sent, received = sent }) {
@@ -111,7 +112,8 @@ function Editor({ action, account, targets, choices, labels, save, close, month,
       else if (kind === "undo") data.original = prior.id;
       else if (kind === "budget") Object.assign(data, { currency, value: minor(input.value, currency) });
       else if (kind === "template") Object.assign(data, { currency, value: minor(input.value, currency),
-        name: details.name, group: details.group });
+        name: details.name, group: details.group,
+        ...(input.frequency === "1" ? {} : { intervalMonths: Number(input.frequency) }) });
       else if (kind === "stop" || kind === "repeat") data.template = prior.id;
       else {
         data.account = account.id;
@@ -193,6 +195,11 @@ function Editor({ action, account, targets, choices, labels, save, close, month,
       </>}
       {kind === "template" && <>
         <TextField label="Recurring item" name="name" required maxLength={80} />
+        <SelectField label="Frequency" name="frequency" defaultValue="1">
+          {[...frequencies].map(([months, label]) => <option key={months} value={months}>{label}</option>)}
+        </SelectField>
+        <span className="wt-caption">The first date sets the schedule. Shorter months use their last day.
+          Update all devices before saving a non-monthly template.</span>
         <SelectField label="Record as" name="group"><option value="expenses">Expense</option><option value="incomes">Income</option></SelectField>
       </>}
       {["stop", "repeat"].includes(kind) && <strong>{prior.name} · {display(prior.value, prior.currency)} · {prior.group}</strong>}
@@ -259,9 +266,9 @@ function Planning({ state, events, incomes, expenses, month, setMonth, unit, cas
     </div>
     <div className="wt-form-row">
       <Button variant="tonal" onClick={() => open("budget")}>Set budget</Button>
-      <Button variant="tonal" onClick={() => open("template")}>New monthly template</Button>
+      <Button variant="tonal" onClick={() => open("template")}>New recurring template</Button>
     </div>
-    <span className="wt-caption">Dated income and expenses only. Transfers are excluded. Confirm each recurring item once per month.</span>
+    <span className="wt-caption">Dated income and expenses only. Transfers are excluded. Confirm each item once per scheduled month.</span>
     <ReportExport key={month + unit} month={month} currency={unit} {...totals} limit={limit} />
     {cash.savePlan && <CategoryLimits key={month + unit} cash={cash} month={month} currency={unit} {...{ templates, state, setMonth, open, events }} />}
     {templates.length > 0 && <div className="wt-finance-preview" role="status">
@@ -274,10 +281,11 @@ function Planning({ state, events, incomes, expenses, month, setMonth, unit, cas
     </div>}
     {templates.map(({ row, confirmed, suggested, skipped }) => {
       return <div key={row.id} className="wt-finance-preview">
-        <div>{row.name} · {row.group} · from {row.date}<strong>{display(row.value, unit)}</strong></div>
+        <div>{row.name} · {row.group} · {frequencies.get(row.intervalMonths ?? 1)} from {row.date}<strong>{display(row.value, unit)}</strong></div>
         {suggested && <span className="wt-caption">Suggested date {suggested}</span>}
         <div><Button variant="tonal" disabled={!suggested} onClick={() => open("repeat", row)}>
-          {confirmed ? "Posted" : skipped ? "Skipped" : suggested ? "Post this month" : "Not started"}</Button>
+          {confirmed ? "Posted" : skipped ? "Skipped" : suggested ? "Post this month"
+            : month < row.date.slice(0, 7) ? "Not started" : "Not due this month"}</Button>
           <Button variant="text" onClick={() => open("stop", row)}>Stop template</Button></div>
       </div>;
     })}

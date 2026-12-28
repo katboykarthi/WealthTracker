@@ -230,7 +230,8 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await button("Set budget").click();
       await page.getByLabel(/Monthly spending limit/).fill("300");
       await save();
-      await button("New monthly template").click();
+      await button("New recurring template").click();
+      assert.equal(await page.getByRole("combobox", { name: "Frequency" }).inputValue(), "1");
       await field("Recurring item").fill("Ticket");
       await field("Amount (INR)").fill("5.05");
       await save();
@@ -789,6 +790,35 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await tab("Expenses");
       await button("Edit Train pass").waitFor();
       assert.equal(await button("Edit Membership").count(), 0);
+
+      await page.goto("https://fixture.test/?quarterly");
+      await button("Money").click();
+      await tab("Accounts");
+      await field("Plan month").fill("2024-01");
+      await button("New recurring template").click();
+      await field("Recurring item").fill("Service fee");
+      await page.getByRole("combobox", { name: "Frequency" }).selectOption("3");
+      await field("Amount (INR)").fill("12.34");
+      await field("Date").fill("2024-01-31");
+      await page.screenshot({ path: path.join(out, width + "-Frequency.png") });
+      await audit(page, width + "-frequency", errors, checks);
+      await save();
+      await field("Plan month").fill("2024-02");
+      assert(await button("Not due this month").isDisabled());
+      await page.getByText("Awaiting confirmation this month: 0").waitFor();
+      await field("Plan month").fill("2024-04");
+      await button("Monthly calendar").click();
+      await button("Skip Service fee").click();
+      await button("Confirm skip").click();
+      await button("Skipped").waitFor();
+      await field("Plan month").fill("2024-07");
+      await button("Post this month").click();
+      assert.equal(await field("Date").inputValue(), "2024-07-31");
+      await save();
+      assert(await button("Posted").isDisabled());
+      const recurring = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
+      assert.equal(recurring.expenses.filter(row => row.name === "Service fee").length, 1);
+      assert.equal(recurring.expenses.at(-1).date, "2024-07-31");
     }
   } finally {
     await page.close();

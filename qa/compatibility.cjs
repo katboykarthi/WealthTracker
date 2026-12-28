@@ -90,8 +90,27 @@ async function checkLinkedTransfers(current) {
   console.log("Linked transfers preserve balances. Previous restore rejects exclusions. Current restore accepts both files.");
 }
 
+async function checkRecurringTemplates(current) {
+  const previous = await readers("d36f1c3ea599e4060e521957020d510ac62c04bd", "targets");
+  const event = { kind: "template", id: "fees", currency: "INR", date: "2024-01-31",
+    name: "Service", group: "expenses", value: 1234 };
+  const monthly = { accountBook: { version: 1, events: [event] } };
+  const quarterly = { accountBook: { version: 1, events: [{ ...event, intervalMonths: 3 }] } };
+  const legacy = previous.makeBackup("synthetic", { expenses: [], ...monthly });
+  const updated = current.makeBackup("synthetic", { expenses: [], ...quarterly });
+  const file = await updated.file.text();
+  assert.deepEqual(current.bookPatch({}, event), monthly);
+  assert.deepEqual(previous.readBook(monthly.accountBook).templates.get(event.id), event);
+  assert.throws(() => previous.readBook(quarterly.accountBook), { code: "book-invalid" });
+  assert.throws(() => previous.reviewRestore(file, legacy));
+  assert.deepEqual(current.reviewRestore(file, legacy).patch, quarterly);
+  assert.deepEqual(current.reviewRestore(await legacy.file.text(), updated).patch, monthly);
+  console.log("Monthly templates unchanged. Previous reader rejects quarterly history. Both backups restore on current.");
+}
+
 async function run() {
   const current = await readers(null, "targets");
+  await checkRecurringTemplates(current);
   await checkLinkedTransfers(current);
   const data = fixtures(current);
   assert.deepEqual(data.cleared, data.plan);

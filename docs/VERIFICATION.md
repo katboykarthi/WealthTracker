@@ -1,5 +1,11 @@
 # Baseline and verification
 
+## Recurring template frequencies
+
+On 28 December 2026, integration passed lint, 1,075 tests in 105 suites, ledger reconciliation, an external build and the Dashboard size check. Vite still warns about the 809,180-byte entry bundle. Tests cover two-, three-, six- and twelve-month intervals, year boundaries, leap day, invalid intervals, missed months, pending totals and duplicate posting.
+
+The focused [Chrome scenario](../qa/book.cjs) passed at 320 and 1440 px with two accessibility scans. It created a January 31 quarterly expense, verified February had no pending occurrence, skipped April and posted July 31 once. The [Firestore demo suite](../qa/firestore.cjs) passed on loopback port 52524 using temporary QA copies because 8189 was occupied. It rejected posting and skipping outside the schedule and verified skip conflicts, retries and reload. [Compatibility checks](../qa/compatibility.cjs) confirmed the previous reader rejects quarterly account history and the updated reader restores both monthly and quarterly backups.
+
 ## Linked statement transfers
 
 On 28 December 2026, all 1,069 tests in 105 suites passed. Integration passed lint, ledger reconciliation, an external build and the Dashboard size check. Vite still warns about the 808,438-byte entry bundle. The [pair tests](../src/features/money/statementPairs.test.js) verify account identity, exact posting details, unchanged balances, link-only reversal and undo of one batch. The [recovery tests](../src/features/backup/restore.test.js) restore both classifications and reject missing or altered linked amounts.

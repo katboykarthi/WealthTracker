@@ -304,6 +304,22 @@ async function checkMoneyPlan(alice) {
   await assert.rejects(savePlanning({ ...scheduled, ...skipped }, { ...skip, month: "2025-03" }),
     { code: "plan-stale" });
   console.log("Passed category, budget copy, occurrence skip, posting conflict, replay and reload.");
+  const quarterly = { ...template, id: "quarterly", intervalMonths: 3 };
+  const nextBook = await saveBookEvent(planRef.firestore, planRef, march, quarterly, () => true);
+  const reviewed = { ...scheduled, ...skipped, ...march, ...nextBook };
+  const skipQuarter = month => savePlanning(reviewed, { type: "skip", id: quarterly.id, month });
+  const postQuarter = date => saveBookEvent(planRef.firestore, planRef, reviewed,
+    { kind: "repeat", id: "quarter-post", template: quarterly.id, date }, () => true);
+  await assert.rejects(skipQuarter("2025-03"), { code: "plan-stale" });
+  await assert.rejects(postQuarter("2025-03-31"), { code: "book-invalid" });
+  await skipQuarter("2025-04");
+  await assert.rejects(postQuarter("2025-04-30"), { code: "book-stale" });
+  const july = await postQuarter("2025-07-31");
+  assert.deepEqual(await postQuarter("2025-07-31"), july);
+  const reload = (await getDocFromServer(planRef)).data();
+  assert.deepEqual(reload.expenses, july.expenses);
+  assert.equal(reload.accountBook.events.find(row => row.id === quarterly.id).intervalMonths, 3);
+  console.log("Passed quarterly skip, posting, replay and reload.");
 }
 
 async function run() {

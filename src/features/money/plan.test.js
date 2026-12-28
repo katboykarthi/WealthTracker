@@ -71,6 +71,14 @@ test("category plus unassigned reconcile to net spending, carry excludes prior c
   expect(() => copyLimits(unknown, "2025-03", "INR", true)).toThrow(/Review/);
 });
 
+test("missed quarterly reminders skip intervening months across years", () => {
+  const row = { id: "fee", date: "2024-10-31", intervalMonths: 3 };
+  const posted = new Set(["fee2024-10"]);
+  const skipped = [{ templateId: "fee", month: "2025-01" }];
+  expect(firstMissed(row, posted, skipped, "2025-04-30")).toBeNull();
+  expect(firstMissed(row, posted, skipped, "2025-05-01")).toBe("2025-04");
+});
+
 test("missed months advance across December and skip confirmed or skipped dates", () => {
   const row = { id: "rent", date: "2024-12-31" };
   const posted = new Set(["rent2024-12"]);

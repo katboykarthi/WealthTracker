@@ -13,6 +13,7 @@ This is a snapshot of one signed-in owner's saved tracker document. It excludes 
 
 Keep the original JSON and a build that supports every feature in the backup. Check the proposed changes for accounts, holdings and monthly targets before confirming a restore. A successful file preview alone does not establish compatibility.
 
+- Update installed clients before saving a recurring template with an interval longer than one month. The previous build (`d36f1c3`) rejects account history and restore when a template includes `intervalMonths`. Stopping a template retains its original event. Existing monthly templates keep their original format. See [recovery checks](VERIFICATION.md#recurring-template-frequencies).
 - For a [statement transfer](IMPORTS.md#review-statement-transfers) with active account postings, use a build with linked statement transfer support. Restore in `db506fc` treats transfer-marked cash entries as unavailable for verifying those postings. Keep the original JSON and update all devices before using this classification.
 - The PR #4 account reader rejects transfers with separate credit dates, dated FX quotes and trade cash postings. Reversing a trade posting leaves the original event in history.
 - The PR #5 restore preview omits money plan changes. Phase 4 rejects a contributions list even when empty.

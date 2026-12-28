@@ -96,6 +96,34 @@ test("monthly review puts pending dates first and separates currencies", () => {
   expect(pendingTotals(rows)).toEqual({ count: 2, incomes: 101, expenses: 103 });
 });
 
+test.each([[2, "2024-03-31"], [3, "2024-04-30"], [6, "2024-07-31"], [12, "2025-01-31"]])(
+  "a template every %i months can post only in scheduled months", (intervalMonths, due) => {
+    const template = { kind: "template", date: "2024-01-31", name: "Rent", currency: "INR",
+      value: 101, id: "periodic", group: "incomes", intervalMonths };
+    const plan = bookPatch({}, template);
+    const state = readBook(plan.accountBook);
+    const repeat = { id: "post", template: template.id, kind: "repeat", date: due };
+    expect(pendingTotals(monthlyTemplates(state, "2024-02", "INR")).count).toBe(0);
+    expect(() => bookPatch(plan, { ...repeat, date: "2024-02-29" })).toThrow();
+    expect(monthlyTemplates(state, due.slice(0, 7), "INR")[0].suggested).toBe(due);
+    const saved = bookPatch(plan, repeat);
+    expect(saved.incomes[0]).toMatchObject({ date: due, amount: 1.01 });
+    expect(bookPatch(saved, repeat)).toEqual({});
+    expect(() => bookPatch(saved, { ...repeat, id: "another" })).toThrow();
+    expect(monthlyTemplates(readBook(saved.accountBook), due.slice(0, 7), "INR")[0].confirmed).toBe(true);
+  });
+
+test("yearly dates return to leap day and malformed frequencies fail closed", () => {
+  const event = { kind: "template", date: "2024-02-29", name: "Fee", currency: "INR",
+    value: 200, id: "fee", group: "expenses" };
+  const state = readBook(bookPatch({}, { ...event, intervalMonths: 12 }).accountBook);
+  expect(monthlyTemplates(state, "2025-02", "INR")[0].suggested).toBe("2025-02-28");
+  expect(monthlyTemplates(state, "2028-02", "INR")[0].suggested).toBe("2028-02-29");
+  for (const intervalMonths of [0, -1, 1, 1.5, 4, "3", null]) {
+    expect(() => bookPatch({}, { ...event, intervalMonths })).toThrow();
+  }
+});
+
 test("posting a monthly template is atomic and cannot be repeated for the same month", () => {
   const template = { kind: "template", date, name: "Rent", currency: "INR", value: 101, id: "t", group: "expenses" };
   const plan = bookPatch({}, template);

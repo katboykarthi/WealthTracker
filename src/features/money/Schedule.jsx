@@ -3,7 +3,7 @@ import { RecurringSchedulePanel } from "../../workflow-ui/budgets-recurrence/Rec
 import { Button } from "../../design-system/components/Controls";
 import { display, recurringDate } from "../accounts/book";
 import { localDay } from "../wealth/calendar";
-import { firstMissed } from "./occurrences";
+import { firstMissed, frequencies, scheduledMonth } from "./occurrences";
 
 function Calendar({ month, items }) {
   const start = new Date(month + "-01T00:00:00Z");
@@ -36,18 +36,18 @@ export function Schedule({ templates, state, skips, month, setMonth, open, skip,
   for (const { row, confirmed, skipped } of templates) {
     const prior = firstMissed(row, state.posted, skips, today);
     if (prior) missed.push({ row, prior });
-    if (month < row.date.slice(0, 7)) continue;
+    if (!scheduledMonth(row, month)) continue;
     const dueDate = recurringDate(row.date, month);
     items.push({ id: row.id, name: row.name, dueDate, direction: row.group === "incomes" ? "income" : "expense",
-      amountLabel: display(row.value, row.currency), cadenceLabel: "Monthly",
+      amountLabel: display(row.value, row.currency), cadenceLabel: frequencies.get(row.intervalMonths ?? 1),
       status: confirmed ? "confirmed" : skipped ? "skipped" : dueDate < today ? "overdue"
         : dueDate > today ? "upcoming" : "pending" });
   }
   for (const row of events) {
     if (row.kind === "template" && !state.templates.has(row.id) && row.currency === currency &&
-        row.date.slice(0, 7) <= month) {
+        scheduledMonth(row, month)) {
       items.push({ id: row.id, name: row.name, status: "stopped", direction: row.group === "incomes" ? "income" : "expense",
-        amountLabel: display(row.value, currency), cadenceLabel: "Monthly" });
+        amountLabel: display(row.value, currency), cadenceLabel: frequencies.get(row.intervalMonths ?? 1) });
     }
   }
   if (!items.length && !templates.length) return null;

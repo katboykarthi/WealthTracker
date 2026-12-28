@@ -1,5 +1,6 @@
 import { calendarDay, ledgerId } from "./identity";
 import { cashUnit } from "../money/cashFlow";
+import { frequencies, scheduledMonth } from "../money/occurrences";
 import { equal } from "../../services/database/equal";
 import { parsePaise } from "../../utils/amounts";
 import { accountLocale, quote, scales } from "./fx";
@@ -17,7 +18,7 @@ export function recurringDate(start, month) {
 export function monthlyTemplates({ templates, posted }, month, currency) {
   return [...templates.values()].filter(row => row.currency === currency).map(row => {
     const confirmed = posted.has(row.id + month);
-    const pending = !confirmed && month >= row.date.slice(0, 7);
+    const pending = !confirmed && scheduledMonth(row, month);
     return { row, confirmed, suggested: pending ? recurringDate(row.date, month) : null };
   }).sort((a, b) => (a.suggested ?? "last").localeCompare(b.suggested ?? "last"));
 }
@@ -312,7 +313,10 @@ export function readBook(book = emptyBook) {
         budgets.set(currency + date.slice(0, 7), value);
         break;
       case "template":
-        exact("currency", "value", "name", "group");
+        exact("currency", "value", "name", "group", ...(Object.hasOwn(event, "intervalMonths") ? ["intervalMonths"] : []));
+        if (Object.hasOwn(event, "intervalMonths")) {
+          requireValue(event.intervalMonths > 1 && frequencies.has(event.intervalMonths), "Choose a supported frequency.");
+        }
         requireValue(label(name) && ["incomes", "expenses"].includes(group) && scales[currency] === 2 &&
           amount(value) > 0 && parsePaise(value / 100) === value, "Enter a name and a valid positive amount.");
         templates.set(id, event);
@@ -325,7 +329,8 @@ export function readBook(book = emptyBook) {
         exact("template");
         const template = templates.get(event.template);
         const key = event.template + date.slice(0, 7);
-        requireValue(template && date >= template.date && !posted.has(key), "Choose an unposted month after the start date.");
+        requireValue(template && date >= template.date && scheduledMonth(template, date) && !posted.has(key),
+          "Choose a scheduled month that has not been posted.");
         posted.add(key);
         break;
       }

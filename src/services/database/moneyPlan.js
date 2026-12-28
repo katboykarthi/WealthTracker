@@ -4,6 +4,7 @@ import { cashKey, emptyBook, readBook } from "../../features/accounts/book";
 import { equal } from "./equal";
 import { checkImportCapacity } from "./capacity";
 import { statementPairPatch } from "../../features/money/statementPairs";
+import { scheduledMonth } from "../../features/money/occurrences";
 
 function stale() {
   throw Object.assign(Error("Records changed. Reload and review the latest values."), { code: "plan-stale" });
@@ -67,7 +68,7 @@ export function saveMoneyPlan(db, ref, baseline, action, active) {
     if (action.type === "skip") {
       const state = readBook(raw.accountBook ?? emptyBook);
       const template = state.templates.get(action.id);
-      if (!template || template.date.slice(0, 7) > action.month || state.posted.has(action.id + action.month)) stale();
+      if (!template || !scheduledMonth(template, action.month) || state.posted.has(action.id + action.month)) stale();
     }
     checkImportCapacity(ref.path ?? ref, raw, patch);
     tx.update(ref, { ...patch, updatedAt: serverTimestamp() });
