@@ -136,6 +136,39 @@ test("sorts separate clocks, fractional Excel days, offsets and subsecond execut
     .toMatch(/execution time/);
 });
 
+test("overlapping exports cannot append earlier fills behind an already recorded execution", () => {
+  const head = [...trades, "Execution time"];
+  const first = [...buy, "10:00"];
+  const sale = ["S", "01/03/24", "DEMO", "S", 1, 15, 0, "12:00"];
+  const [stock] = importedTrade(normalize([head, first, sale])).additions;
+  const fill = (id, time) => [id, "01/03/24", "DEMO", "B", 2, 5, 0, time];
+  const reviewed = reviewBroker(normalize([head, fill("early", "11:00"), first, sale,
+    fill("later", "12:01"), fill("zoned", "14:00+05:30")]), [stock], "Angel One");
+  expect(reviewed[0].error).toMatch(/before a saved trade/);
+  expect(reviewed[1].error).toBe("Already imported.");
+  expect(reviewed[2].error).toBe("Already imported.");
+  expect(reviewed[4].error).toMatch(/offset/);
+  expect(() => brokerBatch([reviewed[0]], "Angel One", "second")).toThrow();
+  const updated = brokerBatch([reviewed[3]], "Angel One", "second").changes.get(stock);
+  expect(updated.trades.map(row => row.broker.reference)).toEqual(["000123", "S", "later"]);
+  expect(updated.realizedMinor).toBe(stock.realizedMinor);
+  expect(removeBrokerBatch(updated, "second")).toEqual(stock);
+});
+
+test("incomplete overlap asks for order verification without borrowing clocks from unrelated trades", () => {
+  const head = [...trades, "Time"];
+  const [stock] = importedTrade(normalize([head, [...buy, "12:00"]])).additions;
+  const fill = ["new", "01/03/24", "DEMO", "B", 2, 5, 0, "11:00"];
+  const [unknown, other, next] = reviewBroker(normalize([head, fill,
+    ["other", fill[1], "SECOND", ...fill.slice(3)], ["next", "02/03/24", ...fill.slice(2)]]), [stock], "Angel One");
+  expect(unknown).toMatchObject({ duplicate: true, note: expect.stringMatching(/check.*after/i) });
+  expect(unknown.error).toBeUndefined();
+  expect(other.duplicate).toBe(false);
+  expect(next.note).toBe("Add to DEMO");
+  const [external] = reviewBroker(normalize([head, fill, [...buy, "12:00"]]), [stock], "Other");
+  expect(external.error).toBeUndefined();
+});
+
 test("missing, mixed and numeric BSE listings do not trigger guessed lookups", () => {
   const header = [...trades, "Exchange"];
   const make = (...rows) => importedTrade(normalize([header, ...rows])).additions[0];

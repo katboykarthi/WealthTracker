@@ -1,5 +1,11 @@
 # Baseline and verification
 
+## Overlapping trade books
+
+On 28 December 2026, two regression tests reproduced an earlier same-day fill being available for append and a missing warning when the original file's times were unavailable. After the change, 49 focused tests passed. The checks covered unique manual links, repeated IDs, matching account and holding boundaries, mixed offsets, ties, prior days, later fills, realized gains and undo.
+
+Chrome import checks passed at 320, 390 and 1440 px. The synthetic overlapping report repeated a 10:12:13 buy and an 11:12:13 sale. The review disabled a 10:30 purchase. In a separate report without those matches, a 13:30 purchase required manual selection and displayed the order warning. Saved records still contain no execution clock. The integration checkout passed lint, all 1,045 tests in 102 suites, an external build and the Dashboard size check. The 805.80 kB entry warning remains.
+
 ## Broker execution timestamps
 
 On 28 December 2026, 42 focused tests passed. Synthetic CSV, XLS and XLSX cases covered standalone timestamps, a separate trade day, fractional Excel dates, time-zone offsets, conflicting clocks, multiple candidate columns and settlement dates. Chrome import checks passed at 320, 390 and 1440 px. A sale appeared first in the file and had an earlier placement time, but its execution followed the buy. The resulting holding had one share, the reimport was blocked and a conflicting execution day disabled the affected row. The 320 px preview was inspected.

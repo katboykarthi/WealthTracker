@@ -1,5 +1,9 @@
 # WealthTracker V2 progress
 
+## Core follow-up - Overlapping trade books
+
+- [x] Use exact matches in overlapping broker reports to check same-day order before appending trades. Disable earlier fills and warn when timing is incomplete. Preserve saved history, cash records and existing manual matches. See [ordering checks](VERIFICATION.md#overlapping-trade-books).
+
 ## Core follow-up - Broker execution timestamps
 
 - [x] Recognize full execution timestamps beside the trade date or in a standalone column. Check the printed day, keep settlement separate and sort same-day fills by execution time. See [verification](VERIFICATION.md#broker-execution-timestamps).

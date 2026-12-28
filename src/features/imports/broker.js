@@ -136,6 +136,42 @@ function add(map, key, item) {
 const fillKey = trade => JSON.stringify([trade.date, trade.kind, trade.quantity, trade.price, trade.feeMinor]);
 const instrument = (name, currency) => JSON.stringify([normalized(name), currency]);
 
+// Saved trades retain sequence but not clocks. Only a unique match in this
+// report can tell us when an existing execution happened on its printed day.
+function checkAppendOrder(entries, observed) {
+  const days = new Map();
+  return entries.map(row => {
+    if (row.error || row.link || !row.stock?.trades?.length) return row;
+    const { trades } = row.stock;
+    const lastDate = trades.at(-1)?.date;
+    if (row.date < lastDate) return { ...row, error: "Trade precedes saved history. Review earlier imports first." };
+    if (row.date !== lastDate) return row;
+    if (!days.has(row.stock)) {
+      const latest = new Map();
+      let incomplete = false;
+      for (const trade of trades) {
+        if (trade?.date !== lastDate) continue;
+        const time = observed.get(trade);
+        if (!time) incomplete = true;
+        else latest.set(time.zoned, Math.max(latest.get(time.zoned) ?? -Infinity, time.seconds));
+      }
+      days.set(row.stock, { latest, incomplete });
+    }
+    const { latest, incomplete } = days.get(row.stock);
+    if (row.time && latest.has(!row.time.zoned)) {
+      return { ...row, error: "Use consistent time offsets for new and saved trades on this day." };
+    }
+    const last = row.time && latest.get(row.time.zoned);
+    if (row.time && row.time.seconds < last) {
+      return { ...row, error: "Execution falls before a saved trade. Review earlier imports before adding this fill." };
+    }
+    if (incomplete || !row.time || row.time.seconds === last) {
+      return { ...row, note: "Check that this fill occurred after all saved activity on " + row.date + "." };
+    }
+    return row;
+  });
+}
+
 // A broker reference identifies one execution within the named account.
 // Match a manual fill only if both the saved and incoming match are unique.
 export function reviewBroker(rows, assets, account) {
@@ -145,6 +181,8 @@ export function reviewBroker(rows, assets, account) {
   const saved = new Map();
   const references = new Map();
   const incoming = new Map();
+  const observed = new Map();
+  for (const row of rows) if (row.reference) add(references, row.reference, row);
   for (const stock of assets) {
     if (stock.typeId !== "stocks") continue;
     const trades = Array.isArray(stock.trades) ? stock.trades : [];
@@ -160,7 +198,6 @@ export function reviewBroker(rows, assets, account) {
     }
   }
   const entries = rows.map(row => {
-    if (row.reference) add(references, row.reference, row);
     if (row.error) return row;
     const key = instrument(row.name, row.currency);
     const matches = byStock.get(key) || [];
@@ -178,6 +215,7 @@ export function reviewBroker(rows, assets, account) {
       if (exact && settled && row.settlement && settled !== row.settlement) {
         return { ...row, error: "Trade ID conflicts with the saved settlement date." };
       }
+      if (exact && references.get(row.reference).length === 1) observed.set(prior[0].trade, row.time);
       return { ...row, error: exact ? "Already imported." : "Trade ID conflicts with a saved execution." };
     }
     const group = stock || key;
@@ -187,7 +225,7 @@ export function reviewBroker(rows, assets, account) {
     return { ...row, stock, group, duplicate: Boolean(stock || other),
       note: other ? "Another account holds this stock. Check the nickname before creating a separate holding." : "" };
   });
-  return entries.map(row => {
+  const reviewed = entries.map(row => {
     if (references.get(row.reference)?.length > 1) return { ...row, error: "Repeated trade ID in file." };
     if (row.error || !row.stock) return row;
     const trades = row.stock.trades;
@@ -196,6 +234,7 @@ export function reviewBroker(rows, assets, account) {
     const manual = trades.filter(t => t && !t.broker && t.kind === row.kind && t.date === row.date);
     const exact = manual.filter(t => fillKey(t) === fillKey(row.trade));
     if (exact.length === 1 && incoming.get(row.group).get(fillKey(row.trade)).length === 1) {
+      observed.set(exact[0], row.time);
       return { ...row, link: exact[0].id, note: "Match manual trade · link ID only" };
     }
     if (manual.some(t => t.quantity === row.trade.quantity || t.price === row.trade.price)) {
@@ -203,6 +242,7 @@ export function reviewBroker(rows, assets, account) {
     }
     return { ...row, note: "Add to " + row.stock.name };
   });
+  return checkAppendOrder(reviewed, observed);
 }
 
 // Compare only like clocks within a holding and day. Unstamped files and

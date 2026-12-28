@@ -108,6 +108,23 @@ test("links an exact manual buy, appends only the sale and reconciles after a ro
   expect(reviewBroker(changed, assets, "Demo").every(row => row.error.includes("conflicts"))).toBe(true);
 });
 
+test("only unique manual matches establish a same-day execution time for later imports", async () => {
+  const sale = sell.replace("03-02", "03-01");
+  const review = async (...lines) => reviewBroker(await file(header + ",Trade Time", ...lines), [manual], "Demo");
+  const [earlier, match] = await review(sale + ",09:00", buy + ",10:00");
+  expect(earlier.error).toMatch(/before a saved trade/);
+  expect(match.link).toBe("manual");
+  expect(batch([match]).changes.get(manual).trades).toHaveLength(1);
+  const [later] = await review(sale + ",10:01", buy + ",10:00");
+  expect(batch([later]).changes.get(manual).realizedMinor).toBe(455);
+  const [tied] = await review(sale + ",10:00", buy + ",10:00");
+  expect(tied.note).toMatch(/after all saved/);
+  const [unknown] = await review(sale + ",09:00", buy + ",10:00", buy + ",11:00");
+  expect(unknown.note).toMatch(/after all saved/);
+  const [priorDay] = await review(sale.replace("03-01", "02-29") + ",11:00");
+  expect(priorDay.error).toMatch(/precedes saved history/);
+});
+
 test("manual fill mismatches and ambiguous matches never silently post twice", async () => {
   const [mismatch] = reviewBroker(await parse(buy.replace("10,", "11,")), [manual], "Demo");
   expect(mismatch.error).toMatch(/mismatch/);
