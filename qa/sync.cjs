@@ -64,8 +64,11 @@ const firebase = `
   if (location.search.includes("statement-pair")) {
     const leg = (name, account) => ({ ...charge, id: account + "/1", name, month: date.slice(0, 7),
       statement: { account, reference: "MOVE", occurrence: 1, batchId: account, importedAt: new Date().toISOString() } });
-    profile.expenses.push(leg("Moved out", "Everyday"));
+    profile.expenses.push({ ...leg("Moved out", "Everyday"), date: "2024-02-29", month: "2024-02" });
     profile.incomes = [leg("Moved in", "Reserve")];
+    profile.incomes[0].date = "2024-03-01";
+    profile.incomes[0].month = "2024-03";
+    profile.incomes.push({ ...leg("Other credit", "Travel"), date: "2024-02-29", month: "2024-02" });
   }
   if (location.search.includes("duplicates")) {
     profile.assets = [{ id: 7, name: "First wallet", typeId: "cash", value: 15 },
@@ -224,12 +227,22 @@ async function checkSync(context, out, errors, checks) {
       await button("Explore activity").click();
       await button("Inspect Moved out").click();
       const pair = page.getByRole("region", { name: "Possible statement transfer" });
+      const alternative = pair.getByRole("combobox", { name: "Matching statement entry" });
+      assert.equal(await alternative.inputValue(), "-1");
+      assert(await button("Mark both as transfers").isDisabled());
+      await alternative.selectOption("0");
+      await pair.getByText("To Travel").waitFor();
+      await pair.getByRole("checkbox").check();
+      await alternative.selectOption("1");
       await pair.getByText("To Reserve").waitFor();
+      await pair.getByText("These entries affect two reporting months.").waitFor();
       assert(await button("Mark both as transfers").isDisabled());
       await pair.getByRole("checkbox").check();
+      await page.screenshot({ path: path.join(out, width + "-StatementChoices.png") });
       await page.keyboard.press("Escape");
       assert.equal(await saved(), null);
-      await button("Inspect Moved in").click();
+      await button("Inspect Moved out").click();
+      await alternative.selectOption("1");
       assert(await button("Mark both as transfers").isDisabled());
       await pair.getByRole("checkbox").check();
       await page.screenshot({ path: path.join(out, width + "-StatementPair.png") });
@@ -237,6 +250,7 @@ async function checkSync(context, out, errors, checks) {
       await page.getByRole("dialog").waitFor({ state: "hidden" });
       const paired = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
       assert.equal(paired.incomes[0].cashTreatment, "transfer");
+      assert.equal(paired.incomes[1].cashTreatment, undefined);
       assert.equal(paired.expenses.at(-1).cashTreatment, "transfer");
       assert.equal(paired.expenses[0].cashTreatment, undefined);
       assert.equal(await page.getByText("Excluded cash entry", { exact: true }).count(), 2);

@@ -22,7 +22,8 @@ Reconciled 28 December 2026. Use this list for work that spans multiple phases. 
 - [x] Flag [possible duplicate expenses](VERIFICATION.md#duplicate-expense-review) across saved manual and imported records.
 - [x] Show [in-app loan reminders](VERIFICATION.md#loan-reminders) in Wealth → Liabilities.
 - [x] Review [unlinked INR statement transfers](IMPORTS.md#review-statement-transfers) and exclude both sides from cash flow together.
-- [ ] Review transfer pairing for linked accounts, ambiguous matches and different posting dates.
+- [x] Allow [multiple transfer choices and delayed credits](VERIFICATION.md#statement-transfer-choices) for unlinked INR imports.
+- [ ] Review linked-account statement transfers while preserving account balances, import undo and backup compatibility.
 - [ ] Review additional recurring frequencies, irregular loan periods, variable rates, corporate actions and fractional settlements. See the [financial audit](AUDIT.md#separate-financial-work-still-open).
 - [ ] Investigate the remaining bundle warning and import worker isolation. Keep commercial and shared-profile features deferred.
 

@@ -220,7 +220,8 @@ async function checkMoneyPlan(alice) {
   const leg = account => ({ id: account + "/1", name: "Move", date: "2025-01-31", month: "2025-01",
     currency: "INR", amount: 15, statement: { account, reference: "MOVE", occurrence: 1,
       batchId: account, importedAt: "2025-02-01T00:00:00.000Z" } });
-  const pairBase = { incomes: [leg("Reserve")], expenses: [leg("Daily")], moneyPlan: emptyPlan,
+  const pairBase = { incomes: [{ ...leg("Reserve"), date: "2025-02-03", month: "2025-02" }, leg("Other")],
+    expenses: [leg("Daily")], moneyPlan: emptyPlan,
     accountBook: { version: 1, events: [] }, liabilities: [] };
   const pairAction = { type: "pairStatement", credit: pairBase.incomes[0], debit: pairBase.expenses[0] };
   const savePair = () => saveMoneyPlan(pairRef.firestore, pairRef, pairBase, pairAction, () => true);
@@ -235,7 +236,7 @@ async function checkMoneyPlan(alice) {
   assert.deepEqual(await savePair(), markedPair);
   const savedPair = (await getDocFromServer(pairRef)).data();
   for (const group of ["expenses", "incomes"]) {
-    assert.deepEqual(savedPair[group], [{ ...pairBase[group][0], cashTreatment: "transfer" }]);
+    assert.deepEqual(savedPair[group], [{ ...pairBase[group][0], cashTreatment: "transfer" }, ...pairBase[group].slice(1)]);
   }
   assert.deepEqual(savedPair.accountBook, pairBase.accountBook);
   const planRows = [{ id: 0, month: "2025-02", name: "Rail", amount: 3 }];

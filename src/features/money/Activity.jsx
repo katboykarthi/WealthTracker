@@ -189,7 +189,7 @@ export function Activity({ cash, book, shortcut }) {
         {detail.credit && <p>Credit date {detail.credit}</p>}
         {detail.reversal && <p>Reversed on {detail.reversal}</p>}
         {detail.ambiguous && <p>Missing or repeated identifier. Review the original entry.</p>}
-        {pairs.has(detail.entry) && <StatementPairReview pair={pairs.get(detail.entry)} save={cash.savePlan}
+        {pairs.has(detail.entry) && <StatementPairReview entry={detail.entry} choices={Array.from(pairs.get(detail.entry)())} save={cash.savePlan}
           close={() => setDetail(null)} />}
         <Button onClick={() => setDetail(null)}>Back to results</Button>
       </Modal>}

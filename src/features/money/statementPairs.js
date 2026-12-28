@@ -3,13 +3,25 @@ import { loanMatches } from "../wealth/loanExpenseReview";
 
 const normalize = value => String(value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 
-// Only offer unambiguous pairs. A cash transfer cannot remain a source for
-// an account posting, category assignment or matched loan payment.
+// Use whole UTC days so the review window is independent of daylight saving.
+const maxCreditDelay = 3;
+
+function compatible(row, other, delayed) {
+  const a = row.statement;
+  const b = other.statement;
+  if (a.batchId === b.batchId || normalize(a.account) === normalize(b.account)) return false;
+  const ref = normalize(a.reference);
+  const otherRef = normalize(b.reference);
+  if (!ref || !otherRef) return !delayed;
+  return ref === otherRef;
+}
+
 export function statementPairs(profile) {
   const { linked } = readBook(profile.accountBook);
   const matched = loanMatches(profile);
   const sources = availableCash(profile);
-  const groups = new Map();
+  const groups = { expenses: new Map(), incomes: new Map() };
+  const eligible = [];
   for (const group of ["expenses", "incomes"]) {
     for (const row of profile[group]) {
       if (!row.statement?.batchId || !normalize(row.statement.account) || row.categoryId != null ||
@@ -17,30 +29,37 @@ export function statementPairs(profile) {
       const key = cashKey(group, row.id);
       const source = sources.get(key);
       if (!source || source.refund || source.currency !== "INR" || linked.has(key) || matched.has(key)) continue;
-      const identity = source.date + "/" + Math.abs(source.value);
-      if (!groups.has(identity)) groups.set(identity, { expenses: [], incomes: [] });
-      groups.get(identity)[group].push(row);
+      const day = Date.parse(source.date) / 86400000;
+      const amount = Math.abs(source.value);
+      const identity = day + "/" + amount;
+      if (!groups[group].has(identity)) groups[group].set(identity, []);
+      groups[group].get(identity).push(row);
+      eligible.push({ row, group, day, amount });
     }
   }
   const pairs = new Map();
-  for (const { expenses, incomes } of groups.values()) {
-    if (expenses.length !== 1 || incomes.length !== 1) continue;
-    const debit = expenses[0];
-    const credit = incomes[0];
-    const from = debit.statement;
-    const to = credit.statement;
-    if (from.batchId === to.batchId || normalize(from.account) === normalize(to.account)) continue;
-    const ref = normalize(from.reference);
-    if (ref && normalize(to.reference) && ref !== normalize(to.reference)) continue;
-    const pair = { debit, credit };
-    pairs.set(debit, pair);
-    pairs.set(credit, pair);
+  for (const { row, group, day, amount } of eligible) {
+    const outgoing = group === "expenses";
+    const opposite = outgoing ? groups.incomes : groups.expenses;
+    // Materialize alternatives only for the inspected entry, even if many
+    // transactions share an amount. Never rank ties by statement order.
+    function* choices() {
+      for (let delay = 0; delay <= maxCreditDelay; delay++) {
+        const date = outgoing ? day + delay : day - delay;
+        for (const other of opposite.get(date + "/" + amount) ?? []) {
+          if (!compatible(row, other, delay > 0)) continue;
+          yield outgoing ? { debit: row, credit: other } : { debit: other, credit: row };
+        }
+      }
+    }
+    if (!choices().next().done) pairs.set(row, choices);
   }
   return pairs;
 }
 
 export function statementPairPatch(profile, { debit, credit }) {
-  if (!credit || statementPairs(profile).get(debit)?.credit !== credit) {
+  const choices = statementPairs(profile).get(debit);
+  if (!choices || !Array.from(choices()).some(pair => pair.debit === debit && pair.credit === credit)) {
     throw Object.assign(Error("Review the latest statement entries."), { code: "plan-stale" });
   }
   const mark = row => ({ ...row, cashTreatment: "transfer" });

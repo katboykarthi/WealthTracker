@@ -1,5 +1,11 @@
 # Baseline and verification
 
+## Statement transfer choices
+
+On 28 December 2026, integration passed lint, 1,065 tests in 105 suites, reconciliation, an external build and the Dashboard size check. The entry bundle warning remains at 807,851 bytes. All five [pair tests](../src/features/money/statementPairs.test.js) passed in Asia/Kolkata and America/Los_Angeles. They cover leap day, the three-calendar-day limit, reference requirements, reverse inspection and preserving other candidates.
+
+Chrome passed 90 sync scans. At 320, 390 and 1440 px the [browser fixture](../qa/sync.cjs) switched from a same-day credit to a next-month credit and checked that consent reset. On narrow screens the selector may shorten long labels. Both full entries appear below it. The full [demo emulator suite](../qa/firestore.cjs) passed on loopback port 62620 with temporary QA copies because port 8189 was occupied. Selecting the later credit left the competing same-day credit unchanged, including after a retry.
+
 ## Statement transfer review
 
 On 28 December 2026, integration passed lint, 1,063 tests in 105 suites, reconciliation, an external build and the Dashboard size check. Vite still warns about the 807,587-byte entry bundle. The [pair tests](../src/features/money/statementPairs.test.js) check ambiguous amounts, linked postings, refunds, loan matches, conflicting references and unchanged net cash flow.

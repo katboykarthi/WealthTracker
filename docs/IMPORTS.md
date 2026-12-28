@@ -115,7 +115,9 @@ For the same account, date and signed amount, review checks exact bank reference
 
 Open **Money → Insights → Explore activity** after importing both statements. Choose **Inspect** on a row labelled **Possible transfer**. Check the two account nicknames, descriptions, bank references, date and amount. Only confirm if both entries represent the same movement between your accounts. Choose **Mark both as transfers** to exclude the credit from income and the debit from spending together.
 
-This review requires exactly one eligible INR debit and credit with the same stored day and amount, different batches and distinct account nicknames. Two nonblank bank references must agree. The review skips linked postings, loan matches, categorized records, refunds, classified investment income and previously excluded transfers. A missing reference makes manual verification especially important.
+Both entries must have the same INR amount, different batches and distinct account nicknames. On the same day, one or both references can be missing. Two nonblank references must agree. A credit posted one to three calendar days after the debit requires the same nonblank reference on both entries. References are compared ignoring case and extra whitespace. The review skips linked postings, loan matches, categorized records, refunds, classified investment income and previously excluded transfers.
+
+If several entries qualify, choose **Matching statement entry** and check both dates before confirming. Identical options are disabled. Changing the selection clears confirmation. The review includes matches outside the current filters. Each side keeps its original posting date, so a transfer across a month boundary changes two monthly reports.
 
 Both entries retain their own IDs and import history. No account posting or permanent link is created. To reverse the classification, edit both entries individually. Undoing one import leaves the other side excluded. Review it separately if needed.
 
