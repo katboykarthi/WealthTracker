@@ -4,6 +4,45 @@ const XLSX = require("xlsx");
 const { audit } = require("./appearance.cjs");
 const archive = require("./archive.cjs");
 
+async function checkAngelUnlock(page, width, out, errors, checks) {
+  const button = name => page.getByRole("button", { name, exact: true });
+  const review = page.getByRole("dialog", { name: "Review holdings" });
+  const prompt = page.getByRole("dialog", { name: "Unlock file" });
+  const password = prompt.getByLabel("File password");
+  async function open(text, retry = false) {
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "angel.csv", mimeType: "text/csv", buffer: await archive(["portfolio.csv"], undefined, text),
+    });
+    if (retry) {
+      await password.fill("wrong");
+      await password.press("Enter");
+      await prompt.getByRole("alert").filter({ hasText: /Try again/ }).waitFor();
+      assert.equal(await password.inputValue(), "");
+    }
+    await password.fill("synthetic test");
+    await button("Unlock").click();
+  }
+  await open("Scrip Name,Present Value (Rs.),Qty,Avg Price,LTP\nWillow,120,12,9,10", true);
+  await review.getByText("Willow", { exact: true }).waitFor();
+  assert(await button("Import 1").isEnabled());
+  await button("Cancel").click();
+  await open("Trading Symbol,Qty,Value At Close,Avg Price,LTP\nWILLOW,12,120,9,10");
+  const mapping = page.getByRole("dialog", { name: "Map report" });
+  await mapping.getByText(/The file opened/).waitFor();
+  assert.equal(await mapping.getByLabel("Report type").inputValue(), "holdings_snapshot");
+  await page.screenshot({ path: path.join(out, width + "-AngelMapping.png") });
+  await mapping.getByRole("combobox", { name: /Current value/ }).selectOption({ index: 3 });
+  await button("Review rows").click();
+  await review.getByText("WILLOW", { exact: true }).waitFor();
+  await button("Cancel").click();
+  await open("Scrip Name,Current Value\n");
+  const failure = page.getByRole("dialog", { name: "Cannot import file" });
+  await failure.getByRole("alert").filter({ hasText: /No entries/ }).waitFor();
+  await audit(page, "Angel One import failure", errors, checks);
+  await button("Got it").click();
+  await page.getByText("No imports yet").waitFor();
+}
+
 async function checkLockedFile(page, width, out, errors, checks) {
   const picker = page.locator('input[type="file"]');
   const button = name => page.getByRole("button", { name, exact: true });
@@ -114,6 +153,7 @@ async function checkImportedCash(page, width, out, errors, checks) {
 }
 
 async function checkStatement(page, width, out, errors, checks) {
+  await checkAngelUnlock(page, width, out, errors, checks);
   await page.getByRole("button", { name: "Income & Expenses" }).click();
   await checkLockedFile(page, width, out, errors, checks);
   const file = {

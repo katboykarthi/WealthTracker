@@ -1,5 +1,13 @@
 # Baseline and verification
 
+## Angel One after unlock
+
+On 28 December 2026 an isolated Vite session reproduced a generic header error after unlocking a synthetic holding report with **Present Value (Rs.)**. The same rows with **Current Value (Rs.)** reached review. After the change, both versions showed one holding worth ₹120. A custom value heading opened **Map report** without a second password prompt.
+
+The [Chrome checks](../qa/import.cjs) use encrypted ZIPs with a CSV suffix and synthetic rows. At 320, 390 and 1440 px, they verified retry after a wrong password, holdings review, explicit mapping of a custom heading and a persistent error for a report without data. The tests do not establish the format of a particular broker download.
+
+Integration passed lint, 1,127 tests in 107 suites in both Asia/Kolkata and America/Los_Angeles, ledger reconciliation, the external build, script size checks and the offline worker checks. The full Chrome import suite and eight navigation scans also passed.
+
 ## Locked file imports
 
 On 28 December 2026 the [import checks](../qa/import.cjs) exercised protected ZIPs containing one CSV, a ZIP with a .csv suffix and a password-protected version of the synthetic two-page PDF. Chrome at 320, 390 and 1440 px handled cancellation, incorrect passwords, cleared retry fields and successful opening followed by review. The test checked that the fixture password was absent from local and session storage. Damaged and multi-file archives, empty CSVs, broken quotes and missing statement headers produced focused alerts.

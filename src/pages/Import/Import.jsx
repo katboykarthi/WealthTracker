@@ -28,24 +28,26 @@ import ReportMapping from "../../features/imports/ReportMapping";
 import LedgerReview from "../../features/imports/LedgerReview";
 import "./import.css";
 
-function UnlockFile({ locked, cancel, submit }) {
+function UnlockFile({ locked, busy, cancel, submit }) {
   const input = useRef(null);
-  useEffect(() => { input.current.focus(); }, []);
+  useEffect(() => { if (!busy) input.current?.focus(); }, [busy]);
   function unlock(event) {
     event.preventDefault();
+    if (busy) return;
     const password = input.current.value;
     input.current.value = "";
     submit(password);
   }
-  return <Modal title="Unlock file" onDismiss={cancel}>
+  return <Modal title="Unlock file" onDismiss={busy ? undefined : cancel}>
     <form className="wt-form" onSubmit={unlock} autoComplete="off">
       <span>Enter the password for this {locked.type} file. It stays on this device and is used only to open this file.</span>
-      <TextField label="File password" type="password" ref={input} required autoComplete="off"
-        error={locked.error}
+      <TextField label="File password" type="password" ref={input} required autoComplete="off" disabled={busy}
+        error={busy ? "" : locked.error}
         hint="Use the file password only. Never enter a banking PIN or login password." />
+      {busy && <span role="status">Unlocking and reading the report…</span>}
       <div className="wt-form-actions">
-        <Button variant="text" onClick={cancel}>Cancel</Button>
-        <Button type="submit">Unlock</Button>
+        <Button variant="text" onClick={cancel} disabled={busy}>Cancel</Button>
+        <Button type="submit" disabled={busy}>Unlock</Button>
       </div>
     </form>
   </Modal>;
@@ -192,12 +194,16 @@ export default function ImportPage({ liabilities, initialAccountId, assets, goal
 
   async function choose(files, password) {
     if (busy) return;
-    setLocked(null);
     setStatus("");
     if (files.length !== 1) return setError("Choose one file at a time.");
     let file = files[0];
     let pdf = false;
     const id = ++request.current;
+    let nextPrompt = null;
+    function fail(message) {
+      if (password) nextPrompt = { failure: message };
+      else setError(message);
+    }
     setError("");
     setBusy(true);
     try {
@@ -205,7 +211,7 @@ export default function ImportPage({ liabilities, initialAccountId, assets, goal
       if (id !== request.current) return;
       pdf = /\.pdf$/i.test(file.name);
       if (pdf) {
-        if (wealth) return setError("Choose Income & Expenses to import a PDF statement.");
+        if (wealth) return fail("Choose Income & Expenses to import a PDF statement.");
         const { readStatementPdf } = await import("../../features/imports/readStatementPdf");
         const rows = await readStatementPdf(file, password);
         if (id === request.current) setReview({ rows, wealth: false, standard: true });
@@ -218,37 +224,57 @@ export default function ImportPage({ liabilities, initialAccountId, assets, goal
         try {
           const rows = parseActions(data);
           if (rows.length) setReview({ actions: true, rows, wealth: true });
-          else setError("No actions found in this file.");
-        } catch (error) { setError(error.message); }
+          else fail("No actions found in this file.");
+        } catch (error) { fail(error.message); }
         return;
+      }
+      function mapReport(fallback) {
+        const detected = detectReport(data.rows, !wealth);
+        setUpload({ ...data, ...detected, bank: !wealth, fallback, mode,
+          type: data.type || file.name.split(".").pop().toUpperCase() });
       }
       if (mapped) {
-        setUpload({ ...data, ...detectReport(data.rows, !wealth), bank: !wealth, type: data.type || file.name.split(".").pop().toUpperCase() });
+        mapReport(false);
         return;
       }
-      const rows = trades ? parseBrokerRows(data.rows, data.date1904) : wealth
-        ? parseHoldingRows(data.rows, standard, data.date1904)
-        : parseStatementRows(data.rows, data.date1904);
+      let rows;
+      try {
+        rows = trades ? parseBrokerRows(data.rows, data.date1904) : wealth
+          ? parseHoldingRows(data.rows, standard, data.date1904)
+          : parseStatementRows(data.rows, data.date1904);
+      } catch (problem) {
+        if (!wealth || standard || trades || problem.message !== "Missing holding columns") throw problem;
+        // Reuse the already opened rows. Never ask for the password again to map columns.
+        mapReport(true);
+        return;
+      }
       if (rows.length) setReview({ rows, wealth, standard, mode, trades });
-      else setError("No entries found in this file.");
+      else fail("No entries found in this file.");
     } catch (err) {
       if (id !== request.current) return;
       if ((pdf && err.name === "PasswordException") ||
           (err instanceof ImportFileError && ["password", "incorrect"].includes(err.code))) {
-        setLocked({ file, type: file.name.split(".").pop().toUpperCase(),
-          error: password ? new ImportFileError("incorrect").message : "" });
-      } else if (err instanceof ImportFileError) setError(err.message);
+        nextPrompt = { file, type: file.name.split(".").pop().toUpperCase(),
+          error: password ? new ImportFileError("incorrect").message : "" };
+      } else if (err instanceof ImportFileError) fail(err.message);
       else if (pdf) {
-        setError(err.code === "pdf-statement" ? err.message
+        fail(err.code === "pdf-statement" ? err.message
           : "Cannot read this PDF. Use a text-based INR statement or export CSV or Excel.");
       } else if (!wealth && err.message === "No HDFC header") {
-        setError("Cannot find the date, description and amount columns. Choose Map bank statement or check the file headings.");
-      } else setError(err.code === "broker-header" ? err.message : err.name === "ChunkLoadError"
+        fail("Cannot find the date, description and amount columns. Choose Map bank statement or check the file headings.");
+      } else if (err.message === "No header") {
+        fail("No usable header found. Include the column names within the first 25 rows and use up to 100 columns.");
+      } else if (err.message === "Too many holdings") {
+        fail("This report has more than 2,000 holdings. Choose a smaller report.");
+      } else fail(err.code === "broker-header" ? err.message : err.name === "ChunkLoadError"
         ? "Spreadsheet tools unavailable. Reconnect and try again."
         : "Check the file type, size and headers." + (trades ? " Choose up to 2,000 trades."
           : wealth ? " Choose up to 2,000 holdings." : ""));
     } finally {
-      if (id === request.current) setBusy(false);
+      if (id === request.current) {
+        setLocked(nextPrompt);
+        setBusy(false);
+      }
     }
   }
 
@@ -323,7 +349,11 @@ export default function ImportPage({ liabilities, initialAccountId, assets, goal
         {lastActions && <Button variant="tonal" disabled={busy} onClick={() => setUndoActions(true)}>Review undo of latest actions</Button>}
         {error && <div role="alert" ref={alert} tabIndex={-1}>{error}</div>}
       </section>
-      {locked && <UnlockFile locked={locked} cancel={() => { setLocked(null); setStatus("Import cancelled. No records saved."); }}
+      {locked?.failure ? <Modal title="Cannot import file" onDismiss={() => setLocked(null)}
+        actions={<Button onClick={() => setLocked(null)}>Got it</Button>}>
+        <p role="alert">{locked.failure}</p>
+        <p>No records were saved.</p>
+      </Modal> : locked && <UnlockFile locked={locked} busy={busy} cancel={() => { setLocked(null); setStatus("Import cancelled. No records saved."); }}
         submit={password => choose([locked.file], password)} />}
       <History matchedKeys={loanMatches({ liabilities, expenses })} batches={batches} incomes={incomes} expenses={expenses} onUndo={onUndoStatement} assets={assets} goals={goals} book={book}
         busy={busy} onImport={onImport} setStatus={setStatus} />

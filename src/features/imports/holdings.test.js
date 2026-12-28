@@ -14,6 +14,13 @@ const header = ["Trading Symbol", "Company Name", "Client Code", "Current Value 
 const sample = ["ABC", "Total Energy", "private", "1,245.75", "2.01", "0.5", "INE123456789", "Equity"];
 const time = "2026-12-23T19:15:00.000Z";
 const rows = parseHoldingRows([["Details"], header, sample]);
+
+test("use present value for a holdings report without mistaking invested value for the current balance", () => {
+  const [entry] = parseHoldingRows([["Scrip Name", "Invested Value", "Present Value (Rs.)", "Qty"],
+    ["Example", "90", "125.45", "2"]]);
+  expect(entry).toMatchObject({ name: "Example", minor: 12545, quantity: "2", error: "" });
+  expect(() => parseHoldingRows([["Scrip Name", "Invested Value"], ["Example", "90"]])).toThrow("Missing holding columns");
+});
 const account = "Everyday";
 const review = (assets, mode = "update", data = rows) => reviewHoldings(data, assets, account, mode);
 const batch = selected => holdingsBatch(selected, account, "angelone", "batch", time);
