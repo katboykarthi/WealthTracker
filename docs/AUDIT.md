@@ -121,6 +121,12 @@ Cash edits and deletions now target the exact selected record in memory. Earlier
 - The Dashboard, Money and monthly chart share this treatment. Months with only transfers disappear from the trend. Income averages count earning months. Expense averages count purchase and refund months. Highest and latest expenses consider purchases only. Undated records retain the date-range behavior above.
 - **Update savings** adds or withdraws an amount on a manual or savings goal. The date describes the change. The current balance updates when recorded, even for an earlier date. A withdrawal cannot make it negative. Saving more than the target keeps the full value with the progress indicator capped at 100%. Asset-linked goals continue to use the link or its fallback. See [storage and conflicts](architecture/0001-backend.md#reporting-choices-goal-events-and-backups).
 
+### Duplicate expense review
+
+In Money → Expenses, choose **Possible duplicates** to see matching entries in the selected period. The [review](../src/features/money/expenseDuplicates.js) compares the stored calendar day, currency, amount in hundredths and name after ignoring case and repeated whitespace. Transfers, invalid amounts and rows without a valid calendar day are excluded. Some month-based entries store the first of the month, so check the original payment dates.
+
+Different known bank references or account identities keep rows separate. Linked accounts use stable IDs, while unlinked statement accounts use nicknames. An ID and a nickname alone cannot establish the same account. Missing account or reference information can produce extra matches. Check receipts before making changes. The filter leaves records, totals and account links intact.
+
 ### Separate financial work still open
 
 | Work | Evidence needed before completion |
@@ -133,4 +139,4 @@ Cash edits and deletions now target the exact selected record in memory. Earlier
 | Recurring deposits | [Monthly plans](../src/features/wealth/monthlyPlans.js) track dated payments and missed instalments. [Tests](../src/features/wealth/monthlyPlans.test.js) cover late payments, month ends, maturity and corrections. |
 | Loan payments | Posted principal, interest and fees are separate from the estimate. A recorded payment or prepayment can be matched manually to one existing expense with the same date, currency and total. [Matching](../src/features/wealth/loanExpenseReview.js) creates no cash posting. Payment reminders remain open. |
 | Prepayments | A fixed-rate comparison covers unchanged EMI, reduced EMI and full settlement. Lender-specific rounding, payment dates and variable rates remain open. |
-| Charges | [Activity review](../src/features/wealth/payments.js) flags repeated same-day payment splits and unpaid charges on a loan. Only principal reduces the balance. Unpaid charges increase it. Statement review [flags possible reimports](IMPORTS.md#possible-duplicates) even when one bank reference is missing. Automatic loan matching and duplicate detection across other expenses remain open. |
+| Charges | [Activity review](../src/features/wealth/payments.js) flags repeated same-day payment splits and unpaid charges on a loan. Only principal reduces the balance. Unpaid charges increase it. Statement review [flags possible reimports](IMPORTS.md#possible-duplicates) even when one bank reference is missing. [Expenses](#duplicate-expense-review) also flags possible repeats after saving. Automatic loan matching remains open. |

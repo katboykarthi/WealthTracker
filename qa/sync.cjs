@@ -60,6 +60,7 @@ const firebase = `
     id: index + 10, name: "Wallet " + (index + 1), typeId: "cash", value: 100 - index,
   }));
   if (location.search.includes("same-id")) profile.expenses[1].id = 1;
+  if (location.search.includes("repeat-charge")) profile.expenses.push({ ...charge, id: 3, name: "Train PASS" });
   if (location.search.includes("duplicates")) {
     profile.assets = [{ id: 7, name: "First wallet", typeId: "cash", value: 15 },
       { id: 7, name: "Second wallet", typeId: "cash", value: 25 }];
@@ -209,6 +210,18 @@ async function checkSync(context, out, errors, checks) {
       await button("Delete permanently").click();
       await table.getByText("Lunch", { exact: true }).waitFor({ state: "hidden" });
       assert.deepEqual((await saved()).map(row => [row.id, row.name, row.amount]), [[1, "Train pass", 175.5]]);
+
+      await page.goto("https://fixture.test/?scenario=repeat-charge&mode=" + theme);
+      await page.evaluate(() => sessionStorage.removeItem("fixture.written"));
+      await button("Money").click();
+      await page.getByRole("tab", { name: "Expenses", exact: true }).click();
+      await button("Possible duplicates").press("Enter");
+      await button("Edit Lunch").waitFor({ state: "hidden" });
+      assert.equal(await table.getByText("Possible duplicate. Same date, name and amount.").count(), 2);
+      await page.screenshot({ path: path.join(out, width + "-DuplicateExpenses.png") });
+      await button("Clear filters").click();
+      await button("Edit Lunch").waitFor();
+      assert.equal(await saved(), null);
 
       await page.goto("https://fixture.test/?scenario=duplicates&mode=" + theme);
       const profile = () => page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));

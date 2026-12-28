@@ -1,5 +1,11 @@
 # Baseline and verification
 
+## Duplicate expense review
+
+On 28 December 2026, integration passed lint, 1,056 tests in 103 suites, ledger reconciliation, an external build and the Dashboard size check. The entry bundle warning remains at 806,108 bytes. [Matching tests](../src/features/money/expenseDuplicates.test.js) cover manual and imported expenses, mixed currencies, exact amounts, transfers, invalid days, repeated IDs, renamed accounts and missing or conflicting bank references.
+
+The [Chrome fixture](../qa/sync.cjs) activates **Possible duplicates** by keyboard, checks that two matching fares remain, clears the filter and verifies that the third expense returns without a profile write. The 320 px screenshot shows two of three rows with the original three-entry total.
+
 ## Filtered activity export
 
 On 28 December 2026, integration passed lint, 1,052 tests in 102 suites, ledger reconciliation, an external build and the Dashboard size check. Vite still warns about the 806,108-byte entry bundle. Tests cover 65 matching refunds, unreadable amounts, omitted private metadata and a reversed INR to JPY transfer with independent scales.

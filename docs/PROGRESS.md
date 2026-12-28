@@ -19,7 +19,8 @@ Reconciled 28 December 2026. Use this list for work that spans multiple phases. 
 ### Local backlog
 
 - [x] Add [filtered activity export](VERIFICATION.md#filtered-activity-export) with a local JSON download and consent.
-- [ ] Review transfer pairing and duplicate expenses beyond statement reimports. Add loan reminders.
+- [x] Flag [possible duplicate expenses](VERIFICATION.md#duplicate-expense-review) across saved manual and imported records.
+- [ ] Review transfer pairing and add loan reminders.
 - [ ] Review additional recurring frequencies, irregular loan periods, variable rates, corporate actions and fractional settlements. See the [financial audit](AUDIT.md#separate-financial-work-still-open).
 - [ ] Investigate the remaining bundle warning and import worker isolation. Keep commercial and shared-profile features deferred.
 

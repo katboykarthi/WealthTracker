@@ -18,6 +18,7 @@ import { dividendStocks, matchesDividend } from "./dividends";
 import { cashAmount, cashLabel, investmentIncome, payoutType } from "./cashFlow";
 import { localDay } from "../wealth/calendar";
 import { calendarDay } from "../accounts/identity";
+import { possibleDuplicates } from "./expenseDuplicates";
 
 function statementLabel({ statement }) {
   if (!statement) return "";
@@ -292,6 +293,8 @@ export default function CashRecords({ book, saveEvent, income = false, cash, onA
   const [editor, setEditor] = useState(cash.returnToActivity ? {} : null);
   const data = usePeriod(incomes, expenses);
   const entries = income ? data.incoming : data.outgoing;
+  const duplicates = useMemo(() => income ? new Set() : possibleDuplicates(entries, ledger?.linked),
+    [income, entries, ledger]);
   const payouts = income && investmentIncome(entries, currency);
   const stocks = dividendStocks(holdings, currency);
   const kind = income ? "income" : "expense";
@@ -314,6 +317,7 @@ export default function CashRecords({ book, saveEvent, income = false, cash, onA
         {matchesDividend(row, stocks.get(row.linkedAssetId)) ? "Linked to " + stocks.get(row.linkedAssetId).name : "Check stock link"}
       </span>}
       {matched(row) && <span className="wt-caption">Matched loan payment. Unmatch in Liabilities before editing.</span>}
+      {duplicates.has(row) && <span className="wt-caption">Possible duplicate. Same date, name and amount.</span>}
       {row.categoryId && <span className="wt-caption">
         {cash.moneyPlan?.categories.find(item => item.id === row.categoryId)?.name ?? "Review category"}
       </span>}
@@ -337,7 +341,8 @@ export default function CashRecords({ book, saveEvent, income = false, cash, onA
         ? <EmptyState icon={kind} title={"No " + kind + " entries"}>Add a record or choose another reporting period.</EmptyState>
         : <RecordBrowser key={currency + "/" + data.period + "/" + Boolean(payouts)} records={entries}
             label={title.toLowerCase()} sorts={sorts} filter={payouts ? payoutFilter : undefined}
-            quickFilters={quickFilters}
+            quickFilters={income ? quickFilters : [...quickFilters,
+              { id: "duplicates", label: "Possible duplicates", matches: row => duplicates.has(row) }]}
             describe={row => [row.name, !canDelete(row) && "Check account links before deleting", statementLabel(row), row.cashTreatment && cashLabel(row, income), row.date || row.month, formatBalance(cashAmount(row), currency)]
               .filter(Boolean).join(" · ")}
             rowKey={row => entries.indexOf(row)} selectionKey={row => row}
