@@ -32,11 +32,13 @@ export default function PrepaymentDialog({ loan, day, close }) {
   return <Modal title="Compare prepayment" onDismiss={close} contentLabel="Prepayment estimate" wide>
     <form className="wt-form" onSubmit={calculate} onChange={() => { setInvalid(false); setResult(null); }}>
       <strong>{loan.name} · {unit} {loan.value ?? loan.principal} outstanding · {loan.rateChanges && "Starting at "}{loan.interest}% per year</strong>
-      {loan.rateChanges && <span>Annual rates by EMI month {loan.rateChanges.map(row => row.month + " · " + row.rate + "%").join(", ")}</span>}
+      {loan.rateChanges && <span>{loan.rateChanges[0].date
+        ? "Annual rates by effective date, weighted by calendar days. "
+        : "Annual rates by EMI month. "}{loan.rateChanges.map(row => (row.date ?? row.month) + " · " + row.rate + "%").join(", ")}</span>}
       <span className="wt-caption">Estimate only. Assumes a payment today. {upcoming.length
         ? "Next EMI on " + upcoming[0] + ". Future interest uses actual days over 365 from today through " +
           upcoming.at(-1) + ", excluding accrued interest. Later EMIs use the annual rate divided by 12."
-        : "The next EMI is in one month. Each EMI uses its month's annual rate divided by 12."}
+        : "The next EMI is in one month. Each EMI uses the applicable annual rate divided by 12."}
         {" "}Enter fees and taxes as amounts paid upfront.
         Comparing does not change this loan.</span>
       <TextField label="Extra principal" inputMode="decimal" name="principal" required />

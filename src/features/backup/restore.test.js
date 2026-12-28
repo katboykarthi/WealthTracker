@@ -57,6 +57,19 @@ test("restore a first EMI only with a valid date after opening and a positive mo
     await expect(review({ liabilities: [{ ...loan, ...patch }] })).rejects.toThrow();
   }
 });
+test("restore precise dated rates, rejecting mixed timing, invalid dates and duplicates", async () => {
+  const first = { date: "2024-01-15", rate: "2.1234567890123456" };
+  const second = { date: "2024-01-16", rate: 0 };
+  const liabilities = rateChanges => [{ id: 1, name: "Dated", principal: 1000, emi: 400,
+    startDate: "2024-01-01", interest: 12, value: 725.25, rateChanges }];
+  const valid = liabilities([first, second]);
+  expect((await review({ liabilities: valid })).patch.liabilities).toEqual(valid);
+  const month = { month: "2024-02", rate: 12 };
+  for (const invalid of [[month, first], [first, month], [first, first], [second, first],
+    [{ ...first, date: "2024-01-01" }], [{ ...second, date: "2024-02-30" }], [{ ...second, rate: -1 }]]) {
+    await expect(review({ liabilities: liabilities(invalid) })).rejects.toThrow();
+  }
+});
 test("restore loan rate changes only in strict chronological order after the start month", async () => {
   const first = { month: "2024-02", rate: "2.1234567890123456" };
   const second = { month: "2024-03", rate: 0 };

@@ -3,6 +3,31 @@ import { calcEndDate, calcOutstanding, recordedBalance } from "../../utils/liabi
 
 const loan = Object.freeze({ principal: 1000, emi: 400, interest: 12, startDate: "2024-01-31", value: 725.25 });
 
+test("a regular monthly period weights rates over leap February and switches on the next boundary", () => {
+  const rateChanges = [{ date: "2024-02-10", rate: 24 }, { date: "2024-02-29", rate: 0 }];
+  const result = paymentSchedule({ ...loan, rateChanges }, "2024-02-29");
+  expect(result.rows[0]).toMatchObject({ interest: 16.55, rateParts: [
+    { annualRate: "12", days: 10 }, { annualRate: "24", days: 19 },
+  ] });
+  expect(result.rows[1]).toMatchObject({ annualRate: "0", interest: 0 });
+  expect(result.outstanding).toBe(616.55);
+  expect(result.totalInterest).toBe(16.55);
+});
+
+test("three daily segments of half, one and half a paise round once for an explicit EMI", () => {
+  const rateChanges = [{ date: "2024-02-01", rate: 73 }, { date: "2024-02-02", rate: 36.5 }];
+  const result = paymentSchedule({ ...loan, principal: 5, interest: 36.5, firstEmiDate: "2024-02-03", rateChanges });
+  expect(result.rows[0].rateParts.map(part => part.days)).toEqual([1, 1, 1]);
+  expect(result.totalInterest).toBe(0.02);
+  expect(result.totalPayments).toBe(5.02);
+});
+
+test("a rate starting on or after payoff has no accrual period", () => {
+  for (const date of ["2024-04-30", "2024-05-01"]) {
+    expect(paymentSchedule({ ...loan, rateChanges: [{ date, rate: 0 }] }).error).toMatch(/final payment/);
+  }
+});
+
 test("consecutive dates count actual days once and resume monthly on the last anchor", () => {
   const terms = { ...loan, firstEmiDate: "2024-02-15", subsequentEmiDates: ["2024-03-31"], interest: 36.5 };
   const result = paymentSchedule(terms, "2024-03-30");

@@ -19,6 +19,7 @@ export default function LiabilityForm({ record, currency, day, onSave, onCancel 
   const [dates, setDates] = useState(record?.subsequentEmiDates ?? []);
   const [interest, setInterest] = useState(String(record?.interest ?? ""));
   const [changes, setChanges] = useState(record?.rateChanges ?? []);
+  const datedRates = changes[0]?.date !== undefined;
   function updateChange(index, patch) {
     setChanges(rows => rows.map((row, i) => i === index ? { ...row, ...patch } : row));
   }
@@ -117,19 +118,24 @@ export default function LiabilityForm({ record, currency, day, onSave, onCancel 
         <Button type="button" variant="tonal" disabled={!firstEmi || dates.length >= 1199}
           onClick={() => setDates([...dates, ""])}>Add next EMI date</Button>
       </>}
-      {changes.length > 0 && <span className="wt-caption">Annual interest above is the starting rate.
-        Each new rate applies to the full EMI month you choose and continues until the next change.
-        Enter changes in date order. Update all devices before saving.</span>}
+      {changes.length > 0 && <span className="wt-caption">Annual interest above is the starting rate. {datedRates
+        ? "A new rate starts on its effective date. A change on a payment date applies to the next period. Rates are weighted by days before rounding each EMI's interest."
+        : "Each new rate applies to the full period ending in the selected EMI month."}
+        {" "}Enter changes in order. Remove all changes to switch timing. Update all devices before saving.</span>}
       {changes.map((row, i) => <div key={i} className="wt-form-row">
-        <TextField label={"First EMI month " + (i + 1)} type="month" required value={row.month}
-          onChange={event => updateChange(i, { month: event.target.value })} />
+        {datedRates ? <TextField label={"Rate effective date " + (i + 1)} type="date" required value={row.date}
+          onChange={event => updateChange(i, { date: event.target.value })} />
+          : <TextField label={"First EMI month " + (i + 1)} type="month" required value={row.month}
+            onChange={event => updateChange(i, { month: event.target.value })} />}
         <TextField label={"New annual rate (%) " + (i + 1)} type="number" required min="0" step="any" value={row.rate}
           onChange={event => updateChange(i, { rate: event.target.value })} />
         <Button type="button" variant="text" aria-label={"Remove rate change " + (i + 1)}
           onClick={() => setChanges(changes.filter((_, index) => index !== i))}>Remove</Button>
       </div>)}
-      <Button type="button" variant="tonal" disabled={changes.length >= 1200}
-        onClick={() => setChanges([...changes, { month: "", rate: "" }])}>Add rate change</Button>
+      {!datedRates && <Button type="button" variant="tonal" disabled={changes.length >= 1200}
+        onClick={() => setChanges([...changes, { month: "", rate: "" }])}>Add rate change by EMI month</Button>}
+      {(!changes.length || datedRates) && <Button type="button" variant="tonal" disabled={changes.length >= 1200}
+        onClick={() => setChanges([...changes, { date: "", rate: "" }])}>Add rate change by date</Button>}
       {schedule?.error && <span className="wt-loss" role="status">{schedule.error}
         {!changes.length && !firstEmi && !dates.length && " You can still save a lender balance."}</span>}
       {schedule?.rows && <LoanPreview schedule={schedule} currency={code} />}

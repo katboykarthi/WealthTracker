@@ -7,6 +7,11 @@ const reminder = (day, changes = {}) => {
   return loanReminder(record, paymentSchedule(record, day), day);
 };
 
+test("the final reminder includes the split interest from earlier instalments", () => {
+  const rateChanges = [{ date: "2024-02-10", rate: 24 }, { date: "2024-02-29", rate: 0 }];
+  expect(reminder("2024-04-29", { rateChanges })).toMatchObject({ payment: 216.55, days: 1 });
+});
+
 test("reminders skip months without an explicit payment and then return to monthly dates", () => {
   const terms = { firstEmiDate: "2024-02-15", subsequentEmiDates: ["2024-04-30"] };
   expect(reminder("2024-03-15", terms)).toMatchObject({ date: "2024-04-30", days: 46 });

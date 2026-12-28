@@ -16,7 +16,12 @@ export function LoanPreview({ schedule, currency }) {
       <div>Total interest <strong className="money">{money(schedule.totalInterest)}</strong></div>
       <div>{schedule.rows.length} {schedule.rows.length === 1 ? "payment" : "payments"} in total
         <strong className="money">{money(schedule.totalPayments)}</strong></div>
-      <span className="wt-caption">{schedule.lastExplicitDate
+      <span className="wt-caption">{schedule.datedRates
+        ? "Rates are weighted by calendar days. Changes on a due date apply to the next period. " +
+          (schedule.openingDays ? "Payments through " + (schedule.lastExplicitDate || schedule.rows[0].date) +
+            " use actual days over 365. Later payments use the weighted annual rate divided by 12."
+            : "Each monthly payment uses the weighted annual rate divided by 12.")
+        : schedule.lastExplicitDate
         ? "Payments through " + schedule.lastExplicitDate + " use actual days over 365 at each due month's rate. Later payments use the annual rate divided by 12."
         : schedule.openingDays
         ? "First EMI on " + schedule.rows[0].date + " uses the due month's annual rate for " +
@@ -52,7 +57,9 @@ export default function LoanSchedule({ loan, day = localDay(), currency }) {
             { label: "Due date", render: row => row.date },
             ...(schedule.lastExplicitDate ? [{ label: "Period", render: row => row.days
               ? row.days + (row.days === 1 ? " day" : " days") : "Monthly" }] : []),
-            ...(loan.rateChanges ? [{ label: "Annual rate", numeric: true, render: row => row.annualRate + "%" }] : []),
+            ...(loan.rateChanges ? [{ label: "Annual rate", numeric: !schedule.datedRates, render: row => row.rateParts
+              ? row.rateParts.map((part, index) => <div key={index}>{part.annualRate}% for {part.days} {part.days === 1 ? "day" : "days"}</div>)
+              : row.annualRate + "%" }] : []),
             { label: "Payment", numeric: true, render: row => money(row.payment) },
             { label: "Interest", numeric: true, render: row => money(row.interest) },
             { label: "Principal", numeric: true, render: row => money(row.principal) },

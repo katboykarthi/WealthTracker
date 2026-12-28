@@ -865,7 +865,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await field("Annual interest (%)").fill("12");
       await field("Monthly EMI (INR)").fill("400");
       await field("Start date").fill("2024-01-31");
-      await button("Add rate change").click();
+      await button("Add rate change by EMI month").click();
       await field("First EMI month 1").fill("2024-03");
       await field("New annual rate (%) 1").fill("0");
       const lenderBalance = rateDialog.getByRole("textbox", { name: /Outstanding balance/ });
@@ -886,6 +886,19 @@ module.exports = async function checkBook(context, out, errors, checks) {
       assert.equal(await field("First EMI date").inputValue(), "2024-02-15");
       assert.equal(await field("EMI 2 date").inputValue(), "2024-03-31");
       await button("Remove EMI 2 date").click();
+      await button("Remove rate change 1").click();
+      await button("Add rate change by date").click();
+      await field("Rate effective date 1").fill("2024-02-10");
+      await field("New annual rate (%) 1").fill("24");
+      await button("Save changes").click();
+      await button("Schedule for Variable").click();
+      await rateDialog.getByText("12% for 10 days", { exact: true }).waitFor();
+      await rateDialog.getByText("24% for 5 days", { exact: true }).waitFor();
+      await page.screenshot({ path: path.join(out, width + "-DatedRates.png") });
+      await audit(page, width + "-dated-rates", errors, checks);
+      await button("Done").click();
+      await button("Edit Variable").click();
+      assert.equal(await field("Rate effective date 1").inputValue(), "2024-02-10");
       await field("First EMI date").fill("");
       await button("Remove rate change 1").click();
       await button("Save changes").click();

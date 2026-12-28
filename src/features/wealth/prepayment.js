@@ -2,7 +2,7 @@ import { parsePaise } from "../../utils/amounts";
 import { decimal } from "./amounts";
 import { scales } from "../accounts/book";
 import { calendarDay, localDay } from "./calendar";
-import { emiPeriod, interestCharge, readEmiDates, readRateChanges, rateForMonth } from "./loanRates";
+import { emiPeriod, interestCharge, readEmiDates, readRateChanges, periodTerms } from "./loanRates";
 
 function check(ok) {
   if (!ok) throw Error("Check the balance, EMI, rate and prepayment amounts.");
@@ -37,13 +37,13 @@ export function comparePrepayment(loan, input, day = localDay()) {
   // All comparisons use the same future EMI months, even when the term shortens.
   const periods = [];
   function chargeAt(index, balance) {
-    if (!changes.length && !future.length) return interestCharge(balance, initial);
     if (!periods[index]) {
       const { due, days } = emiPeriod(today, future, index);
       check(due.getUTCFullYear() <= 9999);
-      periods[index] = { annual: rateForMonth(initial, changes, due.toISOString().slice(0, 7)), days };
+      const from = index ? periods[index - 1].due : today;
+      periods[index] = { due, ...periodTerms(initial, changes, from, due, days) };
     }
-    return interestCharge(balance, periods[index].annual, periods[index].days);
+    return interestCharge(balance, periods[index]);
   }
   const principal = parsePaise(input.principal);
   const fee = parsePaise(input.fee || "0");
