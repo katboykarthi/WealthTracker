@@ -216,6 +216,28 @@ async function checkMoneyPlan(alice) {
   const { saveMoneyPlan } = require(path.join(outdir, "moneyPlan.cjs"));
   const { emptyPlan } = require(path.join(outdir, "plan.cjs"));
   const planRef = ref(client("plan-owner"), "plan-owner");
+  const pairRef = ref(client("pair-owner"), "pair-owner");
+  const leg = account => ({ id: account + "/1", name: "Move", date: "2025-01-31", month: "2025-01",
+    currency: "INR", amount: 15, statement: { account, reference: "MOVE", occurrence: 1,
+      batchId: account, importedAt: "2025-02-01T00:00:00.000Z" } });
+  const pairBase = { incomes: [leg("Reserve")], expenses: [leg("Daily")], moneyPlan: emptyPlan,
+    accountBook: { version: 1, events: [] }, liabilities: [] };
+  const pairAction = { type: "pairStatement", credit: pairBase.incomes[0], debit: pairBase.expenses[0] };
+  const savePair = () => saveMoneyPlan(pairRef.firestore, pairRef, pairBase, pairAction, () => true);
+  await setDoc(pairRef, { phase: "app", ...pairBase });
+  await updateDoc(pairRef, { expenses: [{ ...pairAction.debit, amount: 16 }] });
+  await assert.rejects(savePair(), { code: "plan-stale" });
+  assert.deepEqual((await getDocFromServer(pairRef)).data().incomes, pairBase.incomes);
+  await updateDoc(pairRef, { expenses: pairBase.expenses, liabilities: [{ id: "new", value: 5 }] });
+  await assert.rejects(savePair(), { code: "plan-stale" });
+  await updateDoc(pairRef, { liabilities: [] });
+  const markedPair = await savePair();
+  assert.deepEqual(await savePair(), markedPair);
+  const savedPair = (await getDocFromServer(pairRef)).data();
+  for (const group of ["expenses", "incomes"]) {
+    assert.deepEqual(savedPair[group], [{ ...pairBase[group][0], cashTreatment: "transfer" }]);
+  }
+  assert.deepEqual(savedPair.accountBook, pairBase.accountBook);
   const planRows = [{ id: 0, month: "2025-02", name: "Rail", amount: 3 }];
   const basePlan = { moneyPlan: emptyPlan, incomes: [], expenses: planRows };
   await setDoc(planRef, { phase: "app", incomes: [], expenses: planRows });

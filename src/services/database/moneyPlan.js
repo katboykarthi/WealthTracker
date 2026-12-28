@@ -3,6 +3,7 @@ import { changePlan, checkAssignments, readPlan } from "../../features/money/pla
 import { cashKey, emptyBook, readBook } from "../../features/accounts/book";
 import { equal } from "./equal";
 import { checkImportCapacity } from "./capacity";
+import { statementPairPatch } from "../../features/money/statementPairs";
 
 function stale() {
   throw Object.assign(Error("Records changed. Reload and review the latest values."), { code: "plan-stale" });
@@ -41,8 +42,10 @@ export function assignmentPatch(baseline, assignments) {
 }
 
 export function saveMoneyPlan(db, ref, baseline, action, active) {
-  const assigning = action.type === "assign";
-  const patch = assigning ? assignmentPatch(baseline, action.assignments)
+  const pairing = action.type === "pairStatement";
+  const editingCash = pairing || action.type === "assign";
+  const patch = pairing ? statementPairPatch(baseline, action)
+    : editingCash ? assignmentPatch(baseline, action.assignments)
     : { moneyPlan: changePlan(baseline.moneyPlan, action) };
   return runTransaction(db, async tx => {
     const snapshot = await tx.get(ref);
@@ -50,9 +53,11 @@ export function saveMoneyPlan(db, ref, baseline, action, active) {
     const raw = snapshot.data();
     const plan = readPlan(raw.moneyPlan);
     if (action.type === "setContributions" && !equal(raw.assets ?? [], baseline.assets)) stale();
-    if (!assigning && equal(plan, patch.moneyPlan)) return patch;
+    if (!editingCash && equal(plan, patch.moneyPlan)) return patch;
     if (!equal(plan, baseline.moneyPlan)) stale();
-    if (assigning) {
+    if (pairing && (!equal(raw.accountBook ?? emptyBook, baseline.accountBook) ||
+      !equal(raw.liabilities ?? [], baseline.liabilities))) stale();
+    if (editingCash) {
       const groups = ["incomes", "expenses"];
       if (groups.every(key => equal(raw[key] ?? [], patch[key] ?? baseline[key]))) return patch;
       if (!groups.every(key => equal(raw[key] ?? [], baseline[key]))) stale();

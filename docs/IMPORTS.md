@@ -111,6 +111,14 @@ Select Income & Expenses → HDFC Bank. For Standard import, provide Date, Narra
 
 For the same account, date and signed amount, review checks exact bank references first. If one export omits the reference and the normalized descriptions match, the row starts unchecked. Two different nonblank references stay separate. Each saved transaction can account for only one matching occurrence. Check the original statement before selecting a flagged row. The app never merges these rows automatically.
 
+### Review statement transfers
+
+Open **Money → Insights → Explore activity** after importing both statements. Choose **Inspect** on a row labelled **Possible transfer**. Check the two account nicknames, descriptions, bank references, date and amount. Only confirm if both entries represent the same movement between your accounts. Choose **Mark both as transfers** to exclude the credit from income and the debit from spending together.
+
+This review requires exactly one eligible INR debit and credit with the same stored day and amount, different batches and distinct account nicknames. Two nonblank bank references must agree. The review skips linked postings, loan matches, categorized records, refunds, classified investment income and previously excluded transfers. A missing reference makes manual verification especially important.
+
+Both entries retain their own IDs and import history. No account posting or permanent link is created. To reverse the classification, edit both entries individually. Undoing one import leaves the other side excluded. Review it separately if needed.
+
 ### Automatic running balances
 
 For CSV, TSV, XLS and XLSX bank statements and mapped broker ledgers, use a balance column that records the balance **after each transaction**. Common headings include Balance, Running Balance, Closing Balance and Ledger Balance. Use **Map bank statement** to correct the choice. Where multiple columns match, choose one in the mapper. An undated row with **Opening Balance** or **Closing Balance** in the description and an amount in the balance column supplies an endpoint.
@@ -193,4 +201,4 @@ New imports keep [one recovery step per holding](architecture/0001-backend.md#ho
 
 ## Remaining limits
 
-The fixed and mapped formats were tested with synthetic files. Additional broker-specific variants, transfer pairing, and worker isolation remain open. Exclude transfers at review time or mark each imported side as a transfer in Money. Mark an incoming refund on its credit record. The [mixed profile checks](VERIFICATION.md#import-recovery-and-cash-flow) cover an estimate. File size and row count alone cannot predict whether a save will succeed. [Profile backups](BACKUP.md) are independent of import undo.
+The fixed and mapped formats were tested with synthetic files. Additional broker-specific variants, linked transfer pairing and worker isolation remain open. Exclude transfers at import time or [review eligible pairs](#review-statement-transfers) after saving. Mark an incoming refund on its credit record. The [mixed profile checks](VERIFICATION.md#import-recovery-and-cash-flow) cover an estimate. File size and row count alone cannot predict whether a save will succeed. [Profile backups](BACKUP.md) are independent of import undo.

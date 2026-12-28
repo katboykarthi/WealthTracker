@@ -11,6 +11,8 @@ import { formatBalance } from "../../utils/formatting";
 import { activityReport, activityRows, filterActivity, spending, totalsFor } from "./activityData";
 import { downloadReport } from "./ReportExport";
 import { CashCurrency } from "./Period";
+import { statementPairs } from "./statementPairs";
+import { StatementPairReview } from "./StatementPairReview";
 
 function ActivityExport({ report, close }) {
   const [consent, setConsent] = useState(false);
@@ -108,9 +110,17 @@ export function Activity({ cash, book, shortcut }) {
   const source = useMemo(() => {
     try { return activityRows(cash, book); } catch { return null; }
   }, [cash, book]);
+  const pairs = useMemo(() => {
+    if (!cash.savePlan || cash.currency !== "INR" || !cash.allExpenses.some(row => row?.statement)) return new Map();
+    try {
+      return statementPairs({ expenses: cash.allExpenses, incomes: cash.allIncomes,
+        accountBook: book, liabilities: cash.liabilities });
+    } catch { return new Map(); }
+  }, [cash.allExpenses, cash.allIncomes, cash.liabilities, cash.savePlan, cash.currency, book]);
   if (!source) return <p role="alert">Activity unavailable. Check your account history.</p>;
   const { accounts, rows } = source;
-  const filtered = filterActivity(rows, filters);
+  const filtered = filterActivity(rows, filters).map(row => pairs.has(row.entry)
+    ? { ...row, kindLabel: row.kindLabel + " · Possible transfer" } : row);
   const totals = totalsFor(filtered);
   const breakdown = spending(filtered, cash.currency);
   const money = value => value === null ? "Review amounts" : formatBalance(value, cash.currency);
@@ -154,7 +164,7 @@ export function Activity({ cash, book, shortcut }) {
         { id: "import", label: "Import statement", icon: "upload" },
       ]} onAction={id => { trigger.current = document.activeElement; setAction(id); }} />
       <CashCurrency cash={cash} />
-      <p>Transfers appear once by debit month. Both currencies are shown. Transfers do not change cash flow.</p>
+      <p>Account transfers appear once by debit month. Imported transfer entries appear separately and do not change cash flow.</p>
       {marked.length > 0 && <BatchCategory key={JSON.stringify([...chosen])} marked={marked} cash={cash}
         categories={categories.filter(item => !item.archived && item.kind === targetKind)}
         clear={() => setSelection(null)} />}
@@ -179,6 +189,8 @@ export function Activity({ cash, book, shortcut }) {
         {detail.credit && <p>Credit date {detail.credit}</p>}
         {detail.reversal && <p>Reversed on {detail.reversal}</p>}
         {detail.ambiguous && <p>Missing or repeated identifier. Review the original entry.</p>}
+        {pairs.has(detail.entry) && <StatementPairReview pair={pairs.get(detail.entry)} save={cash.savePlan}
+          close={() => setDetail(null)} />}
         <Button onClick={() => setDetail(null)}>Back to results</Button>
       </Modal>}
       <SpendingDrilldownPanel {...breakdown} currency={cash.currency} periodLabel={filters.period || "All months"}

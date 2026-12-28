@@ -1,5 +1,11 @@
 # Baseline and verification
 
+## Statement transfer review
+
+On 28 December 2026, integration passed lint, 1,063 tests in 105 suites, reconciliation, an external build and the Dashboard size check. Vite still warns about the 807,587-byte entry bundle. The [pair tests](../src/features/money/statementPairs.test.js) check ambiguous amounts, linked postings, refunds, loan matches, conflicting references and unchanged net cash flow.
+
+Chrome passed 90 sync scans. The [synthetic review](../qa/sync.cjs) opens both sides at 320, 390 and 1440 px, cancels without saving and confirms both exclusions while preserving an unrelated expense. The full [Firestore demo suite](../qa/firestore.cjs) passed with temporary copies of the fixtures pointing to loopback port 56179 because 8189 was occupied. It checked stale expense and liability rejection, exact replay, both saved treatments and an unchanged account book.
+
 ## Loan reminders
 
 On 28 December 2026, integration passed lint, 1,060 tests in 104 suites, ledger reconciliation, an external build and the Dashboard size check. The entry bundle warning remains at 806,108 bytes. All 21 schedule and reminder tests passed separately with Asia/Kolkata and America/Los_Angeles time zones. [Reminder tests](../src/features/wealth/loanReminder.test.js) cover leap days, month ends, the smaller final payment, same-day activity, settled loans and manual end dates.

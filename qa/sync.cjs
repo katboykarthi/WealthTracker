@@ -61,6 +61,12 @@ const firebase = `
   }));
   if (location.search.includes("same-id")) profile.expenses[1].id = 1;
   if (location.search.includes("repeat-charge")) profile.expenses.push({ ...charge, id: 3, name: "Train PASS" });
+  if (location.search.includes("statement-pair")) {
+    const leg = (name, account) => ({ ...charge, id: account + "/1", name, month: date.slice(0, 7),
+      statement: { account, reference: "MOVE", occurrence: 1, batchId: account, importedAt: new Date().toISOString() } });
+    profile.expenses.push(leg("Moved out", "Everyday"));
+    profile.incomes = [leg("Moved in", "Reserve")];
+  }
   if (location.search.includes("duplicates")) {
     profile.assets = [{ id: 7, name: "First wallet", typeId: "cash", value: 15 },
       { id: 7, name: "Second wallet", typeId: "cash", value: 25 }];
@@ -210,6 +216,30 @@ async function checkSync(context, out, errors, checks) {
       await button("Delete permanently").click();
       await table.getByText("Lunch", { exact: true }).waitFor({ state: "hidden" });
       assert.deepEqual((await saved()).map(row => [row.id, row.name, row.amount]), [[1, "Train pass", 175.5]]);
+
+      await page.goto("https://fixture.test/?scenario=statement-pair&mode=" + theme);
+      await page.evaluate(() => sessionStorage.removeItem("fixture.written"));
+      await button("Money").click();
+      await page.getByRole("tab", { name: "Insights", exact: true }).click();
+      await button("Explore activity").click();
+      await button("Inspect Moved out").click();
+      const pair = page.getByRole("region", { name: "Possible statement transfer" });
+      await pair.getByText("To Reserve").waitFor();
+      assert(await button("Mark both as transfers").isDisabled());
+      await pair.getByRole("checkbox").check();
+      await page.keyboard.press("Escape");
+      assert.equal(await saved(), null);
+      await button("Inspect Moved in").click();
+      assert(await button("Mark both as transfers").isDisabled());
+      await pair.getByRole("checkbox").check();
+      await page.screenshot({ path: path.join(out, width + "-StatementPair.png") });
+      await button("Mark both as transfers").click();
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
+      const paired = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
+      assert.equal(paired.incomes[0].cashTreatment, "transfer");
+      assert.equal(paired.expenses.at(-1).cashTreatment, "transfer");
+      assert.equal(paired.expenses[0].cashTreatment, undefined);
+      assert.equal(await page.getByText("Excluded cash entry", { exact: true }).count(), 2);
 
       await page.goto("https://fixture.test/?scenario=repeat-charge&mode=" + theme);
       await page.evaluate(() => sessionStorage.removeItem("fixture.written"));
