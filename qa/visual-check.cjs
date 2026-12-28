@@ -164,10 +164,12 @@ const fixture = `
 `;
 
 async function bundle(development = false, sync = false) {
+  const worker = await build({ absWorkingDir: root, entryPoints: ["src/services/import.worker.js"],
+    bundle: true, write: false, format: "esm" });
   const result = await build({
     absWorkingDir: root, entryPoints: ["src/index.js"], outdir: "out",
     bundle: true, write: false, jsx: "automatic",
-    define: { "process.env.NODE_ENV": JSON.stringify(development ? "development" : "production"),
+    define: { "import.meta.url": "location.href", "process.env.NODE_ENV": JSON.stringify(development ? "development" : "production"),
       "process.env.PUBLIC_URL": JSON.stringify("") },
     loader: { ".svg": "dataurl", ".woff2": "dataurl", ".png": "dataurl" },
     plugins: [{
@@ -188,6 +190,7 @@ async function bundle(development = false, sync = false) {
     }]
   });
   const files = new Map(result.outputFiles.map(file => ["/" + path.basename(file.path), Buffer.from(file.contents)]));
+  files.set("/import.worker.js", Buffer.from(worker.outputFiles[0].contents));
   files.set("/", '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Preview</title><link rel="stylesheet" href="/index.css"></head><body><div id="root"></div><script src="/index.js"></script></body></html>');
   return files;
 }

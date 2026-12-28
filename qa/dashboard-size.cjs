@@ -26,6 +26,14 @@ const base = additional();
 const pie = additional(allocation);
 const trend = additional(history);
 const both = additional(allocation, history);
+const cloud = "src/services/database/cloud.js";
+assert(graph[cloud]?.isDynamicEntry && bytes(["index.html", cloud]) > entry, "Database should load after authentication");
+const scripts = path.join(root, "static/js");
+const chunks = fs.readdirSync(scripts).filter(file => file.endsWith(".js"));
+assert.equal(chunks.filter(name => name.startsWith("spreadsheet.")).length, 1, "Share one spreadsheet parser");
+for (const file of chunks) {
+  assert(fs.statSync(path.join(scripts, file)).size <= 500000, file + " exceeds 500 kB");
+}
 assert(base > 0 && base < pie && base < trend, "Dashboard should defer both chart modules");
 assert(pie < both && trend < both, "Dashboard charts should load independently");
 console.log("Entry bytes", entry, "Additional Dashboard bytes", { base, pie, trend, both });

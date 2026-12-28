@@ -951,6 +951,38 @@ module.exports = async function checkBook(context, out, errors, checks) {
       assert.equal(fractional.assets[0].realizedMinor, 200);
       assert.equal(fractional.accountBook.events.at(-2).kind, "undo");
       assert.equal(fractional.accountBook.events.at(-1).value, 2200);
+      await button("Tools").click();
+      await page.getByRole("combobox", { name: "Source" }).selectOption("actions");
+      const actionFile = { name: "actions.csv", mimeType: "text/csv", buffer: Buffer.from([
+        "Stock,Currency,Effective Date,Action,Count,Per,Market Price,Net Cash",
+        "Willow,USD,2024-04-02,Bonus,1,2,12,6",
+        "Willow,USD,2024-04-01,Split,3,1,12,",
+      ].join("\n")) };
+      await page.locator('input[type="file"]').setInputFiles(actionFile);
+      await actionReview.getByText(/Bonus 1 for 2 .*3 .* 4 shares/).waitFor();
+      assert(await button("Update 0").isDisabled());
+      await button("Select holdings on page").click();
+      await page.getByRole("combobox", { name: "Cash account (USD)" }).selectOption("daily");
+      await actionReview.getByText(/USD 222.00 .* USD 228.00/).waitFor();
+      await audit(page, width + "-actions-file", errors, checks);
+      await page.screenshot({ path: path.join(out, width + "-ActionsFile.png") });
+      await button("Update 1").click();
+      await actionReview.waitFor({ state: "hidden" });
+      const importedActions = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
+      assert.equal(importedActions.assets[0].shares, 4);
+      assert.equal(importedActions.assets[0].realizedMinor, 800);
+      assert.equal(importedActions.accountBook.events.at(-1).value, 600);
+      await page.locator('input[type="file"]').setInputFiles(actionFile);
+      await actionReview.getByText(/last recorded activity|already recorded/).waitFor();
+      assert(await button("Update 0").isDisabled());
+      await button("Cancel").click();
+      await button("Review undo of latest actions").click();
+      await actionReview.getByText(/USD 228.00 .* USD 222.00/).waitFor();
+      await button("Undo stock import").click();
+      await actionReview.waitFor({ state: "hidden" });
+      const revertedActions = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
+      assert.deepEqual(revertedActions.assets, fractional.assets);
+      assert.equal(revertedActions.accountBook.events.at(-1).kind, "undo");
     }
   } finally {
     await page.close();

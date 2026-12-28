@@ -1,21 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { onAuthStateChanged, signInWithPopup, signOut, getRedirectResult } from "firebase/auth";
-import { doc, runTransaction, serverTimestamp } from "firebase/firestore";
-import { auth, db, googleProvider, isFirebaseConfigured } from "../firebase";
+import { auth, googleProvider, isFirebaseConfigured } from "../firebase";
 import { getFirestoreErrorMessage } from "../services/firestoreErrors";
 
-import { readTracker, writeChanges } from "../services/database/profile";
 import { importPatch } from "../features/imports/patch";
 import { buildReview, resolveReview } from "../features/sync/reconcile";
 import { useAllocation } from "../features/allocation/useAllocation";
 import { makeBackup } from "../features/backup/archive";
 import { emptyBook } from "../features/accounts/book";
 import { validPastSnapshot } from "../features/wealth/historyPreview";
-import { saveLoanMatch } from "../services/database/loanMatch";
-import { saveMoneyPlan } from "../services/database/moneyPlan";
 import { readPlan, emptyPlan } from "../features/money/plan";
-import { saveBookEvent } from "../services/database/book";
-import { restoreProfile } from "../services/database/restore";
 
 export function useTrackerCloudSync({
   phase,
@@ -84,7 +78,7 @@ export function useTrackerCloudSync({
   };
 
   useEffect(() => {
-    if (!isFirebaseConfigured || !auth || !db) {
+    if (!isFirebaseConfigured || !auth) {
       setAuthLoading(false);
       return;
     }
@@ -110,6 +104,10 @@ export function useTrackerCloudSync({
       if (!user) return;
 
       try {
+        const cloud = await import("../services/database/cloud");
+        if (sessionRef.current !== session) return;
+        session.cloud = cloud;
+        const { db, doc, runTransaction, serverTimestamp, readTracker, writeChanges } = cloud;
         session.ref = doc(db, "wealthtrackerUsers", user.uid);
         const loaded = await runTransaction(db, async transaction => {
           const snapshot = await transaction.get(session.ref);
@@ -196,7 +194,7 @@ export function useTrackerCloudSync({
         return;
       }
       try {
-        await writeChanges(db, session.ref, session.saved, Object.fromEntries(changed),
+        await session.cloud.writeChanges(session.cloud.db, session.ref, session.saved, Object.fromEntries(changed),
           () => sessionRef.current === session);
         if (sessionRef.current !== session) return;
         setConflict(false);
@@ -220,7 +218,7 @@ export function useTrackerCloudSync({
     if (detached.length && !confirmDetach) throw Error("Confirm the affected goals");
     session.resolving = true;
     try {
-      await writeChanges(db, session.ref, conflict.cloud, patch, active, { reviewing: true });
+      await session.cloud.writeChanges(session.cloud.db, session.ref, conflict.cloud, patch, active, { reviewing: true });
       if (!active()) return;
       const setters = { phase: setPhase, assets: setAssets, liabilities: setLiabilities, incomes: setIncomes,
         expenses: setExpenses, goals: setGoals, snapshots: setSnapshots };
@@ -250,7 +248,7 @@ export function useTrackerCloudSync({
     }
     await session.pending;
     check();
-    const snapshot = await runTransaction(db, transaction => transaction.get(session.ref));
+    const snapshot = await session.cloud.runTransaction(session.cloud.db, transaction => transaction.get(session.ref));
     check();
     if (!snapshot.exists()) throw Error("Profile missing");
     const prepared = makeBackup(session.uid, snapshot.data());
@@ -258,7 +256,7 @@ export function useTrackerCloudSync({
       check();
       session.importing = true;
       try {
-        await restoreProfile(db, session.ref, prepared, input, () =>
+        await session.cloud.restoreProfile(session.cloud.db, session.ref, prepared, input, () =>
           sessionRef.current === session && !session.unsaved && !session.resolving);
       } finally {
         session.importing = false;
@@ -279,7 +277,7 @@ export function useTrackerCloudSync({
         session.saved.liabilities === reviewed.liabilities && session.saved.expenses === reviewed.expenses &&
         session.book === reviewed.accountBook;
       if (!active()) throw Object.assign(Error("Review changed"), { code: "match-stale" });
-      const next = await saveLoanMatch(db, session.ref, reviewed, action, active);
+      const next = await session.cloud.saveLoanMatch(session.cloud.db, session.ref, reviewed, action, active);
       if (!active()) throw Error("Session changed");
       session.saved = { ...session.saved, liabilities: next };
       setLiabilities(next);
@@ -300,7 +298,7 @@ export function useTrackerCloudSync({
       const active = () => sessionRef.current === session && !session.unsaved && session.saved.snapshots === reviewed;
       if (!active()) throw Error("Review changed");
       const next = [...reviewed, row];
-      await writeChanges(db, session.ref, session.saved, { snapshots: next }, active, { reviewing: true });
+      await session.cloud.writeChanges(session.cloud.db, session.ref, session.saved, { snapshots: next }, active, { reviewing: true });
       if (!active()) throw Error("Session changed");
       session.saved = { ...session.saved, snapshots: next };
       setSnapshots(next);
@@ -327,7 +325,7 @@ export function useTrackerCloudSync({
       if (action.type === "pairStatement" && (session.book !== accountBook || session.saved.liabilities !== liabilities)) {
         throw Object.assign(Error("Review changed"), { code: "plan-stale" });
       }
-      const patch = await saveMoneyPlan(db, session.ref,
+      const patch = await session.cloud.saveMoneyPlan(session.cloud.db, session.ref,
         { moneyPlan, incomes, expenses, assets, accountBook, liabilities }, action, active);
       if (!active()) throw Error("Session changed");
       if (patch.moneyPlan) {
@@ -353,7 +351,7 @@ export function useTrackerCloudSync({
       const active = () => sessionRef.current === session && !session.unsaved &&
         session.saved.incomes === incomes && session.saved.expenses === expenses;
       if (!active()) throw Error("Session changed");
-      const result = await saveBookEvent(db, session.ref, { accountBook, incomes, expenses }, event, active, payment);
+      const result = await session.cloud.saveBookEvent(session.cloud.db, session.ref, { accountBook, incomes, expenses }, event, active, payment);
       if (sessionRef.current !== session) return;
       session.book = result.accountBook;
       setAccountBook(result.accountBook);
@@ -399,7 +397,7 @@ export function useTrackerCloudSync({
         for (const [key, rows] of Object.entries(tracker)) setters[key](rows);
       }
       try {
-        await writeChanges(db, session.ref, baseline, patch, active, { importing: true });
+        await session.cloud.writeChanges(session.cloud.db, session.ref, baseline, patch, active, { importing: true });
       } catch (error) {
         if (error.code === "tracker-conflict" && error.refresh) accept(error.refresh);
         throw error;

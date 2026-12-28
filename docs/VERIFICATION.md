@@ -1,5 +1,17 @@
 # Baseline and verification
 
+## Startup and import workers
+
+On 28 December 2026 the external production build passed without the large chunk warning. [Manifest measurements](../qa/dashboard-size.cjs) put the entry and its static JavaScript dependencies at 589,607 bytes, down 27.5% from 813,502. This includes 396,701 bytes for the main script and 192,906 for React. These are uncompressed file sizes and exclude service worker prefetch. Sign-in loads the 200,509-byte cloud module. Each application script stayed within 500,000 bytes and the worker and fallback share a single 356,175-byte spreadsheet module.
+
+The [offline test](../qa/pwa.cjs) passed with 69 cached files, 11 deferred pages, both charts, the manifest, private request bypass and an accepted service worker update. Excel and CSV parsed in workers offline and invalid input was rejected. [Unit tests](../src/services/importFile.test.js) cover cleanup, timeout and fallback.
+
+## Corporate action files and PR checks
+
+On 28 December 2026, lint, 1,119 tests in 107 suites in both Asia/Kolkata and America/Los_Angeles, two integration tests, [reconciliation](../qa/reconcile.cjs) and [historical reader checks](../qa/compatibility.cjs) passed. A clean install with Node 24.14 passed all three npm audits with zero vulnerabilities. Using the same dependencies with Node 22.24, the major version used by PR verification, lint, both time zones, integration tests, reconciliation, the manifest build, size checks and offline checks also passed locally. ESLint 9 emitted a deprecation warning. The React and JSX accessibility plugins still declare support through ESLint 9.
+
+The full synthetic Chrome run passed across eight widths from 320 to 1920 px. After adding session undo, 12 focused [Chrome scans](../qa/book.cjs) passed at 320 and 1440 px. The action file applied a split followed by a bonus, showed four shares and USD 6 cash, then restored the original holding and account balance. The [demo Firestore suite](../qa/firestore.cjs) passed using temporary QA copies on loopback port 57037 because 8189 was occupied. It verified an exact retry, a single settlement, duplicate protection and undo after a server read. These checks use synthetic files and demo accounts.
+
 ## Fractional cash settlements
 
 On 28 December 2026, integration passed lint, 1,106 tests in 105 suites, reconciliation, the external build and Dashboard size checks. The 813,502-byte entry bundle still triggers a Vite warning. Tests cover FIFO cost across lots, repeating fractions, bonus cash, closed positions, annual returns, corrections, linked cash and invalid restore data.
@@ -301,7 +313,7 @@ Choose checks by the change. Historical test counts below record past runs and d
 | Access or persistence | Use the demo Firestore emulator to check owner access, denied access and reload behavior. |
 | Build, caching or offline support | Build outside the checkout and run the offline shell check. |
 
-PR verification runs lint, the India unit suite, integration tests, reconciliation, a build and dependency audits. Run **Verify WealthTracker** manually for the additional Los Angeles suite and offline check. Use the full browser matrix for broad UI changes or troubleshooting. Keep real records out of tests.
+PR verification runs lint, the India unit suite, integration tests, reconciliation, a manifest build, [JavaScript size checks](../qa/dashboard-size.cjs) and dependency audits. Run **Verify WealthTracker** manually for the additional Los Angeles suite and offline check. Use the full browser matrix for broad UI changes or troubleshooting. Keep real records out of tests.
 
 ## Phase 1 combined verification
 

@@ -1,5 +1,9 @@
 # Import review and recovery
 
+## File processing
+
+CSV, TSV, XLS and XLSX uploads are parsed locally in a separate worker when the browser supports workers. Each file gets its own worker. It stops after returning rows, on failure or after 60 seconds. A worker failure leaves the review unsaved. Browsers without workers use the same parser on the page. Mapping, duplicate checks and the final review still run on the page. PDF statements use the separate PDF reader.
+
 ## Bank account setup
 
 Go to **Money → Accounts → Add bank account**. Choose Savings or Current, enter the bank name, select a currency and record the opening balance and its date. A nickname and exactly four trailing digits are optional. Use a distinct nickname for each account at the same bank. Without one, the bank name and optional masked ending become the display name.
@@ -159,6 +163,20 @@ S1,2024-01-03,Oak,USD,Sell,1,15,0.25
 B2,2024-01-10,Pine,INR,Buy,3,100,1
 ```
 
+The direct reader also recognizes execution and exchange trade exports. For example, these two synthetic files use different column names.
+
+```csv
+Exec ID,Exec Date,Ticker,Trade Currency,Side,Fill Qty,Fill Price,Total Fees,Asset Class,Settle Date
+0009,2024-03-01,OAK,USD,B,2.5,10,0.50,STK,2024-03-05
+```
+
+```csv
+Exchange Trade No.,Trade_Date,TradingSymbol,Currency Code,B/S,Trade Qty,Trade Rate,Total Charges,Segment
+091,2024-03-01,TEST,INR,S,1,99,1,NSE-CM
+```
+
+Use **B** for buy or **S** for sell. Keep just one column per field. Order IDs cannot replace execution IDs. A supplied asset class or segment must describe an equity trade. Use report mapping to review itemized charges when your export has no total.
+
 - Use a unique, case-sensitive execution ID for each fill within the account. Preserve leading zeroes and long IDs as text. Keep one consistent name or symbol for each stock. Use ISO dates or Excel dates. Enter positive quantities and per-share prices without grouping commas. Fees are the total for the execution in the same currency, with up to two decimal places. Enter 0 for no fees.
 - Reuse the same broker nickname. A different nickname represents another account. Existing holdings start unchecked. Use the same name or symbol and currency as in Assets. Review new holdings carefully because a different spelling can create another position.
 - An exact, unique manual match by date, side, quantity, price and fees links the broker reference without posting again. Repeated IDs in a file, already imported IDs, conflicts, ambiguous matches and invalid rows cannot be selected. Review unresolved differences against your broker export before saving.
@@ -175,6 +193,22 @@ B2,2024-01-10,Pine,INR,Buy,3,100,1
 - The selected trades and cash entries save together. In **Money → Accounts**, **Reverse entry** reverses the cash movement only.
 - In **Import history**, choose **Review undo** for a stock import. Review the remaining shares and cash changes. Undo removes the imported fills, clears broker references from matched manual trades and reverses active cash postings for the removed fills. A new holding is removed only if it has no later trades, price edits, notes or linked goals. Later trades that depend on the import block undo. Reopen archived cash accounts before reversing their entries.
 - In **Assets → Trades**, choose **Correct trade** for a manual entry. Keep the date in sequence and review the recalculated totals. For a broker entry, undo the import first and reimport the corrected file. Older imports without an original valuation use the saved market price to value the restored opening quantity.
+
+## Corporate action files
+
+Open **Tools → Import → Assets → Corporate actions**. Download the template or supply the same columns in the first worksheet. Use at most 2,000 rows. The following synthetic example assumes an existing position of five shares.
+
+```csv
+Stock,Currency,Effective Date,Action,Count,Per,Market Price,Net Cash
+NYSE:OAK,USD,2024-02-29,Reverse split,1,3,20,21
+NYSE:OAK,USD,2024-03-01,Bonus,1,2,20,10
+```
+
+Use a unique holding name, symbol or listing and its currency. Supply an ISO date or an Excel date and the current market price after all actions. Repeat that price for the same stock. For a split, **Count** is the replacement share count. For a bonus, it is the number of additional shares. **Per** is the original share count for the ratio. Leave **Net Cash** empty to retain fractions or enter net [cash in lieu](#cash-in-lieu-of-fractions).
+
+The importer matches existing holdings, sorts actions by effective date and uses file order for ties. It applies every selected holding's actions together. Review the opening shares and resulting value, particularly when a holdings report may already include the action. Missing or ambiguous matches, repeated actions of the same kind on the same date, future dates and actions before saved trades cannot be applied. No holding starts selected. Optional cash postings use the action date and the selected account for that currency.
+
+Use **Review undo of latest actions** before leaving Import to restore the previous holdings and reverse active cash postings. Later edits to a holding block undo. After leaving the page, use **Correct action** in Trades. The app does not poll a broker feed.
 
 ## Splits and bonus shares
 
@@ -211,4 +245,4 @@ New imports keep [one recovery step per holding](architecture/0001-backend.md#ho
 
 ## Remaining limits
 
-The fixed and mapped formats were tested with synthetic files. Additional broker-specific variants and worker isolation remain open. Exclude transfers at import time or [review eligible pairs](#review-statement-transfers) after saving. Mark an incoming refund on its credit record. The [mixed profile checks](VERIFICATION.md#import-recovery-and-cash-flow) cover an estimate. File size and row count alone cannot predict whether a save will succeed. [Profile backups](BACKUP.md) are independent of import undo.
+The fixed and mapped formats were tested with synthetic files. Verify each real broker export before confirming entries. Exclude transfers at import time or [review eligible pairs](#review-statement-transfers) after saving. Mark an incoming refund on its credit record. The [mixed profile checks](VERIFICATION.md#import-recovery-and-cash-flow) cover an estimate. File size and row count alone cannot predict whether a save will succeed. [Profile backups](BACKUP.md) are independent of import undo.

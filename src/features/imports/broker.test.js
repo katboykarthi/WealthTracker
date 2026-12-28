@@ -19,6 +19,18 @@ const pine = "P1,2024-03-01,Pine,INR,Buy,3,100,1";
 const file = (...lines) => parseBrokerFile({ name: "sample.csv", text: async () => lines.join("\n") }, day);
 const parse = (...lines) => file(header, ...lines);
 
+test("execution and exchange exports preserve identifiers, directions, fees and settlement dates", async () => {
+  const [us] = await file("Exec ID,Exec Date,Ticker,Trade Currency,Side,Fill Qty,Fill Price,Total Fees,Asset Class,Settle Date",
+    "0009,2024-03-01,OAK,USD,B,2.5,10,0.50,STK,2024-03-05");
+  expect(us).toMatchObject({ reference: "0009", symbol: "OAK", settlement: "2024-03-05",
+    trade: { kind: "buy", currency: "USD", grossMinor: 2500, feeMinor: 50 } });
+  const labels = "Exchange Trade No.,Trade_Date,TradingSymbol,Currency Code,B/S,Trade Qty,Trade Rate,Total Charges,Segment";
+  const [sale, option] = await file(labels, "091,2024-03-01,TEST,INR,S,1,99,1,NSE-CM", "092,2024-03-01,TEST,INR,S,1,99,1,FNO");
+  expect(sale).toMatchObject({ symbol: "TEST", trade: { kind: "sell", currency: "INR", feeMinor: 100 } });
+  expect(option.error).toMatch(/equity/);
+  await expect(file(labels + ",Trade ID")).rejects.toThrow(/ambiguous reference/);
+});
+
 test("by default settlement dates stay in the preview and do not change fill matching or saved history", async () => {
   const rows = await file(header + ",Settlement_Date", buy + ",2024-03-05", sell + ",2024-03-04", pine + ",");
   expect(rows.map(row => row.settlement)).toEqual(["2024-03-05", "2024-03-04", undefined]);

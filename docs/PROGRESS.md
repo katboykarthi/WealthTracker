@@ -7,7 +7,7 @@ Reconciled 28 December 2026. Use this list for work that spans multiple phases. 
 ### Release and device checks
 
 - [x] Review the [deployed owner rules](VERIFICATION.md#monthly-plans-and-deployed-rules) and test [historical readers](VERIFICATION.md#historical-reader-checks) with synthetic records. The deployed profile policy allows monthly plans without validating their contents. Separate ledger paths are denied.
-- [ ] Update installed clients before saving monthly contributions or settlement dates. Verify [live persistence](BACKUP.md#check-persistence-after-sign-in), isolated sign-in and rollback with a compatible build. Keep production ledger migration disabled.
+- [ ] Update installed clients before saving new formats, including contributions, settlement dates and linked transfers. Keep a [compatible recovery build](BACKUP.md#choosing-a-recovery-build). Verify [live persistence](BACKUP.md#check-persistence-after-sign-in), isolated sign-in and rollback. Keep production ledger migration disabled.
 - [ ] Check screen readers, native contrast, mobile touch, keyboard resizing, safe areas, physical Back and installed PWA behavior on target devices.
 - [ ] Verify an authorized INR quote, additional broker exports and real on-device mapping. The public USD example has passed.
 
@@ -24,7 +24,6 @@ Reconciled 28 December 2026. Use this list for work that spans multiple phases. 
 - [x] Review [unlinked INR statement transfers](IMPORTS.md#review-statement-transfers) and exclude both sides from cash flow together.
 - [x] Allow [multiple transfer choices and delayed credits](VERIFICATION.md#statement-transfer-choices) for unlinked INR imports.
 - [x] Review [linked-account statement transfers](VERIFICATION.md#linked-statement-transfers) while preserving account balances, import undo and recovery in the updated build.
-- [ ] Update installed clients before marking posted transfers and keep a [compatible recovery build](BACKUP.md#choosing-a-recovery-build).
 - [x] Add [recurring income and expense frequencies](VERIFICATION.md#recurring-template-frequencies) every two, three, six or twelve months. Update all clients before using them.
 - [x] Add [weekly income and expenses](VERIFICATION.md#weekly-templates) with independent posting and skipping by date.
 - [x] Apply [scheduled annual rates](VERIFICATION.md#scheduled-loan-rates) by EMI month to loan estimates, reminders and prepayment comparisons.
@@ -32,8 +31,8 @@ Reconciled 28 December 2026. Use this list for work that spans multiple phases. 
 - [x] Support [irregular EMI dates](VERIFICATION.md#irregular-emi-dates) after the first payment, then return to a monthly schedule.
 - [x] Support [mid-month rate changes](VERIFICATION.md#dated-loan-rates) with day counts for each rate and interest rounded once per EMI.
 - [x] Record [cash in lieu of fractions](IMPORTS.md#cash-in-lieu-of-fractions) on manual stock splits and bonus shares, including optional account postings and corrections.
-- [ ] Review automatic corporate actions and additional broker formats. See the [financial audit](AUDIT.md#separate-financial-work-still-open).
-- [ ] Investigate the remaining bundle warning and import worker isolation. Keep commercial and shared-profile features deferred.
+- [x] Match and replay [corporate action files](IMPORTS.md#corporate-action-files) with per-holding review, optional linked cash and session undo. Recognize additional [execution and exchange exports](IMPORTS.md#stock-trades).
+- [x] Defer database loading until sign-in, separate React and [parse uploaded spreadsheets in a worker](VERIFICATION.md#startup-and-import-workers). Keep commercial and shared-profile features deferred.
 
 ## Core follow-up - Statement references
 
@@ -266,7 +265,7 @@ Work on `rebuild/wealthtracker-v2`. Follow [the master plan](MASTER_PLAN.md) §4
 - [x] [Post stock trade cash](VERIFICATION.md#stock-trade-cash-postings) to a selected INR or USD account. Save holdings and cash together, reconcile active links during restore and support cash-only reversals.
 - [x] [Correct manual trades and undo broker imports](VERIFICATION.md#trade-corrections-and-import-undo). Keep matched manual trades, recalculate FIFO gains and reverse linked cash once.
 - [x] PR #5 and the tested later readers replayed linked trade postings, splits and bonus shares. PR #4 rejects trade postings even after reversal.
-- [ ] Additional broker-specific formats and automatic actions remain open. Holdings reports supply opening balances only.
+- [x] Added reviewed file-based actions and additional broker layouts. Holdings reports supply opening balances only. Real export verification remains under release checks.
 
 ## Account currencies and exchange rates · 25 December 2026
 

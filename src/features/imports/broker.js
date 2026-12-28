@@ -25,21 +25,21 @@ export function executionColumns(names, dates) {
 }
 
 const headers = {
-  reference: ["trade id", "execution id", "fill id"],
-  date: ["date", "trade date", "execution date", "fill date"],
+  reference: ["trade id", "execution id", "fill id", "exec id", "exchange trade id", "exchange trade no", "trade no", "trade number"],
+  date: ["date", "trade date", "execution date", "fill date", "traded date", "exec date"],
   settlement: settlementHeaders,
   exchange: ["exchange", "exch", "exchange name"],
-  name: ["stock", "symbol", "trading symbol", "name"],
-  currency: ["currency", "ccy"],
-  kind: ["side", "buy/sell", "trade type"],
-  quantity: ["shares", "quantity", "qty"],
-  price: ["price", "trade price", "price per share"],
-  fee: ["fee", "fees", "total fees"],
+  name: ["stock", "symbol", "trading symbol", "name", "ticker", "tradingsymbol"],
+  currency: ["currency", "ccy", "trade currency", "currency code"],
+  kind: ["side", "buy/sell", "trade type", "b/s", "buy sell", "transaction type"],
+  quantity: ["shares", "quantity", "qty", "trade qty", "traded quantity", "executed qty", "fill qty", "filled quantity"],
+  price: ["price", "trade price", "price per share", "fill price", "execution price", "trade rate", "traded price"],
+  fee: ["fee", "fees", "total fees", "total charges", "total taxes and charges"],
 };
 
 function columns(header) {
   const result = {};
-  const names = header.map(value => normalized(value).replace(/_/g, " "));
+  const names = header.map(value => normalized(value).replace(/_/g, " ").replace(/\.$/, ""));
   for (const [field, aliases] of Object.entries({ ...headers, ...executionColumns(names, headers.date) })) {
     const matches = names.flatMap((name, i) => aliases.includes(name) ? [i] : []);
     if (!matches.length && ["time", "exchange", "settlement"].includes(field)) continue;
@@ -49,7 +49,8 @@ function columns(header) {
     }
     result[field] = matches[0];
   }
-  result.hasSymbol = ["symbol", "trading symbol"].includes(names[result.name]);
+  result.hasSymbol = ["symbol", "trading symbol", "ticker", "tradingsymbol"].includes(names[result.name]);
+  result.segments = names.flatMap((name, i) => ["segment", "instrument type", "exchange segment", "asset class"].includes(name) ? [i] : []);
   return result;
 }
 
@@ -65,7 +66,8 @@ function parseLine(cells, col, line, date1904, today, width, format) {
   const reference = clean(raw);
   const name = clean(cells[col.name]);
   const currency = clean(cells[col.currency]).toUpperCase();
-  const kind = normalized(cells[col.kind]);
+  const side = normalized(cells[col.kind]);
+  const kind = side === "b" ? "buy" : side === "s" ? "sell" : side;
   const stamp = brokerTimestamp(cells[col.date], date1904, format);
   const date = stamp?.date ?? null;
   const rawTime = cells[col.time];
@@ -81,6 +83,9 @@ function parseLine(cells, col, line, date1904, today, width, format) {
   }
   if (!name || sanitizeInput(name) !== name) return fail("Check the stock name or symbol.");
   if (!["INR", "USD"].includes(currency)) return fail("Choose INR or USD.");
+  if (col.segments.some(i => clean(cells[i]) && !/^(?:(?:nse|bse)[ -]?)?(?:equity|eq|cm|cash|stock|stocks|stk)$/i.test(clean(cells[i])))) {
+    return fail("Only equity trades are supported. Check the segment.");
+  }
   if (!date || date > today) return fail("Use a valid trade date through today.");
   // Keep settlement separate from fill identity and FIFO order.
   const settlement = cells[col.settlement];

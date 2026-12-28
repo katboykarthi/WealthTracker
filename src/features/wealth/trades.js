@@ -111,7 +111,7 @@ function applyAction(row, shares, lots) {
   return { ...settlement, shares: quantity };
 }
 
-function replay(rows, currency, today) {
+function replay(rows, currency, today, newActionsFrom = rows.length) {
   check(["INR", "USD"].includes(currency) && Array.isArray(rows) && rows.length > 0);
   const ids = new Set();
   const references = new Set();
@@ -137,6 +137,9 @@ function replay(rows, currency, today) {
       check(!actions.has(key), "This action is already recorded for that date. Correct it in history.");
       actions.add(key);
       const before = shares;
+      // Only newly created rows may capture the pre-action quantity.
+      // Previously saved settlement quantities must match on every replay.
+      if (index >= newActionsFrom && Object.hasOwn(row, "cashMinor")) row.settledFrom = before.toFixed();
       const result = applyAction(row, shares, lots);
       shares = result.shares;
       check(shares.lt("1e18"), "The resulting share count is too large.");
@@ -228,16 +231,34 @@ export function repriceStock(stock, price) {
   return { ...stock, cmp, ...fields(state, cmp), ...priceFields(stock, cmp) };
 }
 
-export function recordAction(stock, input, originalId, today = localDay()) {
-  const history = stockHistory(stock, today);
+function actionRow(input) {
   const { kind, id, date, currency, count, per } = input;
   check(isAction(kind));
   const market = positive(input.market);
   const action = { kind, id, date, currency, count, per, market: market.toFixed() };
+  if (input.cash !== undefined && input.cash !== "") action.cashMinor = parsePaise(input.cash);
+  return action;
+}
+
+// Replay the entire file group once, including intermediate fractional settlements.
+export function appendActions(stock, inputs, today = localDay()) {
+  stockHistory(stock, today);
+  check(inputs.length);
+  const existing = stock.trades ?? [opening(stock)];
+  const trades = [...existing, ...inputs.map(actionRow)];
+  const currency = stock.currency || "INR";
+  const state = replay(trades, currency, today, existing.length);
+  const cmp = stockDecimal(positive(trades.at(-1).market));
+  return { ...stock, trades, currency, cmp, ...fields(state, cmp), ...priceFields(null, cmp) };
+}
+
+export function recordAction(stock, input, originalId, today = localDay()) {
+  const history = stockHistory(stock, today);
+  const action = actionRow(input);
+  const { id, currency, market } = action;
   const trades = stock.trades?.slice() ?? [opening(stock)];
   const existing = trades.find(row => row.id === id);
-  if (input.cash !== undefined && input.cash !== "") {
-    action.cashMinor = parsePaise(input.cash);
+  if (Object.hasOwn(action, "cashMinor")) {
     action.settledFrom = existing?.settledFrom ?? (originalId
       ? history.activity.find(row => row.id === originalId)?.before : history.shares.toFixed());
   }
@@ -251,7 +272,7 @@ export function recordAction(stock, input, originalId, today = localDay()) {
     trades[index] = action;
   } else trades.push(action);
   const state = replay(trades, currency, today);
-  const cmp = stockDecimal(market);
+  const cmp = stockDecimal(positive(market));
   return { ...stock, trades, currency, cmp, ...fields(state, cmp), ...priceFields(originalId ? stock : null, cmp) };
 }
 

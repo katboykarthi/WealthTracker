@@ -46,7 +46,11 @@ buildSync({
     trades: path.join(root, "src/features/wealth/trades.js"),
     tradeCash: path.join(root, "src/features/accounts/tradeCash.js"),
     broker: path.join(root, "src/features/imports/broker.js"),
+    actions: path.join(root, "src/features/imports/actions.js"),
   },
+  // The Node parser uses the no-Worker path. Supply the CJS base for browser-only imports.
+  define: { "import.meta.url": "moduleUrl" },
+  banner: { js: "const moduleUrl = require('node:url').pathToFileURL(__filename).href;" },
   bundle: true, packages: "external", platform: "node", outdir, outExtension: { ".js": ".cjs" },
 });
 const { writeChanges, readTracker } = require(path.join(outdir, "profile.cjs"));
@@ -646,6 +650,29 @@ async function run() {
   assert.equal(savedFraction.accountBook.events.length, 2);
   assert.equal(savedFraction.accountBook.events.at(-1).value, 600);
   assert.equal(stockHistory(savedFraction.assets[0]).realized, 90);
+  const { actionBatch, reviewActions, parseActions, undoActionBatch } = require(path.join(outdir, "actions.cjs"));
+  const actionsFile = parseActions({ rows: [
+    ["Stock", "Currency", "Effective Date", "Action", "Count", "Per", "Market Price", "Net Cash"],
+    [bought.name, "USD", "2024-04-02", "Bonus", "1", "2", "6", "3"],
+    [bought.name, "USD", "2024-04-01", "Split", "3", "1", "6", ""],
+  ] });
+  const fileReview = reviewActions(actionsFile, savedFraction.assets);
+  const actionsBatch = actionBatch(fileReview, "batchActions", savedFraction.accountBook, { USD: opening.id });
+  const filePatch = importPatch(savedFraction, actionsBatch);
+  const postActions = () => writeChanges(fractionDb, fractionDoc, savedFraction, filePatch, () => true, { importing: true });
+  await postActions();
+  await postActions();
+  const afterFile = (await getDocFromServer(fractionDoc)).data();
+  assert.equal(afterFile.assets[0].shares, 4);
+  assert.equal(afterFile.accountBook.events.length, 3);
+  assert.equal(afterFile.accountBook.events.at(-1).value, 300);
+  assert(reviewActions(actionsFile, afterFile.assets)[0].error);
+  const undoActionsPatch = importPatch(afterFile, undoActionBatch(actionsBatch, afterFile.assets, afterFile.accountBook, "undoActions"));
+  await writeChanges(fractionDb, fractionDoc, afterFile, undoActionsPatch, () => true, { importing: true });
+  const restoredActions = (await getDocFromServer(fractionDoc)).data();
+  assert.deepEqual(restoredActions.assets, savedFraction.assets);
+  assert.equal(restoredActions.accountBook.events.at(-1).kind, "undo");
+  console.log("Verified action file replay, cash settlement and reimport protection.");
   await setDoc(cashDoc, { phase: "app", ...startTrades });
   const purchasePatch = importPatch(startTrades, withTradeCash({ changes: new Map(), additions: [bought] },
     cashBook, { USD: opening.id }));

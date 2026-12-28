@@ -31,7 +31,7 @@ const cash = [
 ];
 export const reports = {
   trade_book: [
-    field("reference", "Execution ID", "trade id|trade number|trade no|trade num|exchange trade number|exchange trade id|exchange trade no|exchange trade num|execution id|fill id", true),
+    field("reference", "Execution ID", "trade id|trade number|trade no|trade num|exchange trade number|exchange trade id|exchange trade no|exchange trade num|execution id|exec id|fill id", true),
     tradeDate, field("time", "Execution time", executionClocks.join("|")),
     field("settlement", "Settlement date", settlementHeaders.join("|")),
     { ...symbol, required: true }, field("exchange", "Exchange", "exchange|exch|exchange name"), currency,

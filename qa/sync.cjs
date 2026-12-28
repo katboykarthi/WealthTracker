@@ -6,7 +6,8 @@ const { audit } = require("./appearance.cjs");
 // Keep the production hook, repository, review and editor. Only the Firebase
 // boundary is simulated. A second client changes the in-memory document.
 const firebase = `
-  export const auth = {}, db = {}, googleProvider = {}, isFirebaseConfigured = true;
+  export const auth = {}, app = {}, db = {}, googleProvider = {}, isFirebaseConfigured = true;
+  export const getFirestore = () => db;
   let notify;
   export const signInWithPopup = async () => notify({ uid: "second" });
   export const signOut = async () => notify(null);

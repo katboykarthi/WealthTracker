@@ -20,6 +20,7 @@ jest.mock("firebase/auth", () => ({
   signOut: jest.fn(),
 }));
 jest.mock("firebase/firestore", () => ({
+  getFirestore: () => ({}),
   doc: (_, path, uid) => path + "/" + uid,
   runTransaction: jest.fn(),
   serverTimestamp: () => "timestamp",
@@ -64,6 +65,18 @@ afterEach(async () => {
   await act(async () => root.unmount());
   jest.restoreAllMocks();
   delete global.IS_REACT_ACT_ENVIRONMENT;
+});
+
+test("sign-out while the database module loads prevents the previous user's transaction", async () => {
+  await mount();
+  await act(async () => {
+    const pending = changeUser(alice);
+    await changeUser(null);
+    await pending;
+  });
+  expect(runTransaction).not.toHaveBeenCalled();
+  expect(state.cloudHydrated).toBe(false);
+  expect(state.authUser).toBeNull();
 });
 
 test.each(["unavailable", "permission-denied"])("a failed %s read cannot start saving", async code => {

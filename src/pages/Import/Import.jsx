@@ -20,6 +20,8 @@ import { BackupPanel } from "../../features/backup/BackupPanel";
 import { parseHdfcStatementFile } from "../../services/hdfcImportService";
 import { parseAngelOneHoldingsFile } from "../../services/angelOneImportService";
 import { readImportFile } from "../../services/importFile";
+import { actionTemplate, parseActions } from "../../features/imports/actions";
+import ActionReview from "../../features/imports/ActionReview";
 import { detectReport } from "../../features/imports/reports";
 import ReportMapping from "../../features/imports/ReportMapping";
 import LedgerReview from "../../features/imports/LedgerReview";
@@ -145,6 +147,8 @@ export default function ImportPage({ liabilities, initialAccountId, assets, goal
   const [sources, setSources] = useState({ wealth: "broker", money: initialAccountId ? "mapped" : "bank" });
   const [mode, setMode] = useState("update");
   const [upload, setUpload] = useState(null);
+  const [lastActions, setLastActions] = useState(null);
+  const [undoActions, setUndoActions] = useState(false);
   const mapped = sources[kind] === "mapped";
   const [review, setReview] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -155,6 +159,7 @@ export default function ImportPage({ liabilities, initialAccountId, assets, goal
   const wealth = kind === "wealth";
   const standard = sources[kind] === "standard";
   const trades = sources[kind] === "trades";
+  const actions = sources[kind] === "actions";
   const batches = useMemo(() => importHistory(incomes, expenses, assets), [incomes, expenses, assets]);
 
   async function choose(files) {
@@ -172,6 +177,16 @@ export default function ImportPage({ liabilities, initialAccountId, assets, goal
         const { readStatementPdf } = await import("../../features/imports/readStatementPdf");
         const rows = await readStatementPdf(file);
         if (id === request.current) setReview({ rows, wealth: false, standard: true });
+        return;
+      }
+      if (actions) {
+        const data = await readImportFile(file);
+        if (id !== request.current) return;
+        try {
+          const rows = parseActions(data);
+          if (rows.length) setReview({ actions: true, rows, wealth: true });
+          else setError("No actions found in this file.");
+        } catch (error) { setError(error.message); }
         return;
       }
       if (mapped) {
@@ -202,6 +217,7 @@ export default function ImportPage({ liabilities, initialAccountId, assets, goal
 
   async function finish(batch, count) {
     await onImport(batch);
+    if (review?.actions) setLastActions({ account: "Corporate actions", count, actions: batch });
     setReview(null);
     setTargetId("");
     setStatus("Saved " + count + (count === 1 ? " record." : " records."));
@@ -216,7 +232,7 @@ export default function ImportPage({ liabilities, initialAccountId, assets, goal
           onClick={() => { setKind("money"); setError(""); }}>Income &amp; Expenses</Button>
       </div>
       <section className="wt-finance-panel">
-        <h2>{mapped ? (wealth ? "Angel One reports" : "Map bank statement") : trades ? "Broker trades" : wealth ? "Holdings report" : "Bank statement"}</h2>
+        <h2>{mapped ? (wealth ? "Angel One reports" : "Map bank statement") : actions ? "Corporate actions" : trades ? "Broker trades" : wealth ? "Holdings report" : "Bank statement"}</h2>
         <div className="wt-form-row">
           <SelectField label="Source" disabled={busy} value={sources[kind]} onChange={event => {
             setSources({ ...sources, [kind]: event.target.value });
@@ -224,15 +240,17 @@ export default function ImportPage({ liabilities, initialAccountId, assets, goal
           }}>
             {wealth ? <option value="broker">Angel One</option> : <option value="bank">HDFC Bank</option>}
             {wealth && <option value="trades">Stock trades</option>}
+            {wealth && <option value="actions">Corporate actions</option>}
             <option value="mapped">{wealth ? "Angel One reports" : "Map bank statement"}</option>
             <option value="standard">Standard import</option>
           </SelectField>
-          {wealth && !trades && !mapped && <ChoiceGroup label="Import mode" value={mode} disabled={busy} onChange={setMode}
+          {wealth && !trades && !mapped && !actions && <ChoiceGroup label="Import mode" value={mode} disabled={busy} onChange={setMode}
             options={[{ id: "update", label: "Update matches" }, { id: "append", label: "Append" }]} />}
         </div>
         <span className="wt-caption">
           {mapped ? (wealth ? "Map an INR equity trade book, update a holdings snapshot or inspect a cash ledger. Use one brokerage account per file."
             : "Map INR statement columns and review the date format and debit convention before selecting entries.")
+            : actions ? "Match existing INR or USD stocks by name, symbol or listing. Use YYYY-MM-DD, Split or Bonus, and counts per original shares. Repeat the current market price for each action. Leave Net Cash blank to retain fractions."
             : trades ? "Use Trade ID, Date, Stock, Currency, Side, Shares, Price and Fees. Use one account per file and one unique ID per execution."
             : wealth
             ? mode === "update"
@@ -240,7 +258,9 @@ export default function ImportPage({ liabilities, initialAccountId, assets, goal
               : "Add separate holdings. Existing holdings stay unchanged."
             : "Review income, expenses, possible duplicates and transfers before adding entries."}
         </span>
-        {trades && <span className="wt-caption">Use YYYY-MM-DD, INR or USD, Buy or Sell and 0 for no fees.
+        {actions && <a className="wt-button" data-variant="tonal" download="wealthtracker-actions.csv"
+          href={"data:text/csv;charset=utf-8," + encodeURIComponent(actionTemplate)}>Download actions template</a>}
+        {trades && <span className="wt-caption">Use YYYY-MM-DD, INR or USD, Buy or Sell (B or S) and 0 for no fees.
           Trades run in date order and then file order on the same day. Existing holdings match by name or symbol.</span>}
         {trades && <a className="wt-button" data-variant="tonal" download="wealthtracker-stock-trades.csv"
           href={"data:text/csv;charset=utf-8," + encodeURIComponent(brokerTemplate)}>Download CSV template</a>}
@@ -256,16 +276,25 @@ export default function ImportPage({ liabilities, initialAccountId, assets, goal
         <FilePicker busy={busy} choose={choose} bank={!wealth} />
         <span className="wt-caption">The file stays on this device. Selected entries and account nicknames sync with your tracker.</span>
         {(busy || status) && <div role="status">{busy ? "Reading file…" : status}</div>}
+        {lastActions && <Button variant="tonal" disabled={busy} onClick={() => setUndoActions(true)}>Review undo of latest actions</Button>}
         {error && <div role="alert">{error}</div>}
       </section>
       <History matchedKeys={loanMatches({ liabilities, expenses })} batches={batches} incomes={incomes} expenses={expenses} onUndo={onUndoStatement} assets={assets} goals={goals} book={book}
         busy={busy} onImport={onImport} setStatus={setStatus} />
       {prepareBackup && <BackupPanel prepare={prepareBackup} />}
+      {undoActions && <TradeUndo batch={lastActions} assets={assets} goals={goals} book={book}
+        close={() => setUndoActions(false)} confirm={async batch => {
+          await onImport(batch);
+          setUndoActions(false);
+          setLastActions(null);
+          setStatus("Corporate actions undone.");
+        }} />}
       {upload && <ReportMapping file={upload} onDismiss={() => setUpload(null)}
         onReview={next => { setUpload(null); setReview(next); }} />}
       {review?.ledger && <LedgerReview rows={review.rows} onDismiss={() => setReview(null)} />}
       {review?.trades && <BrokerReview rows={review.rows} assets={assets} book={book} onDismiss={() => setReview(null)} onConfirm={finish} />}
-      {review?.wealth && !review.ledger && !review.trades && <HoldingsReview rows={review.rows} mode={review.mode} standard={review.standard}
+      {review?.actions && <ActionReview rows={review.rows} assets={assets} book={book} onDismiss={() => setReview(null)} onConfirm={finish} />}
+      {review?.wealth && !review.ledger && !review.trades && !review.actions && <HoldingsReview rows={review.rows} mode={review.mode} standard={review.standard}
         assets={assets} onDismiss={() => setReview(null)}
         onConfirm={finish} />}
       {review && !review.wealth && <StatementReview initialAccountId={targetId} book={book} rows={review.rows} standard={review.standard}
