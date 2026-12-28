@@ -619,6 +619,7 @@ async function checkFinance(context, out, errors, checks) {
       await button("Save liability").click();
       await table.getByText("₹725.25", { exact: true }).waitFor();
       const schedule = button("Schedule for Training");
+      await table.getByText("Schedule ended. Check the saved balance.").waitFor();
       await schedule.press("Enter");
       await dialog.getByText("₹1,018.26", { exact: true }).waitFor();
       await dialog.getByText("2024-02-29").waitFor();
@@ -704,6 +705,14 @@ async function checkFinance(context, out, errors, checks) {
         }
         await table.getByText(i ? "₹700" : "₹695", { exact: true }).waitFor();
       }
+      await button("Edit Training").click();
+      await field("Start date").fill(financeDay);
+      await button("Save changes").click();
+      const reminder = table.getByText("Next scheduled EMI", { exact: true });
+      await reminder.waitFor();
+      await reminder.scrollIntoViewIfNeeded();
+      await shot("LoanReminder");
+      await check("loan-reminder", true);
     }
     await load(390, "invalid-amount", "light");
     await page.getByRole("alert").filter({ hasText: /Check missing/ }).waitFor();

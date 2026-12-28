@@ -4,6 +4,8 @@ import { Modal } from "../../design-system/components/Modal";
 import { Records } from "../../design-system/components/Records";
 import { formatBalance } from "../../utils/formatting";
 import { paymentSchedule } from "./amortization";
+import { loanReminder } from "./loanReminder";
+import { localDay } from "./calendar";
 
 export function LoanPreview({ schedule, currency }) {
   const money = amount => formatBalance(amount, currency);
@@ -20,13 +22,19 @@ export function LoanPreview({ schedule, currency }) {
   );
 }
 
-export default function LoanSchedule({ loan, day, currency }) {
+export default function LoanSchedule({ loan, day = localDay(), currency }) {
   const [open, setOpen] = useState(false);
   const schedule = useMemo(() => paymentSchedule(loan, day), [loan, day]);
   if (schedule.error) return <span className="wt-caption">{schedule.error}</span>;
+  const reminder = loanReminder(loan, schedule, day);
   const money = amount => formatBalance(amount, currency);
   return <>
     <span>{money(schedule.outstanding)}</span>
+    {reminder && <span className="wt-caption">{reminder.review || <>
+      <strong>{reminder.days === 0 ? "Scheduled today" : reminder.days === 1 ? "Scheduled tomorrow" : "Next scheduled EMI"}</strong>
+      {" · "}{reminder.date} · {money(reminder.payment)}
+      {reminder.recorded && " · Payment recorded for this date. Check Activity."}
+    </>}</span>}
     <div><Button variant="text" aria-label={"Schedule for " + loan.name} onClick={() => setOpen(true)}>Schedule</Button></div>
     {open && (
       <Modal title="Estimated payments" wide="table" contentLabel="Payment schedule" onDismiss={() => setOpen(false)}

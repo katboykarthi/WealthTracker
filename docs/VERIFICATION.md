@@ -1,5 +1,11 @@
 # Baseline and verification
 
+## Loan reminders
+
+On 28 December 2026, integration passed lint, 1,060 tests in 104 suites, ledger reconciliation, an external build and the Dashboard size check. The entry bundle warning remains at 806,108 bytes. All 21 schedule and reminder tests passed separately with Asia/Kolkata and America/Los_Angeles time zones. [Reminder tests](../src/features/wealth/loanReminder.test.js) cover leap days, month ends, the smaller final payment, same-day activity, settled loans and manual end dates.
+
+The [finance fixture](../qa/finance.cjs) checks the residual balance message on an expired schedule, then updates a synthetic loan and checks the upcoming EMI in Liabilities. The [in-app reminder](AUDIT.md#loan-reminders) uses existing records without adding a notification service or new storage fields.
+
 ## Duplicate expense review
 
 On 28 December 2026, integration passed lint, 1,056 tests in 103 suites, ledger reconciliation, an external build and the Dashboard size check. The entry bundle warning remains at 806,108 bytes. [Matching tests](../src/features/money/expenseDuplicates.test.js) cover manual and imported expenses, mixed currencies, exact amounts, transfers, invalid days, repeated IDs, renamed accounts and missing or conflicting bank references.
