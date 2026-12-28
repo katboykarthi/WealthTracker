@@ -1,6 +1,6 @@
 import { calendarDay, ledgerId } from "./identity";
 import { cashUnit } from "../money/cashFlow";
-import { frequencies, scheduledMonth } from "../money/occurrences";
+import { frequencies, repeatId, scheduledMonth, weeklyDates, weekKey } from "../money/occurrences";
 import { equal } from "../../services/database/equal";
 import { parsePaise } from "../../utils/amounts";
 import { accountLocale, quote, scales } from "./fx";
@@ -15,8 +15,15 @@ export function recurringDate(start, month) {
   return target > end ? end : target;
 }
 
-export function monthlyTemplates({ templates, posted }, month, currency) {
+export function monthlyTemplates({ templates, posted, skippedWeeks }, month, currency) {
   return [...templates.values()].filter(row => row.currency === currency).map(row => {
+    if (row.weekly) {
+      const weeks = weeklyDates(row.date, month).map(date => {
+        const key = weekKey(row.id, date);
+        return { date, key, confirmed: posted.has(key), skipped: skippedWeeks.has(key) };
+      });
+      return { row, weeks, suggested: weeks.find(item => !item.confirmed && !item.skipped)?.date };
+    }
     const confirmed = posted.has(row.id + month);
     const pending = !confirmed && scheduledMonth(row, month);
     return { row, confirmed, suggested: pending ? recurringDate(row.date, month) : null };
@@ -25,10 +32,11 @@ export function monthlyTemplates({ templates, posted }, month, currency) {
 
 export function pendingTotals(templates) {
   const totals = { count: 0, incomes: 0, expenses: 0 };
-  for (const { row, suggested } of templates) {
+  for (const { row, suggested, weeks } of templates) {
     if (!suggested) continue;
-    totals.count++;
-    totals[row.group] += row.value;
+    const count = weeks ? weeks.filter(item => !item.confirmed && !item.skipped).length : 1;
+    totals.count += count;
+    totals[row.group] += row.value * count;
   }
   return totals;
 }
@@ -195,6 +203,7 @@ export function readBook(book = emptyBook) {
   const budgets = new Map();
   const templates = new Map();
   const posted = new Set();
+  const skippedWeeks = new Set();
   for (const event of book.events) {
     requireValue(event && ledgerId(event.id) && !events.has(event.id) && calendarDay(event.date));
     const { id, kind, date, account, value, currency, group, name, type } = event;
@@ -313,7 +322,8 @@ export function readBook(book = emptyBook) {
         budgets.set(currency + date.slice(0, 7), value);
         break;
       case "template":
-        exact("currency", "value", "name", "group", ...(Object.hasOwn(event, "intervalMonths") ? ["intervalMonths"] : []));
+        exact("currency", "value", "name", "group", ...(event.weekly === true ? ["weekly"]
+          : Object.hasOwn(event, "intervalMonths") ? ["intervalMonths"] : []));
         if (Object.hasOwn(event, "intervalMonths")) {
           requireValue(event.intervalMonths > 1 && frequencies.has(event.intervalMonths), "Choose a supported frequency.");
         }
@@ -325,9 +335,20 @@ export function readBook(book = emptyBook) {
         exact("template");
         requireValue(templates.delete(event.template));
         break;
+      case "skipWeek":
       case "repeat": {
-        exact("template");
         const template = templates.get(event.template);
+        if (template?.weekly) {
+          exact("template", ...(kind === "repeat" ? ["weekly"] : []));
+          const key = weekKey(template.id, date);
+          requireValue((kind === "skipWeek" || event.weekly === true) &&
+            weeklyDates(template.date, date.slice(0, 7)).includes(date) &&
+            !posted.has(key) && !skippedWeeks.has(key), "Choose a scheduled week that is still pending.");
+          (kind === "repeat" ? posted : skippedWeeks).add(key);
+          break;
+        }
+        exact("template");
+        requireValue(kind === "repeat");
         const key = event.template + date.slice(0, 7);
         requireValue(template && date >= template.date && scheduledMonth(template, date) && !posted.has(key),
           "Choose a scheduled month that has not been posted.");
@@ -338,7 +359,7 @@ export function readBook(book = emptyBook) {
     }
     events.set(id, event);
   }
-  return { accounts, linked, tradeLinks, undone, budgets, templates, posted };
+  return { accounts, linked, tradeLinks, undone, budgets, templates, posted, skippedWeeks };
 }
 
 export function matchesSource(event, sources) {
@@ -367,7 +388,7 @@ export function bookPatch(profile, event) {
     const template = before.templates.get(event.template);
     const rows = profile[template.group] ?? [];
     const month = event.date.slice(0, 7);
-    const id = "repeat-" + template.id + "-" + month;
+    const id = repeatId(event);
     requireValue(!rows.some(row => row.id === id));
     patch[template.group] = [...rows, { id, name: template.name, currency: template.currency,
       amount: template.value / 100, month, date: event.date }];

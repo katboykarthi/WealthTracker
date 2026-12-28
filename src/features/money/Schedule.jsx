@@ -33,21 +33,26 @@ export function Schedule({ templates, state, skips, month, setMonth, open, skip,
   const today = localDay();
   const items = [];
   const missed = [];
-  for (const { row, confirmed, skipped } of templates) {
-    const prior = firstMissed(row, state.posted, skips, today);
+  const occurrences = new Map();
+  for (const { row, confirmed, skipped, weeks } of templates) {
+    const prior = firstMissed(row, state.posted, skips, today, state.skippedWeeks);
     if (prior) missed.push({ row, prior });
-    if (!scheduledMonth(row, month)) continue;
-    const dueDate = recurringDate(row.date, month);
-    items.push({ id: row.id, name: row.name, dueDate, direction: row.group === "incomes" ? "income" : "expense",
-      amountLabel: display(row.value, row.currency), cadenceLabel: frequencies.get(row.intervalMonths ?? 1),
-      status: confirmed ? "confirmed" : skipped ? "skipped" : dueDate < today ? "overdue"
-        : dueDate > today ? "upcoming" : "pending" });
+    if (!weeks && !scheduledMonth(row, month)) continue;
+    const dates = weeks ?? [{ key: row.id, date: recurringDate(row.date, month), confirmed, skipped }];
+    for (const { key, date, confirmed: done, skipped: omitted } of dates) {
+      occurrences.set(key, weeks ? { ...row, dueDate: date } : row);
+      items.push({ id: key, name: weeks ? row.name + " / " + date : row.name, dueDate: date,
+        direction: row.group === "incomes" ? "income" : "expense", amountLabel: display(row.value, row.currency),
+        cadenceLabel: weeks ? "Weekly" : frequencies.get(row.intervalMonths ?? 1),
+        status: done ? "confirmed" : omitted ? "skipped" : date < today ? "overdue"
+          : date > today ? "upcoming" : "pending" });
+    }
   }
   for (const row of events) {
     if (row.kind === "template" && !state.templates.has(row.id) && row.currency === currency &&
-        scheduledMonth(row, month)) {
+        (row.weekly ? month >= row.date.slice(0, 7) : scheduledMonth(row, month))) {
       items.push({ id: row.id, name: row.name, status: "stopped", direction: row.group === "incomes" ? "income" : "expense",
-        amountLabel: display(row.value, currency), cadenceLabel: frequencies.get(row.intervalMonths ?? 1) });
+        amountLabel: display(row.value, currency), cadenceLabel: row.weekly ? "Weekly" : frequencies.get(row.intervalMonths ?? 1) });
     }
   }
   if (!items.length && !templates.length) return null;
@@ -64,9 +69,13 @@ export function Schedule({ templates, state, skips, month, setMonth, open, skip,
       <h3>Schedule for {month}</h3>
       <Calendar month={month} items={items} />
       <RecurringSchedulePanel items={items.sort((a, b) => (a.dueDate || "last").localeCompare(b.dueDate || "last"))}
-        onConfirmPost={id => open("repeat", state.templates.get(id))}
-        onStopTemplate={id => open("stop", state.templates.get(id))}
-        onSkipOccurrence={id => skip(state.templates.get(id))} />
+        onConfirmPost={id => open("repeat", occurrences.get(id))}
+        onStopTemplate={id => open("stop", occurrences.get(id))}
+        onSkipOccurrence={id => {
+          const row = occurrences.get(id);
+          if (row.weekly) open("skipWeek", row);
+          else skip(row);
+        }} />
     </>}
   </>;
 }

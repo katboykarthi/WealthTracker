@@ -24,6 +24,7 @@ const titles = {
   open: "Add account", edit: "Edit account", archive: "Archive", reopen: "Reopen",
   check: "Reconcile", transfer: "Transfer", adjust: "Adjustment", link: "Link record", undo: "Reverse entry",
   budget: "Set budget", template: "New recurring template", stop: "Stop template", repeat: "Post this month",
+  skipWeek: "Skip this date?",
 };
 
 function TransferPreview({ account, destination, sent, received = sent }) {
@@ -96,7 +97,8 @@ function Editor({ action, account, targets, choices, labels, save, close, month,
       preview = failure.message;
     }
   }
-  const planning = ["budget", "template", "repeat"].includes(kind);
+  const planning = ["budget", "template", "repeat", "skipWeek"].includes(kind);
+  const weeklyDate = prior?.weekly && (kind === "repeat" || kind === "skipWeek") ? prior.dueDate : null;
   const first = month + "-01";
   const start = kind === "repeat" && prior.date > first ? prior.date : first;
   async function submit(e) {
@@ -113,7 +115,10 @@ function Editor({ action, account, targets, choices, labels, save, close, month,
       else if (kind === "budget") Object.assign(data, { currency, value: minor(input.value, currency) });
       else if (kind === "template") Object.assign(data, { currency, value: minor(input.value, currency),
         name: details.name, group: details.group,
-        ...(input.frequency === "1" ? {} : { intervalMonths: Number(input.frequency) }) });
+        ...(input.frequency === "weekly" ? { weekly: true } :
+          input.frequency === "1" ? {} : { intervalMonths: Number(input.frequency) }) });
+      else if (weeklyDate) Object.assign(data, { template: prior.id, date: weeklyDate,
+        ...(kind === "repeat" ? { weekly: true } : {}) });
       else if (kind === "stop" || kind === "repeat") data.template = prior.id;
       else {
         data.account = account.id;
@@ -162,7 +167,8 @@ function Editor({ action, account, targets, choices, labels, save, close, month,
   }
   const amountLabel = { open: "Opening balance", adjust: "Signed adjustment", check: "Statement closing balance",
     transfer: "Amount sent", budget: "Monthly spending limit", template: "Amount" }[kind];
-  return <Modal title={titles[kind]} onDismiss={busy ? undefined : () => close()} contentLabel="Entry details">
+  return <Modal title={kind === "repeat" && weeklyDate ? "Post weekly entry" : titles[kind]}
+    onDismiss={busy ? undefined : () => close()} contentLabel="Entry details">
     <form className="wt-form" onSubmit={submit}>
       {kind === "transfer" && onChangeSource && <SelectField label="Sending account" disabled={busy}
         value={account.id} onChange={event => onChangeSource(event.target.value)}>
@@ -196,13 +202,17 @@ function Editor({ action, account, targets, choices, labels, save, close, month,
       {kind === "template" && <>
         <TextField label="Recurring item" name="name" required maxLength={80} />
         <SelectField label="Frequency" name="frequency" defaultValue="1">
+          <option value="weekly">Weekly</option>
           {[...frequencies].map(([months, label]) => <option key={months} value={months}>{label}</option>)}
         </SelectField>
-        <span className="wt-caption">The first date sets the schedule. Shorter months use their last day.
+        <span className="wt-caption">Weekly entries repeat every seven days. Monthly schedules use the last day of shorter months.
           Update all devices before saving a non-monthly template.</span>
         <SelectField label="Record as" name="group"><option value="expenses">Expense</option><option value="incomes">Income</option></SelectField>
       </>}
-      {["stop", "repeat"].includes(kind) && <strong>{prior.name} · {display(prior.value, prior.currency)} · {prior.group}</strong>}
+      {["stop", "repeat", "skipWeek"].includes(kind) && <strong>{prior.name} · {display(prior.value, prior.currency)} · {prior.group}</strong>}
+      {weeklyDate && <strong>{weeklyDate}</strong>}
+      {kind === "skipWeek" && <span>Only this date will be skipped. This cannot be undone.</span>}
+      {kind === "stop" && prior.weekly && <span>This stops all remaining weekly entries for this template.</span>}
       {kind === "transfer" && <SelectField label="Send to" value={to} onChange={e => setTo(e.target.value)}>
         {targets.map(row => <option key={row.id} value={row.id}>{row.name} · {row.currency}</option>)}
       </SelectField>}
@@ -224,7 +234,7 @@ function Editor({ action, account, targets, choices, labels, save, close, month,
         {prior.creditDate && <> Credited on {prior.creditDate}.</>} Both sides of a transfer are reversed.
         Original cash records stay in place.</span>}
       {kind === "archive" && <span>History stays available. Reopen this account to add entries.</span>}
-      {!["link", "archive", "reopen", "edit", "stop"].includes(kind) &&
+      {!weeklyDate && !["link", "archive", "reopen", "edit", "stop"].includes(kind) &&
         <TextField label={kind === "check" ? "Statement date" : "Date"} type="date" name="date"
           min={planning ? start : kind === "undo" ? earliestReversalDay(prior) : kind === "open" ? undefined : account.date}
           max={planning ? planMonthEnd(month) : today}
@@ -268,7 +278,7 @@ function Planning({ state, events, incomes, expenses, month, setMonth, unit, cas
       <Button variant="tonal" onClick={() => open("budget")}>Set budget</Button>
       <Button variant="tonal" onClick={() => open("template")}>New recurring template</Button>
     </div>
-    <span className="wt-caption">Dated income and expenses only. Transfers are excluded. Confirm each item once per scheduled month.</span>
+    <span className="wt-caption">Dated income and expenses only. Transfers are excluded. Confirm each occurrence separately.</span>
     <ReportExport key={month + unit} month={month} currency={unit} {...totals} limit={limit} />
     {cash.savePlan && <CategoryLimits key={month + unit} cash={cash} month={month} currency={unit} {...{ templates, state, setMonth, open, events }} />}
     {templates.length > 0 && <div className="wt-finance-preview" role="status">
@@ -279,7 +289,18 @@ function Planning({ state, events, incomes, expenses, month, setMonth, unit, cas
         <span className="wt-caption">Cash flow and budget totals change only after you post an entry.</span>
       </>}
     </div>}
-    {templates.map(({ row, confirmed, suggested, skipped }) => {
+    {templates.map(({ row, confirmed, suggested, skipped, weeks }) => {
+      if (weeks) return <div key={row.id} className="wt-finance-preview">
+        <div>{row.name} · {row.group} · Weekly from {row.date}<strong>{display(row.value, unit)}</strong></div>
+        {!weeks.length && <span>Not started</span>}
+        {weeks.map(week => <div key={week.date}>
+          {week.date}
+          {week.confirmed || week.skipped ? <strong>{week.confirmed ? "Posted" : "Skipped"}</strong> :
+            <Button variant="tonal" aria-label={"Post " + row.name + " on " + week.date}
+              onClick={() => open("repeat", { ...row, dueDate: week.date })}>Post</Button>}
+        </div>)}
+        <Button variant="text" onClick={() => open("stop", row)}>Stop template</Button>
+      </div>;
       return <div key={row.id} className="wt-finance-preview">
         <div>{row.name} · {row.group} · {frequencies.get(row.intervalMonths ?? 1)} from {row.date}<strong>{display(row.value, unit)}</strong></div>
         {suggested && <span className="wt-caption">Suggested date {suggested}</span>}

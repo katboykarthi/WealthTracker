@@ -1,3 +1,4 @@
+import { repeatId } from "../../features/money/occurrences";
 import { previewTransferCorrection } from "../../features/accounts/transferCorrection";
 import { runTransaction, serverTimestamp } from "firebase/firestore";
 import { readPlan, checkAssignments } from "../../features/money/plan";
@@ -60,7 +61,7 @@ export function saveBookEvent(db, ref, baseline, event, active, payment) {
       const key = saved.events.find(item => item.id === event.template).group;
       const rows = raw[key] ?? [];
       if (!equal(baseline[key], patch.accountBook ? rows : rows.slice(0, -1)) ||
-          (!patch.accountBook && rows.at(-1)?.id !== "repeat-" + event.template + "-" + event.date.slice(0, 7))) {
+          (!patch.accountBook && rows.at(-1)?.id !== repeatId(event))) {
         throw Object.assign(Error("Cash records changed"), { code: "book-stale" });
       }
       output[key] = patch[key] ?? rows;

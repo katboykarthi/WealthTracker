@@ -12,6 +12,18 @@ const cash = { moneyPlan: changePlan(emptyPlan, { type: "create", id: "trip", ki
   currency: "INR", allExpenses: [entry, { ...entry, id: "0", categoryId: undefined, amount: 4 }],
   allIncomes: [{ ...entry, cashTreatment: "refund", amount: 2 }, { ...entry, id: 1, currency: "USD" }] };
 
+test("weekly cash entries retain their separate recurring identities", () => {
+  const events = [{ id: "t", kind: "template", date: "2024-02-01", weekly: true,
+    currency: "INR", group: "expenses", value: 120, name: "Ticket" }];
+  const allExpenses = ["2024-02-01", "2024-02-08"].map(day => {
+    events.push({ id: "post-" + day, date: day, template: "t", kind: "repeat", weekly: true });
+    return { ...entry, date: day, id: "weekly-t-" + day };
+  });
+  const { rows } = activityRows({ ...cash, allExpenses, allIncomes: [] }, { version: 1, events });
+  expect(rows.map(item => item.recurring)).toEqual([true, true]);
+  expect(totalsFor(rows).expense).toBe(2.4);
+});
+
 test("filtered report retains both transfer scales and reversal without private metadata", () => {
   const { rows } = activityRows(cash, book);
   const report = activityReport(filterActivity(rows, { accountId: "b" }), "INR");

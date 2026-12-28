@@ -819,6 +819,38 @@ module.exports = async function checkBook(context, out, errors, checks) {
       const recurring = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
       assert.equal(recurring.expenses.filter(row => row.name === "Service fee").length, 1);
       assert.equal(recurring.expenses.at(-1).date, "2024-07-31");
+
+      await page.goto("https://fixture.test/?weekly");
+      await button("Money").click();
+      await tab("Accounts");
+      await field("Plan month").fill("2024-02");
+      await button("New recurring template").click();
+      await field("Recurring item").fill("Weekly fare");
+      await page.getByRole("combobox", { name: "Frequency" }).selectOption("weekly");
+      await field("Amount (INR)").fill("2.25");
+      await field("Date").fill("2024-02-01");
+      await save();
+      const awaiting = count => page.getByText("Awaiting confirmation this month: " + count, { exact: true }).waitFor();
+      await awaiting(5);
+      await button("Post Weekly fare on 2024-02-01").click();
+      await save();
+      await awaiting(4);
+      await button("Monthly calendar").click();
+      await button("Skip Weekly fare / 2024-02-08").click();
+      await save();
+      await awaiting(3);
+      await button("Confirm & post Weekly fare / 2024-02-29").click();
+      await save();
+      await awaiting(2);
+      await button("Post Weekly fare on 2024-02-15").scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(out, width + "-Weekly.png") });
+      await audit(page, width + "-weekly", errors, checks);
+      const weeks = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
+      assert.deepEqual(weeks.expenses.filter(row => row.name === "Weekly fare").map(row => row.date),
+        ["2024-02-01", "2024-02-29"]);
+      await field("Plan month").fill("2024-03");
+      await awaiting(4);
+      await button("Post Weekly fare on 2024-03-07").waitFor();
     }
   } finally {
     await page.close();

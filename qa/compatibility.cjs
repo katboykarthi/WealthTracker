@@ -108,8 +108,27 @@ async function checkRecurringTemplates(current) {
   console.log("Monthly templates unchanged. Previous reader rejects quarterly history. Both backups restore on current.");
 }
 
+async function checkWeeklyTemplates(current) {
+  const previous = await readers("60bd4632242b882087b4e6a6591e4c2b89dd8c3a", "targets");
+  const template = { kind: "template", id: "bus", currency: "INR", date: "2024-02-01", weekly: true,
+    name: "Bus", group: "expenses", value: 1234 };
+  const base = { accountBook: { version: 1, events: [] }, expenses: [] };
+  const plan = current.bookPatch(base, template);
+  const skipped = current.bookPatch(plan, { kind: "skipWeek", template: "bus", id: "skip", date: "2024-02-08" });
+  const posted = current.bookPatch(skipped, { kind: "repeat", template: "bus", id: "pay", weekly: true, date: "2024-02-15" });
+  const legacy = previous.makeBackup("synthetic", base);
+  const updated = current.makeBackup("synthetic", posted);
+  const file = await updated.file.text();
+  assert.throws(() => previous.readBook(plan.accountBook), { code: "book-invalid" });
+  assert.throws(() => previous.reviewRestore(file, legacy));
+  assert.deepEqual(current.reviewRestore(file, legacy).patch, posted);
+  assert.deepEqual(current.reviewRestore(await legacy.file.text(), updated).patch, base);
+  console.log("Previous reader rejects weekly templates. Current restore preserves weekly postings and skips.");
+}
+
 async function run() {
   const current = await readers(null, "targets");
+  await checkWeeklyTemplates(current);
   await checkRecurringTemplates(current);
   await checkLinkedTransfers(current);
   const data = fixtures(current);

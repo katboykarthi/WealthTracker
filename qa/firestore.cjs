@@ -320,6 +320,26 @@ async function checkMoneyPlan(alice) {
   assert.deepEqual(reload.expenses, july.expenses);
   assert.equal(reload.accountBook.events.find(row => row.id === quarterly.id).intervalMonths, 3);
   console.log("Passed quarterly skip, posting, replay and reload.");
+  const weekly = { ...template, id: "weekly", weekly: true };
+  const weeklyBook = await saveBookEvent(planRef.firestore, planRef, reload, weekly, () => true);
+  const weeklyBase = { ...reload, ...weeklyBook };
+  const week = (base, event) => saveBookEvent(planRef.firestore, planRef, base, event, () => true);
+  const firstWeek = { kind: "repeat", template: weekly.id, id: "firstWeek", date: "2025-02-07", weekly: true };
+  const firstResult = await week(weeklyBase, firstWeek);
+  assert.deepEqual(await week(weeklyBase, firstWeek), firstResult);
+  await assert.rejects(savePlanning(weeklyBase, { type: "skip", id: weekly.id, month: "2025-03" }), { code: "plan-stale" });
+  const omit = { kind: "skipWeek", id: "skipWeek", template: weekly.id, date: "2025-02-14" };
+  const omitted = await week(firstResult, omit);
+  assert.deepEqual(await week(firstResult, omit), omitted);
+  const afterSkip = { ...firstResult, ...omitted };
+  await assert.rejects(week(afterSkip, { ...firstWeek, id: "blocked", date: omit.date }), { code: "book-invalid" });
+  const lastWeek = { ...firstWeek, id: "lastWeek", date: "2025-02-28" };
+  const lastResult = await week(afterSkip, lastWeek);
+  assert.deepEqual(await week(afterSkip, lastWeek), lastResult);
+  const weeklyReload = (await getDocFromServer(planRef)).data();
+  assert.deepEqual(weeklyReload.expenses.slice(-2).map(row => row.date), [firstWeek.date, lastWeek.date]);
+  assert.equal(readBook(weeklyReload.accountBook).skippedWeeks.size, 1);
+  console.log("Passed weekly skip, repeat, replay and reload.");
 }
 
 async function run() {

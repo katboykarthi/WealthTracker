@@ -71,7 +71,7 @@ export function RecurringSchedulePanel({
                 <Button
                   variant="tonal"
                   icon={isItemBusy ? "sync" : "check"}
-                  aria-label={"Confirm and post " + item.name}
+                  aria-label={(isItemBusy ? "Posting… " : "Confirm & post ") + item.name}
                   aria-busy={isItemBusy || undefined}
                   disabled={itemLocked}
                   onClick={() => onConfirmPost(item.id)}

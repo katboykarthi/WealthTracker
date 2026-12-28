@@ -124,6 +124,45 @@ test("yearly dates return to leap day and malformed frequencies fail closed", ()
   }
 });
 
+const weekly = { kind: "template", id: "week", weekly: true, date: "2024-02-01", name: "Fare",
+  value: 125, group: "expenses", currency: "INR" };
+const firstWeek = { kind: "repeat", template: weekly.id, id: "first", weekly: true, date: weekly.date };
+const skipWeek = { kind: "skipWeek", template: weekly.id, id: "skip", date: "2024-02-08" };
+
+test("weekly posts and skips consume one exact date each, including leap day", () => {
+  const template = bookPatch({}, weekly);
+  const first = bookPatch(template, firstWeek);
+  const skipped = { ...first, ...bookPatch(first, skipWeek) };
+  expect(bookPatch(skipped, skipWeek)).toEqual({});
+  const last = bookPatch(skipped, { ...firstWeek, id: "last", date: "2024-02-29" });
+  expect(last.expenses.map(item => item.id)).toEqual(["weekly-week-2024-02-01", "weekly-week-2024-02-29"]);
+  const saved = readBook(last.accountBook);
+  const feb = monthlyTemplates(saved, "2024-02", "INR");
+  expect(feb[0].suggested).toBe("2024-02-15");
+  expect(pendingTotals(feb)).toEqual({ count: 2, expenses: 250, incomes: 0 });
+  expect(monthlyTemplates(saved, "2024-03", "INR")[0].weeks.map(item => item.date))
+    .toEqual(["2024-03-07", "2024-03-14", "2024-03-21", "2024-03-28"]);
+  expect(monthlyTemplates(saved, "2024-01", "INR")[0].weeks).toEqual([]);
+});
+
+test("weekly and monthly event types cannot be interchanged or applied twice", () => {
+  const history = [weekly, firstWeek, skipWeek];
+  for (const change of [{ date: "2024-01-25" }, { date: "2024-02-03" }, { date: skipWeek.date },
+    { date: weekly.date }, { date: "2024-02-15", weekly: false }]) {
+    expect(() => state(...history, { ...firstWeek, ...change, id: "dup" })).toThrow();
+  }
+  expect(() => state(...history, { ...skipWeek, id: "other", date: firstWeek.date })).toThrow();
+  expect(() => state(...history, { ...skipWeek, id: "other" })).toThrow();
+  expect(() => state({ ...weekly, intervalMonths: 3 })).toThrow();
+  const monthly = { ...weekly };
+  delete monthly.weekly;
+  expect(() => state(monthly, skipWeek)).toThrow();
+  expect(() => state(monthly, firstWeek)).toThrow();
+  const stop = { kind: "stop", template: weekly.id, date, id: "stop" };
+  expect(state(...history, stop).templates.size).toBe(0);
+  expect(() => state(...history, stop, { ...firstWeek, id: "late", date: "2024-03-07" })).toThrow();
+});
+
 test("posting a monthly template is atomic and cannot be repeated for the same month", () => {
   const template = { kind: "template", date, name: "Rent", currency: "INR", value: 101, id: "t", group: "expenses" };
   const plan = bookPatch({}, template);

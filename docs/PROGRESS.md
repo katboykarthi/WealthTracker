@@ -26,7 +26,8 @@ Reconciled 28 December 2026. Use this list for work that spans multiple phases. 
 - [x] Review [linked-account statement transfers](VERIFICATION.md#linked-statement-transfers) while preserving account balances, import undo and recovery in the updated build.
 - [ ] Update installed clients before marking posted transfers and keep a [compatible recovery build](BACKUP.md#choosing-a-recovery-build).
 - [x] Add [recurring income and expense frequencies](VERIFICATION.md#recurring-template-frequencies) every two, three, six or twelve months. Update all clients before using them.
-- [ ] Review weekly schedules, irregular loan periods, variable rates, corporate actions and fractional settlements. See the [financial audit](AUDIT.md#separate-financial-work-still-open).
+- [x] Add [weekly income and expenses](VERIFICATION.md#weekly-templates) with independent posting and skipping by date.
+- [ ] Review irregular loan periods, variable rates, corporate actions and fractional settlements. See the [financial audit](AUDIT.md#separate-financial-work-still-open).
 - [ ] Investigate the remaining bundle warning and import worker isolation. Keep commercial and shared-profile features deferred.
 
 ## Core follow-up - Statement references

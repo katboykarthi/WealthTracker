@@ -1,3 +1,4 @@
+import { repeatId } from "./occurrences";
 import { cashKey, display, readBook, scales } from "../accounts/book";
 import { cashAmount, cashMinor, cashTotals, cashUnit } from "./cashFlow";
 import { getMonthValueFromEntry } from "../../utils/dateFilters";
@@ -7,8 +8,7 @@ export function activityRows(cash, book) {
   const ledger = readBook(book);
   const accounts = [...ledger.accounts.values()];
   const catalog = new Map(cash.moneyPlan.categories.map(item => [item.id, item.name]));
-  const recurring = new Set(book.events.filter(event => event.kind === "repeat")
-    .map(event => "repeat-" + event.template + "-" + event.date.slice(0, 7)));
+  const recurring = new Set(book.events.filter(event => event.kind === "repeat").map(repeatId));
   const rows = [];
   for (const group of ["incomes", "expenses"]) {
     const counts = new Map();

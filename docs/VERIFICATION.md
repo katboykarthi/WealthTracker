@@ -1,5 +1,11 @@
 # Baseline and verification
 
+## Weekly templates
+
+On 28 December 2026, integration passed lint, 1,079 tests in 105 suites, ledger reconciliation, an external build and the Dashboard size check. Vite still warns about the 810,334-byte entry bundle. Tests cover independent weekly dates, missed months across years, invalid weekdays, duplicate events, stopped templates and recurring activity labels.
+
+The focused [Chrome checks](../qa/book.cjs) passed four accessibility scans at 320 and 1440 px after aligning the visible and accessible posting labels. February 2024 had five Thursdays. Posting two and skipping one left two pending. March began with four pending dates. The [Firestore demo suite](../qa/firestore.cjs) passed on loopback port 55687 using temporary QA copies because 8189 was occupied. It verified retries, skip conflicts and reload. [Historical readers](../qa/compatibility.cjs) confirmed that `60bd463` rejects weekly history and the updated build restores both backups.
+
 ## Recurring template frequencies
 
 On 28 December 2026, integration passed lint, 1,075 tests in 105 suites, ledger reconciliation, an external build and the Dashboard size check. Vite still warns about the 809,180-byte entry bundle. Tests cover two-, three-, six- and twelve-month intervals, year boundaries, leap day, invalid intervals, missed months, pending totals and duplicate posting.
