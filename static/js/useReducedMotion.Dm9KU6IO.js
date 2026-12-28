@@ -1,0 +1,1 @@
+import{r as t}from"./react.BCMO2SX1.js";const n="(prefers-reduced-motion: reduce)";function c(e){const r=window.matchMedia?.(n);return r?.addEventListener("change",e),()=>r?.removeEventListener("change",e)}function o(){return window.matchMedia?.(n)?.matches??!1}function u(){return t.useSyncExternalStore(c,o,()=>!0)}export{u};
