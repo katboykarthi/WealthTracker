@@ -41,11 +41,6 @@ export default function LiabilitiesPage({ matching, liabilities: loans, currency
       return <>
         <span className={balance > 0 ? "wt-loss" : "wt-gain"}>{formatBalance(balance, currency)}</span>
         {hasMatch(loan) && <span className="wt-caption">Unmatch expenses in Activity before deleting.</span>}
-        {balance !== null && scales[currency] === 2 && <div><Button variant="text" aria-label={"Activity for " + loan.name}
-          onClick={() => setActivity(loan)}>Activity</Button></div>}
-        {balance > 0 && scales[currency] === 2 && Number(loan.emi) > 0 && loan.interest != null && loan.interest !== "" &&
-          <div><Button variant="text" aria-label={"Compare prepayment for " + loan.name}
-            onClick={() => setComparison(loan)}>Compare prepayment</Button></div>}
         {balance !== null && loan.principal > 0 && balance <= loan.principal && (
           <Meter label={loan.name + " paid"} percent={Math.round(100 * (1 - balance / loan.principal))} suffix="% paid" />
         )}
@@ -82,6 +77,17 @@ export default function LiabilitiesPage({ matching, liabilities: loans, currency
               rowKey={row => liabilities.indexOf(row)} selectionKey={row => row}
               describe={loan => loan.name + " · " + formatBalance(recordedBalance(loan), currency) + " outstanding"}
               canDelete={loan => !hasMatch(loan)}
+              rowActions={loan => {
+                const balance = recordedBalance(loan);
+                return [
+                  ...(balance !== null && scales[currency] === 2
+                    ? [{ id: "activity", label: "Activity", icon: "history", onSelect: () => setActivity(loan) }]
+                    : []),
+                  ...(balance > 0 && scales[currency] === 2 && Number(loan.emi) > 0 && loan.interest != null && loan.interest !== ""
+                    ? [{ id: "compare", label: "Compare prepayment", icon: "compare", onSelect: () => setComparison(loan) }]
+                    : []),
+                ];
+              }}
               onEdit={record => setEditor({ record })} onDelete={onDelete} />
           </>}
       {activity && <PaymentDialog matching={matching && { ...matching, liabilities: loans }} loan={activity} today={day} close={() => setActivity(null)} save={onUpdate} />}

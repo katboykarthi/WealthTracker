@@ -5,6 +5,16 @@
   flex-direction: column;
   gap: var(--space-6);
   font: var(--type-body);
+  background:
+    radial-gradient(720px circle at 10% 6%, rgba(16, 185, 129, 0.14), transparent 62%),
+    radial-gradient(740px circle at 92% 86%, rgba(244, 63, 94, 0.12), transparent 62%),
+    var(--md-sys-color-background);
+}
+:root[data-theme="light"] .wt-entry {
+  background:
+    radial-gradient(680px circle at 12% 6%, rgba(16, 185, 129, 0.1), transparent 62%),
+    radial-gradient(680px circle at 90% 88%, rgba(244, 63, 94, 0.065), transparent 62%),
+    #f4f7fb;
 }
 .wt-entry > header, .wt-entry > header > span {
   display: flex;
@@ -21,14 +31,19 @@
   max-inline-size: 60rem;
   inline-size: 100%;
   border-radius: var(--radius-xl);
-  background: var(--md-sys-color-surface-container-low);
+  background: var(--wt-glass-bg);
+  backdrop-filter: var(--wt-glass-blur-heavy);
+  -webkit-backdrop-filter: var(--wt-glass-blur-heavy);
+  border: 1px solid var(--wt-glass-border-strong);
+  box-shadow: var(--elevation-2);
   padding: var(--space-3);
 }
 .wt-illustration {
   display: grid;
   place-items: center;
   border-radius: var(--radius-group);
-  background: var(--md-sys-color-primary-container);
+  background: var(--wt-hero-bg);
+  border: 1px solid var(--wt-hero-border);
 }
 .wt-wallet {
   inline-size: min(100%, 23rem);

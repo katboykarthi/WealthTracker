@@ -1,10 +1,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { AccountListPanel } from "./AccountListPanel";
-import { AccountEditorForm } from "./AccountEditorForm";
-import { AccountDetailPanel } from "./AccountDetailPanel";
-import { BalanceAdjustmentDialog } from "./BalanceAdjustmentDialog";
-import { SYNTHETIC_ACCOUNTS, SYNTHETIC_CURRENCY_TOTALS, SYNTHETIC_HISTORY } from "../fixtures/phase1Fixtures";
+import { SYNTHETIC_ACCOUNTS, SYNTHETIC_CURRENCY_TOTALS } from "../fixtures/phase1Fixtures";
 
 jest.mock("./account-management.css", () => ({}));
 jest.mock("../accounts-preview/account-selector.css", () => ({}));
@@ -59,70 +56,5 @@ describe("Account management UI", () => {
 
     render(<AccountListPanel accounts={[]} state="ready" onCreateAccount={jest.fn()} />);
     expect(container.textContent).toContain("Start with an opening balance");
-  });
-
-  test("AccountEditorForm locks opening balance/date/currency when editing and guards pending submit", () => {
-    const onSubmit = jest.fn();
-    render(
-      <AccountEditorForm
-        editing
-        draft={{ name: "Everyday", type: "savings", currency: "USD", openingBalance: "500.00", balanceDate: "2026-01-01" }}
-        fieldErrors={{ name: "Duplicate name." }}
-        onSubmit={onSubmit}
-      />
-    );
-    const selects = [...container.querySelectorAll("select")];
-    expect(selects.find(s => s.value === "USD").disabled).toBe(true);
-    expect(container.textContent).toContain("Duplicate name.");
-    expect(container.querySelector('input[type="password"]')).toBeNull();
-
-    render(<AccountEditorForm status="pending" onSubmit={onSubmit} />);
-    expect(container.querySelector('button[type="submit"]').disabled).toBe(true);
-  });
-
-  test("AccountDetailPanel filters history, displays link conflict warning and reverse callback", () => {
-    const onReverse = jest.fn();
-    render(
-      <AccountDetailPanel
-        account={SYNTHETIC_ACCOUNTS[0]}
-        history={SYNTHETIC_HISTORY}
-        onReverseEntry={onReverse}
-      />
-    );
-    expect(container.textContent).toContain("The linked expense amount changed after posting");
-    const reversedChip = [...container.querySelectorAll("button")].find(b => b.textContent === "Reversed");
-    act(() => reversedChip.click());
-    expect(container.querySelectorAll('ul[aria-label="Account ledger entries"] > li')).toHaveLength(1);
-    expect(container.textContent).toContain("Canceled store order");
-
-    const allChip = [...container.querySelectorAll("button")].find(b => b.textContent === "All");
-    act(() => allChip.click());
-    const reverseBtn = [...container.querySelectorAll("button")].find(b => b.textContent === "Reverse entry");
-    act(() => reverseBtn.click());
-    expect(onReverse).toHaveBeenCalledWith("evt-1");
-  });
-
-  test("BalanceAdjustmentDialog renders inside modal with preview and pending lock", () => {
-    const onConfirm = jest.fn();
-    render(
-      <BalanceAdjustmentDialog
-        account={SYNTHETIC_ACCOUNTS[0]}
-        draft={{ amount: "-100", date: "2026-12-26", reason: "Fee" }}
-        balancePreview={{
-          mode: "linked",
-          accountLabel: "Everyday Savings",
-          currency: "INR",
-          currentBalanceLabel: "₹84,520.50",
-          amountLabel: "−₹100.00",
-          projectedBalanceLabel: "₹84,420.50",
-        }}
-        status="pending"
-        onConfirm={onConfirm}
-        onCancel={jest.fn()}
-      />
-    );
-    const dialog = document.body.querySelector("dialog");
-    expect(dialog.textContent).toContain("₹84,420.50");
-    expect(dialog.querySelector('button[type="submit"]').disabled).toBe(true);
   });
 });

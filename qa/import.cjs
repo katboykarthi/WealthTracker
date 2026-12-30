@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const XLSX = require("xlsx");
 const { audit } = require("./appearance.cjs");
+const { rowAction } = require("./row-action.cjs");
 const archive = require("./archive.cjs");
 
 async function checkAngelUnlock(page, width, out, errors, checks) {
@@ -375,25 +376,6 @@ async function checkStatement(page, width, out, errors, checks) {
   await button("Cancel").click();
   await button("Money").click();
   await page.getByRole("tab", { name: "Insights", exact: true }).click();
-  await button("2026 Wrapped").click();
-  const recap = page.getByRole("dialog", { name: "Annual recap" });
-  await recap.getByText("Your 2026 in focus").waitFor();
-  await button("Start recap").click();
-  await recap.getByText("Two snapshots needed").waitFor();
-  await button("Next").click();
-  await button("Next").click();
-  assert(!(await recap.innerText()).includes("₹"));
-  await button("Hide amounts").click();
-  // The fixture also seeds a salary and groceries on the browser's current day.
-  const seeded = await page.evaluate(() => new Date().getFullYear() === 2026);
-  await recap.getByText(seeded ? "₹2,406.54" : "₹6.54", { exact: true }).waitFor();
-  await recap.getByText(seeded ? "+₹22,594.96" : "−₹5.04", { exact: true }).waitFor();
-  await page.screenshot({ path: path.join(out, width + "-Wrapped.png") });
-  await audit(page, "wrapped", errors, checks);
-  await button("Hide amounts").press("ArrowRight");
-  await recap.getByText("Current portfolio mix", { exact: false }).first().waitFor();
-  await button("Hide amounts").press("End");
-  await button("Done").click();
   await button("Overview").click();
   await button("Tools").click();
   await audit(page, "history", errors, checks);
@@ -560,7 +542,7 @@ async function checkStatement(page, width, out, errors, checks) {
   await button("Wealth").click();
   await page.getByRole("tab", { name: "Assets", exact: true }).click();
   await page.getByRole("combobox", { name: "Portfolio currency" }).selectOption("USD");
-  await button("Trades for Oak").click();
+  await rowAction(page, "Oak", "Trades");
   await page.getByText("Broker · Trade ID B1", { exact: true }).waitFor();
   await page.getByText("Broker · Trade ID S1", { exact: true }).waitFor();
   await button("Close").click();

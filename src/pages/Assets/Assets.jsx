@@ -112,17 +112,8 @@ export default function AssetsPage({
     { label: "Asset", render: a => <>{a.name}<span className="wt-caption">{typeOf(a).label}</span>
       {a.note && <span className="wt-caption">{a.note}</span>}
       {a.record.holdingImport?.report && <ReportDetails report={a.record.holdingImport.report} current={a.cmp} />}
-      {a.monthlyPlan && a.amountMinor != null && <div><Button variant="text" aria-label={"Instalments for " + a.name}
-        onClick={() => setEditor({ instalments: true, record: a.record })}>Instalments</Button></div>}
       {a.trades && Number.isSafeInteger(a.realizedMinor) && ["INR", "USD"].includes(currency) &&
-        <span className="wt-caption">Realized {display(a.realizedMinor || 0, currency)}</span>}
-      {cash && addIncome && eligible.get(a.id) === a && <div><Button variant="text"
-        aria-label={"Record dividend for " + a.name} onClick={() => setEditor({ dividend: a })}>Record dividend</Button></div>}
-      {dividends.has(a) && <div><Button variant="text" aria-label={"Dividends for " + a.name}
-        onClick={() => setEditor({ receipts: dividends.get(a), stock: a })}>Dividends</Button></div>}
-      {a.typeId === "stocks" && ["INR", "USD"].includes(currency) &&
-        <div><Button variant="text" aria-label={"Trades for " + a.name}
-          onClick={() => setEditor({ trade: true, record: a.record })}>Trades</Button></div>}</> },
+        <span className="wt-caption">Realized {display(a.realizedMinor || 0, currency)}</span>}</> },
     { label: "Quantity", numeric: true, render: quantity },
     { label: "Current value", numeric: true, render: a => formatBalance(a.value, a.currency || currency) },
     { label: "Invested", numeric: true, render: a => formatBalance(a.cost, currency) },
@@ -185,6 +176,20 @@ export default function AssetsPage({
                   </span>)}
               </>}
               filter={{ label: "Asset type", options: ASSET_TYPES, value: a => typeOf(a).id }}
+              rowActions={a => [
+                ...(a.monthlyPlan && a.amountMinor != null
+                  ? [{ id: "instalments", label: "Instalments", icon: "calendar", onSelect: () => setEditor({ instalments: true, record: a.record }) }]
+                  : []),
+                ...(cash && addIncome && eligible.get(a.id) === a
+                  ? [{ id: "record-dividend", label: "Record dividend", icon: "income", onSelect: () => setEditor({ dividend: a }) }]
+                  : []),
+                ...(dividends.has(a)
+                  ? [{ id: "dividends", label: "Dividends", icon: "receipt", onSelect: () => setEditor({ receipts: dividends.get(a), stock: a }) }]
+                  : []),
+                ...(a.typeId === "stocks" && ["INR", "USD"].includes(currency)
+                  ? [{ id: "trades", label: "Trades", icon: "timeline", onSelect: () => setEditor({ trade: true, record: a.record }) }]
+                  : []),
+              ]}
               onEdit={({ record }) => setEditor(record.monthlyPlan ? { record, plan: record.typeId }
                 : { record, typeId: record.typeId || "other" })} onDelete={onDelete} />
           </>}

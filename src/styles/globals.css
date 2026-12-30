@@ -17,5 +17,14 @@ button:active:not(:disabled) { --motion-press-curve: var(--motion-press); transf
 input:focus, select:focus, textarea:focus { border-color: var(--md-sys-color-primary) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--md-sys-color-primary) 22%, transparent) !important; }
 input::placeholder { color: var(--md-sys-color-on-surface-variant); opacity: 1; }
 option { color: var(--md-sys-color-on-surface); background: var(--md-sys-color-surface-container); }
-.money, [data-money] { font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.money, [data-money], .tabular-nums, .wt-financial-row > strong, .wt-portfolio-total, .wt-goal-preview-pct, .wt-record-table [data-number="true"] {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.02em;
+}
+.privacy-blur,
+[data-privacy-blur="true"] :is(.money, [data-money], .wt-financial-row > strong, .wt-portfolio-total, .wt-record-table [data-number="true"], .wt-alloc-legend-row > strong, .wt-finance-preview strong, .wt-goal-preview-foot > span) {
+  filter: blur(8px);
+  transition: filter 0.2s ease;
+  user-select: none;
+}
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; } }

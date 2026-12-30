@@ -44,13 +44,15 @@
   border-start-end-radius: var(--radius-md);
   border-end-end-radius: var(--radius-md);
 }
-.wt-record-table .wt-record-action { inline-size: calc(var(--target) + 24px); text-align: center; }
+.wt-record-table .wt-record-action { inline-size: 5.75rem; white-space: nowrap; text-align: center; }
 .wt-record-table [data-number="true"] { text-align: end; }
-.wt-record-table .money { font-weight: 650; font-size: .9rem; }
-.wt-record-table thead th { background: var(--md-sys-color-surface-container); }
+.wt-record-table .money { font-weight: 650; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.wt-record-table thead th { background: var(--wt-glass-bg-elevated); border-block: 1px solid var(--wt-glass-border); }
 .wt-record-table thead th { color: var(--md-sys-color-on-surface-variant); }
-.wt-record-table tbody tr > * { background: var(--md-sys-color-surface-container-low); }
+.wt-record-table tbody tr > * { background: var(--wt-glass-bg); border-block: 1px solid var(--wt-glass-border); transition: background var(--motion-effect); }
+.wt-record-table tbody tr:hover > * { background: var(--wt-glass-bg-hover); }
 .wt-record-table tbody tr[data-selected="true"] > * { background: var(--md-sys-color-secondary-container); }
+.wt-record-table tbody tr { touch-action: pan-y; transition: transform 200ms var(--motion-emphasized); }
 .wt-cell-label { display: none; }
 .wt-delete-list { overflow-wrap: anywhere; padding-inline-start: var(--space-5); }
 .wt-delete-list li + li { margin-block-start: var(--space-3); }
@@ -61,10 +63,12 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-items: center;
-    background: var(--md-sys-color-surface-container-low);
+    background: var(--wt-glass-bg);
+    border: 1px solid var(--wt-glass-border);
     padding: var(--space-3) var(--space-4);
     border-radius: var(--radius-join);
     gap: var(--space-2);
+    will-change: transform;
   }
   .wt-record-table[data-selectable="true"][data-editable="false"] tbody tr { grid-template-columns: auto minmax(0, 1fr); }
   .wt-record-table[data-selectable="false"][data-editable="true"] tbody tr { grid-template-columns: minmax(0, 1fr) auto; }

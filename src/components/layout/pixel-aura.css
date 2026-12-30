@@ -1,0 +1,90 @@
+.wt-pixel-aura {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background: var(--wt-bg-base, #07090e);
+  transition: background-color 0.35s ease;
+}
+.wt-pixel-aura-canvas,
+.wt-pixel-aura-grid,
+.wt-pixel-aura-grain {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  pointer-events: none;
+  transition: opacity 0.45s ease;
+}
+.wt-pixel-aura-canvas {
+  display: block;
+}
+.wt-pixel-aura-grid {
+  overflow: hidden;
+  background: #07090e;
+}
+.wt-pixel-aura-glow-tl {
+  position: absolute;
+  inset-block-start: -96px;
+  inset-inline-start: -96px;
+  inline-size: 440px;
+  block-size: 440px;
+  border-radius: 9999px;
+  background: rgba(16, 185, 129, 0.16);
+  filter: blur(110px);
+}
+.wt-pixel-aura-glow-br {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  inline-size: 460px;
+  block-size: 460px;
+  border-radius: 9999px;
+  background: rgba(239, 68, 68, 0.16);
+  filter: blur(110px);
+}
+.wt-pixel-aura-grid svg {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+.wt-pixel-aura-grain {
+  opacity: 0.035;
+}
+.wt-pixel-aura[data-mode="pixel-live"] .wt-pixel-aura-canvas { opacity: 1; }
+.wt-pixel-aura[data-mode="pixel-live"] .wt-pixel-aura-grid { opacity: 0; }
+.wt-pixel-aura[data-mode="pixel-live"] .wt-pixel-aura-grain { opacity: 0.035; }
+
+.wt-pixel-aura[data-mode="market-grid"] .wt-pixel-aura-canvas { opacity: 0; }
+.wt-pixel-aura[data-mode="market-grid"] .wt-pixel-aura-grid { opacity: 1; }
+.wt-pixel-aura[data-mode="market-grid"] .wt-pixel-aura-grain { opacity: 0.025; }
+
+.wt-pixel-aura[data-mode="matte"] {
+  background: #121214;
+}
+.wt-pixel-aura[data-mode="matte"] .wt-pixel-aura-canvas,
+.wt-pixel-aura[data-mode="matte"] .wt-pixel-aura-grid,
+.wt-pixel-aura[data-mode="matte"] .wt-pixel-aura-grain {
+  opacity: 0;
+}
+
+/* Light theme variants keep readability crisp when the user switches to Light mode. */
+:root[data-theme="light"] .wt-pixel-aura {
+  background: #f4f7fb;
+}
+:root[data-theme="light"] .wt-pixel-aura-grid {
+  background: #f4f7fb;
+}
+:root[data-theme="light"] .wt-pixel-aura[data-mode="matte"] {
+  background: #f4f4f5;
+}
+:root[data-theme="amoled"] .wt-pixel-aura,
+:root[data-theme="amoled"] .wt-pixel-aura-grid,
+:root[data-theme="amoled"] .wt-pixel-aura[data-mode="matte"] {
+  background: #000000;
+}
+@media (forced-colors: active) {
+  .wt-pixel-aura { display: none; }
+}

@@ -10,6 +10,7 @@ jest.mock("./choice-menu.css", () => ({}));
 jest.mock("./finance.css", () => ({}));
 jest.mock("./financial-row.css", () => ({}));
 jest.mock("./modal.css", () => ({}));
+jest.mock("../motion/motion.css", () => ({}));
 jest.mock("../Icon", () => () => null);
 
 const columns = [

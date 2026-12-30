@@ -9,8 +9,8 @@ const toastIn = keyframes`
 export const AppShell = styled.div(({ $isMobile }) => ({
   display: "flex", blockSize: "100dvh", overflow: "hidden", position: "relative",
   fontFamily: "var(--font-family)",
-  background: "var(--md-sys-color-background)", color: "var(--md-sys-color-on-surface)",
-  flexDirection: $isMobile ? "column" : "row", transition: "background var(--motion-effect), color var(--motion-effect)",
+  background: "transparent", color: "var(--md-sys-color-on-surface)",
+  flexDirection: $isMobile ? "column" : "row", transition: "color var(--motion-effect)",
 }));
 
 export const SkipLink = styled.a({

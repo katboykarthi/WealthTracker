@@ -190,7 +190,7 @@ function routeContent(props) {
       return <AccountPage holdings={wealth.holdings} openStatement={openStatement} book={accountBook} save={saveEvent} incomes={incomes} expenses={expenses} cash={cash} />;
 
     case "insights":
-      return <InsightsPage {...{ cash, wealth, goals, snapshots }} book={accountBook}
+      return <InsightsPage {...{ cash, wealth, goals, snapshots, allocation }} book={accountBook}
         shortcut={(activeNav, returnToActivity) => renderAppRoute({ ...props, activeNav,
           statementAccountId: "", cash: { ...cash, returnToActivity } })} />;
 

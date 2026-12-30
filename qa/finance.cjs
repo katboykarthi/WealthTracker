@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { audit } = require("./appearance.cjs");
+const { rowAction, waitRowAction } = require("./row-action.cjs");
 
 async function checkFinance(context, out, errors, checks) {
   const page = await context.newPage();
@@ -101,7 +102,7 @@ async function checkFinance(context, out, errors, checks) {
         await check(sip ? "sip-plan" : "rd-plan", true);
         await shot(sip ? "SipPlan" : "DepositPlan");
         await button("Save plan").click();
-        const open = button("Instalments for " + name);
+        const open = { click: () => rowAction(page, name, "Instalments") };
         await open.click();
         const scheduled = dialog.getByRole("combobox", { name: "Scheduled instalment" });
         assert.match(await scheduled.locator("option").nth(1).innerText(), /2024-02-29/);
@@ -192,7 +193,7 @@ async function checkFinance(context, out, errors, checks) {
       await dialog.getByRole("radio", { name: "Savings" }).check();
       await dialog.getByRole("textbox", { name: /Current balance/ }).fill("0.10");
       await button("Create goal").click();
-      const adjust = button("Update savings for Reading fund");
+      const adjust = { click: () => rowAction(page, "Reading fund", "Update savings") };
       await adjust.click();
       await field("Amount (INR)").fill("0.20");
       await dialog.getByText("New balance ₹0.3").waitFor();
@@ -285,12 +286,12 @@ async function checkFinance(context, out, errors, checks) {
         await page.getByText("Snapshot saved.").waitFor({ state: "hidden" });
         await shot("Valuations");
       }
-      await button("Edit Sample shares").click();
+      await rowAction(page, "Sample shares", "Edit");
       await dialog.getByText(/Enter a purchase cost/).waitFor();
       await field("Notes (optional)").fill("Only a note");
       await button("Save changes").click();
       await stale.waitFor();
-      await button("Edit Sample FD").click();
+      await rowAction(page, "Sample FD", "Edit");
       await dialog.getByText("2021-01-31", { exact: true }).waitFor();
       assert.equal(await dialog.getByText("₹10,824.32", { exact: true }).count(), 2);
       await check("deposit", true);
@@ -299,7 +300,7 @@ async function checkFinance(context, out, errors, checks) {
       await field("Recorded balance (₹)").fill("9500.05");
       await button("Save changes").click();
       await summary.getByText("₹9,501.06", { exact: true }).waitFor();
-      await button("Edit Sample FD").click();
+      await rowAction(page, "Sample FD", "Edit");
       assert(await dialog.getByRole("switch", { name: "Use recorded balance" }).isChecked());
       await dialog.getByRole("switch").uncheck();
       await button("Save changes").click();
@@ -381,7 +382,7 @@ async function checkFinance(context, out, errors, checks) {
       await button("Plan").click();
       await tab("Goals");
       await table.getByText("Using fallback balance").waitFor();
-      await button("Edit Linked deposit").click();
+      await rowAction(page, "Linked deposit", "Edit");
       const linked = dialog.getByRole("combobox", { name: "Linked asset" });
       assert.equal(await linked.locator("option").count(), 3);
       await linked.selectOption({ label: "Fractional · ₹1.01" });
@@ -401,7 +402,7 @@ async function checkFinance(context, out, errors, checks) {
       await button("Review trade").click();
       await dialog.getByText("USD 25.50", { exact: true }).first().waitFor();
       await button("Record trade").click();
-      await button("Trades for Sample Equity").click();
+      await rowAction(page, "Sample Equity", "Trades");
       await dialog.getByRole("combobox", { name: "Trade type" }).selectOption("sell");
       await field("Trade date").fill("2024-01-03");
       await field("Shares").fill("3");
@@ -419,11 +420,11 @@ async function checkFinance(context, out, errors, checks) {
       await button("Record trade").click();
       await summary.getByText("USD 15", { exact: true }).waitFor();
       await table.getByText("Realized USD 4.55", { exact: true }).waitFor();
-      await button("Edit Sample Equity").click();
+      await rowAction(page, "Sample Equity", "Edit");
       await field("Current market price (USD)").fill("12");
       await button("Save changes").click();
       await summary.getByText("USD 18", { exact: true }).waitFor();
-      await button("Trades for Sample Equity").click();
+      await rowAction(page, "Sample Equity", "Trades");
       await dialog.getByText("USD 4.55", { exact: true }).first().waitFor();
       await dialog.getByText(/2024-01-02/).waitFor();
       await dialog.getByText(/2024-01-03/).waitFor();
@@ -465,14 +466,14 @@ async function checkFinance(context, out, errors, checks) {
       assert.equal(await stockLink.locator("option:checked").innerText(), "Sample Equity · 2024-01-02");
       await button("Cancel").click();
       await button("Wealth").click();
-      await button("Record dividend for Sample Equity").click();
+      await rowAction(page, "Sample Equity", "Record dividend");
       assert.equal(await field("Income source").inputValue(), "Sample Equity");
       await field("Amount (USD)").fill("9.99");
       await field("Payment date").fill("2024-01-01");
       await button("Save income").click();
       await dialog.getByText(/purchased by the payment date/).waitFor();
       await button("Cancel").click();
-      await button("Dividends for Sample Equity").click();
+      await rowAction(page, "Sample Equity", "Dividends");
       await dialog.getByText("Broker credit", { exact: true }).waitFor();
       await dialog.getByRole("listitem").filter({ hasText: "2024-02-29" }).getByText("USD 1.25").waitFor();
       await check("linked-dividends", true);
@@ -505,11 +506,11 @@ async function checkFinance(context, out, errors, checks) {
       await check("combined-returns", true);
       await shot("CombinedReturns");
       await button("Close").click();
-      await button("Record dividend for Sample Equity").click();
+      await rowAction(page, "Sample Equity", "Record dividend");
       await field("Amount (USD)").fill("0.75");
       await field("Payment date").fill("2024-03-01");
       await button("Save income").click();
-      await button("Dividends for Sample Equity").click();
+      await rowAction(page, "Sample Equity", "Dividends");
       await dialog.getByText("USD 2.00", { exact: true }).waitFor();
       await dialog.getByRole("listitem").filter({ hasText: "2024-03-01" }).getByText("USD 0.75").waitFor();
       await button("Back to holdings").click();
@@ -588,7 +589,7 @@ async function checkFinance(context, out, errors, checks) {
       await check("dividend-batch", true);
       await button("Post 1 row").click();
       await dialog.waitFor({ state: "hidden" });
-      await button("Dividends for Sample Equity").click();
+      await rowAction(page, "Sample Equity", "Dividends");
       await dialog.getByText("USD 3.50", { exact: true }).waitFor();
       await button("Back to holdings").click();
       await button("Batch activity").click();
@@ -598,7 +599,7 @@ async function checkFinance(context, out, errors, checks) {
       await check("trade-batch", true);
       await button("Post 1 row").click();
       await dialog.waitFor({ state: "hidden" });
-      await button("Trades for Sample Equity").click();
+      await rowAction(page, "Sample Equity", "Trades");
       await dialog.getByText(/2024-03-04/).first().waitFor();
       await button("Close").click();
 
@@ -628,7 +629,7 @@ async function checkFinance(context, out, errors, checks) {
       if (width !== 320) await shot("Amortization");
       await page.keyboard.press("Escape");
       assert(await schedule.evaluate(el => document.activeElement === el));
-      await button("Edit Training").click();
+      await rowAction(page, "Training", "Edit");
       assert.equal(await dialog.getByRole("textbox", { name: /Outstanding balance/ }).inputValue(), "725.25");
       await field("Monthly EMI (INR)").fill("50");
       await button("Save changes").click();
@@ -640,13 +641,13 @@ async function checkFinance(context, out, errors, checks) {
       await page.locator(".wt-balance").getByText("−₹725.25", { exact: true }).waitFor();
       await button("Wealth").click();
       await tab("Liabilities");
-      await button("Activity for Training").click();
+      await rowAction(page, "Training", "Activity");
       await field("Principal repaid").fill("25");
       await field("Interest paid").fill("2.50");
       await field("Fee paid").fill("1");
       await button("Record activity").click();
       await table.getByText("₹700.25", { exact: true }).waitFor();
-      await button("Activity for Training").click();
+      await rowAction(page, "Training", "Activity");
       await dialog.getByText("INR 28.50", { exact: true }).waitFor();
       await field("Principal repaid").fill("25.00");
       await field("Interest paid").fill("2.5");
@@ -672,14 +673,14 @@ async function checkFinance(context, out, errors, checks) {
       await page.locator(".wt-balance").getByText("−₹700.25", { exact: true }).waitFor();
       await button("Wealth").click();
       await tab("Liabilities");
-      await button("Edit Training").click();
+      await rowAction(page, "Training", "Edit");
       await dialog.getByRole("textbox", { name: /Outstanding balance/ }).fill("690");
       await button("Save changes").click();
-      await button("Activity for Training").click();
+      await rowAction(page, "Training", "Activity");
       await dialog.getByText(/Balance reconciliation/).waitFor();
       await dialog.getByText("Balance INR 700.25 → INR 690.00", { exact: true }).waitFor();
       await page.keyboard.press("Escape");
-      await button("Compare prepayment for Training").click();
+      await rowAction(page, "Training", "Compare prepayment");
       await field("Extra principal").fill("125.50");
       await field("Prepayment fee").fill("2.50");
       await field("Tax on fee").fill("0.25");
@@ -693,7 +694,7 @@ async function checkFinance(context, out, errors, checks) {
       await page.keyboard.press("Escape");
       await table.getByText("₹690", { exact: true }).waitFor();
       for (let i = 0; i < 2; i++) {
-        await button("Activity for Training").click();
+        await rowAction(page, "Training", "Activity");
         await dialog.getByRole("combobox", { name: "Activity" }).selectOption("charge");
         await field("Charge amount").fill("5");
         await button("Record activity").click();
@@ -705,7 +706,7 @@ async function checkFinance(context, out, errors, checks) {
         }
         await table.getByText(i ? "₹700" : "₹695", { exact: true }).waitFor();
       }
-      await button("Edit Training").click();
+      await rowAction(page, "Training", "Edit");
       await field("Start date").fill(financeDay);
       await button("Save changes").click();
       const reminder = table.getByText("Next scheduled EMI", { exact: true });
@@ -740,7 +741,7 @@ async function checkFinance(context, out, errors, checks) {
       await shot("AssetEditor");
       await check("asset-editor", true);
       await button("Save asset").click();
-      await button("Edit Rainy day").click();
+      await rowAction(page, "Rainy day", "Edit");
       await field("Value").fill("12500.75");
       await button("Save changes").click();
       await table.getByText("₹12,500.75").first().waitFor();
@@ -779,7 +780,7 @@ async function checkFinance(context, out, errors, checks) {
       await button("Save liability").click();
       await table.getByText("₹400.25").waitFor();
       await table.getByText("₹0", { exact: true }).waitFor();
-      await button("Edit Education").click();
+      await rowAction(page, "Education", "Edit");
       await field("Loan name").fill("Student");
       await button("Save changes").click();
       await button("Overview").click();
@@ -907,9 +908,9 @@ async function checkFinance(context, out, errors, checks) {
     const search = page.getByRole("searchbox", { name: "Search assets" });
     await search.fill("Synthetic");
     await table.getByText("₹0.1", { exact: true }).waitFor();
-    await table.getByText("Fund NAV · 2024-02-29 · stale").waitFor();
-    await button("Edit Synthetic Direct Growth").click();
-    await dialog.getByText(/Scheme #800 · Fund NAV · 2024-02-29 · stale/).waitFor();
+    await table.getByText("Fund NAV (mfapi.in · daily) · 2024-02-29 · stale").waitFor();
+    await rowAction(page, "Synthetic Direct Growth", "Edit");
+    await dialog.getByText(/Scheme #800 · Fund NAV \(mfapi\.in · daily\) · 2024-02-29 · stale/).waitFor();
     await dialog.getByRole("combobox", { name: /Fund name/ }).fill("New");
     assert.equal(await field("Current NAV (₹)").inputValue(), "");
     await button("Cancel").click();
@@ -919,7 +920,8 @@ async function checkFinance(context, out, errors, checks) {
     }));
     await button("Update prices").click();
     await button("Fetch fund NAVs").click();
-    await dialog.getByText("Fetched NAV · 2024-03-01").waitFor();
+    await dialog.getByText("mfapi.in · daily NAV").waitFor();
+    await dialog.getByText("2024-03-01", { exact: true }).waitFor();
     await button("Review prices").click();
     await dialog.getByText("₹0.1 → ₹0.12").waitFor();
     await check("fund-refresh", true);

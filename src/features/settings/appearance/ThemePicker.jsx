@@ -104,7 +104,12 @@ function Appearance({ close, privacy }) {
       <>
         <Button variant="text" icon="reset" onClick={reset}>Reset</Button>
         <Button variant="text" onClick={() => close()}>Cancel</Button>
-        <Button disabled={invalid || reading} onClick={() => { if (privacy && hide !== privacy.privateView) privacy.changePrivacy(hide); close(commit()); }}>Apply</Button>
+        <Button disabled={invalid || reading} onClick={event => {
+          const rect = event.currentTarget?.getBoundingClientRect?.();
+          const origin = rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : null;
+          if (privacy && hide !== privacy.privateView) privacy.changePrivacy(hide);
+          close(commit(origin));
+        }}>Apply</Button>
       </>
     }>
       <div className="wt-appearance">

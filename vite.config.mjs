@@ -4,7 +4,10 @@ export default defineConfig(({ mode, command }) => {
   const base = command === "build" ? "/WealthTracker/" : "/";
   const env = loadEnv(mode, process.cwd(), "REACT_APP_FIREBASE_");
   const define = { "process.env.PUBLIC_URL": JSON.stringify(base.slice(0, -1)) };
-  for (const suffix of ["API_KEY", "AUTH_DOMAIN", "PROJECT_ID", "STORAGE_BUCKET", "MESSAGING_SENDER_ID", "APP_ID"]) {
+  for (const suffix of [
+    "API_KEY", "AUTH_DOMAIN", "PROJECT_ID", "STORAGE_BUCKET", "MESSAGING_SENDER_ID", "APP_ID",
+    "APPCHECK_SITE_KEY", "APPCHECK_PROVIDER", "AI_MODEL",
+  ]) {
     const key = "REACT_APP_FIREBASE_" + suffix;
     define["process.env." + key] = JSON.stringify(env[key] || "");
   }

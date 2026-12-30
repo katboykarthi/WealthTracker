@@ -61,8 +61,9 @@ export default function ShellStatus({ children }) {
     disabled: !online, onInstall: install && !waiting ? accept : undefined,
     onDismissInstall: () => { setInstall(null); setHidden(true); },
     onApplyUpdate: waiting && online ? accept : undefined };
-  return <ShellContext.Provider value={controls}>{children}{show && <aside role="status" style={{ position: "fixed", insetInline: "1rem", insetBlockEnd: "6rem",
-    zIndex: 250, marginInline: "auto", maxInlineSize: "30rem", padding: "1rem", borderRadius: "1rem",
+  return <ShellContext.Provider value={controls}>{children}{show && <aside role="status" style={{ position: "fixed", insetInline: "1rem", insetBlockEnd: "calc(6rem + env(safe-area-inset-bottom, 0px))",
+    zIndex: 250, marginInline: "auto", maxInlineSize: "30rem", padding: "1rem", borderRadius: "var(--radius-md)",
+    boxShadow: "var(--elevation-2)",
     background: "var(--md-sys-color-inverse-surface, #2d312c)", color: "var(--md-sys-color-inverse-on-surface, #f1f1eb)" }}>
     {!online ? "Offline. Reconnect to load and save financial records." : <div className="wt-form-row">
       <Button onClick={accept}>{waiting ? "Update available" : "Install WealthTracker"}</Button>

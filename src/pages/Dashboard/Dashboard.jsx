@@ -5,6 +5,7 @@ import { Button, ConnectedGroup, Progress, SelectField } from "../../design-syst
 import { FinancialRow } from "../../design-system/components/FinancialRow";
 import { BottomSheet } from "../../design-system/components/Modal";
 import { TabList } from "../../design-system/components/Tabs";
+import { SkeletonFrame } from "../../design-system/components/SkeletonFrame";
 import "./dashboard.css";
 import { useReducedMotion } from "../../design-system/motion/useReducedMotion";
 import { DASHBOARD_TABS } from "../../constants/navigation";
@@ -137,99 +138,103 @@ export default function Dashboard({
         {/* ── Overview tab ─────────────────────────────────────────────────── */}
         {activeTab === "overview" && (
           <div className="wt-panel-grid dashboard-anim">
-            {/* Net worth history */}
-            <PanelCard className="dashboard-anim">
-              <PanelTitle>Net worth history</PanelTitle>
-              <PanelHint>Based on saved {currency} snapshots.</PanelHint>
-              {snapshotChartData.length < 2 ? (
-                <div className="wt-dashboard-empty">
-                  <Icon name="timeline" size={40} />
-                  <span>{snapshotChartData.length ? "Save one more snapshot to see your trend." : "Save two snapshots to see how your net worth changes."}</span>
-                  <Button variant="tonal" disabled={netWorth === null} onClick={() => setShowSnapshotModal(true)}>Save a snapshot</Button>
-                </div>
-              ) : (
-                <>
-                  <Suspense fallback={<div style={{ height: 200 }} role="status">Loading history chart…</div>}>
-                    <TrendChart data={snapshotChartData} currency={currency} height={200}
-                      label="Net worth by snapshot. Open snapshot history for all amounts." />
-                  </Suspense>
-                  <Button variant="tonal" onClick={() => onNavigate?.("networth")}>Snapshot history</Button>
-                </>
-              )}
-            </PanelCard>
-
-            {/* Allocation */}
-            <PanelCard className="dashboard-anim">
-              <PanelTitle>Allocation</PanelTitle>
-              <PanelHint>Holdings by asset class.</PanelHint>
-              {allocationData.length === 0 ? (
-                <EmptyState compact>{totalAssets == null ? "Check asset values to see allocation." : "Add assets to populate allocation."}</EmptyState>
-              ) : (
-                <>
-                  <Suspense fallback={<div style={{ height: 180 }} role="status">Loading allocation chart…</div>}>
-                    <AllocationChart data={allocationData} currency={currency} animate={!reducedMotion} />
-                  </Suspense>
-                  <div className="wt-alloc-legend">
-                    {allocationData.map((slice) => (
-                      <div key={slice.name} className="wt-alloc-legend-row">
-                        <span className="wt-alloc-dot" style={{ background: slice.color }} aria-hidden="true" />
-                        <span className="wt-alloc-name">{slice.name}</span>
-                        <strong>{formatCurrency(slice.value, currency)}</strong>
-                      </div>
-                    ))}
+            <div className="wt-bento-col">
+              {/* Net worth history */}
+              <PanelCard className="dashboard-anim">
+                <PanelTitle>Net worth history</PanelTitle>
+                <PanelHint>Based on saved {currency} snapshots.</PanelHint>
+                {snapshotChartData.length < 2 ? (
+                  <div className="wt-dashboard-empty">
+                    <Icon name="timeline" size={40} />
+                    <span>{snapshotChartData.length ? "Save one more snapshot to see your trend." : "Save two snapshots to see how your net worth changes."}</span>
+                    <Button variant="tonal" disabled={netWorth === null} onClick={() => setShowSnapshotModal(true)}>Save a snapshot</Button>
                   </div>
-                </>
-              )}
-            </PanelCard>
+                ) : (
+                  <>
+                    <Suspense fallback={<SkeletonFrame height={200} label="Loading history chart…" />}>
+                      <TrendChart data={snapshotChartData} currency={currency} height={200}
+                        label="Net worth by snapshot. Open snapshot history for all amounts." />
+                    </Suspense>
+                    <Button variant="tonal" onClick={() => onNavigate?.("networth")}>Snapshot history</Button>
+                  </>
+                )}
+              </PanelCard>
 
-            {/* Cashflow Insights */}
-            <PanelCard className="dashboard-anim">
-              <PanelTitle>Cash flow</PanelTitle>
-              {cashDetails}
-              <ConnectedGroup>
-                <FinancialRow label="Income" icon="income" tone="success" value={formatBalance(income, cash.currency)} />
-                <FinancialRow label="Expenses" icon="expense" tone="error" value={formatBalance(expense, cash.currency)} />
-                <FinancialRow label="Net cash flow" icon={net === null ? "money" : net >= 0 ? "up" : "down"}
-                  tone={net < 0 ? "warning" : "primary"} value={formatBalance(net, cash.currency, true)} />
-              </ConnectedGroup>
-              <Button variant="tonal" onClick={() => onNavigate?.("insights")}>View full insights</Button>
-            </PanelCard>
+              {/* Cashflow Insights */}
+              <PanelCard className="dashboard-anim">
+                <PanelTitle>Cash flow</PanelTitle>
+                {cashDetails}
+                <ConnectedGroup>
+                  <FinancialRow label="Income" icon="income" tone="success" value={formatBalance(income, cash.currency)} />
+                  <FinancialRow label="Expenses" icon="expense" tone="error" value={formatBalance(expense, cash.currency)} />
+                  <FinancialRow label="Net cash flow" icon={net === null ? "money" : net >= 0 ? "up" : "down"}
+                    tone={net < 0 ? "warning" : "primary"} value={formatBalance(net, cash.currency, true)} />
+                </ConnectedGroup>
+                <Button variant="tonal" onClick={() => onNavigate?.("insights")}>View full insights</Button>
+              </PanelCard>
+            </div>
 
-            {/* Active Goals */}
-            <PanelCard className="dashboard-anim">
-              <PanelTitle>Active goals</PanelTitle>
-              <PanelHint>Track your financial targets.</PanelHint>
-              {goals && goals.length > 0 ? (
-                <div className="wt-goal-preview-list">
-                  {goals.slice(0, 3).map((goal, index) => {
-                    const { asset, current, percent: pct } = goalProgress(goal, wealth.holdings, currency);
-                    const pctLabel = Number.isFinite(pct) ? pct.toFixed(0) + "%" : "—";
-                    return (
-                      <div key={index} className="wt-goal-preview-card">
-                        <div className="wt-goal-preview-head">
-                          <span className="wt-goal-preview-name"><Icon name="target" size={18} /> {goal.name}</span>
-                          <span className="wt-goal-preview-pct">{pctLabel}</span>
+            <div className="wt-bento-col">
+              {/* Allocation */}
+              <PanelCard className="dashboard-anim">
+                <PanelTitle>Allocation</PanelTitle>
+                <PanelHint>Holdings by asset class.</PanelHint>
+                {allocationData.length === 0 ? (
+                  <EmptyState compact>{totalAssets == null ? "Check asset values to see allocation." : "Add assets to populate allocation."}</EmptyState>
+                ) : (
+                  <>
+                    <Suspense fallback={<SkeletonFrame height={180} label="Loading allocation chart…" />}>
+                      <AllocationChart data={allocationData} currency={currency} animate={!reducedMotion} />
+                    </Suspense>
+                    <div className="wt-alloc-legend">
+                      {allocationData.map((slice) => (
+                        <div key={slice.name} className="wt-alloc-legend-row">
+                          <span className="wt-alloc-dot" style={{ background: slice.color }} aria-hidden="true" />
+                          <span className="wt-alloc-name">{slice.name}</span>
+                          <strong>{formatCurrency(slice.value, currency)}</strong>
                         </div>
-                        <Progress label={goal.name} value={pct} />
-                        {goal.trackBy === "asset" && !asset && <span className="wt-caption">Using fallback balance</span>}
-                        <div className="wt-goal-preview-foot">
-                          <span>{formatCurrency(current, currency)}</span>
-                          <span>{formatCurrency(goal.target, currency)}</span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                  {goals.length > 3 && (
-                    <div className="wt-goal-preview-more">
-                      + {goals.length - 3} more goals
+                      ))}
                     </div>
-                  )}
-                </div>
-              ) : (
-                <div className="wt-dashboard-empty"><Icon name="target" size={40} />Create a goal to see your progress.</div>
-              )}
-              <Button variant="tonal" onClick={() => onNavigate?.("goals")}>Manage goals</Button>
-            </PanelCard>
+                  </>
+                )}
+              </PanelCard>
+
+              {/* Active Goals */}
+              <PanelCard className="dashboard-anim">
+                <PanelTitle>Active goals</PanelTitle>
+                <PanelHint>Track your financial targets.</PanelHint>
+                {goals && goals.length > 0 ? (
+                  <div className="wt-goal-preview-list">
+                    {goals.slice(0, 3).map((goal, index) => {
+                      const { asset, current, percent: pct } = goalProgress(goal, wealth.holdings, currency);
+                      const pctLabel = Number.isFinite(pct) ? pct.toFixed(0) + "%" : "—";
+                      return (
+                        <div key={index} className="wt-goal-preview-card">
+                          <div className="wt-goal-preview-head">
+                            <span className="wt-goal-preview-name"><Icon name="target" size={18} /> {goal.name}</span>
+                            <span className="wt-goal-preview-pct">{pctLabel}</span>
+                          </div>
+                          <Progress label={goal.name} value={pct} />
+                          {goal.trackBy === "asset" && !asset && <span className="wt-caption">Using fallback balance</span>}
+                          <div className="wt-goal-preview-foot">
+                            <span>{formatCurrency(current, currency)}</span>
+                            <span>{formatCurrency(goal.target, currency)}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                    {goals.length > 3 && (
+                      <div className="wt-goal-preview-more">
+                        + {goals.length - 3} more goals
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="wt-dashboard-empty"><Icon name="target" size={40} />Create a goal to see your progress.</div>
+                )}
+                <Button variant="tonal" onClick={() => onNavigate?.("goals")}>Manage goals</Button>
+              </PanelCard>
+            </div>
           </div>
         )}
 

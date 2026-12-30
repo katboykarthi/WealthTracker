@@ -1,11 +1,13 @@
 export const seeds = {
-  sage: "#386a42",
-  lavender: "#66558f",
-  ocean: "#006782",
-  peach: "#9a4520",
+  sage: "#86efac",
+  lavender: "#a78bfa",
+  ocean: "#22d3ee",
+  peach: "#f59e0b",
 };
 export const modes = ["system", "light", "dark", "amoled"];
-export const defaults = { mode: "system", accent: "sage", customAccent: seeds.sage, systemFont: false };
+export const backdropModes = ["pixel-live", "market-grid", "matte"];
+export const defaultBackdrop = "pixel-live";
+export const defaults = { mode: "dark", accent: "sage", customAccent: seeds.sage, systemFont: false };
 const prefix = "wealthtracker.theme.";
 
 export function normalizeHex(value) {
@@ -40,6 +42,42 @@ export function saveTheme(theme) {
     for (const key of Object.keys(defaults)) {
       localStorage.setItem(prefix + key, String(theme[key]));
     }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function readBackdrop() {
+  try {
+    const value = localStorage.getItem(prefix + "backdrop");
+    return backdropModes.includes(value) ? value : defaultBackdrop;
+  } catch {
+    return defaultBackdrop;
+  }
+}
+
+export function saveBackdrop(value) {
+  if (!backdropModes.includes(value)) return false;
+  try {
+    localStorage.setItem(prefix + "backdrop", value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function readPrivacyBlur() {
+  try {
+    return localStorage.getItem(prefix + "blur") === "true";
+  } catch {
+    return false;
+  }
+}
+
+export function savePrivacyBlur(enabled) {
+  try {
+    localStorage.setItem(prefix + "blur", String(Boolean(enabled)));
     return true;
   } catch {
     return false;

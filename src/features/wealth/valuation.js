@@ -109,8 +109,11 @@ function markStock(row, day, prices) {
     const quoteDay = next.priceAsOf > day ? next.priceAsOf : day;
     const marked = project(next, quoteDay, row.currency);
     const stamp = next.priceUpdatedAt.slice(11, 16) + " UTC";
+    const lastQuote = item.quote.quotedAt ? "last quote " + item.quote.quotedAt.slice(11, 16) + " UTC" : "";
+    const timing = marked.note.includes("end of day") || marked.note.includes("may be delayed")
+      ? lastQuote : quoteTiming(item.quote);
     return { ...marked, record: row.record, review: item.failed || marked.review,
-      note: marked.note + " · " + quoteTiming(item.quote) + " · fetched " + stamp + (item.failed ? " · refresh failed" : "") };
+      note: [marked.note, timing, "fetched " + stamp, item.failed ? "refresh failed" : ""].filter(Boolean).join(" · ") };
   } catch {
     return fallback("Quote not applied · saved value");
   }

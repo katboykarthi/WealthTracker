@@ -8,12 +8,15 @@ function palette(hue, chroma) {
   return tone => hexFromArgb(tones.tone(tone));
 }
 
+// Obsidian-Slate Glassmorphism semantic hues in HCT (mint green, amber, soft coral, teal/cyan).
 const semantic = {
-  success: palette(149, 52),
-  warning: palette(76, 52),
-  error: palette(25, 84),
-  info: palette(238, 48),
+  success: palette(157.6, 51),
+  warning: palette(70.5, 58),
+  error: palette(18.1, 46),
+  info: palette(213.1, 52),
 };
+
+const PASSBOOK_CHART_HUES = [298.1, 157.6, 213.1, 281.5, 18.1, 70.5, 178, 260, 32, 224];
 
 export function createRoles(seed, mode) {
   const { hue, chroma } = Hct.fromInt(argbFromHex(seed));
@@ -23,39 +26,40 @@ export function createRoles(seed, mode) {
   const variant = tonal(0, 8);
   const dark = mode !== "light";
   const black = mode === "amoled";
-  const surface = neutral(black ? 0 : dark ? 6 : 98);
+  const surface = neutral(black ? 0 : dark ? 3 : 97);
   const roles = {
     background: surface,
     surface,
     surfaceDim: dark ? surface : neutral(87),
-    surfaceBright: dark ? neutral(black ? 19 : 24) : surface,
-    surfaceContainerLowest: neutral(black ? 0 : dark ? 4 : 100),
-    surfaceContainerLow: neutral(black ? 4 : dark ? 10 : 96),
-    surfaceContainer: neutral(black ? 7 : dark ? 12 : 94),
-    surfaceContainerHigh: neutral(black ? 11 : dark ? 17 : 92),
-    surfaceContainerHighest: neutral(black ? 15 : dark ? 22 : 90),
-    onSurface: neutral(dark ? 92 : 10),
-    onSurfaceVariant: variant(dark ? 81 : 30),
-    outline: variant(dark ? 66 : 46),
-    outlineVariant: variant(dark ? 32 : 80),
-    inverseSurface: neutral(dark ? 90 : 20),
-    inverseOnSurface: neutral(dark ? 18 : 96),
+    surfaceBright: dark ? neutral(black ? 19 : 22) : surface,
+    surfaceContainerLowest: neutral(black ? 0 : dark ? 2 : 100),
+    surfaceContainerLow: neutral(black ? 4 : dark ? 6 : 95),
+    surfaceContainer: neutral(black ? 7 : dark ? 9 : 92),
+    surfaceContainerHigh: neutral(black ? 11 : dark ? 13 : 89),
+    surfaceContainerHighest: neutral(black ? 15 : dark ? 18 : 86),
+    onSurface: neutral(dark ? 95 : 10),
+    onSurfaceVariant: variant(dark ? 78 : 30),
+    outline: variant(dark ? 62 : 44),
+    outlineVariant: variant(dark ? 30 : 78),
+    inverseSurface: neutral(dark ? 92 : 18),
+    inverseOnSurface: neutral(dark ? 16 : 96),
   };
 
-  const primary = tonal(0, 36);
-  const families = { primary, secondary: tonal(0, 16), tertiary: tonal(60, 24), ...semantic };
+  const primary = tonal(0, 50);
+  const families = { primary, secondary: tonal(140, 28), tertiary: tonal(48, 36), ...semantic };
   for (const [name, tone] of Object.entries(families)) {
     const on = "on" + name[0].toUpperCase() + name.slice(1);
-    // A darker light-mode foreground keeps small accent labels legible on raised surfaces.
-    roles[name] = tone(dark ? 82 : 34);
-    roles[on] = tone(dark ? 18 : 100);
-    roles[name + "Container"] = tone(dark ? 30 : 90);
-    roles[on + "Container"] = tone(dark ? 92 : 16);
+    // Keep mint green (#86efac) / soft coral (#fca5a5) dark tones crisp with >= 4.5:1 text contrast.
+    roles[name] = tone(dark ? 82 : 32);
+    roles[on] = tone(dark ? 14 : 100);
+    roles[name + "Container"] = tone(dark ? 24 : 90);
+    roles[on + "Container"] = tone(dark ? 92 : 14);
   }
-  roles.inversePrimary = primary(dark ? 34 : 82);
-  // Rotate hues for adjacent chart segments. Keep legend labels and values visible as well.
+  roles.inversePrimary = primary(dark ? 32 : 82);
+  // Lead charts with muted lavender (#a78bfa) -> mint green (#86efac) -> cyan -> indigo -> coral -> amber.
   for (let i = 0; i < 10; i++) {
-    roles["chart" + i] = palette(hue + 137.5 * i, 44)(dark ? 72 + 10 * (i % 2) : 40 + 10 * (i % 2));
+    const chartHue = PASSBOOK_CHART_HUES[i];
+    roles["chart" + i] = palette(chartHue, 52)(dark ? 72 + 10 * (i % 2) : 40 + 10 * (i % 2));
   }
   return roles;
 }

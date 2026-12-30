@@ -1,5 +1,6 @@
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import Icon from "../Icon";
+import { animateValidationError } from "../motion/gsapMotion";
 import "./controls.css";
 
 export function Button({ icon, variant = "filled", children, ...props }) {
@@ -67,12 +68,20 @@ export function FileInput({ onFiles, ...props }) {
 
 export function TextField({ label, hint, error, suffix, ...props }) {
   const id = useId();
+  const errorRef = useRef(null);
+  useEffect(() => {
+    if (error && errorRef.current) animateValidationError(errorRef.current);
+  }, [error]);
   return (
     <label className="wt-field">
       {label && <span>{label}</span>}
       <input type="text" {...props} aria-invalid={error ? true : props["aria-invalid"] ?? false}
         aria-describedby={error || hint ? [props["aria-describedby"], id].filter(Boolean).join(" ") : props["aria-describedby"]} />{suffix}
-      {(error || hint) && <span className="wt-caption" id={id} role={error ? "alert" : undefined}>{error || hint}</span>}
+      {(error || hint) && (
+        <span ref={error ? errorRef : undefined} className="wt-caption" id={id} role={error ? "alert" : undefined}>
+          {error || hint}
+        </span>
+      )}
     </label>
   );
 }

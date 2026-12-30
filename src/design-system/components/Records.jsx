@@ -1,17 +1,21 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Checkbox } from "./Checkbox";
 import { Button, IconButton, SelectField, TextField } from "./Controls";
 import { ChoiceMenu } from "./ChoiceMenu";
 import { FilterChip, InputChip } from "./Chips";
 import { addTerm, matchingRecords } from "./recordFilters";
 import { EmptyState } from "./Finance";
+import { HoldToDeleteButton } from "./HoldToDeleteButton";
 import { Modal } from "./Modal";
+import { RowActionsMenu } from "./RowActions";
+import { animateEmptyStateRise, animateRowCollapse } from "../motion/gsapMotion";
 import "./records.css";
 
 const pageSize = 10;
 
 export function RecordBrowser({ records, label, sorts, filter, quickFilters = [], ...props }) {
   const search = useRef(null);
+  const emptyRef = useRef(null);
   const [query, setQuery] = useState("");
   const [terms, setTerms] = useState([]);
   const [active, setActive] = useState([]);
@@ -23,6 +27,10 @@ export function RecordBrowser({ records, label, sorts, filter, quickFilters = []
     .sort(sorts.find(option => option.label === sort).compare);
   const filtered = Boolean(checks.length || terms.length || query.trim());
   const available = quickFilters.filter(item => active.includes(item.id) || records.some(item.matches));
+
+  useEffect(() => {
+    if (rows.length === 0 && emptyRef.current) animateEmptyStateRise(emptyRef.current);
+  }, [rows.length]);
 
   function keepTerm(event) {
     if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
@@ -73,7 +81,7 @@ export function RecordBrowser({ records, label, sorts, filter, quickFilters = []
       </span>}
       {rows.length
         ? <Records key={JSON.stringify([category, query, terms, active, sort])} rows={rows} label={label} {...props} />
-        : <EmptyState icon="search" title="No matches">Try another search or filter.</EmptyState>}
+        : <div ref={emptyRef}><EmptyState icon="search" title="No matches">Try another search or filter.</EmptyState></div>}
     </div>
   );
 }
@@ -89,12 +97,14 @@ export function recordSorts(amount, extra = []) {
 }
 
 // The same column definitions and cells supply the table and narrow card views.
-export function Records({ rows, label, columns, onEdit, onDelete, rowKey = row => JSON.stringify(row.id),
+export function Records({ rows, label, columns, onEdit, onDelete, rowActions, rowKey = row => JSON.stringify(row.id),
   selectionKey = row => row.id, describe = row => row.name, canDelete = () => true }) {
   const [current, setCurrent] = useState(1);
   const [ids, setIds] = useState(new Set());
   const [pending, setPending] = useState(null);
   const status = useRef(null);
+  const rowRefs = useRef(new Map());
+  const swipeState = useRef(null);
   const pages = Math.max(1, Math.ceil(rows.length / pageSize));
   const page = Math.min(current, pages);
   const start = (page - 1) * pageSize;
@@ -104,6 +114,7 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowKey = row =
   const checked = count === visible.length;
   const changed = pending && (selected.length !== pending.length || pending.some((row, i) => row !== selected[i]));
   const blocked = pending?.some(row => !canDelete(row));
+  const hasActionCol = Boolean(onEdit || rowActions);
 
   function toggle(items, remove) {
     const next = new Set(ids);
@@ -114,18 +125,80 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowKey = row =
     setIds(next);
   }
 
-  function confirm() {
+  async function confirm() {
     if (changed || blocked) return;
+    if (pending.length === rows.length && pending.length === 1) {
+      const node = rowRefs.current.get(rowKey(pending[0]));
+      if (node) await animateRowCollapse(node);
+    }
     pending.forEach(row => onDelete(selectionKey(row)));
     setIds(new Set());
     setPending(null);
-    status.current.focus();
+    status.current?.focus();
   }
 
   function move(next) {
     setCurrent(next);
     status.current.focus();
     status.current.scrollIntoView({ block: "start" });
+  }
+
+  function onRowPointerDown(event, row) {
+    if (event.pointerType !== "touch") return;
+    if (event.target.closest("button, input, label, a")) return;
+    swipeState.current = { x: event.clientX, y: event.clientY, el: event.currentTarget, row, dx: 0 };
+  }
+
+  function onRowPointerMove(event) {
+    const drag = swipeState.current;
+    if (!drag || event.pointerType !== "touch") return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (Math.abs(dy) > Math.abs(dx) && Math.abs(drag.dx) < 8) {
+      swipeState.current = null;
+      return;
+    }
+    const clamped = Math.max(-88, Math.min(0, dx));
+    drag.dx = clamped;
+    drag.el.style.transform = clamped ? `translateX(${clamped}px)` : "";
+  }
+
+  function onRowPointerEnd() {
+    const drag = swipeState.current;
+    if (!drag) return;
+    const { el, dx, row } = drag;
+    swipeState.current = null;
+    el.style.transform = "";
+    if (dx <= -60) {
+      if (onDelete && canDelete(row)) {
+        setIds(new Set([selectionKey(row)]));
+        setPending([row]);
+      } else if (onEdit) {
+        onEdit(row);
+      }
+    }
+  }
+
+  function buildActions(row) {
+    const items = [];
+    if (onEdit) items.push({ id: "edit", label: "Edit", icon: "edit", onSelect: () => onEdit(row) });
+    if (rowActions) {
+      for (const item of rowActions(row) || []) items.push(item);
+    }
+    if (onDelete) {
+      items.push({
+        id: "delete",
+        label: "Delete",
+        icon: "remove",
+        danger: true,
+        disabled: !canDelete(row),
+        onSelect: () => {
+          setIds(new Set([selectionKey(row)]));
+          setPending([row]);
+        },
+      });
+    }
+    return items;
   }
 
   return (
@@ -144,35 +217,48 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowKey = row =
         )}
       </div>
       <table className="wt-record-table" aria-label={label}
-        data-selectable={Boolean(onDelete)} data-editable={Boolean(onEdit)}>
+        data-selectable={Boolean(onDelete)} data-editable={hasActionCol}>
         <thead>
           <tr>
             {onDelete && <th scope="col" className="wt-record-action">Select</th>}
             {columns.map(column => <th key={column.label} scope="col" data-number={column.numeric}>{column.label}</th>)}
-            {onEdit && <th scope="col" className="wt-record-action">Edit</th>}
+            {hasActionCol && <th scope="col" className="wt-record-action">{rowActions ? "Actions" : "Edit"}</th>}
           </tr>
         </thead>
         <tbody>
-          {visible.map(row => (
-            <tr key={rowKey(row)} data-selected={ids.has(selectionKey(row))}>
-              {onDelete && (
-                <td className="wt-record-action">
-                  <Checkbox checked={ids.has(selectionKey(row))} label={"Select " + row.name}
-                    onChange={next => toggle([row], !next)} />
-                </td>
-              )}
-              {columns.map(({ label: heading, render, numeric }, index) => index === 0
-                ? <th scope="row" key={heading}>{render(row)}</th>
-                : <td key={heading} data-number={numeric}>
-                    <span className="wt-cell-label" aria-hidden="true">{heading}</span>
-                    <div className={numeric ? "money" : undefined}>{render(row)}</div>
+          {visible.map(row => {
+            const key = rowKey(row);
+            return (
+              <tr
+                key={key}
+                ref={el => { if (el) rowRefs.current.set(key, el); else rowRefs.current.delete(key); }}
+                data-selected={ids.has(selectionKey(row))}
+                onPointerDown={event => onRowPointerDown(event, row)}
+                onPointerMove={onRowPointerMove}
+                onPointerUp={onRowPointerEnd}
+                onPointerCancel={onRowPointerEnd}
+              >
+                {onDelete && (
+                  <td className="wt-record-action">
+                    <Checkbox checked={ids.has(selectionKey(row))} label={"Select " + row.name}
+                      onChange={next => toggle([row], !next)} />
                   </td>
-              )}
-              {onEdit && <td className="wt-record-action">
-                <IconButton icon="edit" label={"Edit " + row.name} onClick={() => onEdit(row)} />
-              </td>}
-            </tr>
-          ))}
+                )}
+                {columns.map(({ label: heading, render, numeric }, index) => index === 0
+                  ? <th scope="row" key={heading}>{render(row)}</th>
+                  : <td key={heading} data-number={numeric}>
+                      <span className="wt-cell-label" aria-hidden="true">{heading}</span>
+                      <div className={numeric ? "money" : undefined}>{render(row)}</div>
+                    </td>
+                )}
+                {hasActionCol && <td className="wt-record-action">
+                  {rowActions
+                    ? <RowActionsMenu label={"Actions for " + row.name} actions={buildActions(row)} />
+                    : <IconButton icon="edit" label={"Edit " + row.name} onClick={() => onEdit(row)} />}
+                </td>}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
       {pages > 1 && (
@@ -188,10 +274,13 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowKey = row =
         <Modal contentLabel="Records to delete" title={pending.length === 1 ? "Delete this record?" : "Delete " + pending.length + " records?"}
           onDismiss={() => setPending(null)} actions={<>
             <Button variant="text" onClick={() => setPending(null)}>Cancel</Button>
+            <HoldToDeleteButton disabled={changed || blocked} onConfirm={confirm} aria-label="Hold 1.2s to delete permanently">
+              Hold 1.2s
+            </HoldToDeleteButton>
             <Button variant="danger" disabled={changed || blocked} onClick={confirm}>Delete permanently</Button>
           </>}>
           {changed ? <p role="alert">The selection changed. Close this dialog and review the records again.</p> :
-            <>This cannot be undone.
+            <>This cannot be undone. Hold the button for 1.2s (release cancels), or press Delete permanently for keyboard confirmation.
               <ul className="wt-delete-list">
                 {pending.map(row => <li key={rowKey(row)}>{describe(row)}</li>)}
               </ul>

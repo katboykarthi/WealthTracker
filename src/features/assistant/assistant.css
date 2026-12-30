@@ -1,0 +1,57 @@
+.wt-ai-panel {
+  display: grid;
+  gap: 12px;
+}
+
+.wt-ai-warning {
+  margin: 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--type-caption);
+}
+
+.wt-ai-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wt-ai-preview {
+  margin: 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface);
+  font: var(--type-caption);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  overflow-x: auto;
+  max-block-size: 240px;
+}
+
+.wt-ai-response {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+
+.wt-ai-disclaimer {
+  margin: 0;
+  font: var(--type-caption);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.wt-ai-error {
+  margin: 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+  font: var(--type-caption);
+}

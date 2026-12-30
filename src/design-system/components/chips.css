@@ -14,8 +14,10 @@
   min-block-size: var(--target);
   max-inline-size: 100%;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--md-sys-color-outline);
-  background: transparent;
+  border: 1px solid var(--wt-chip-border, rgba(255, 255, 255, 0.06));
+  background: var(--wt-glass-bg);
+  backdrop-filter: var(--wt-chip-blur, blur(8px));
+  -webkit-backdrop-filter: var(--wt-chip-blur, blur(8px));
   color: var(--md-sys-color-on-surface-variant);
   font: var(--type-label);
   border-radius: var(--radius-md);

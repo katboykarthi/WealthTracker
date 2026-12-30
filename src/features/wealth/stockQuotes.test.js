@@ -26,6 +26,10 @@ test("only the instrument leaves with the key header, and reviewed quotes preser
   expect(result).toMatchObject({ value: 24.69, invested: 20.5, trades: stock.trades, priceAsOf: example.datetime });
   expect(listingFor(result)).toBe("NASDAQ:TEST");
   expect(priceInfo(result, example.datetime).text).toContain("Twelve Data · NASDAQ:TEST");
+  expect(priceInfo(result, example.datetime).text).toContain("may be delayed");
+  expect(priceInfo({ ...result, quoteListing: "NSE:INFY" }, example.datetime).text).toContain("end of day");
+  expect(priceInfo({ typeId: "mutual_funds", priceSource: "mfapi", priceAsOf: example.datetime }, example.datetime).text)
+    .toContain("Fund NAV (mfapi.in · daily)");
   expect(JSON.stringify(result)).not.toContain(key);
   expect(() => updatePrice({ ...row, currency: "INR" }, quote)).toThrow();
   expect(() => updatePrice(row, { ...quote, observation: { ...quote.observation, priceAsOf: "2024-04-29" } })).toThrow();

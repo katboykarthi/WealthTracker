@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, TextField } from "../../design-system/components/Controls";
 import { Modal } from "../../design-system/components/Modal";
+import { useOffline } from "../../hooks/useOffline";
 import { formatBalance } from "../../utils/formatting";
+import { QuoteFreshness } from "./QuoteFreshness";
 import { fundCode, latestFund, olderQuote, savedPriceInfo, updatePrice } from "./priceUpdates";
 import { listingFor, quoteTiming, stockProvider, validListing } from "./stockQuotes";
 
@@ -16,6 +18,7 @@ export default function PriceUpdateDialog({ rows, save, close }) {
   const keyInput = useRef(null);
   const [stockQuote] = useState(() => stockProvider((url, options) => fetch(url, options)));
   const [listings, setListings] = useState(() => rows.map(row => row.typeId === "stocks" ? listingFor(row) : ""));
+  const offline = useOffline();
   useEffect(() => () => request.current?.abort(), []);
   const blankCodes = keys => [...new Set(keys.filter((key, i) => key && !quotes[i]?.price))];
   const funds = rows.map(fundCode);
@@ -145,9 +148,17 @@ export default function PriceUpdateDialog({ rows, save, close }) {
             setError("");
           }} />
         <span className="wt-caption">{fundCode(row) && "Scheme #" + fundCode(row) + " · "}Saved {row.record.cmp ?? "—"} · {row.note}</span>
-        {quotes[i]?.observation && <span className="wt-caption">
-          {row.typeId === "stocks" ? quotes[i].code : "Fetched NAV"} · {quotes[i].observation.priceAsOf}
-          {row.typeId === "stocks" && " · " + quoteTiming(quotes[i])}</span>}
+        {quotes[i]?.observation && (() => {
+          const quote = quotes[i];
+          const isStock = row.typeId === "stocks";
+          const [exchange = "", symbol = ""] = isStock ? String(quote.code || "").split(":") : [];
+          const freshness = isStock ? (currency === "INR" ? "previous_close" : "delayed") : "previous_close";
+          const source = isStock ? "Twelve Data" : "mfapi.in · daily NAV";
+          const note = isStock ? quoteTiming(quote) : "Mutual fund NAV is published daily";
+          const quotedAt = quote.quotedAt ? quote.observation.priceAsOf + " (" + quote.quotedAt.slice(11, 16) + " UTC)" : quote.observation.priceAsOf;
+          return <QuoteFreshness freshness={freshness} source={source} exchange={exchange} symbol={symbol}
+            quotedAt={quotedAt} priceLabel={money(quote.price)} note={note} offline={offline} />;
+        })()}
       </div>)}
       {error && <span role="alert">{error}</span>}
       </form>

@@ -15,7 +15,13 @@
   .wt-financial-row { padding: var(--space-3); gap: var(--space-2); }
 }
 
-.wt-summary .wt-financial-row { background: var(--md-sys-color-surface-container-low); }
+.wt-summary .wt-financial-row {
+  background: var(--wt-glass-bg);
+  backdrop-filter: var(--wt-glass-blur);
+  -webkit-backdrop-filter: var(--wt-glass-blur);
+  border: 1px solid var(--wt-glass-border);
+  box-shadow: var(--elevation-1);
+}
 .wt-summary strong { font: var(--type-money); }
 @container (min-width: 42rem) {
   .wt-summary .wt-group { grid-template-columns: repeat(3, minmax(0, 1fr)); }

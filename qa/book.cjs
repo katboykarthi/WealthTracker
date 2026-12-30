@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const fs = require("node:fs/promises");
 const { audit } = require("./appearance.cjs");
+const { rowAction } = require("./row-action.cjs");
 
 module.exports = async function checkBook(context, out, errors, checks) {
   const page = await context.newPage();
@@ -152,7 +153,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await page.getByText("One snapshot saved", { exact: true }).waitFor();
       await audit(page, width + "-snapshot-history", errors, checks);
       await page.getByRole("tab", { name: "Liabilities", exact: true }).click();
-      await button("Activity for Course loan").click();
+      await rowAction(page, "Course loan", "Activity");
       await button("Match expense").click();
       assert(await button("Link selected expense").isDisabled());
       await page.getByRole("radio", { name: /Train pass/ }).check();
@@ -169,7 +170,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       assert.deepEqual(matched.expenses, history.expenses);
       assert.equal(matched.liabilities[0].value, 100);
       assert.equal(matched.liabilities[0].payments[0].expenseKey, JSON.stringify(["expenses", 1]));
-      await button("Activity for Course loan").click();
+      await rowAction(page, "Course loan", "Activity");
       await button("Unmatch expense").click();
       await button("Remove match").click();
       await page.getByRole("dialog").waitFor({ state: "hidden" });
@@ -540,7 +541,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await button("Record trade").click();
       await dialog.getByText(/Save unconfirmed/).waitFor();
       await button("Record trade").click();
-      await button("Trades for Oak").click();
+      await rowAction(page, "Oak", "Trades");
       await dialog.getByText("USD −25.50", { exact: true }).waitFor();
       await button("Close").click();
       await button("Tools").click();
@@ -599,7 +600,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await button("Undo stock import").click();
       await page.getByText("Stock import undone.").waitFor();
       await button("Wealth").click();
-      await button("Trades for Oak").click();
+      await rowAction(page, "Oak", "Trades");
       await button("Correct trade").click();
       await field("Shares").fill("2");
       await button("Review correction").click();
@@ -615,7 +616,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       for (const [kind, count, per, price, expected] of [
         ["split", "2", "1", "5", "2 → 4"], ["bonus", "1", "2", "3.50", "4 → 6"],
       ]) {
-        await button("Trades for Oak").click();
+        await rowAction(page, "Oak", "Trades");
         await dialog.getByRole("combobox", { name: "Trade type" }).selectOption(kind);
         await field("Effective date").fill("2024-03-01");
         await field(kind === "split" ? "New shares" : "Extra shares").fill(count);
@@ -630,7 +631,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
         await button("Record action").click();
         await dialog.waitFor({ state: "hidden" });
       }
-      await button("Trades for Oak").click();
+      await rowAction(page, "Oak", "Trades");
       await button("Correct action").first().click();
       await field("For every").fill("4");
       await button("Review correction").click();
@@ -880,7 +881,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await page.screenshot({ path: path.join(out, width + "-VariableLoan.png") });
       await audit(page, width + "-variable-loan", errors, checks);
       await button("Done").click();
-      await button("Edit Variable").click();
+      await rowAction(page, "Variable", "Edit");
       assert.equal(await lenderBalance.inputValue(), "725.25");
       assert.equal(await field("First EMI month 1").inputValue(), "2024-03");
       assert.equal(await field("First EMI date").inputValue(), "2024-02-15");
@@ -897,7 +898,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await page.screenshot({ path: path.join(out, width + "-DatedRates.png") });
       await audit(page, width + "-dated-rates", errors, checks);
       await button("Done").click();
-      await button("Edit Variable").click();
+      await rowAction(page, "Variable", "Edit");
       assert.equal(await field("Rate effective date 1").inputValue(), "2024-02-10");
       await field("First EMI date").fill("");
       await button("Remove rate change 1").click();
@@ -923,7 +924,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await field("Price per share (USD)").fill("10");
       await button("Review trade").click();
       await button("Record trade").click();
-      await button("Trades for Willow").click();
+      await rowAction(page, "Willow", "Trades");
       await page.getByRole("combobox", { name: "Trade type" }).selectOption("split");
       await field("Effective date").fill("2024-03-01");
       await field("New shares").fill("1");
@@ -938,7 +939,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await audit(page, width + "-fractional-cash", errors, checks);
       await page.screenshot({ path: path.join(out, width + "-FractionalCash.png") });
       await button("Record action").click();
-      await button("Trades for Willow").click();
+      await rowAction(page, "Willow", "Trades");
       await button("Correct action").click();
       await field("Net cash in lieu (USD)").fill("22");
       await button("Review correction").click();

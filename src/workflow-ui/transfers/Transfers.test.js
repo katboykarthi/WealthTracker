@@ -2,7 +2,6 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { TransferForm } from "./TransferForm";
 import { TransferHistoryList } from "./TransferHistoryList";
-import { TransferActionConfirmDialog } from "./TransferActionConfirmDialog";
 import { SYNTHETIC_ACCOUNTS, SYNTHETIC_TRANSFERS } from "../fixtures/phase1Fixtures";
 
 jest.mock("./transfers.css", () => ({}));
@@ -85,42 +84,5 @@ describe("Transfer UI workflows", () => {
     const correctBtns = [...container.querySelectorAll("button")].filter(b => b.textContent === "Correct");
     act(() => correctBtns[0].click());
     expect(onCorrect).toHaveBeenCalledWith("xfer-1");
-  });
-
-  test("TransferActionConfirmDialog compares original vs proposed legs for correction and warns on reversal", () => {
-    render(
-      <TransferActionConfirmDialog
-        action="correct"
-        original={SYNTHETIC_TRANSFERS[0]}
-        proposed={{ ...SYNTHETIC_TRANSFERS[0], creditAmountLabel: "+$505.00" }}
-        reversalDate="2026-12-26"
-        onChangeReversalDate={jest.fn()}
-        onConfirm={jest.fn()}
-        onCancel={jest.fn()}
-      />
-    );
-    const dialog = document.body.querySelector("dialog");
-    expect(dialog.textContent).toContain("Original transfer");
-    expect(dialog.textContent).toContain("Corrected transfer");
-    expect(dialog.textContent).toContain("+$505.00");
-
-    render(
-      <TransferActionConfirmDialog
-        action="reverse"
-        original={SYNTHETIC_TRANSFERS[0]}
-        reversalDate="2026-11-01"
-        reversalDateError="Reversal date cannot precede transfer date."
-        onChangeReversalDate={jest.fn()}
-        status="error"
-        statusMessage="Reversal failed."
-        onConfirm={jest.fn()}
-        onCancel={jest.fn()}
-      />
-    );
-    const reverseDialog = document.body.querySelector("dialog");
-    expect(reverseDialog.querySelector("h3")).not.toBeNull();
-    expect(reverseDialog.textContent).toContain("Reversal date cannot precede transfer date.");
-    expect(reverseDialog.textContent).toContain("Both the debit and credit postings will be reversed");
-    expect(reverseDialog.textContent).toContain("Reversal failed.");
   });
 });

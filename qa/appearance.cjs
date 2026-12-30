@@ -66,6 +66,7 @@ async function checkAppearance(page, width, out, errors) {
   await button("Apply").click();
   await page.reload();
   await trigger.waitFor();
+  await page.locator(".wt-dashboard").waitFor();
   assert.equal(await mode(), "amoled");
   assert.equal(await page.locator("html").getAttribute("data-font"), "system");
   await shot("Dashboard-amoled");
@@ -73,9 +74,10 @@ async function checkAppearance(page, width, out, errors) {
   await trigger.click();
   assert.equal(await hex.inputValue(), "#f5b905");
   await button("Reset").click();
-  assert(await radio("System").isChecked());
+  assert(await radio("Dark").isChecked());
   assert(await radio("Sage").isChecked());
-  assert.equal(await mode(), "light");
+  assert.equal(await mode(), "dark");
+  await radio("System").check();
   await page.emulateMedia({ colorScheme: "dark" });
   await page.waitForSelector('html[data-theme="dark"]');
   await page.emulateMedia({ colorScheme: "light" });
@@ -85,6 +87,7 @@ async function checkAppearance(page, width, out, errors) {
 
   await trigger.click();
   await button("Reset").click();
+  await radio("Light").check();
   const input = dialog.locator('input[type="file"]');
   await input.setInputFiles({ name: "bad.png", mimeType: "image/png", buffer: Buffer.from("invalid") });
   await dialog.getByRole("alert").waitFor();
@@ -118,14 +121,11 @@ async function checkAppearance(page, width, out, errors) {
     await page.setViewportSize({ width: 390, height: 844 });
   }
   await trigger.click();
-  await radio("Dark").check();
-  await button("Apply").click();
-  await shot("Dashboard-dark");
-  await audit(page, "dashboard-dark", errors, checks);
-  await trigger.click();
   await button("Reset").click();
   await button("Apply").click();
-  assert.equal(await mode(), "light");
+  assert.equal(await mode(), "dark");
+  await shot("Dashboard-dark");
+  await audit(page, "dashboard-dark", errors, checks);
   await page.evaluate(() => localStorage.clear());
   return checks;
 }

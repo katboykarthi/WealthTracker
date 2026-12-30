@@ -3,10 +3,12 @@ import { Button } from "../../design-system/components/Controls";
 import { DASHBOARD_TABS } from "../../constants/navigation";
 import { OverlayHistory } from "../../design-system/components/OverlayHistory";
 import { createWorkspaceHistory } from "../../features/navigation/workspaceHistory";
+import { useTheme } from "../../design-system/theme/ThemeProvider";
 import Sidebar from "./Sidebar";
 import TopNavbar from "./TopNavbar";
 import BottomTabbar from "./BottomTabbar";
 import PageContainer from "./PageContainer";
+import PixelAuraBackground from "./PixelAuraBackground";
 import { AppShell, SkipLink, ToastStack, ToastChip } from "./AppShellStyles";
 
 export default function AppWorkspace({
@@ -25,6 +27,14 @@ export default function AppWorkspace({
   renderedPage,
   toast,
 }) {
+  const themeCtx = useTheme();
+  const [localBackdrop, setLocalBackdrop] = useState("pixel-live");
+  const [localBlur, setLocalBlur] = useState(false);
+  const backdrop = themeCtx?.backdrop ?? localBackdrop;
+  const setBackdrop = themeCtx?.setBackdrop ?? setLocalBackdrop;
+  const privacyBlur = themeCtx?.privacyBlur ?? localBlur;
+  const setPrivacyBlur = themeCtx?.setPrivacyBlur ?? setLocalBlur;
+
   const [privateView, setPrivateView] = useState(() => {
     try { return localStorage.getItem("wealthtracker.privacy") === "hidden"; } catch { return false; }
   });
@@ -65,7 +75,8 @@ export default function AppWorkspace({
   useLayoutEffect(() => visits.show(activeNav, dashboardTab), [visits, activeNav, dashboardTab]);
 
   const shell = (
-    <AppShell className="wt-workspace" $isMobile={isMobile}>
+    <AppShell className="wt-workspace" $isMobile={isMobile} data-privacy-blur={privacyBlur ? "true" : undefined}>
+      <PixelAuraBackground mode={backdrop} />
       <SkipLink href="#section-content" tabIndex={0} onClick={event => {
         event.preventDefault();
         const content = scroll.current.querySelector("#section-content");
@@ -87,6 +98,10 @@ export default function AppWorkspace({
         topBar={(
           <TopNavbar
             privacy={{ privateView, changePrivacy, temporary }}
+            backdrop={backdrop}
+            onBackdropChange={setBackdrop}
+            privacyBlur={privacyBlur}
+            onTogglePrivacyBlur={() => setPrivacyBlur(!privacyBlur)}
             isMobile={isMobile}
             headerScrolled={headerScrolled}
             onDashboardClick={() => setActiveNav("dashboard")}

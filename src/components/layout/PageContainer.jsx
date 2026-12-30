@@ -5,7 +5,7 @@ import SyncNotice from "../../features/sync/SyncNotice";
 
 const Surface = styled.main({
   flex: 1, minInlineSize: 0, minBlockSize: 0, display: "flex", flexDirection: "column",
-  background: "var(--md-sys-color-background)",
+  position: "relative", zIndex: 1, background: "transparent",
 });
 const Scroll = styled.div(({ $isMobile }) => ({
   flex: 1, minBlockSize: 0, overflowY: "auto", overflowX: "hidden", paddingBlockEnd: $isMobile ? 12 : 24,
@@ -13,7 +13,7 @@ const Scroll = styled.div(({ $isMobile }) => ({
   "&:focus-visible, & > #section-content:focus-visible": { outlineOffset: -3 },
 }));
 const Heading = styled.div({
-  display: "flex", flexDirection: "column", background: "var(--md-sys-color-background)",
+  display: "flex", flexDirection: "column", background: "transparent",
   "&[data-pinned]": { position: "sticky", insetBlockStart: 0, zIndex: 140 },
 });
 const SectionTabs = styled.div({
