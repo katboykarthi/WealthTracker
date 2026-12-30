@@ -70,10 +70,69 @@ const MATTE_BACKGROUNDS = {
   amoled: "#000000",
 };
 
+// Warm Rose-Espresso Glass palette tuned for WCAG AA (>= 4.5:1) contrast on cream frosted surfaces.
+const ROSE_ROLES = {
+  background: "#e7d4cb",
+  surface: "#efe1da",
+  surfaceDim: "#dcc5ba",
+  surfaceBright: "#fbf5f1",
+  surfaceContainerLowest: "#ffffff",
+  surfaceContainerLow: "#f6ece6",
+  surfaceContainer: "#efe2db",
+  surfaceContainerHigh: "#e6d4cb",
+  surfaceContainerHighest: "#dbc6bc",
+  onSurface: "#2b1d1b",
+  onSurfaceVariant: "#5b4440",
+  outline: "#7b5f5a",
+  outlineVariant: "#cab4aa",
+  inverseSurface: "#352220",
+  inverseOnSurface: "#fff7f3",
+  inversePrimary: "#ffb3b8",
+  primary: "#8f2d3b",
+  onPrimary: "#ffffff",
+  primaryContainer: "#f7d9dc",
+  onPrimaryContainer: "#4a141c",
+  secondary: "#7f463a",
+  onSecondary: "#ffffff",
+  secondaryContainer: "#ebd0c8",
+  onSecondaryContainer: "#431f18",
+  tertiary: "#6c4f28",
+  onTertiary: "#ffffff",
+  tertiaryContainer: "#f2e4d0",
+  onTertiaryContainer: "#33220a",
+  success: "#146c43",
+  onSuccess: "#ffffff",
+  successContainer: "#d5eee0",
+  onSuccessContainer: "#07341f",
+  warning: "#8a4b08",
+  onWarning: "#ffffff",
+  warningContainer: "#f9e3c6",
+  onWarningContainer: "#3f2000",
+  error: "#b42318",
+  onError: "#ffffff",
+  errorContainer: "#f9d7d4",
+  onErrorContainer: "#520d08",
+  info: "#0f6478",
+  onInfo: "#ffffff",
+  infoContainer: "#d2ecf2",
+  onInfoContainer: "#042f39",
+  chart0: "#8f2d3b",
+  chart1: "#146c43",
+  chart2: "#c26b5c",
+  chart3: "#6c4f28",
+  chart4: "#0f6478",
+  chart5: "#7b3f61",
+  chart6: "#b35c1e",
+  chart7: "#4a1c22",
+  chart8: "#3d6b59",
+  chart9: "#9c4a55",
+};
+
 export function applyTheme(theme, darkSystem) {
   const mode = theme.mode === "system" ? (darkSystem ? "dark" : "light") : theme.mode;
   const backdrop = backdropModes.includes(theme.backdrop) ? theme.backdrop : defaultBackdrop;
-  const roles = createRoles(seedOf(theme), mode);
+  const isRose = backdrop === "rose";
+  const roles = isRose ? ROSE_ROLES : createRoles(seedOf(theme), mode);
   if (backdrop === "matte") {
     roles.background = MATTE_BACKGROUNDS[mode] || MATTE_BACKGROUNDS.dark;
   }
@@ -87,6 +146,6 @@ export function applyTheme(theme, darkSystem) {
   root.dataset.accent = theme.accent;
   root.dataset.backdrop = backdrop;
   root.dataset.font = theme.systemFont ? "system" : "roboto";
-  root.style.colorScheme = mode === "light" ? "light" : "dark";
+  root.style.colorScheme = isRose || mode === "light" ? "light" : "dark";
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", roles.background);
 }

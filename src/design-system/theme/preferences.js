@@ -5,7 +5,7 @@ export const seeds = {
   peach: "#f59e0b",
 };
 export const modes = ["system", "light", "dark", "amoled"];
-export const backdropModes = ["pixel-live", "market-grid", "matte"];
+export const backdropModes = ["pixel-live", "rose", "market-grid", "matte"];
 export const defaultBackdrop = "pixel-live";
 export const defaults = {
   mode: "dark",

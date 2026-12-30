@@ -135,7 +135,7 @@
 .wt-choices > div {
   display: grid;
   gap: var(--gap-join);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.25rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.25rem), 1fr));
 }
 .wt-choice {
   display: flex;
@@ -144,7 +144,9 @@
   align-items: center;
   gap: var(--space-1);
   border-radius: var(--radius-join);
-  padding: var(--space-3) 0;
+  padding: var(--space-3) var(--space-1);
+  text-align: center;
+  overflow-wrap: anywhere;
   min-block-size: var(--target);
   block-size: 100%;
   background: var(--md-sys-color-surface-container-high);

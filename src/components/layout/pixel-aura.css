@@ -79,6 +79,25 @@
   opacity: 0;
 }
 
+.wt-pixel-aura-rose {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 12% 18%, rgba(255, 212, 196, 0.92), transparent 48%),
+    radial-gradient(circle at 86% 14%, rgba(214, 152, 156, 0.78), transparent 46%),
+    radial-gradient(circle at 72% 82%, rgba(196, 152, 134, 0.72), transparent 52%),
+    radial-gradient(circle at 22% 86%, rgba(235, 198, 184, 0.85), transparent 45%),
+    linear-gradient(135deg, #ead7cf 0%, #dfc4ba 50%, #d4b0aa 100%);
+}
+.wt-pixel-aura[data-mode="rose"] {
+  background: #e7d4cb;
+}
+.wt-pixel-aura[data-mode="rose"] .wt-pixel-aura-grain {
+  opacity: 0.03;
+}
 /* Light theme softens glow intensity while keeping grid lines and accent polylines readable. */
 :root[data-theme="light"] .wt-pixel-aura-glow-tl {
   background: color-mix(in srgb, var(--md-sys-color-primary) 11%, transparent);
@@ -96,6 +115,9 @@
 :root[data-theme="amoled"] .wt-pixel-aura-grid,
 :root[data-theme="amoled"] .wt-pixel-aura[data-mode="matte"] {
   background: #000000;
+}
+:root[data-backdrop="rose"] .wt-pixel-aura {
+  background: #e7d4cb;
 }
 @media (forced-colors: active) {
   .wt-pixel-aura { display: none; }

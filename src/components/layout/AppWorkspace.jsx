@@ -26,10 +26,13 @@ export default function AppWorkspace({
   navSections,
   renderedPage,
   toast,
+  user,
 }) {
   const themeCtx = useTheme();
+  const [localBackdrop, setLocalBackdrop] = useState("pixel-live");
   const [localBlur, setLocalBlur] = useState(false);
-  const backdrop = themeCtx?.backdrop ?? "pixel-live";
+  const backdrop = themeCtx?.backdrop ?? localBackdrop;
+  const setBackdrop = themeCtx?.setBackdrop ?? setLocalBackdrop;
   const privacyBlur = themeCtx?.privacyBlur ?? localBlur;
   const setPrivacyBlur = themeCtx?.setPrivacyBlur ?? setLocalBlur;
 
@@ -87,6 +90,7 @@ export default function AppWorkspace({
           sections={navSections}
           activeSection={activeSection}
           onNavigateSection={navigateToSection}
+          user={user}
         />
       )}
 
@@ -96,6 +100,8 @@ export default function AppWorkspace({
         topBar={(
           <TopNavbar
             privacy={{ privateView, changePrivacy, temporary }}
+            backdrop={backdrop}
+            onBackdropChange={setBackdrop}
             privacyBlur={privacyBlur}
             onTogglePrivacyBlur={() => setPrivacyBlur(!privacyBlur)}
             isMobile={isMobile}

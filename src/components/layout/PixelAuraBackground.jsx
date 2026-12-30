@@ -226,8 +226,9 @@ function PixelLiveCanvas({ active }) {
 }
 
 /**
- * Full-viewport fixed background supporting three theme-synced modes:
+ * Full-viewport fixed background supporting theme-synced modes:
  * - 'pixel-live': animated aurora canvas & ribbons tinted from active Material 3 roles
+ * - 'rose': warm ambient espresso/rose-taupe/cream mesh gradient (Dashboard V63)
  * - 'market-grid': wireframe grid with theme-synced corner glows & polylines
  * - 'matte': flat surface background with zero blur/canvas overhead
  */
@@ -235,6 +236,7 @@ export default function PixelAuraBackground({ mode = "pixel-live" }) {
   return (
     <div className="wt-pixel-aura" data-mode={mode} aria-hidden="true">
       {mode === "pixel-live" && <PixelLiveCanvas active />}
+      {mode === "rose" && <div className="wt-pixel-aura-rose" />}
       {mode === "market-grid" && (
         <div className="wt-pixel-aura-grid">
           <div className="wt-pixel-aura-glow-tl" />

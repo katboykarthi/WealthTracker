@@ -14,8 +14,8 @@ import "./appearance.css";
 const labels = { sage: "Sage", lavender: "Lavender", ocean: "Ocean", peach: "Peach", custom: "Custom" };
 const modeNames = { system: "System", light: "Light", dark: "Dark", amoled: "AMOLED" };
 const modeOptions = modes.map(id => ({ id, label: modeNames[id], icon: id }));
-const backdropNames = { "pixel-live": "Pixel Live", "market-grid": "Market Grid", matte: "Matte M3" };
-const backdropIcons = { "pixel-live": "pixelLive", "market-grid": "marketGrid", matte: "matte" };
+const backdropNames = { "pixel-live": "Pixel Live", rose: "Rose-Espresso", "market-grid": "Market Grid", matte: "Matte M3" };
+const backdropIcons = { "pixel-live": "pixelLive", rose: "palette", "market-grid": "marketGrid", matte: "matte" };
 const backdropOptions = backdropModes.map(id => ({ id, label: backdropNames[id], icon: backdropIcons[id] }));
 
 function placePopover(trigger, popover) {
@@ -31,9 +31,11 @@ function placePopover(trigger, popover) {
   const maxWidth = Math.min(384, Math.max(0, viewWidth - 2 * gutter));
   const width = Math.min(popover.offsetWidth || maxWidth, maxWidth);
   const preferredTop = Math.max(viewTop + gutter, Math.round(rect.bottom + 8));
-  const endOffset = rtl
-    ? Math.max(gutter, Math.min(rect.left - viewLeft, viewWidth - width - gutter))
-    : Math.max(gutter, Math.min(viewLeft + viewWidth - rect.right, viewWidth - width - gutter));
+  const endOffset = viewWidth >= 1024
+    ? gutter
+    : rtl
+      ? Math.max(gutter, Math.min(rect.left - viewLeft, viewWidth - width - gutter))
+      : Math.max(gutter, Math.min(viewLeft + viewWidth - rect.right, viewWidth - width - gutter));
   popover.style.setProperty("--wt-popover-top", `${preferredTop}px`);
   popover.style.insetBlockStart = `${preferredTop}px`;
   popover.style.insetInlineEnd = `${endOffset}px`;

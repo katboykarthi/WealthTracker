@@ -149,6 +149,7 @@ export default function App() {
       navSections={navSections}
       renderedPage={renderedPage}
       toast={toast}
+      user={authUser}
     />
     </QuoteContext.Provider>
   );

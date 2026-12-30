@@ -120,6 +120,10 @@ test("previews, reverts, resets and commits backdrop modes synced with theme", (
   expect(document.documentElement.dataset.backdrop).toBe("market-grid");
   expect(localStorage.getItem("wealthtracker.theme.backdrop")).toBeNull();
 
+  act(() => getRadio(dialog, "Rose-Espresso").click());
+  expect(document.documentElement.dataset.backdrop).toBe("rose");
+  expect(document.documentElement.style.colorScheme).toBe("light");
+
   // Cancel reverts unsaved backdrop preview.
   act(() => [...dialog.querySelectorAll("button")].find(button => button.textContent === "Cancel").click());
   expect(document.documentElement.dataset.backdrop).toBe("pixel-live");

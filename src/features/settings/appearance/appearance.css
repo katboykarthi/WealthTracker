@@ -88,6 +88,11 @@
     radial-gradient(circle at 86% 78%, color-mix(in srgb, var(--md-sys-color-secondary) 28%, transparent), transparent 60%),
     var(--md-sys-color-primary-container);
 }
+.wt-preview[data-backdrop="rose"] {
+  background: linear-gradient(135deg, #7c2d36, #4a1c22);
+  color: #fff9f7;
+  border: 1px solid rgba(255, 215, 210, 0.28);
+}
 .wt-preview[data-backdrop="market-grid"] {
   background-color: var(--md-sys-color-primary-container);
   background-image:

@@ -57,6 +57,15 @@ describe("PixelAuraBackground", () => {
     expect(el.querySelector(".wt-pixel-aura-grid")).toBeNull();
     expect(el.querySelector(".wt-pixel-aura-grain")).toBeNull();
   });
+
+  test("renders Rose-Espresso warm mesh gradient with grain overlay and no canvas", () => {
+    act(() => root.render(<PixelAuraBackground mode="rose" />));
+    const el = container.querySelector(".wt-pixel-aura");
+    expect(el.dataset.mode).toBe("rose");
+    expect(el.querySelector("canvas")).toBeNull();
+    expect(el.querySelector(".wt-pixel-aura-rose")).not.toBeNull();
+    expect(el.querySelector(".wt-pixel-aura-grain")).not.toBeNull();
+  });
 });
 
 describe("backdrop and privacy blur preferences", () => {
