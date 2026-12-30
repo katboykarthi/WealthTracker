@@ -19,7 +19,10 @@
 .wt-finance > header { justify-content: space-between; }
 .wt-history-toggle { cursor: pointer; min-block-size: var(--target); padding-block: var(--space-3); }
 .wt-finance > .wt-field { max-inline-size: 22rem; }
-.wt-finance > .wt-tabs { inline-size: fit-content; max-inline-size: 100%; justify-self: start; }
+.wt-finance > .wt-tabs { max-inline-size: 100%; justify-self: start; }
+@media (min-width: 768px) {
+  .wt-finance > .wt-tabs { inline-size: fit-content; }
+}
 .wt-finance h1 { margin: 0; font: var(--type-headline); letter-spacing: -.025em; }
 .wt-finance h2 { margin: 0; font: var(--type-title); }
 .wt-finance-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }

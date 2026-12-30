@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import Icon from "../Icon";
 import { SelectField } from "./Controls";
 import { useOverlayBack } from "./OverlayHistory";
+import { animateMenuOpen } from "../motion/gsapMotion";
 import "./choice-menu.css";
 
 // Native popovers escape scroll clipping and transformed dashboard cards.
@@ -72,6 +73,7 @@ export function ChoiceMenu({ label, value, options, onChange, disabled }) {
     };
     menu.showPopover();
     position();
+    animateMenuOpen(menu);
     prefix.current = {};
     focusItem(menu.querySelectorAll("button:enabled")[initial]);
     document.addEventListener("pointerdown", outside, true);

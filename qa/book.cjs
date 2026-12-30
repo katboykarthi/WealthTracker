@@ -44,7 +44,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await page.goto("https://fixture.test/?book-dates");
       await button("Money").click();
       await page.getByRole("tab", { name: "Accounts", exact: true }).click();
-      await button("All transfers").click();
+      await page.getByRole("tab", { name: "All transfers", exact: true }).click();
       await button("Correct").click();
       assert.equal(await field("Credit date").inputValue(), "2024-04-01");
       await field("Amount sent (INR)").fill("30.03");
@@ -190,7 +190,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await audit(page, width + "-cash-comparison", errors, checks);
       await page.screenshot({ path: path.join(out, width + "-CashComparison.png") });
       await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
-      await button("Browse accounts").click();
+      await page.getByRole("tab", { name: "Browse accounts", exact: true }).click();
       await field("Filter accounts").fill("Daily");
       await audit(page, width + "-account-browser", errors, checks);
       await button("Details").click();
@@ -199,16 +199,16 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await page.getByText(/After transfer: .*179[.]98.*220[.]02/).waitFor();
       await save();
       await page.getByText("INR 179.98", { exact: true }).first().waitFor();
-      await button("All transfers").click();
+      await page.getByRole("tab", { name: "All transfers", exact: true }).click();
       const transfers = page.getByRole("region", { name: "Transfer history" });
       await transfers.getByText("Completed", { exact: true }).waitFor();
       await audit(page, width + "-transfer-list", errors, checks);
       await button("Reverse").click();
       await save();
-      await button("All transfers").click();
+      await page.getByRole("tab", { name: "All transfers", exact: true }).click();
       await transfers.getByText("Reversed", { exact: true }).waitFor();
       assert.equal(await button("Reverse").count(), 0);
-      await button("All transfers").click();
+      await page.getByRole("tab", { name: "All transfers", exact: true }).click();
       await button("Link record").click();
       const unlinked = page.getByRole("combobox", { name: "Unlinked cash record" });
       assert.match(await unlinked.locator("option:checked").innerText(), /Train pass/);
@@ -245,8 +245,10 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await page.getByRole("checkbox", { name: /private totals/ }).check();
       const [file] = await Promise.all([page.waitForEvent("download"), button("Download monthly report").click()]);
       const summary = JSON.parse(await fs.readFile(await file.path(), "utf8"));
-      assert.deepEqual(summary, { format: "wealthtracker-month-v1", month: await field("Plan month").inputValue(), scale: 2,
-        currency: "INR", expenseMinor: 19005, netMinor: -19005, incomeMinor: 0, budgetMinor: 30000 });
+      assert.deepEqual(summary, {
+        format: "wealthtracker-month-v1", month: await field("Plan month").inputValue(), scale: 2,
+        currency: "INR", expenseMinor: 19005, netMinor: -19005, incomeMinor: 0, budgetMinor: 30000
+      });
       const saved = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
       assert.equal(saved.expenses.length, 3);
       assert.equal(saved.accountBook.events.length, 11);
@@ -649,10 +651,12 @@ module.exports = async function checkBook(context, out, errors, checks) {
       const [download] = await Promise.all([page.waitForEvent("download"), button("Download portfolio").click()]);
       const report = JSON.parse(await fs.readFile(await download.path(), "utf8"));
       assert.equal(download.suggestedFilename(), "wealthtracker-portfolio-" + report.day + "-USD.json");
-      assert.deepEqual(report, { format: "wealthtracker-portfolio-v1", currency: "USD", scale: 2,
+      assert.deepEqual(report, {
+        format: "wealthtracker-portfolio-v1", currency: "USD", scale: 2,
         day: await page.evaluate(() => new Date().toLocaleDateString("sv-SE")), holdings: 1,
         totalMinor: 1750, covered: 1, coveredMinor: 1750, costMinor: 2050, gainMinor: -300,
-        trackedStocks: 1, realizedMinor: 0, reviewCount: 0, estimatedCount: 0 });
+        trackedStocks: 1, realizedMinor: 0, reviewCount: 0, estimatedCount: 0
+      });
       await page.goto("https://fixture.test/?book-dates");
       await button("Money").click();
       await page.getByRole("tab", { name: "Accounts", exact: true }).click();
@@ -684,8 +688,10 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await field("Include private transaction details").check();
       const [statementFile] = await Promise.all([page.waitForEvent("download"), button("Download statement").click()]);
       const statement = JSON.parse(await fs.readFile(await statementFile.path(), "utf8"));
-      assert.deepEqual(statement.transactions, [{ date: "2024-04-01", kind: "transfer",
-        description: "Cash / Recovered ledger transfer", amountMinor: 2002, balanceMinor: 22002 }]);
+      assert.deepEqual(statement.transactions, [{
+        date: "2024-04-01", kind: "transfer",
+        description: "Cash / Recovered ledger transfer", amountMinor: 2002, balanceMinor: 22002
+      }]);
       await button("Review statement export").click();
       await page.getByRole("combobox", { name: "Statement format", exact: true }).selectOption("csv");
       assert(await button("Download statement").isDisabled());
@@ -954,11 +960,13 @@ module.exports = async function checkBook(context, out, errors, checks) {
       assert.equal(fractional.accountBook.events.at(-1).value, 2200);
       await button("Tools").click();
       await page.getByRole("combobox", { name: "Source" }).selectOption("actions");
-      const actionFile = { name: "actions.csv", mimeType: "text/csv", buffer: Buffer.from([
-        "Stock,Currency,Effective Date,Action,Count,Per,Market Price,Net Cash",
-        "Willow,USD,2024-04-02,Bonus,1,2,12,6",
-        "Willow,USD,2024-04-01,Split,3,1,12,",
-      ].join("\n")) };
+      const actionFile = {
+        name: "actions.csv", mimeType: "text/csv", buffer: Buffer.from([
+          "Stock,Currency,Effective Date,Action,Count,Per,Market Price,Net Cash",
+          "Willow,USD,2024-04-02,Bonus,1,2,12,6",
+          "Willow,USD,2024-04-01,Split,3,1,12,",
+        ].join("\n"))
+      };
       await page.locator('input[type="file"]').setInputFiles(actionFile);
       await actionReview.getByText(/Bonus 1 for 2 .*3 .* 4 shares/).waitFor();
       assert(await button("Update 0").isDisabled());

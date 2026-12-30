@@ -38,9 +38,9 @@ function Totals({ row, combined }) {
   return (
     <div className="wt-finance-preview">
       <div>{combined ? "Combined estimate in " + row.currency : row.currency + " balances"}</div>
-      <div>Assets <span>{money(row.assets)}</span></div>
-      <div>Liabilities <span>{money(row.debts)}</span></div>
-      <div>Net worth <strong>{money(row.net)}</strong></div>
+      <div>Assets <span className="money">{money(row.assets)}</span></div>
+      <div>Liabilities <span className="money">{money(row.debts)}</span></div>
+      <div>Net worth <strong className="money">{money(row.net)}</strong></div>
     </div>
   );
 }
@@ -49,9 +49,9 @@ function PortfolioGain({ performance: { cost, value, gain, total, covered } }) {
   const money = amount => amount === null ? "Unavailable" : display(amount, "INR");
   return <div className="wt-finance-preview">
     <div>Portfolio gain in INR</div>
-    <div>Known cost <span>{money(cost)}</span></div>
-    <div>Current value <span>{money(value)}</span></div>
-    <div>Gain / loss <strong>{money(gain)}{cost > 0 && gain !== null && " (" + (gain / cost * 100).toFixed(2) + "%)"}</strong></div>
+    <div>Known cost <span className="money">{money(cost)}</span></div>
+    <div>Current value <span className="money">{money(value)}</span></div>
+    <div>Gain / loss <strong className="money">{money(gain)}{cost > 0 && gain !== null && " (" + (gain / cost * 100).toFixed(2) + "%)"}</strong></div>
     <span className="wt-caption">{covered} of {total} assets with known cost. The same rate applies to cost and value,
       excluding currency movements and realized sales.</span>
   </div>;

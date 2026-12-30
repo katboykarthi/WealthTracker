@@ -3,8 +3,12 @@ import Icon from "../../design-system/Icon";
 import ThemePicker from "../../features/settings/appearance/ThemePicker";
 
 const Header = styled.header(({ $isMobile, $scrolled }) => ({
-  minBlockSize: $isMobile ? "calc(60px + env(safe-area-inset-top, 0px))" : 64,
-  padding: $isMobile ? "env(safe-area-inset-top, 0px) 12px 0" : "0 24px",
+  minBlockSize: $isMobile ? 60 : 64,
+  padding: $isMobile ? "0 12px" : "0 20px",
+  marginBlockStart: $isMobile ? "calc(8px + env(safe-area-inset-top, 0px))" : 12,
+  marginInline: $isMobile ? 8 : 12,
+  borderRadius: "var(--wt-radius-card, 22px)",
+  boxShadow: "0 18px 40px rgba(0, 0, 0, 0.16)",
   display: "flex",
   alignItems: "center",
   justifyContent: "space-between",
@@ -13,7 +17,7 @@ const Header = styled.header(({ $isMobile, $scrolled }) => ({
   background: "var(--wt-glass-bg-elevated)",
   backdropFilter: "var(--wt-glass-blur-heavy)",
   WebkitBackdropFilter: "var(--wt-glass-blur-heavy)",
-  borderBlockEnd: $scrolled ? "1px solid var(--wt-glass-border-strong)" : "1px solid var(--wt-glass-border)",
+  border: $scrolled ? "1px solid var(--wt-glass-border-strong)" : "1px solid var(--wt-glass-border)",
   transition: "background 0.3s ease, border-color 0.25s ease",
 }));
 const Brand = styled.button({

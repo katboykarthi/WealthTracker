@@ -11,6 +11,7 @@
     "predeploy": "npm run build",
     "deploy": "gh-pages -d build",
     "lint": "eslint src",
+    "audit:ui": "node qa/ui-audit.cjs",
     "test": "jest --runInBand"
   },
   "repository": {

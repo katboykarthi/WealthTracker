@@ -295,7 +295,7 @@ export default function ImportPage({ liabilities, initialAccountId, assets, goal
   }
 
   return (
-    <FinancePage title="Import" hideTitle>
+    <FinancePage title="Import" tabs={
       <TabList
         id="import-kind"
         panelId="import-panel"
@@ -312,6 +312,7 @@ export default function ImportPage({ liabilities, initialAccountId, assets, goal
           setError("");
         }}
       />
+    }>
       <section id="import-panel" role="tabpanel" aria-labelledby={"import-kind-" + kind} className="wt-finance-panel">
         <h2>{mapped ? (wealth ? "Angel One reports" : "Map bank statement") : actions ? "Corporate actions" : trades ? "Broker trades" : wealth ? "Holdings report" : "Bank statement"}</h2>
         <div className="wt-form-row">

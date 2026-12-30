@@ -1,7 +1,8 @@
 import { lazy, Suspense, useState, useMemo } from "react";
 import styled from "@emotion/styled";
 import Icon from "../../design-system/Icon";
-import { Button, ConnectedGroup, Progress, SelectField } from "../../design-system/components/Controls";
+import { Button, ChoiceGroup, ConnectedGroup, Progress, SelectField } from "../../design-system/components/Controls";
+import { AnimatedValue } from "../../design-system/components/AnimatedValue";
 import { FinancialRow } from "../../design-system/components/FinancialRow";
 import { BottomSheet } from "../../design-system/components/Modal";
 import { TabList } from "../../design-system/components/Tabs";
@@ -16,13 +17,12 @@ import { SnapshotDialog, ValuationNotes } from "../../features/wealth/ValuationN
 import { snapshotTrend } from "../../features/wealth/valuation";
 import { holdingFilters } from "../../features/wealth/holdingFilters";
 import { buildSnapshotChartData, formatBalance } from "../../utils/formatting";
-import { EmptyState } from "../../design-system/components/Finance";
+import { EmptyState, FinancePage } from "../../design-system/components/Finance";
 import { RecordBrowser, Records, recordSorts } from "../../design-system/components/Records";
 import { goalProgress } from "../../features/goals/progress";
 import { cashAmount, cashLabel, cashTotals } from "../../features/money/cashFlow";
 import { CashCurrency, CashWarning } from "../../features/money/Period";
 import { savingsRate } from "../../features/money/records";
-import { useCountUp } from "./useCountUp";
 
 const sorts = recordSorts(asset => asset.value);
 const TIMEFRAMES = [
@@ -126,15 +126,6 @@ export default function Dashboard({
   const rawSavingsPct = income > 0 && net != null ? (net / income) * 100 : null;
   const today = new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 
-  // Roll-up animated values honoring prefers-reduced-motion
-  const animNetWorth = useCountUp(netWorth, { reduced: reducedMotion });
-  const animAssets = useCountUp(totalAssets, { reduced: reducedMotion });
-  const animInvested = useCountUp(cost, { reduced: reducedMotion });
-  const animLiabilities = useCountUp(totalLiabilities, { reduced: reducedMotion });
-  const animIncome = useCountUp(income, { reduced: reducedMotion });
-  const animExpense = useCountUp(expense, { reduced: reducedMotion });
-  const animNet = useCountUp(net, { reduced: reducedMotion });
-
   const allocationData = useMemo(() => {
     if (totalAssets === null) return [];
     const values = new Map();
@@ -232,39 +223,34 @@ export default function Dashboard({
   const totalAssetsFormatted = totalAssets != null ? formatCurrency(totalAssets, currency) : "—";
 
   return (
-    <div className="wt-dashboard">
-      {/* ── V63 Top Control Strip ─────────────────────────────────────────── */}
-      <div className="wt-v63-strip">
-        <div>
-          <h1>Dashboard · {currency}</h1>
-          <p>{activeTab === "cashflow" ? `${today} · All-time cash flow (${cash.currency})` : `${today} · Live wealth overview`}</p>
-        </div>
-        <div className="wt-v63-strip-actions">
-          {activeTab === "overview" && (
-            <div className="wt-tf-group" role="group" aria-label="Snapshot timeframe">
-              {TIMEFRAMES.map(item => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="wt-tf-pill"
-                  aria-pressed={timeframe === item.id}
-                  onClick={() => setTimeframe(item.id)}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          )}
-          {activeTab === "cashflow"
-            ? <Button variant="tonal" icon="timeline" onClick={() => onNavigate?.("insights")}>Insights</Button>
-            : <Button icon="add" onClick={() => setShowAddModal(true)}>Add asset</Button>}
-        </div>
+    <FinancePage
+      className="wt-dashboard"
+      title={`Dashboard · ${currency}`}
+      tabs={
+        <TabList id="dashboard-view" panelId="dashboard-panel" label="Dashboard views" tabs={DASHBOARD_TABS} active={activeTab}
+          onSelect={tab => onNavigate("dashboard", tab)} />
+      }
+      action={
+        activeTab === "cashflow"
+          ? <Button variant="tonal" icon="timeline" onClick={() => onNavigate?.("insights")}>Insights</Button>
+          : <Button icon="add" onClick={() => setShowAddModal(true)}>Add asset</Button>
+      }
+    >
+      <div className="wt-dashboard-meta">
+        <p className="wt-caption">{activeTab === "cashflow" ? `${today} · All-time cash flow (${cash.currency})` : `${today} · Live wealth overview`}</p>
+        {activeTab === "overview" && (
+          <div className="wt-tf-choice">
+            <ChoiceGroup
+              label="Snapshot timeframe"
+              options={TIMEFRAMES.map(({ id, label }) => ({ id, label }))}
+              value={timeframe}
+              onChange={setTimeframe}
+            />
+          </div>
+        )}
       </div>
 
       {activeTab !== "cashflow" && <ValuationNotes wealth={wealth} />}
-
-      <TabList id="dashboard-view" panelId="dashboard-panel" label="Dashboard views" tabs={DASHBOARD_TABS} active={activeTab}
-        onSelect={tab => onNavigate("dashboard", tab)} />
 
       <div role="tabpanel" id="dashboard-panel"
         aria-labelledby={DASHBOARD_TABS.some(tab => tab.id === activeTab) ? "dashboard-view-" + activeTab : undefined} tabIndex={0}>
@@ -279,7 +265,7 @@ export default function Dashboard({
                     <span className="wt-hero-dot" aria-hidden="true" />
                     Net worth · {currency}
                   </h2>
-                  <div className="wt-hero-value money">{formatBalance(animNetWorth, currency)}</div>
+                  <div className="wt-hero-value money"><AnimatedValue value={formatBalance(netWorth, currency)} /></div>
                   <p className="wt-hero-delta">
                     {periodDelta ? (
                       <span className="money">
@@ -292,7 +278,7 @@ export default function Dashboard({
                     )}
                   </p>
                   <div className="wt-actions">
-                    <Button icon="snapshot" disabled={netWorth === null} onClick={() => setShowSnapshotModal(true)}>Take snapshot</Button>
+                    <Button variant="tonal" icon="snapshot" disabled={netWorth === null} onClick={() => setShowSnapshotModal(true)}>Take snapshot</Button>
                     <Button variant="tonal" onClick={() => onNavigate?.("dashboard", "cashflow")}>View cash flow</Button>
                   </div>
                 </div>
@@ -358,7 +344,7 @@ export default function Dashboard({
                   <span>Total assets</span>
                   <span className="wt-kpi-icon" aria-hidden="true"><Icon name="wallet" size={18} /></span>
                 </div>
-                <p className="wt-kpi-value money">{formatBalance(animAssets, currency)}</p>
+                <p className="wt-kpi-value money"><AnimatedValue value={formatBalance(totalAssets, currency)} /></p>
                 <span className="wt-kpi-detail">{assets.length} {assets.length === 1 ? "holding" : "holdings"} tracked</span>
               </div>
 
@@ -367,7 +353,7 @@ export default function Dashboard({
                   <span>Total invested</span>
                   <span className="wt-kpi-icon" data-tone="secondary" aria-hidden="true"><Icon name="up" size={18} /></span>
                 </div>
-                <p className="wt-kpi-value money">{formatBalance(animInvested, currency)}</p>
+                <p className="wt-kpi-value money"><AnimatedValue value={formatBalance(cost, currency)} /></p>
                 <span className="wt-kpi-detail">
                   {gain != null ? <span className="money">{formatBalance(gain, currency, true)} gain</span> : "Cost basis unavailable"}
                 </span>
@@ -378,7 +364,7 @@ export default function Dashboard({
                   <span>All-time cash flow</span>
                   <span className="wt-kpi-icon" aria-hidden="true"><Icon name="savings" size={18} /></span>
                 </div>
-                <p className="wt-kpi-value money">{formatBalance(animNet, cash.currency, true)}</p>
+                <p className="wt-kpi-value money"><AnimatedValue value={formatBalance(net, cash.currency, true)} /></p>
                 <span className="wt-kpi-detail">{income > 0 ? `${rate} savings rate · ${cash.currency}` : `No income · ${cash.currency}`}</span>
               </div>
 
@@ -387,7 +373,7 @@ export default function Dashboard({
                   <span>Total liabilities</span>
                   <span className="wt-kpi-icon" data-tone="error" aria-hidden="true"><Icon name="card" size={18} /></span>
                 </div>
-                <p className="wt-kpi-value money">{formatBalance(animLiabilities, currency)}</p>
+                <p className="wt-kpi-value money"><AnimatedValue value={formatBalance(totalLiabilities, currency)} /></p>
                 <span className="wt-kpi-detail">
                   {debtRatio === null ? "Debt ratio unavailable" : `Debt ratio ${debtRatio.toFixed(1)}%`}
                 </span>
@@ -555,7 +541,7 @@ export default function Dashboard({
                   <span>Income</span>
                   <span className="wt-kpi-icon" aria-hidden="true"><Icon name="income" size={18} /></span>
                 </div>
-                <p className="wt-kpi-value money">{formatBalance(animIncome, cash.currency)}</p>
+                <p className="wt-kpi-value money"><AnimatedValue value={formatBalance(income, cash.currency)} /></p>
                 <span className="wt-kpi-detail">All time · {cash.currency}</span>
               </div>
               <div className="wt-kpi-card wt-v63-stagger" style={{ "--i": 1 }}>
@@ -563,7 +549,7 @@ export default function Dashboard({
                   <span>Expenses</span>
                   <span className="wt-kpi-icon" data-tone="error" aria-hidden="true"><Icon name="expense" size={18} /></span>
                 </div>
-                <p className="wt-kpi-value money">{formatBalance(animExpense, cash.currency)}</p>
+                <p className="wt-kpi-value money"><AnimatedValue value={formatBalance(expense, cash.currency)} /></p>
                 <span className="wt-kpi-detail">After marked refunds</span>
               </div>
               <div className="wt-kpi-card wt-v63-stagger" style={{ "--i": 2 }}>
@@ -571,7 +557,7 @@ export default function Dashboard({
                   <span>Net cash flow</span>
                   <span className="wt-kpi-icon" data-tone="secondary" aria-hidden="true"><Icon name="up" size={18} /></span>
                 </div>
-                <p className="wt-kpi-value money">{formatBalance(animNet, cash.currency, true)}</p>
+                <p className="wt-kpi-value money"><AnimatedValue value={formatBalance(net, cash.currency, true)} /></p>
                 <span className="wt-kpi-detail">Transfers excluded</span>
               </div>
               <div className="wt-kpi-card wt-v63-stagger" style={{ "--i": 3 }}>
@@ -652,6 +638,6 @@ export default function Dashboard({
           </SelectField>
         </BottomSheet>
       )}
-    </div>
+    </FinancePage>
   );
 }

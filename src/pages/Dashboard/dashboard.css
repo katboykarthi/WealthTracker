@@ -1,3 +1,4 @@
+.wt-finance.wt-dashboard,
 .wt-dashboard {
   container-type: inline-size;
   inline-size: 100%;
@@ -9,31 +10,28 @@
 }
 
 /* ── Control Strip ─────────────────────────────────────────────────────────── */
-.wt-v63-strip {
+.wt-dashboard-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
 }
-.wt-v63-strip h1 {
+.wt-dashboard-meta > p {
   margin: 0;
-  font: var(--type-headline);
-  letter-spacing: -.025em;
-  color: var(--md-sys-color-on-surface);
-}
-.wt-v63-strip p {
-  margin: 2px 0 0;
-  font: var(--type-caption);
   color: var(--md-sys-color-on-surface-variant);
 }
-.wt-v63-strip-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
+.wt-tf-choice .wt-choices legend {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
-.wt-tf-group {
+.wt-tf-choice .wt-choices > div {
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -44,22 +42,16 @@
   backdrop-filter: var(--wt-chip-blur);
   -webkit-backdrop-filter: var(--wt-chip-blur);
 }
-.wt-tf-pill {
+.wt-tf-choice .wt-choice {
+  flex-direction: row;
   min-block-size: 30px;
-  padding-inline: 11px;
-  border: none;
-  border-radius: var(--radius-full);
+  padding: 0 11px;
+  border-radius: var(--radius-full) !important;
   background: transparent;
-  color: var(--md-sys-color-on-surface-variant);
   font-size: 0.75rem;
   font-weight: 600;
-  transition: background var(--motion-effect), color var(--motion-effect);
 }
-.wt-tf-pill:hover {
-  color: var(--md-sys-color-on-surface);
-  background: var(--wt-glass-bg-hover);
-}
-.wt-tf-pill[aria-pressed="true"] {
+.wt-tf-choice .wt-choices input:checked + .wt-choice {
   background: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);
   font-weight: 700;
@@ -67,21 +59,19 @@
 
 /* ── Tabs & Panel Transition ───────────────────────────────────────────────── */
 .wt-dashboard > .wt-tabs {
-  inline-size: fit-content;
   max-inline-size: 100%;
 }
-@keyframes wtV63Enter {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
+@media (min-width: 768px) {
+  .wt-dashboard > .wt-tabs {
+    inline-size: fit-content;
+  }
 }
 .wt-v63-panel {
   display: grid;
   gap: var(--space-5);
-  animation: wtV63Enter 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .wt-v63-stagger {
-  animation: wtV63Enter 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: calc(var(--i, 0) * 60ms);
+  /* Entrance motion inherited from FinancePage. */
 }
 
 /* ── Hero 2:1 Grid ─────────────────────────────────────────────────────────── */

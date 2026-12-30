@@ -21,18 +21,15 @@ const SectionTabs = styled.div({
   display: "flex",
   justifyContent: "flex-start",
   inlineSize: "100%",
-  maxInlineSize: 1400,
+  maxInlineSize: 1180,
   marginInline: "auto",
   paddingInline: "var(--gutter)",
   paddingBlock: "var(--space-2)",
+  "& > .wt-tabs": {
+    backdropFilter: "var(--wt-chip-blur)",
+    WebkitBackdropFilter: "var(--wt-chip-blur)",
+  },
 });
-const SectionTabBar = styled.div({
-  background: "color-mix(in srgb, var(--wt-glass-bg-elevated) 78%, transparent)",
-  backdropFilter: "var(--wt-chip-blur)",
-  WebkitBackdropFilter: "var(--wt-chip-blur)",
-  borderBlockEnd: "1px solid var(--wt-glass-border)",
-});
-
 export default function PageContainer({ isMobile, topBar, syncMessage, activeSectionItems, activeNav, onTabSelect, onScroll, bottomBar, children, scroll }) {
   const hasTabs = activeSectionItems.length > 1;
   const activeTabMatches = hasTabs && activeSectionItems.some(item => item.id === activeNav);
@@ -63,12 +60,10 @@ export default function PageContainer({ isMobile, topBar, syncMessage, activeSec
           {topBar}
           {syncMessage && <SyncNotice {...syncMessage} />}
           {hasTabs && (
-            <SectionTabBar>
-              <SectionTabs>
+            <SectionTabs>
                 <TabList id="section-view" panelId="section-content" label="Section pages"
                   tabs={activeSectionItems} active={activeNav} onSelect={onTabSelect} />
               </SectionTabs>
-            </SectionTabBar>
           )}
         </Heading>
         <div id="section-content" role={hasTabs ? "tabpanel" : undefined} tabIndex={hasTabs ? 0 : -1}

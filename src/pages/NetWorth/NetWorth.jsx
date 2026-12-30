@@ -52,8 +52,8 @@ export default function NetWorthPage({ wealth, loans, portfolioFx, currency, sna
         <Records key={data.length} rows={[...data].reverse()} rowKey={row => row.chartKey} label="Snapshot history"
           columns={[
             { label: "Date", render: row => <>{row.historyLabel}<span className="wt-caption">{row.historical
-              ? [row.source, "Assets " + display(row.assetsMinor, row.currency), row.liabilitiesMinor === null
-                ? "Liabilities unknown" : "Liabilities " + display(row.liabilitiesMinor, row.currency)].join(" / ")
+              ? <>{row.source} / Assets <span className="money">{display(row.assetsMinor, row.currency)}</span> / {row.liabilitiesMinor === null
+                ? "Liabilities unknown" : <>Liabilities <span className="money">{display(row.liabilitiesMinor, row.currency)}</span></>}</>
               : valuationNotes(row)}</span></> },
             { label: "Net worth", numeric: true, render: row => (
               <strong className={row.value < 0 ? "wt-loss" : "wt-gain"}>{row.value === null ? "Unknown" : formatBalance(row.value, row.currency || currency)}</strong>

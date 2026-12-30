@@ -1,11 +1,20 @@
+import { useRef } from "react";
 import Icon from "../Icon";
+import { useGsapMotion } from "../motion/gsapMotion";
 import { ConnectedGroup, Progress } from "./Controls";
 import { FinancialRow } from "./FinancialRow";
 import "./finance.css";
 
-export function FinancePage({ title, action, hideTitle = false, children }) {
+export function FinancePage({ title, action, tabs, hideTitle = false, className = "", children }) {
+  const page = useRef(null);
+  useGsapMotion((gsap, scope) => {
+    if (!scope) return;
+    gsap.from(scope.children, { y: 12, opacity: 0, duration: 0.3, stagger: 0.05,
+      ease: "power2.out", clearProps: "transform,opacity" });
+  }, [], page);
   return (
-    <div className="wt-finance">
+    <div className={"wt-finance" + (className ? " " + className : "")} ref={page}>
+      {tabs}
       {hideTitle ? (
         <>
           <h1 className="wt-sr-only">{title}</h1>
