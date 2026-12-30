@@ -340,20 +340,30 @@ async function run() {
         }
         result.themes = await checkAppearance(page, width, out, errors);
         if (width === 390 || width === 1440) {
-          const modeGroup = page.getByRole("group", { name: "Background mode" });
-          await modeGroup.getByRole("button", { name: "Market Grid" }).click();
+          const themeTrigger = page.getByRole("button", { name: "Open theme settings" });
+          const appearanceDialog = page.getByRole("dialog", { name: "Appearance" });
+          await themeTrigger.click();
+          await appearanceDialog.waitFor();
+          await appearanceDialog.getByRole("radio", { name: "Market Grid", exact: true }).check();
+          await appearanceDialog.getByRole("button", { name: "Apply", exact: true }).click();
           await page.waitForSelector('html[data-backdrop="market-grid"]');
           await page.waitForTimeout(550);
           await page.screenshot({ path: path.join(out, width + "-Mode-MarketGrid.png") });
           await audit(page, "mode-market-grid", errors, result.themes);
 
-          await modeGroup.getByRole("button", { name: "Matte M3" }).click();
+          await themeTrigger.click();
+          await appearanceDialog.waitFor();
+          await appearanceDialog.getByRole("radio", { name: "Matte M3", exact: true }).check();
+          await appearanceDialog.getByRole("button", { name: "Apply", exact: true }).click();
           await page.waitForSelector('html[data-backdrop="matte"]');
           await page.waitForTimeout(550);
           await page.screenshot({ path: path.join(out, width + "-Mode-Matte.png") });
           await audit(page, "mode-matte", errors, result.themes);
 
-          await modeGroup.getByRole("button", { name: "Pixel Live" }).click();
+          await themeTrigger.click();
+          await appearanceDialog.waitFor();
+          await appearanceDialog.getByRole("radio", { name: "Pixel Live", exact: true }).check();
+          await appearanceDialog.getByRole("button", { name: "Apply", exact: true }).click();
           await page.waitForSelector('html[data-backdrop="pixel-live"]');
           const blurBtn = page.getByRole("button", { name: "Blur currency amounts" });
           await blurBtn.click();

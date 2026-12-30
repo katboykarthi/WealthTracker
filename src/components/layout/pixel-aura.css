@@ -4,7 +4,7 @@
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
-  background: var(--wt-bg-base, #07090e);
+  background: var(--wt-bg-base, var(--md-sys-color-background, #07090e));
   transition: background-color 0.35s ease;
 }
 .wt-pixel-aura-canvas,
@@ -22,7 +22,7 @@
 }
 .wt-pixel-aura-grid {
   overflow: hidden;
-  background: #07090e;
+  background: var(--wt-bg-base, var(--md-sys-color-background, #07090e));
 }
 .wt-pixel-aura-glow-tl {
   position: absolute;
@@ -31,7 +31,7 @@
   inline-size: 440px;
   block-size: 440px;
   border-radius: 9999px;
-  background: rgba(16, 185, 129, 0.16);
+  background: color-mix(in srgb, var(--md-sys-color-primary) 18%, transparent);
   filter: blur(110px);
 }
 .wt-pixel-aura-glow-br {
@@ -41,7 +41,7 @@
   inline-size: 460px;
   block-size: 460px;
   border-radius: 9999px;
-  background: rgba(239, 68, 68, 0.16);
+  background: color-mix(in srgb, var(--md-sys-color-error) 16%, transparent);
   filter: blur(110px);
 }
 .wt-pixel-aura-grid svg {
@@ -49,6 +49,15 @@
   inset: 0;
   inline-size: 100%;
   block-size: 100%;
+}
+.wt-pixel-aura-grid-line {
+  stroke: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent);
+}
+.wt-pixel-aura-line-primary {
+  stroke: color-mix(in srgb, var(--md-sys-color-primary) 34%, transparent);
+}
+.wt-pixel-aura-line-error {
+  stroke: color-mix(in srgb, var(--md-sys-color-error) 28%, transparent);
 }
 .wt-pixel-aura-grain {
   opacity: 0.035;
@@ -62,7 +71,7 @@
 .wt-pixel-aura[data-mode="market-grid"] .wt-pixel-aura-grain { opacity: 0.025; }
 
 .wt-pixel-aura[data-mode="matte"] {
-  background: #121214;
+  background: var(--wt-bg-base, var(--md-sys-color-background, #121214));
 }
 .wt-pixel-aura[data-mode="matte"] .wt-pixel-aura-canvas,
 .wt-pixel-aura[data-mode="matte"] .wt-pixel-aura-grid,
@@ -70,15 +79,18 @@
   opacity: 0;
 }
 
-/* Light theme variants keep readability crisp when the user switches to Light mode. */
-:root[data-theme="light"] .wt-pixel-aura {
-  background: #f4f7fb;
+/* Light theme softens glow intensity while keeping grid lines and accent polylines readable. */
+:root[data-theme="light"] .wt-pixel-aura-glow-tl {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 11%, transparent);
 }
-:root[data-theme="light"] .wt-pixel-aura-grid {
-  background: #f4f7fb;
+:root[data-theme="light"] .wt-pixel-aura-glow-br {
+  background: color-mix(in srgb, var(--md-sys-color-error) 10%, transparent);
 }
-:root[data-theme="light"] .wt-pixel-aura[data-mode="matte"] {
-  background: #f4f4f5;
+:root[data-theme="light"] .wt-pixel-aura-grid-line {
+  stroke: color-mix(in srgb, var(--md-sys-color-on-surface) 9%, transparent);
+}
+:root[data-theme="light"] .wt-pixel-aura-grain {
+  opacity: 0.02;
 }
 :root[data-theme="amoled"] .wt-pixel-aura,
 :root[data-theme="amoled"] .wt-pixel-aura-grid,

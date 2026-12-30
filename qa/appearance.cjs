@@ -26,6 +26,13 @@ async function checkAppearance(page, width, out, errors) {
     const size = page.viewportSize();
     assert(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= size.width + 0.5 &&
       box.y + box.height <= size.height + 0.5, "Clipped dialog at " + size.width);
+    if (size.width >= 1024) {
+      assert(box.x + box.width >= size.width - 40 && box.y <= 120,
+        "Expected Appearance popover anchored top-right at " + size.width);
+    }
+    const backdropBg = await dialog.evaluate(el => getComputedStyle(el, "::backdrop").backgroundColor);
+    assert(backdropBg === "rgba(0, 0, 0, 0)" || backdropBg === "transparent",
+      "Expected transparent popover backdrop, got " + backdropBg);
     const overflow = await dialog.evaluate(el => [el, ...el.querySelectorAll("*")].filter(
       n => n.clientWidth > 0 && n.scrollWidth > n.clientWidth + 1 && n.tagName !== "INPUT"
     ).map(n => n.className));
@@ -133,7 +140,7 @@ async function checkAppearance(page, width, out, errors) {
 async function waitForDialogEntry(dialog) {
   // A visible sheet can still be translating up from below the viewport.
   await dialog.evaluate(el => Promise.all(el.getAnimations()
-    .filter(animation => ["wt-sheet-in", "wt-dialog-in"].includes(animation.animationName))
+    .filter(animation => ["wt-sheet-in", "wt-dialog-in", "wt-popover-in"].includes(animation.animationName))
     .map(animation => animation.finished)));
 }
 

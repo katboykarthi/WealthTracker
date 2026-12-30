@@ -7,7 +7,13 @@ export const seeds = {
 export const modes = ["system", "light", "dark", "amoled"];
 export const backdropModes = ["pixel-live", "market-grid", "matte"];
 export const defaultBackdrop = "pixel-live";
-export const defaults = { mode: "dark", accent: "sage", customAccent: seeds.sage, systemFont: false };
+export const defaults = {
+  mode: "dark",
+  accent: "sage",
+  customAccent: seeds.sage,
+  systemFont: false,
+  backdrop: defaultBackdrop,
+};
 const prefix = "wealthtracker.theme.";
 
 export function normalizeHex(value) {
@@ -26,11 +32,13 @@ export function readTheme() {
     const mode = get("mode");
     const accent = get("accent");
     const custom = normalizeHex(get("customAccent"));
+    const backdrop = get("backdrop");
     return {
       mode: modes.includes(mode) ? mode : defaults.mode,
       accent: Object.hasOwn(seeds, accent) || (accent === "custom" && custom) ? accent : defaults.accent,
       customAccent: custom || defaults.customAccent,
       systemFont: get("systemFont") === "true",
+      backdrop: backdropModes.includes(backdrop) ? backdrop : defaults.backdrop,
     };
   } catch {
     return defaults;
@@ -40,7 +48,10 @@ export function readTheme() {
 export function saveTheme(theme) {
   try {
     for (const key of Object.keys(defaults)) {
-      localStorage.setItem(prefix + key, String(theme[key]));
+      const value = key === "backdrop" && !backdropModes.includes(theme[key])
+        ? defaults.backdrop
+        : theme[key];
+      localStorage.setItem(prefix + key, String(value));
     }
     return true;
   } catch {

@@ -1,28 +1,67 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import "./pixel-aura.css";
 
-// Soft breathing Android Pixel-style aurora orbs (screen-blended).
+const FALLBACK_PALETTE = {
+  bg: "#07090e",
+  primary: "134, 239, 172",
+  info: "34, 211, 238",
+  secondary: "167, 139, 250",
+  error: "252, 165, 165",
+  tertiary: "245, 158, 11",
+};
+
+function colorToRgb(value, fallback) {
+  const raw = String(value || "").trim();
+  const hex = raw.match(/^#([0-9a-f]{6})$/i);
+  if (hex) {
+    const n = parseInt(hex[1], 16);
+    return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
+  }
+  const rgb = raw.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i);
+  if (rgb) {
+    return `${Math.round(Number(rgb[1]))}, ${Math.round(Number(rgb[2]))}, ${Math.round(Number(rgb[3]))}`;
+  }
+  return fallback;
+}
+
+function readThemePalette() {
+  if (typeof window === "undefined" || typeof document === "undefined") return FALLBACK_PALETTE;
+  const root = document.documentElement;
+  const theme = root.dataset.theme;
+  const style = getComputedStyle(root);
+  const defaultBg = theme === "amoled" ? "#000000" : theme === "light" ? "#f4f7fb" : FALLBACK_PALETTE.bg;
+  return {
+    bg: style.getPropertyValue("--wt-bg-base").trim() || style.getPropertyValue("--md-sys-color-background").trim() || defaultBg,
+    primary: colorToRgb(style.getPropertyValue("--md-sys-color-primary"), FALLBACK_PALETTE.primary),
+    info: colorToRgb(style.getPropertyValue("--md-sys-color-info"), FALLBACK_PALETTE.info),
+    secondary: colorToRgb(style.getPropertyValue("--md-sys-color-secondary"), FALLBACK_PALETTE.secondary),
+    error: colorToRgb(style.getPropertyValue("--md-sys-color-error"), FALLBACK_PALETTE.error),
+    tertiary: colorToRgb(style.getPropertyValue("--md-sys-color-tertiary"), FALLBACK_PALETTE.tertiary),
+  };
+}
+
+// Soft breathing aurora orbs synced to active Material 3 palette roles (screen-blended).
 const ORBS = [
-  { x: 0.18, y: 0.2, r: 0.48, rgb: "34, 197, 94", alpha: 0.28, speedX: 0.00045, speedY: 0.00038, phase: 0.0, px: 38 },
-  { x: 0.8, y: 0.24, r: 0.46, rgb: "14, 165, 233", alpha: 0.24, speedX: 0.00032, speedY: 0.00042, phase: 1.7, px: -32 },
-  { x: 0.62, y: 0.72, r: 0.52, rgb: "139, 92, 246", alpha: 0.26, speedX: 0.0004, speedY: 0.0003, phase: 3.1, px: 42 },
-  { x: 0.24, y: 0.82, r: 0.42, rgb: "239, 68, 68", alpha: 0.16, speedX: 0.00036, speedY: 0.00034, phase: 4.5, px: -28 },
-  { x: 0.48, y: 0.45, r: 0.4, rgb: "134, 239, 172", alpha: 0.12, speedX: 0.00028, speedY: 0.00036, phase: 2.3, px: 24 },
+  { x: 0.18, y: 0.2, r: 0.48, role: "primary", alpha: 0.28, speedX: 0.00045, speedY: 0.00038, phase: 0.0, px: 38 },
+  { x: 0.8, y: 0.24, r: 0.46, role: "info", alpha: 0.24, speedX: 0.00032, speedY: 0.00042, phase: 1.7, px: -32 },
+  { x: 0.62, y: 0.72, r: 0.52, role: "secondary", alpha: 0.24, speedX: 0.0004, speedY: 0.0003, phase: 3.1, px: 42 },
+  { x: 0.24, y: 0.82, r: 0.42, role: "error", alpha: 0.15, speedX: 0.00036, speedY: 0.00034, phase: 4.5, px: -28 },
+  { x: 0.48, y: 0.45, r: 0.4, role: "tertiary", alpha: 0.12, speedX: 0.00028, speedY: 0.00036, phase: 2.3, px: 24 },
 ];
 
 // Flowing silk aurora ribbons layered over orbs with screen blending.
 const RIBBONS = [
-  { yBase: 0.58, amp: 52, freq: 0.0028, speed: 0.0006, rgb: "134, 239, 172", alpha: 0.09, width: 140 },
-  { yBase: 0.42, amp: 64, freq: 0.0022, speed: -0.00045, rgb: "167, 139, 250", alpha: 0.09, width: 160 },
-  { yBase: 0.68, amp: 44, freq: 0.0034, speed: 0.0005, rgb: "14, 165, 233", alpha: 0.07, width: 120 },
+  { yBase: 0.58, amp: 52, freq: 0.0028, speed: 0.0006, role: "primary", alpha: 0.09, width: 140 },
+  { yBase: 0.42, amp: 64, freq: 0.0022, speed: -0.00045, role: "secondary", alpha: 0.085, width: 160 },
+  { yBase: 0.68, amp: 44, freq: 0.0034, speed: 0.0005, role: "info", alpha: 0.07, width: 120 },
 ];
 
-function drawAuraFrame(ctx, width, height, elapsedMs, pointer, isLight, isAmoled) {
+function drawAuraFrame(ctx, width, height, elapsedMs, pointer, isLight, isAmoled, palette = FALLBACK_PALETTE) {
   ctx.globalCompositeOperation = "source-over";
-  ctx.fillStyle = isAmoled ? "#000000" : isLight ? "#f4f7fb" : "#07090e";
+  ctx.fillStyle = isAmoled ? "#000000" : palette.bg;
   ctx.fillRect(0, 0, width, height);
 
-  const scale = isLight ? 0.35 : isAmoled ? 0.5 : 1;
+  const scale = isLight ? 0.3 : isAmoled ? 0.5 : 1;
   const dx = pointer.x - 0.5;
   const dy = pointer.y - 0.5;
   const minDim = Math.max(width, height);
@@ -31,14 +70,15 @@ function drawAuraFrame(ctx, width, height, elapsedMs, pointer, isLight, isAmoled
 
   for (let i = 0; i < ORBS.length; i++) {
     const orb = ORBS[i];
+    const rgb = palette[orb.role] || FALLBACK_PALETTE.primary;
     const cx = (orb.x + Math.sin(elapsedMs * orb.speedX + orb.phase) * 0.11) * width + dx * orb.px;
     const cy = (orb.y + Math.cos(elapsedMs * orb.speedY + orb.phase) * 0.1) * height + dy * orb.px;
     const radius = orb.r * minDim * (0.94 + Math.sin(elapsedMs * 0.0007 + orb.phase) * 0.08);
     const alpha = orb.alpha * scale;
 
     const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
-    grad.addColorStop(0, `rgba(${orb.rgb}, ${alpha})`);
-    grad.addColorStop(0.55, `rgba(${orb.rgb}, ${alpha * 0.24})`);
+    grad.addColorStop(0, `rgba(${rgb}, ${alpha})`);
+    grad.addColorStop(0.55, `rgba(${rgb}, ${alpha * 0.24})`);
     grad.addColorStop(1, "rgba(0, 0, 0, 0)");
 
     ctx.fillStyle = grad;
@@ -49,8 +89,9 @@ function drawAuraFrame(ctx, width, height, elapsedMs, pointer, isLight, isAmoled
 
   for (let r = 0; r < RIBBONS.length; r++) {
     const rib = RIBBONS[r];
+    const rgb = palette[rib.role] || FALLBACK_PALETTE.primary;
     ctx.beginPath();
-    ctx.strokeStyle = `rgba(${rib.rgb}, ${rib.alpha * scale})`;
+    ctx.strokeStyle = `rgba(${rgb}, ${rib.alpha * scale})`;
     ctx.lineWidth = rib.width;
     ctx.lineCap = "round";
     const step = Math.max(24, Math.floor(width / 28));
@@ -69,7 +110,8 @@ function drawAuraFrame(ctx, width, height, elapsedMs, pointer, isLight, isAmoled
 function PixelLiveCanvas({ active }) {
   const canvasRef = useRef(null);
 
-  useEffect(() => {
+  // Use layout effect so switching to Pixel Live paints synchronously before View Transition snapshots.
+  useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || typeof window === "undefined") return undefined;
     let ctx = null;
@@ -86,12 +128,18 @@ function PixelLiveCanvas({ active }) {
     let pointerRaf = null;
     let width = window.innerWidth || 1280;
     let height = window.innerHeight || 720;
+    let palette = readThemePalette();
     const pointer = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5 };
     const startTime = performance.now();
 
     const getThemeFlags = () => {
       const theme = document.documentElement.dataset.theme;
       return { isLight: theme === "light", isAmoled: theme === "amoled" };
+    };
+
+    const drawNow = elapsed => {
+      const { isLight, isAmoled } = getThemeFlags();
+      drawAuraFrame(ctx, width, height, elapsed, pointer, isLight, isAmoled, palette);
     };
 
     const resize = () => {
@@ -101,8 +149,7 @@ function PixelLiveCanvas({ active }) {
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const { isLight, isAmoled } = getThemeFlags();
-      drawAuraFrame(ctx, width, height, performance.now() - startTime, pointer, isLight, isAmoled);
+      drawNow(performance.now() - startTime);
     };
 
     const onPointerMove = event => {
@@ -119,8 +166,7 @@ function PixelLiveCanvas({ active }) {
     const renderLoop = now => {
       pointer.x += (pointer.tx - pointer.x) * 0.03;
       pointer.y += (pointer.ty - pointer.y) * 0.03;
-      const { isLight, isAmoled } = getThemeFlags();
-      drawAuraFrame(ctx, width, height, now - startTime, pointer, isLight, isAmoled);
+      drawNow(now - startTime);
       if (active && !reduced) {
         rafId = requestAnimationFrame(renderLoop);
       } else {
@@ -133,8 +179,7 @@ function PixelLiveCanvas({ active }) {
       if (reduced) {
         if (rafId != null) cancelAnimationFrame(rafId);
         rafId = null;
-        const { isLight, isAmoled } = getThemeFlags();
-        drawAuraFrame(ctx, width, height, 0, { x: 0.5, y: 0.5 }, isLight, isAmoled);
+        drawNow(0);
       } else if (active && rafId == null) {
         rafId = requestAnimationFrame(renderLoop);
       }
@@ -142,13 +187,14 @@ function PixelLiveCanvas({ active }) {
 
     const themeObserver = typeof MutationObserver === "function"
       ? new MutationObserver(() => {
-        if (!active || reduced) {
-          const { isLight, isAmoled } = getThemeFlags();
-          drawAuraFrame(ctx, width, height, 0, { x: 0.5, y: 0.5 }, isLight, isAmoled);
-        }
+        palette = readThemePalette();
+        drawNow(reduced ? 0 : performance.now() - startTime);
       })
       : null;
-    themeObserver?.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    themeObserver?.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme", "data-accent", "data-backdrop", "style"],
+    });
 
     let resizeObserver = null;
     if (typeof ResizeObserver === "function" && canvas.parentElement) {
@@ -180,10 +226,10 @@ function PixelLiveCanvas({ active }) {
 }
 
 /**
- * Full-viewport fixed background supporting three toggleable modes:
- * - 'pixel-live': animated Android Pixel-style Dark Aura canvas with silk ribbons & parallax
- * - 'market-grid': static obsidian wireframe grid with emerald/crimson corner glows & polylines
- * - 'matte': flat #121214 background with zero blur/canvas overhead
+ * Full-viewport fixed background supporting three theme-synced modes:
+ * - 'pixel-live': animated aurora canvas & ribbons tinted from active Material 3 roles
+ * - 'market-grid': wireframe grid with theme-synced corner glows & polylines
+ * - 'matte': flat surface background with zero blur/canvas overhead
  */
 export default function PixelAuraBackground({ mode = "pixel-live" }) {
   return (
@@ -196,12 +242,12 @@ export default function PixelAuraBackground({ mode = "pixel-live" }) {
           <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
             <defs>
               <pattern id="marketWireGrid" width="52" height="52" patternUnits="userSpaceOnUse">
-                <path d="M 52 0 L 0 0 0 52" fill="none" stroke="rgba(255,255,255,0.045)" strokeWidth="1" />
+                <path className="wt-pixel-aura-grid-line" d="M 52 0 L 0 0 0 52" fill="none" strokeWidth="1" />
               </pattern>
             </defs>
             <rect width="1440" height="900" fill="url(#marketWireGrid)" />
-            <polyline points="0,720 180,620 340,650 560,480 780,500 1020,330 1440,220" fill="none" stroke="rgba(134,239,172,0.3)" strokeWidth="2" />
-            <polyline points="0,280 240,360 460,330 720,460 980,430 1240,580 1440,630" fill="none" stroke="rgba(252,165,165,0.24)" strokeWidth="1.8" strokeDasharray="6 6" />
+            <polyline className="wt-pixel-aura-line-primary" points="0,720 180,620 340,650 560,480 780,500 1020,330 1440,220" fill="none" strokeWidth="2" />
+            <polyline className="wt-pixel-aura-line-error" points="0,280 240,360 460,330 720,460 980,430 1240,580 1440,630" fill="none" strokeWidth="1.8" strokeDasharray="6 6" />
           </svg>
         </div>
       )}

@@ -1,5 +1,5 @@
 import { argbFromHex, Hct, hexFromArgb, TonalPalette } from "@material/material-color-utilities";
-import { seedOf } from "./preferences";
+import { backdropModes, defaultBackdrop, seedOf } from "./preferences";
 
 // Based on Tonal Spot. Keep greys neutral and reserve separate hues for financial meaning.
 // Each palette can supply any HCT tone from 0 to 100.
@@ -64,9 +64,19 @@ export function createRoles(seed, mode) {
   return roles;
 }
 
+const MATTE_BACKGROUNDS = {
+  light: "#f4f4f5",
+  dark: "#121214",
+  amoled: "#000000",
+};
+
 export function applyTheme(theme, darkSystem) {
   const mode = theme.mode === "system" ? (darkSystem ? "dark" : "light") : theme.mode;
+  const backdrop = backdropModes.includes(theme.backdrop) ? theme.backdrop : defaultBackdrop;
   const roles = createRoles(seedOf(theme), mode);
+  if (backdrop === "matte") {
+    roles.background = MATTE_BACKGROUNDS[mode] || MATTE_BACKGROUNDS.dark;
+  }
   const root = document.documentElement;
   for (const [name, value] of Object.entries(roles)) {
     const token = name.replace(/[A-Z]/g, letter => "-" + letter.toLowerCase());
@@ -75,6 +85,7 @@ export function applyTheme(theme, darkSystem) {
   root.dataset.theme = mode;
   root.dataset.themePreference = theme.mode;
   root.dataset.accent = theme.accent;
+  root.dataset.backdrop = backdrop;
   root.dataset.font = theme.systemFont ? "system" : "roboto";
   root.style.colorScheme = mode === "light" ? "light" : "dark";
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", roles.background);

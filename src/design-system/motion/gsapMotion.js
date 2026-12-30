@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useReducedMotion } from "./useReducedMotion";
+export { revealThemeFromPoint } from "./viewTransition";
 
 let gsapPromise = null;
 
@@ -47,49 +48,6 @@ export function useGsapMotion(callback, deps, scopeRef) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reduced, ...deps]);
-}
-
-/**
- * Circular View Transition reveal expanding from a toggle button center.
- * Falls back instantly when View Transitions are unsupported or motion is reduced.
- */
-export function revealThemeFromPoint(origin, apply) {
-  const canTransition =
-    !prefersReduced() &&
-    typeof document !== "undefined" &&
-    typeof document.startViewTransition === "function";
-
-  if (!canTransition || !origin) {
-    apply();
-    return;
-  }
-
-  const x = origin.x;
-  const y = origin.y;
-  const maxRadius = Math.hypot(
-    Math.max(x, window.innerWidth - x),
-    Math.max(y, window.innerHeight - y)
-  );
-
-  const transition = document.startViewTransition(() => {
-    apply();
-  });
-
-  transition.ready?.then(() => {
-    document.documentElement.animate(
-      {
-        clipPath: [
-          `circle(0px at ${x}px ${y}px)`,
-          `circle(${maxRadius}px at ${x}px ${y}px)`,
-        ],
-      },
-      {
-        duration: 380,
-        easing: "cubic-bezier(.2, 0, 0, 1)",
-        pseudoElement: "::view-transition-new(root)",
-      }
-    );
-  }).catch(() => {});
 }
 
 export async function animateValidationError(element) {

@@ -59,42 +59,88 @@ function renderPicker() {
   });
 }
 
-test("opens Appearance sheet, validates hex color and disables Apply when invalid", () => {
+test("opens non-modal Appearance popover without showModal, validates hex color and disables Apply when invalid", () => {
+  const modalSpy = jest.spyOn(HTMLDialogElement.prototype, "showModal");
+  try {
+    renderPicker();
+    const trigger = container.querySelector('button[aria-label="Open theme settings"]');
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+
+    act(() => trigger.click());
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    expect(modalSpy).not.toHaveBeenCalled();
+    const dialog = document.body.querySelector("dialog");
+    expect(dialog.classList.contains("wt-appearance-popover")).toBe(true);
+    expect(dialog.open).toBe(true);
+    expect(dialog.getAttribute("popover")).toBe("manual");
+    expect(trigger.getAttribute("aria-controls")).toBe(dialog.id);
+
+    const hexInput = [...dialog.querySelectorAll('input[type="text"]')][0];
+    const apply = [...dialog.querySelectorAll("button")].find(button => button.textContent === "Apply");
+    expect(apply.disabled).toBe(false);
+
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+      setter.call(hexInput, "#xyz");
+      hexInput.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(hexInput.getAttribute("aria-invalid")).toBe("true");
+    expect(apply.disabled).toBe(true);
+    expect(dialog.querySelector('[role="alert"]').textContent).toContain("six hex digits");
+
+    const color = dialog.querySelector('input[aria-label="Custom accent color"]');
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(color, "#123456");
+      color.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(hexInput.value).toBe("#123456");
+    expect(apply.disabled).toBe(false);
+
+    act(() => {
+      [...dialog.querySelectorAll("button")].find(button => button.textContent === "Cancel").click();
+    });
+    expect(document.body.querySelector("dialog")).toBeNull();
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  } finally {
+    modalSpy.mockRestore();
+  }
+});
+
+test("previews, reverts, resets and commits backdrop modes synced with theme", () => {
   renderPicker();
   const trigger = container.querySelector('button[aria-label="Open theme settings"]');
-  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  const getRadio = (dialog, label) => [...dialog.querySelectorAll("label")]
+    .find(el => el.textContent.trim() === label)?.querySelector('input[type="radio"]');
 
   act(() => trigger.click());
-  expect(trigger.getAttribute("aria-expanded")).toBe("true");
-  const dialog = document.body.querySelector("dialog");
-  expect(dialog.open).toBe(true);
+  let dialog = document.body.querySelector("dialog");
+  expect(document.documentElement.dataset.backdrop).toBe("pixel-live");
 
-  const hexInput = [...dialog.querySelectorAll('input[type="text"]')][0];
-  const apply = [...dialog.querySelectorAll("button")].find(button => button.textContent === "Apply");
-  expect(apply.disabled).toBe(false);
+  act(() => getRadio(dialog, "Market Grid").click());
+  expect(document.documentElement.dataset.backdrop).toBe("market-grid");
+  expect(localStorage.getItem("wealthtracker.theme.backdrop")).toBeNull();
 
-  act(() => {
-    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
-    setter.call(hexInput, "#xyz");
-    hexInput.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  expect(hexInput.getAttribute("aria-invalid")).toBe("true");
-  expect(apply.disabled).toBe(true);
-  expect(dialog.querySelector('[role="alert"]').textContent).toContain("six hex digits");
+  // Cancel reverts unsaved backdrop preview.
+  act(() => [...dialog.querySelectorAll("button")].find(button => button.textContent === "Cancel").click());
+  expect(document.documentElement.dataset.backdrop).toBe("pixel-live");
 
-  const color = dialog.querySelector('input[aria-label="Custom accent color"]');
-  act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(color, "#123456");
-    color.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  expect(hexInput.value).toBe("#123456");
-  expect(apply.disabled).toBe(false);
+  // Apply persists Matte M3 and updates background token.
+  act(() => trigger.click());
+  dialog = document.body.querySelector("dialog");
+  act(() => getRadio(dialog, "Matte M3").click());
+  expect(document.documentElement.dataset.backdrop).toBe("matte");
+  expect(document.documentElement.style.getPropertyValue("--md-sys-color-background")).toBe("#121214");
+  act(() => [...dialog.querySelectorAll("button")].find(button => button.textContent === "Apply").click());
+  expect(localStorage.getItem("wealthtracker.theme.backdrop")).toBe("matte");
 
-  act(() => {
-    [...dialog.querySelectorAll("button")].find(button => button.textContent === "Cancel").click();
-  });
+  // Reset returns backdrop to pixel-live and outside click dismisses without saving.
+  act(() => trigger.click());
+  dialog = document.body.querySelector("dialog");
+  act(() => [...dialog.querySelectorAll("button")].find(button => button.textContent === "Reset").click());
+  expect(document.documentElement.dataset.backdrop).toBe("pixel-live");
+  act(() => document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })));
   expect(document.body.querySelector("dialog")).toBeNull();
-  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  expect(document.documentElement.dataset.backdrop).toBe("matte");
 });
 
 test("shows dismissible alert when device storage fails on Apply", () => {

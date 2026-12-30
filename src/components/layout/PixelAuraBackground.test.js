@@ -37,12 +37,15 @@ describe("PixelAuraBackground", () => {
     expect(el.querySelector(".wt-pixel-aura-grain")).not.toBeNull();
   });
 
-  test("renders market-grid SVG wireframe with grain overlay", () => {
+  test("renders market-grid SVG wireframe with theme-synced classes and grain overlay", () => {
     act(() => root.render(<PixelAuraBackground mode="market-grid" />));
     const el = container.querySelector(".wt-pixel-aura");
     expect(el.dataset.mode).toBe("market-grid");
     expect(el.querySelector("canvas")).toBeNull();
     expect(el.querySelector("svg")).not.toBeNull();
+    expect(el.querySelector(".wt-pixel-aura-grid-line")).not.toBeNull();
+    expect(el.querySelector(".wt-pixel-aura-line-primary")).not.toBeNull();
+    expect(el.querySelector(".wt-pixel-aura-line-error")).not.toBeNull();
     expect(el.querySelector(".wt-pixel-aura-grain")).not.toBeNull();
   });
 
