@@ -1,6 +1,6 @@
 # Essentials design and motion map
 
-Use this as an optional design reference for [personal workflows](MASTER_PLAN.md#personal-use-takes-priority). Matching every animation is outside the current scope.
+Use this as an optional design reference for personal workflows. Matching every animation is outside the current scope.
 
 Reviewed the fetched [Essentials tree](https://github.com/sameerasw/essentials/tree/6dce7cdb6bf9143611d914b4be1df57df5cbc95f) on 23 December 2026. Paths below start at `app/src/main/java/com/sameerasw/essentials/`. The [MIT license](https://github.com/sameerasw/essentials/blob/6dce7cdb6bf9143611d914b4be1df57df5cbc95f/LICENSE) credits Sameera Sandakelum (2025). This is an independent React implementation. No Kotlin, fonts or artwork were imported. Retain the applicable license and attribution if any reference material is reused later.
 
@@ -27,4 +27,4 @@ Reviewed the fetched [Essentials tree](https://github.com/sameerasw/essentials/t
 
 ## Foundation status
 
-See the [implemented controls and token inventory](DESIGN_SYSTEM.md). The web implementation uses HCT palettes, locally bundled Roboto Flex and Material Symbols Rounded, sampled spring curves, native radios, connected groups, accessible switches, a responsive modal and a development gallery. The dashboard, entry gates and HDFC review use the new components. Other financial pages still contain legacy styling. Interactive controls are progressively replacing older CSS and GSAP effects.
+See the [implemented controls and token inventory](DESIGN_SYSTEM.md). The web implementation uses Material 3 Obsidian-Slate glassmorphism (`PixelAuraBackground` with `pixel-live`, `market-grid`, and `matte` modes), privacy blur, HCT palettes, locally bundled Roboto Flex and Material Symbols Rounded, native accessible controls, responsive modals, and lazy-loaded GSAP motion honoring `prefers-reduced-motion`.

@@ -102,6 +102,9 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowActions, ro
   const [current, setCurrent] = useState(1);
   const [ids, setIds] = useState(new Set());
   const [pending, setPending] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const confirmingRef = useRef(false);
+  const cancelledRef = useRef(false);
   const status = useRef(null);
   const rowRefs = useRef(new Map());
   const swipeState = useRef(null);
@@ -116,6 +119,17 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowActions, ro
   const blocked = pending?.some(row => !canDelete(row));
   const hasActionCol = Boolean(onEdit || rowActions);
 
+  useEffect(() => () => {
+    cancelledRef.current = true;
+  }, []);
+
+  function dismiss() {
+    cancelledRef.current = true;
+    confirmingRef.current = false;
+    setDeleting(false);
+    setPending(null);
+  }
+
   function toggle(items, remove) {
     const next = new Set(ids);
     for (const item of items) {
@@ -126,12 +140,25 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowActions, ro
   }
 
   async function confirm() {
-    if (changed || blocked) return;
-    if (pending.length === rows.length && pending.length === 1) {
-      const node = rowRefs.current.get(rowKey(pending[0]));
-      if (node) await animateRowCollapse(node);
+    if (!pending || changed || blocked || confirmingRef.current) return;
+    const targets = pending;
+    confirmingRef.current = true;
+    cancelledRef.current = false;
+    setDeleting(true);
+    const collapseLast = targets.length === rows.length && targets.length === 1;
+    const node = collapseLast ? rowRefs.current.get(rowKey(targets[0])) : null;
+    if (node) {
+      await animateRowCollapse(node);
+      if (cancelledRef.current) {
+        node.style.opacity = "";
+        node.style.transform = "";
+        return;
+      }
     }
-    pending.forEach(row => onDelete(selectionKey(row)));
+    if (cancelledRef.current) return;
+    targets.forEach(row => onDelete(selectionKey(row)));
+    confirmingRef.current = false;
+    setDeleting(false);
     setIds(new Set());
     setPending(null);
     status.current?.focus();
@@ -272,12 +299,12 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowActions, ro
       )}
       {pending && (
         <Modal contentLabel="Records to delete" title={pending.length === 1 ? "Delete this record?" : "Delete " + pending.length + " records?"}
-          onDismiss={() => setPending(null)} actions={<>
-            <Button variant="text" onClick={() => setPending(null)}>Cancel</Button>
-            <HoldToDeleteButton disabled={changed || blocked} onConfirm={confirm} aria-label="Hold 1.2s to delete permanently">
+          onDismiss={dismiss} actions={<>
+            <Button variant="text" onClick={dismiss}>Cancel</Button>
+            <HoldToDeleteButton disabled={changed || blocked || deleting} onConfirm={confirm} aria-label="Hold 1.2s to delete permanently">
               Hold 1.2s
             </HoldToDeleteButton>
-            <Button variant="danger" disabled={changed || blocked} onClick={confirm}>Delete permanently</Button>
+            <Button variant="danger" disabled={changed || blocked || deleting} onClick={confirm}>Delete permanently</Button>
           </>}>
           {changed ? <p role="alert">The selection changed. Close this dialog and review the records again.</p> :
             <>This cannot be undone. Hold the button for 1.2s (release cancels), or press Delete permanently for keyboard confirmation.
