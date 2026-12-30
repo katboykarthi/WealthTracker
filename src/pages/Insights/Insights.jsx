@@ -27,6 +27,10 @@ export default function InsightsPage({ cash, wealth, goals, allocation, book, sh
   const { incomes, expenses, currency } = cash;
   const data = usePeriod(incomes, expenses, "3m");
   const { income, expense, incoming, outgoing, earnings, purchases, refunds } = data;
+  const totalDated = useMemo(
+    () => [...incomes, ...expenses].filter(item => parseEntryDate(item)).length,
+    [incomes, expenses]
+  );
   const trend = useMemo(() => buildMonthlyTrendData(incoming, outgoing), [incoming, outgoing]);
   const highest = expense === null ? null : purchases.reduce((max, item) =>
     !max || cashAmount(item) > cashAmount(max) ? item : max, null);
@@ -64,7 +68,14 @@ export default function InsightsPage({ cash, wealth, goals, allocation, book, sh
       )}
       <PeriodSummary data={data} cash={cash} />
       {trend.length === 0
-        ? <EmptyState icon="timeline" title="No monthly trend">Choose a period with dated records.</EmptyState>
+        ? <EmptyState icon="timeline" title="No monthly trend">
+            <span>{data.period !== "all" && totalDated > 0
+              ? "No dated records fall in the selected period."
+              : "Add dated income or expense records to view trends."}</span>
+            {data.period !== "all" && totalDated > 0 && (
+              <Button variant="tonal" onClick={() => data.setPeriod("all")}>Show all time</Button>
+            )}
+          </EmptyState>
         : <>
             <section className="wt-finance-panel">
               <h2>Monthly income and expenses</h2>

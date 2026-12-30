@@ -1,4 +1,5 @@
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
+import { useTheme } from "../../design-system/theme/ThemeProvider";
 import { formatCurrency } from "../../utils/formatCurrency";
 
 const tooltipStyle = {
@@ -7,21 +8,22 @@ const tooltipStyle = {
 };
 
 export default function AllocationChart({ data, currency, animate, centerLabel, centerValue }) {
+  const privacyBlur = Boolean(useTheme()?.privacyBlur);
   return (
     <div style={{ position: "relative" }} inert aria-hidden="true">
       <ResponsiveContainer width="100%" height={190}>
         <PieChart>
           <Pie stroke="var(--md-sys-color-surface-container-low)" strokeWidth={3} data={data} dataKey="value"
             cx="50%" cy="50%" outerRadius={72} innerRadius={46} isAnimationActive={animate}>
-            {data.map(slice => <Cell key={slice.name} fill={slice.color} />)}
+            {data.map((slice, index) => <Cell key={`${slice.name}-${index}`} fill={slice.color} />)}
           </Pie>
-          <Tooltip {...tooltipStyle} formatter={value => formatCurrency(value, currency)} />
+          <Tooltip {...tooltipStyle} formatter={value => privacyBlur ? "Hidden" : formatCurrency(value, currency)} />
         </PieChart>
       </ResponsiveContainer>
       {centerValue && (
         <div className="wt-donut-center">
           {centerLabel && <span>{centerLabel}</span>}
-          <strong className="money">{centerValue}</strong>
+          <strong className="money">{privacyBlur ? "••••" : centerValue}</strong>
         </div>
       )}
     </div>

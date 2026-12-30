@@ -4,7 +4,7 @@ import { useIsMobile } from "../../hooks/useWindowSize";
 import Icon from "../../design-system/Icon";
 
 const Rail = styled.aside(({ $collapsed }) => ({
-  inlineSize: $collapsed ? 80 : 240,
+  inlineSize: $collapsed ? 76 : 244,
   minBlockSize: 0,
   flexShrink: 0,
   overflow: "hidden",
@@ -20,16 +20,17 @@ const Rail = styled.aside(({ $collapsed }) => ({
   backdropFilter: "var(--wt-glass-blur-heavy)",
   WebkitBackdropFilter: "var(--wt-glass-blur-heavy)",
   border: "1px solid var(--wt-sidebar-border, var(--wt-glass-border))",
-  boxShadow: "0 20px 44px rgba(0, 0, 0, 0.24)",
+  boxShadow: "0 18px 40px rgba(0, 0, 0, 0.16)",
   transition: "inline-size var(--motion-rail) var(--motion-emphasized), background 0.35s ease, border-color 0.35s ease",
 }));
 const RailTop = styled.div(({ $collapsed }) => ({
   minBlockSize: 64,
-  padding: $collapsed ? "12px 10px" : "12px 14px 8px",
+  padding: $collapsed ? "12px 10px 8px" : "14px 12px 10px 16px",
   display: "flex",
   alignItems: "center",
   justifyContent: $collapsed ? "center" : "space-between",
   gap: 8,
+  borderBlockEnd: "1px solid color-mix(in srgb, var(--wt-sidebar-text, var(--md-sys-color-on-surface)) 8%, transparent)",
 }));
 const BrandRow = styled.div({
   display: "flex",
@@ -47,6 +48,10 @@ const BrandMark = styled.span({
   background: "var(--md-sys-color-primary)",
   color: "var(--md-sys-color-on-primary)",
 });
+const BrandMeta = styled.div({
+  display: "grid",
+  minInlineSize: 0,
+});
 const BrandText = styled.span({
   font: "var(--type-label)",
   fontWeight: 760,
@@ -56,38 +61,88 @@ const BrandText = styled.span({
   textOverflow: "ellipsis",
   color: "var(--wt-sidebar-text, var(--md-sys-color-on-surface))",
 });
+const BrandSub = styled.span({
+  fontSize: "0.6875rem",
+  color: "var(--wt-sidebar-muted, var(--md-sys-color-on-surface-variant))",
+  whiteSpace: "nowrap",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+});
 const Toggle = styled.button({
   flexShrink: 0,
-  inlineSize: 40,
-  blockSize: 40,
-  borderRadius: "50%",
+  inlineSize: 38,
+  blockSize: 38,
+  borderRadius: 12,
   border: "none",
   display: "grid",
   placeItems: "center",
   background: "transparent",
   color: "var(--wt-sidebar-text, var(--md-sys-color-on-surface))",
-  "&:hover": { background: "rgba(255, 255, 255, 0.1)" },
+  transition: "background var(--motion-effect)",
+  "&:hover": {
+    background: "color-mix(in srgb, var(--wt-sidebar-text, var(--md-sys-color-on-surface)) 10%, transparent)",
+  },
 });
-const Nav = styled.nav({ display: "grid", alignContent: "start", gap: 6, padding: "8px 10px", overflowY: "auto", flex: 1 });
+const Nav = styled.nav({
+  display: "grid",
+  alignContent: "start",
+  gap: 4,
+  padding: "12px 10px",
+  overflowY: "auto",
+  flex: 1,
+});
+const NavHeading = styled.span({
+  paddingInline: 12,
+  paddingBlockEnd: 6,
+  fontSize: "0.625rem",
+  fontWeight: 700,
+  letterSpacing: "0.1em",
+  textTransform: "uppercase",
+  color: "var(--wt-sidebar-muted, var(--md-sys-color-on-surface-variant))",
+  opacity: 0.78,
+});
 const MenuButton = styled.button(({ $active, $collapsed }) => ({
+  position: "relative",
   minBlockSize: $collapsed ? 56 : 44,
   inlineSize: "100%",
   flexDirection: $collapsed ? "column" : "row",
-  padding: $collapsed ? "4px 2px" : "0 14px",
+  padding: $collapsed ? "6px 4px" : "0 14px",
   border: "none",
-  borderRadius: $collapsed ? 18 : 999,
+  borderRadius: $collapsed ? 16 : 14,
   display: "flex",
   gap: $collapsed ? 3 : 12,
   alignItems: "center",
   justifyContent: $collapsed ? "center" : "flex-start",
-  color: $active ? "var(--wt-sidebar-active-text, var(--md-sys-color-on-primary))" : "var(--wt-sidebar-muted, var(--md-sys-color-on-surface-variant))",
+  color: $active
+    ? "var(--wt-sidebar-active-text, var(--md-sys-color-on-primary))"
+    : "var(--wt-sidebar-muted, var(--md-sys-color-on-surface-variant))",
   background: $active ? "var(--wt-sidebar-active-bg, var(--md-sys-color-primary))" : "transparent",
-  font: $collapsed ? "var(--type-caption)" : "var(--type-label)",
-  fontWeight: $active ? 700 : 560,
+  font: $collapsed ? "600 0.6875rem/1.15 var(--font-family)" : "var(--type-label)",
+  fontWeight: $active ? 720 : 560,
   transition: "transform var(--motion-press-curve, var(--motion-fast)), background var(--motion-effect), color var(--motion-effect)",
+  "& > span:last-child": {
+    whiteSpace: "nowrap",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    maxInlineSize: "100%",
+  },
+  "&::before": $active && !$collapsed ? {
+    content: '""',
+    position: "absolute",
+    insetInlineStart: 0,
+    insetBlock: 10,
+    inlineSize: 3,
+    borderRadius: 999,
+    background: "currentColor",
+    opacity: 0.85,
+  } : undefined,
   "&:hover": {
-    background: $active ? "var(--wt-sidebar-active-bg, var(--md-sys-color-primary))" : "rgba(255, 255, 255, 0.08)",
-    color: $active ? "var(--wt-sidebar-active-text, var(--md-sys-color-on-primary))" : "var(--wt-sidebar-text, var(--md-sys-color-on-surface))",
+    background: $active
+      ? "var(--wt-sidebar-active-bg, var(--md-sys-color-primary))"
+      : "color-mix(in srgb, var(--wt-sidebar-text, var(--md-sys-color-on-surface)) 8%, transparent)",
+    color: $active
+      ? "var(--wt-sidebar-active-text, var(--md-sys-color-on-primary))"
+      : "var(--wt-sidebar-text, var(--md-sys-color-on-surface))",
   },
 }));
 const UserChip = styled.div({
@@ -97,8 +152,8 @@ const UserChip = styled.div({
   display: "flex",
   alignItems: "center",
   gap: 10,
-  background: "rgba(255, 255, 255, 0.08)",
-  border: "1px solid var(--wt-sidebar-border, rgba(255, 255, 255, 0.1))",
+  background: "color-mix(in srgb, var(--wt-sidebar-text, var(--md-sys-color-on-surface)) 6%, transparent)",
+  border: "1px solid color-mix(in srgb, var(--wt-sidebar-text, var(--md-sys-color-on-surface)) 10%, transparent)",
   minInlineSize: 0,
 });
 const Avatar = styled.span({
@@ -138,22 +193,26 @@ export default function Sidebar({ navigationRef, sections, activeSection, onNavi
         {!collapsed && (
           <BrandRow>
             <BrandMark aria-hidden="true"><Icon name="up" size={18} /></BrandMark>
-            <BrandText>WealthTracker</BrandText>
+            <BrandMeta>
+              <BrandText>WealthTracker</BrandText>
+              <BrandSub>Personal wealth</BrandSub>
+            </BrandMeta>
           </BrandRow>
         )}
         <Toggle type="button" onClick={onToggleCollapsed} aria-expanded={!collapsed}
           aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}>
-          <Icon name="menu" />
+          <Icon name="menu" size={20} />
         </Toggle>
       </RailTop>
       <Nav aria-label="Primary navigation">
+        {!collapsed && <NavHeading aria-hidden="true">Navigation</NavHeading>}
         {sections.map(({ section, ...details }) => {
           const active = section === activeSection;
           return (
             <MenuButton key={section} data-section={section} type="button" title={section} aria-label={section}
               aria-current={active ? "page" : undefined} $active={active} $collapsed={collapsed}
               onClick={() => onNavigateSection({ section, ...details })}>
-              <Icon name={section.toLowerCase()} filled={active} />
+              <Icon name={section.toLowerCase()} filled={active} size={collapsed ? 22 : 20} />
               <span>{section}</span>
             </MenuButton>
           );

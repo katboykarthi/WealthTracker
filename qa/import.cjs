@@ -98,7 +98,7 @@ async function checkImportedCash(page, width, out, errors, checks) {
   const totals = () => page.locator(".wt-summary strong.money").allTextContents();
   await page.goto("https://fixture.test/?records=empty");
   await button("Tools").click();
-  await button("Income & Expenses").click();
+  await page.getByRole("tab", { name: "Income & Expenses", exact: true }).click();
   await page.locator('input[type="file"]').setInputFiles({
     name: "two-months.csv", mimeType: "text/csv",
     buffer: Buffer.from("Date,Narration,Amount\n2023-12-31,Winter credit,120.25\n2024-01-01,Bus fare,-15.75\n2024-01-02,January pay,32.10"),
@@ -139,7 +139,7 @@ async function checkImportedCash(page, width, out, errors, checks) {
   await currency.selectOption("USD");
   assert.equal(await button("Edit Bus fare").count(), 0);
   await button("Tools").click();
-  await button("Income & Expenses").click();
+  await page.getByRole("tab", { name: "Income & Expenses", exact: true }).click();
   await page.locator('input[type="file"]').setInputFiles({
     name: "expense.csv", mimeType: "text/csv",
     buffer: Buffer.from("Date,Narration,Amount\n2024-01-03,Parking,-2.10"),
@@ -155,7 +155,7 @@ async function checkImportedCash(page, width, out, errors, checks) {
 
 async function checkStatement(page, width, out, errors, checks) {
   await checkAngelUnlock(page, width, out, errors, checks);
-  await page.getByRole("button", { name: "Income & Expenses" }).click();
+  await page.getByRole("tab", { name: "Income & Expenses", exact: true }).click();
   await checkLockedFile(page, width, out, errors, checks);
   const file = {
     name: "example.csv", mimeType: "text/csv",
@@ -298,7 +298,7 @@ async function checkStatement(page, width, out, errors, checks) {
   await button("Done").click();
   await page.getByText("No imports yet").waitFor();
   await source.selectOption("broker");
-  await button("Income & Expenses").click();
+  await page.getByRole("tab", { name: "Income & Expenses", exact: true }).click();
   await upload();
   await dialog.waitFor();
   assert.equal(await dialog.locator("input:checked").count(), 3);
@@ -381,7 +381,7 @@ async function checkStatement(page, width, out, errors, checks) {
   await audit(page, "history", errors, checks);
   await button("Undo").click();
   await button("Undo import").click();
-  await button("Income & Expenses").click();
+  await page.getByRole("tab", { name: "Income & Expenses", exact: true }).click();
   await upload();
   await button("Import 3").waitFor();
   const choices = dialog.getByRole("checkbox");

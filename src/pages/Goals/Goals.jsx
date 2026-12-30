@@ -169,7 +169,10 @@ export default function GoalsPage({ assets, goals, setGoals, currency }) {
     <div ref={pageRef}>
       <FinancePage title="Goals" action={<Button icon="add" onClick={() => setEditor({})}>New goal</Button>}>
         {rows.length === 0
-          ? <EmptyState icon="target" title="No goals yet">Set a target and track your savings or link an asset.</EmptyState>
+          ? <EmptyState icon="target" title="No goals yet">
+              <span>Set a target and track your savings or link an asset.</span>
+              <Button icon="add" onClick={() => setEditor({})}>Create goal</Button>
+            </EmptyState>
           : <>
               <RecordBrowser records={rows} label="goals" columns={columns} sorts={sorts}
                 rowKey={row => rows.indexOf(row)} selectionKey={row => row.record}

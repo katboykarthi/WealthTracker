@@ -5,7 +5,7 @@ import { CategoryManagerPanel } from "../../workflow-ui/categories-rules/Categor
 import { CategorizationRulesPanel } from "../../workflow-ui/categories-rules/CategorizationRulesPanel";
 import { rulePreview } from "./rulePreview";
 
-export function Classification({ cash, initialKind }) {
+export function Classification({ cash, initialKind, compact = false }) {
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState(initialKind);
   const [name, setName] = useState("");
@@ -66,10 +66,10 @@ export function Classification({ cash, initialKind }) {
   }
 
   return <>
-    <Button variant="tonal" disabled={pending} aria-expanded={open} onClick={() => setOpen(!open)}>
+    <Button variant="tonal" icon="category" disabled={pending} aria-expanded={open} onClick={() => setOpen(!open)}>
       {open ? "Hide categories" : "Manage categories"}
     </Button>
-    {open && <>
+    {open && <Modal wide title="Manage categories & rules" onDismiss={() => setOpen(false)}>
       <CategoryManagerPanel categories={categories} activeKind={kind} disabled={pending}
         status={feedback.panel === "categories" ? feedback.status : "idle"} statusMessage={feedback.statusMessage}
         onSelectKind={next => { setKind(next); setName(""); setFeedback({}); }}
@@ -120,6 +120,6 @@ export function Classification({ cash, initialKind }) {
           onToggleRow: (id, selected) => setPreview({ ...preview, rows: preview.rows.map(row =>
             row.id === id && !row.blocked ? { ...row, selected } : row) }),
           onApply: apply, onCancel: () => setPreview(null) }} />
-    </>}
+    </Modal>}
   </>;
 }

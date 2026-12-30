@@ -19,6 +19,7 @@ import { cashAmount, cashLabel, investmentIncome, payoutType } from "./cashFlow"
 import { localDay } from "../wealth/calendar";
 import { calendarDay } from "../accounts/identity";
 import { possibleDuplicates } from "./expenseDuplicates";
+import { readableDescription } from "./readableDescription";
 
 function statementLabel({ statement }) {
   if (!statement) return "";
@@ -66,10 +67,11 @@ function PayoutSummary({ totals, currency, entries, income }) {
   </section>;
 }
 
-const sorts = recordSorts(cashAmount, [
-  { label: "Newest first", compare: (a, b) => parseEntryDate(b) - parseEntryDate(a) },
-  { label: "Oldest first", compare: (a, b) => parseEntryDate(a) - parseEntryDate(b) },
-]);
+const sorts = [
+  { label: "Newest first", compare: (a, b) => (parseEntryDate(b)?.getTime() ?? -Infinity) - (parseEntryDate(a)?.getTime() ?? -Infinity) },
+  { label: "Oldest first", compare: (a, b) => (parseEntryDate(a)?.getTime() ?? Infinity) - (parseEntryDate(b)?.getTime() ?? Infinity) },
+  ...recordSorts(cashAmount),
+];
 
 const quickFilters = [
   { id: "transfer", label: "Transfers", icon: "money", matches: row => row.cashTreatment === "transfer" },
@@ -312,7 +314,10 @@ export default function CashRecords({ book, saveEvent, income = false, cash, onA
   }
 
   const columns = [
-    { label: income ? "Source" : "Expense", render: row => <>{row.name}
+    { label: income ? "Source" : "Expense", render: row => {
+      const display = readableDescription(row.name);
+      return <><span className="wt-record-primary" title={display.raw}>{display.title}</span>
+      {display.simplified && <details className="wt-caption"><summary>Original description</summary>{display.raw}</details>}
       {row.cashTreatment || income ? <span className="wt-caption">{row.cashTreatment && row.cashTreatment !== "standard"
         ? cashLabel(row, income) : incomeTypes.find(([id]) => id === row.incomeType)?.[1] || "Income"}</span> : null}
       {payoutType(row) === "dividend" && row.linkedAssetId != null && <span className="wt-caption">
@@ -323,7 +328,8 @@ export default function CashRecords({ book, saveEvent, income = false, cash, onA
       {row.categoryId && <span className="wt-caption">
         {cash.moneyPlan?.categories.find(item => item.id === row.categoryId)?.name ?? "Review category"}
       </span>}
-      {row.statement && <span className="wt-caption">{statementLabel(row)}</span>}</> },
+      {row.statement && <span className="wt-caption">{statementLabel(row)}</span>}</>;
+    } },
     { label: "Amount", numeric: true, render: row => <span className={row.cashTreatment ? undefined : income ? "wt-gain" : "wt-loss"}>
       {cashAmount(row) === null ? "Check amount" : formatBalance(cashAmount(row), currency)}</span> },
     { label: "Period", render: row => {
@@ -335,8 +341,12 @@ export default function CashRecords({ book, saveEvent, income = false, cash, onA
   ];
 
   return (
-    <FinancePage title={title} action={<Button icon="add" onClick={() => setEditor({})}>Add {kind}</Button>}>
-      {cash.savePlan && <Classification cash={cash} initialKind={kind} />}
+    <FinancePage title={title} action={
+      <div className="wt-form-actions">
+        {cash.savePlan && <Classification cash={cash} initialKind={kind} compact />}
+        <Button icon="add" onClick={() => setEditor({})}>Add {kind}</Button>
+      </div>
+    }>
       <PeriodSummary data={data} cash={cash} />
       {outsidePeriod > 0 && <div className="wt-form-actions">
         <span className="wt-caption">{outsidePeriod} {kind} {outsidePeriod === 1 ? "entry is" : "entries are"} outside this period.</span>

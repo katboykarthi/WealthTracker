@@ -1,7 +1,20 @@
 import { computeGaps, getDefaultTargets, mapAssetsToCategories } from "../pages/Allocation/allocationHelpers";
 import { buildMonthlyTrendData, filterByRange, getDateRangeForFilter, parseEntryDate } from "./dateFilters";
 import { calcEndDate, calcOutstanding, calcPctPaid, recordedBalance } from "./liabilityCalc";
-import { buildSnapshotChartData, formatBalance } from "./formatting";
+import { buildSnapshotChartData, formatBalance, formatCurrency, formatPercent } from "./formatting";
+
+test("compact currency formatting places minus sign before symbol and avoids negative zero", () => {
+  expect(formatCurrency(-35500, "INR")).toBe("−₹35.5K");
+  expect(formatCurrency(-120000, "INR")).toBe("−₹1.20L");
+  expect(formatCurrency(15000000, "INR")).toBe("₹1.50Cr");
+  expect(formatCurrency(-35500, "USD")).toBe("−USD 35.5K");
+  expect(formatCurrency(2500000, "USD")).toBe("USD 2.50M");
+  expect(formatCurrency(0, "INR")).toBe("₹0");
+  expect(formatCurrency(-0, "INR", { signed: true })).toBe("₹0");
+  expect(formatCurrency(12500, "INR", { signed: true })).toBe("+₹12.5K");
+  expect(formatPercent(-19.6)).toBe("−19.6%");
+  expect(formatPercent(-0.01, 1)).toBe("0.0%");
+});
 
 test("cash summary preserves two digits, signs and unavailable values", () => {
   expect(formatBalance(5450.5, "INR", false, 2)).toBe("₹5,450.50");

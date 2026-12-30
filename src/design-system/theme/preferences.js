@@ -6,6 +6,12 @@ export const seeds = {
 };
 export const modes = ["system", "light", "dark", "amoled"];
 export const backdropModes = ["pixel-live", "rose", "market-grid", "matte"];
+export const backdropCapabilities = {
+  "pixel-live": { modes: ["system", "light", "dark", "amoled"], supportsPalette: true },
+  rose: { modes: [], supportsPalette: false },
+  "market-grid": { modes: ["system", "light", "dark", "amoled"], supportsPalette: true },
+  matte: { modes: ["system", "light", "dark", "amoled"], supportsPalette: true },
+};
 export const defaultBackdrop = "pixel-live";
 export const defaults = {
   mode: "dark",

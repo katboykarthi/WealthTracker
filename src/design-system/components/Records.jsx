@@ -253,9 +253,14 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowActions, ro
           </tr>
         </thead>
         <tbody>
-          {visible.map(row => {
-            const key = rowKey(row);
-            return (
+          {(() => {
+            const seenKeys = new Map();
+            return visible.map((row, rowIndex) => {
+              const raw = String(rowKey(row) ?? rowIndex);
+              const count = seenKeys.get(raw) || 0;
+              seenKeys.set(raw, count + 1);
+              const key = count === 0 ? raw : `${raw}#${count}`;
+              return (
               <tr
                 key={key}
                 ref={el => { if (el) rowRefs.current.set(key, el); else rowRefs.current.delete(key); }}
@@ -284,8 +289,9 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowActions, ro
                     : <IconButton icon="edit" label={"Edit " + row.name} onClick={() => onEdit(row)} />}
                 </td>}
               </tr>
-            );
-          })}
+              );
+            });
+          })()}
         </tbody>
       </table>
       {pages > 1 && (

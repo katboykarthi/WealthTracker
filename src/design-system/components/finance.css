@@ -3,10 +3,10 @@
   inline-size: 100%;
   max-inline-size: 1180px;
   margin-inline: auto;
-  padding: var(--space-6) var(--gutter);
+  padding: var(--space-5) var(--gutter);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-6);
+  gap: var(--space-4);
   color: var(--md-sys-color-on-surface);
   overflow-wrap: anywhere;
 }
@@ -19,6 +19,7 @@
 .wt-finance > header { justify-content: space-between; }
 .wt-history-toggle { cursor: pointer; min-block-size: var(--target); padding-block: var(--space-3); }
 .wt-finance > .wt-field { max-inline-size: 22rem; }
+.wt-finance > .wt-tabs { inline-size: fit-content; max-inline-size: 100%; justify-self: start; }
 .wt-finance h1 { margin: 0; font: var(--type-headline); letter-spacing: -.025em; }
 .wt-finance h2 { margin: 0; font: var(--type-title); }
 .wt-finance-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
@@ -39,7 +40,7 @@
   text-align: center;
   font: var(--type-body);
   color: var(--md-sys-color-on-surface-variant);
-  padding-block: var(--space-8);
+  padding-block: var(--space-6);
 }
 .wt-empty-compact {
   margin: 0;

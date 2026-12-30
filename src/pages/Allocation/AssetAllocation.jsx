@@ -2,7 +2,7 @@ import { ContributionDialog } from "./ContributionDialog";
 import { ScenarioDialog } from "./ScenarioDialog";
 import { ExposureDialog } from "./ExposureDialog";
 import { useState } from "react";
-import { Button } from "../../design-system/components/Controls";
+import { Button, SelectField } from "../../design-system/components/Controls";
 import { FinancePage, EmptyState } from "../../design-system/components/Finance";
 import { useCurrencyView } from "../../features/wealth/CurrencyView";
 import { assetSummary } from "../../features/wealth/valuation";
@@ -16,6 +16,7 @@ export default function AssetAllocation({ assets, currency, allocation, saveRegi
   const { rows: portfolio, currency: unit, picker } = useCurrencyView(assets, currency);
   const summary = assetSummary(portfolio);
   const notes = valuationNotes(summary);
+  const [planCurrency, setPlanCurrency] = useState(unit === "USD" ? "USD" : "INR");
   const [planning, setPlanning] = useState(false);
   const [scenario, setScenario] = useState(false);
   const [geography, setGeography] = useState(false);
@@ -32,15 +33,33 @@ export default function AssetAllocation({ assets, currency, allocation, saveRegi
           : <div role="status">Loading targets…</div>}
       {notes && <span className="wt-caption">{notes}</span>}
       {((moneyPlan && savePlan) || ["INR", "USD"].includes(unit) || portfolio.length > 0 || canPlan) && (
-        <div className="wt-form-actions">
-          {moneyPlan && savePlan && ["INR", "USD"].map(code => <Button key={code} variant="tonal" onClick={() => setPlanning(code)}>
-            Monthly investment plan ({code})
-          </Button>)}
-          {["INR", "USD"].includes(unit) && <Button variant="tonal" onClick={() => setScenario(true)}>Explore scenarios</Button>}
-          {portfolio.length > 0 && <Button variant="tonal" onClick={() => setGeography(true)}>Explore geographic exposure</Button>}
-          {canPlan && <Button variant="tonal" icon="target" disabled={Boolean(allocation.conflict || Object.keys(allocation.invalidInputs ?? {}).length)}
-            onClick={() => setPreview(true)}>Preview rebalancing</Button>}
-        </div>
+        <section className="wt-finance-panel" aria-label="Planning and analysis tools">
+          <div className="wt-form-row" style={{ alignItems: "end" }}>
+            {moneyPlan && savePlan && (
+              <div style={{ display: "flex", gap: "var(--space-2)", alignItems: "end", flexWrap: "wrap" }}>
+                <SelectField label="Plan currency" value={planCurrency} onChange={event => setPlanCurrency(event.target.value)}>
+                  <option value="INR">INR</option>
+                  <option value="USD">USD</option>
+                </SelectField>
+                <Button variant="tonal" icon="calendar" onClick={() => setPlanning(planCurrency)}>
+                  Monthly investment plan
+                </Button>
+              </div>
+            )}
+            <div className="wt-form-actions" style={{ justifyContent: "flex-start" }}>
+              {canPlan && (
+                <Button icon="target" disabled={Boolean(allocation.conflict || Object.keys(allocation.invalidInputs ?? {}).length)}
+                  onClick={() => setPreview(true)}>Preview rebalancing</Button>
+              )}
+              {["INR", "USD"].includes(unit) && (
+                <Button variant="tonal" onClick={() => setScenario(true)}>Explore scenarios</Button>
+              )}
+              {portfolio.length > 0 && (
+                <Button variant="tonal" onClick={() => setGeography(true)}>Geographic exposure</Button>
+              )}
+            </div>
+          </div>
+        </section>
       )}
       {planning && <ContributionDialog currency={planning} holdings={assets} plan={moneyPlan} save={savePlan}
         close={() => setPlanning(false)} />}

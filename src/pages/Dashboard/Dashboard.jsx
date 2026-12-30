@@ -8,6 +8,7 @@ import { TabList } from "../../design-system/components/Tabs";
 import { SkeletonFrame } from "../../design-system/components/SkeletonFrame";
 import "./dashboard.css";
 import { useReducedMotion } from "../../design-system/motion/useReducedMotion";
+import { useTheme } from "../../design-system/theme/ThemeProvider";
 import { DASHBOARD_TABS } from "../../constants/navigation";
 import { ASSET_TYPES } from "../../constants";
 import { formatCurrency } from "../../utils/formatCurrency";
@@ -80,7 +81,20 @@ function buildMonthlyBars(incomes, expenses) {
   };
   add(incomes, "income");
   add(expenses, "expense");
-  return [...map.values()].sort((a, b) => a.month.localeCompare(b.month)).slice(-6);
+  const keys = [...map.keys()].sort();
+  if (!keys.length) return [];
+  // Fill zero-activity months chronologically between first and latest (capped to last 6 months).
+  const [ey, em] = keys[keys.length - 1].split("-").map(Number);
+  const [sy, sm] = keys[0].split("-").map(Number);
+  const totalSpan = Math.max(0, (ey - sy) * 12 + (em - sm));
+  const startOffset = Math.min(totalSpan, 5);
+  const result = [];
+  for (let back = startOffset; back >= 0; back--) {
+    const d = new Date(ey, em - 1 - back, 1);
+    const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    result.push(map.get(ym) || { month: ym, income: 0, expense: 0 });
+  }
+  return result;
 }
 
 function formatMonthLabel(ym) {
@@ -95,6 +109,7 @@ export default function Dashboard({
   onToast, onNavigate, activeTab,
 }) {
   const reducedMotion = useReducedMotion();
+  const privacyBlur = Boolean(useTheme()?.privacyBlur);
 
   const [showSnapshotModal, setShowSnapshotModal] = useState(false);
   const [showAddModal,      setShowAddModal]      = useState(false);
@@ -108,7 +123,7 @@ export default function Dashboard({
   const totals = useMemo(() => cashTotals(incomes, expenses), [incomes, expenses]);
   const { income, expense, net } = totals;
   const rate = savingsRate(income, expense);
-  const savingsPct = income > 0 && net != null ? Math.max(0, Math.min(100, (net / income) * 100)) : null;
+  const rawSavingsPct = income > 0 && net != null ? (net / income) * 100 : null;
   const today = new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 
   // Roll-up animated values honoring prefers-reduced-motion
@@ -137,8 +152,20 @@ export default function Dashboard({
 
   const combinedCashflow = useMemo(() => {
     const rows = [
-      ...incomes.map((e, i) => ({ ...e, id: "inc-" + i, type: cashLabel(e, true), amount: cashAmount(e), color: "var(--md-sys-color-income)" })),
-      ...expenses.map((e, i) => ({ ...e, id: "exp-" + i, type: cashLabel(e, false), amount: cashAmount(e), color: "var(--md-sys-color-expense)" })),
+      ...incomes.map((e, i) => ({
+        ...e,
+        id: e.id != null ? `inc-${String(e.id)}-${i}` : `inc-${i}`,
+        type: cashLabel(e, true),
+        amount: cashAmount(e),
+        color: "var(--md-sys-color-income)",
+      })),
+      ...expenses.map((e, i) => ({
+        ...e,
+        id: e.id != null ? `exp-${String(e.id)}-${i}` : `exp-${i}`,
+        type: cashLabel(e, false),
+        amount: cashAmount(e),
+        color: "var(--md-sys-color-expense)",
+      })),
     ];
     return rows.sort((a, b) => (b.amount ?? -1) - (a.amount ?? -1));
   }, [incomes, expenses]);
@@ -162,15 +189,23 @@ export default function Dashboard({
     return { diff, pct };
   }, [snapshotChartData]);
 
-  // Hero circular ring prefers real savings rate when positive income exists, otherwise primary goal progress.
+  // Hero ring displays the real (unclamped) savings rate matching the summary KPI card;
+  // only the graphical arc progress is clamped to 0..100.
   const firstGoalPct = useMemo(() => {
     if (!goals?.length) return null;
     const { percent } = goalProgress(goals[0], wealth.holdings, currency);
-    return Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) : null;
+    return Number.isFinite(percent) ? percent : null;
   }, [goals, wealth.holdings, currency]);
-  const ringPct = savingsPct !== null ? savingsPct : firstGoalPct;
-  const ringLabel = savingsPct !== null ? "Savings Rate" : firstGoalPct !== null ? "Top Goal" : "No Target Yet";
-  const ringOffset = RING_CIRCUMFERENCE * (1 - ((ringPct ?? 0) / 100));
+  const ringRawPct = rawSavingsPct !== null ? rawSavingsPct : firstGoalPct;
+  const ringVisualPct = ringRawPct !== null ? Math.max(0, Math.min(100, ringRawPct)) : 0;
+  const ringLabel = rawSavingsPct !== null ? `Savings · ${cash.currency}` : firstGoalPct !== null ? "Top Goal" : "No Target Yet";
+  const ringDisplayText = rawSavingsPct !== null ? rate : firstGoalPct !== null ? `${Math.round(firstGoalPct)}%` : "—";
+  const ringStroke = rawSavingsPct !== null && rawSavingsPct < 0
+    ? "var(--md-sys-color-error)"
+    : rawSavingsPct === 0
+      ? "rgba(255,255,255,0.45)"
+      : "var(--wt-hero-ring, #86efac)";
+  const ringOffset = RING_CIRCUMFERENCE * (1 - ringVisualPct / 100);
 
   const topHoldings = useMemo(
     () => [...wealth.holdings]
@@ -202,32 +237,36 @@ export default function Dashboard({
       <div className="wt-v63-strip">
         <div>
           <h1>Dashboard · {currency}</h1>
-          <p>{today} · Live wealth overview</p>
+          <p>{activeTab === "cashflow" ? `${today} · All-time cash flow (${cash.currency})` : `${today} · Live wealth overview`}</p>
         </div>
         <div className="wt-v63-strip-actions">
-          <div className="wt-tf-group" role="group" aria-label="Timeframe">
-            {TIMEFRAMES.map(item => (
-              <button
-                key={item.id}
-                type="button"
-                className="wt-tf-pill"
-                aria-pressed={timeframe === item.id}
-                onClick={() => setTimeframe(item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-          <Button icon="add" onClick={() => setShowAddModal(true)}>Add asset</Button>
+          {activeTab === "overview" && (
+            <div className="wt-tf-group" role="group" aria-label="Snapshot timeframe">
+              {TIMEFRAMES.map(item => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="wt-tf-pill"
+                  aria-pressed={timeframe === item.id}
+                  onClick={() => setTimeframe(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {activeTab === "cashflow"
+            ? <Button variant="tonal" icon="timeline" onClick={() => onNavigate?.("insights")}>Insights</Button>
+            : <Button icon="add" onClick={() => setShowAddModal(true)}>Add asset</Button>}
         </div>
       </div>
 
-      <ValuationNotes wealth={wealth} />
+      {activeTab !== "cashflow" && <ValuationNotes wealth={wealth} />}
 
-      <TabList id="dashboard-view" label="Dashboard views" tabs={DASHBOARD_TABS} active={activeTab}
+      <TabList id="dashboard-view" panelId="dashboard-panel" label="Dashboard views" tabs={DASHBOARD_TABS} active={activeTab}
         onSelect={tab => onNavigate("dashboard", tab)} />
 
-      <div role="tabpanel" id="dashboard-view"
+      <div role="tabpanel" id="dashboard-panel"
         aria-labelledby={DASHBOARD_TABS.some(tab => tab.id === activeTab) ? "dashboard-view-" + activeTab : undefined} tabIndex={0}>
 
         {/* ── Overview tab (V63 Asymmetric Bento) ──────────────────────────── */}
@@ -259,19 +298,19 @@ export default function Dashboard({
                 </div>
 
                 <div className="wt-hero-ring-wrap" role="img"
-                  aria-label={ringPct !== null ? `${ringLabel} ${Math.round(ringPct)} percent` : ringLabel}>
+                  aria-label={privacyBlur ? "Savings indicator hidden while privacy blur is active" : ringRawPct !== null ? `${ringLabel} ${ringDisplayText}` : ringLabel}>
                   <svg viewBox="0 0 120 120">
                     <circle cx="60" cy="60" r={RING_RADIUS} fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="10" />
                     <circle
                       className="wt-hero-ring-progress"
                       cx="60" cy="60" r={RING_RADIUS} fill="none"
-                      stroke="var(--wt-hero-ring, #86efac)" strokeWidth="10" strokeLinecap="round"
+                      stroke={ringStroke} strokeWidth="10" strokeLinecap="round"
                       strokeDasharray={RING_CIRCUMFERENCE}
                       strokeDashoffset={ringOffset}
                     />
                   </svg>
                   <div className="wt-hero-ring-label">
-                    <strong>{ringPct !== null ? `${Math.round(ringPct)}%` : "—"}</strong>
+                    <strong className="tabular-nums">{ringDisplayText}</strong>
                     <span>{ringLabel}</span>
                   </div>
                 </div>
@@ -286,7 +325,7 @@ export default function Dashboard({
                       const { asset, current, percent: pct } = goalProgress(goal, wealth.holdings, currency);
                       const pctLabel = Number.isFinite(pct) ? pct.toFixed(0) + "%" : "—";
                       return (
-                        <div key={index} className="wt-goal-preview-card">
+                        <div key={goal.id ?? index} className="wt-goal-preview-card">
                           <div className="wt-goal-preview-head">
                             <span className="wt-goal-preview-name"><Icon name="target" size={18} /> {goal.name}</span>
                             <span className="wt-goal-preview-pct">{pctLabel}</span>
@@ -303,7 +342,10 @@ export default function Dashboard({
                     {goals.length > 3 && <div className="wt-goal-preview-more">+ {goals.length - 3} more goals</div>}
                   </div>
                 ) : (
-                  <div className="wt-dashboard-empty"><Icon name="target" size={36} />Create a goal to see your progress.</div>
+                  <div className="wt-dashboard-empty wt-dashboard-empty-compact">
+                    <Icon name="target" size={28} />
+                    <span>No active goals yet.</span>
+                  </div>
                 )}
                 <Button variant="tonal" onClick={() => onNavigate?.("goals")}>Manage goals</Button>
               </PanelCard>
@@ -333,11 +375,11 @@ export default function Dashboard({
 
               <div className="wt-kpi-card wt-v63-stagger" style={{ "--i": 4 }}>
                 <div className="wt-kpi-head">
-                  <span>Savings rate</span>
+                  <span>All-time cash flow</span>
                   <span className="wt-kpi-icon" aria-hidden="true"><Icon name="savings" size={18} /></span>
                 </div>
-                <p className="wt-kpi-value tabular-nums">{rate}</p>
-                <span className="wt-kpi-detail">All time · {cash.currency}{!income ? " · No income" : ""}</span>
+                <p className="wt-kpi-value money">{formatBalance(animNet, cash.currency, true)}</p>
+                <span className="wt-kpi-detail">{income > 0 ? `${rate} savings rate · ${cash.currency}` : `No income · ${cash.currency}`}</span>
               </div>
 
               <div className="wt-kpi-card wt-v63-stagger" style={{ "--i": 5 }}>
@@ -417,22 +459,22 @@ export default function Dashboard({
           </div>
         )}
 
-        {/* ── Holdings / Portfolio tab (V63 Split Layout) ──────────────────── */}
+        {/* ── Holdings / Portfolio tab (Coordinated Layout) ────────────────── */}
         {activeTab === "holdings" && (
           <div key="holdings" className="wt-v63-panel">
-            <div className="wt-panel-grid">
-              <PanelCard className="wt-v63-stagger" style={{ "--i": 0 }}>
-                <PanelTitle>Asset class breakdown</PanelTitle>
-                <PanelHint>Share of {currency} portfolio.</PanelHint>
-                {allocationData.length === 0 ? (
-                  <EmptyState compact>Add assets to see portfolio breakdown.</EmptyState>
-                ) : (
+            <PanelCard className="wt-v63-stagger" style={{ "--i": 0 }}>
+              <PanelTitle>Portfolio allocation</PanelTitle>
+              <PanelHint>Share of {currency} portfolio across asset classes.</PanelHint>
+              {allocationData.length === 0 ? (
+                <EmptyState compact>Add assets to see portfolio breakdown.</EmptyState>
+              ) : (
+                <div className={allocationData.length === 1 ? "wt-alloc-single" : "wt-alloc-split"}>
                   <div className="wt-breakdown-list">
                     {allocationData.map((slice, i) => (
                       <div key={slice.name}>
                         <div className="wt-breakdown-head">
                           <span>{slice.name}</span>
-                          <strong>{slice.pct.toFixed(1)}%</strong>
+                          <strong className="money">{slice.pct.toFixed(1)}% · {formatCurrency(slice.value, currency)}</strong>
                         </div>
                         <div className="wt-bar-track">
                           <div
@@ -447,22 +489,15 @@ export default function Dashboard({
                       </div>
                     ))}
                   </div>
-                )}
-              </PanelCard>
-
-              <PanelCard className="wt-v63-stagger" style={{ "--i": 1 }}>
-                <PanelTitle>Share of portfolio</PanelTitle>
-                <PanelHint>Visual distribution in {currency}.</PanelHint>
-                {allocationData.length === 0 ? (
-                  <EmptyState compact>No valued holdings yet.</EmptyState>
-                ) : (
-                  <Suspense fallback={<SkeletonFrame height={190} label="Loading portfolio chart…" />}>
-                    <AllocationChart data={allocationData} currency={currency} animate={!reducedMotion}
-                      centerLabel="Total" centerValue={totalAssetsFormatted} />
-                  </Suspense>
-                )}
-              </PanelCard>
-            </div>
+                  {allocationData.length > 1 && (
+                    <Suspense fallback={<SkeletonFrame height={190} label="Loading portfolio chart…" />}>
+                      <AllocationChart data={allocationData} currency={currency} animate={!reducedMotion}
+                        centerLabel="Total" centerValue={totalAssetsFormatted} />
+                    </Suspense>
+                  )}
+                </div>
+              )}
+            </PanelCard>
 
             {topHoldings.length > 0 && (
               <div className="wt-holding-cards">
@@ -507,9 +542,13 @@ export default function Dashboard({
           </div>
         )}
 
-        {/* ── Cash flow / Analytics tab (V63 Capsule Bar Chart) ────────────── */}
+        {/* ── Cash flow / Analytics tab (All-time cash flow) ───────────────── */}
         {activeTab === "cashflow" && (
           <div key="cashflow" className="wt-v63-panel">
+            <div className="wt-cashflow-toolbar">
+              <CashCurrency cash={cash} />
+              <span className="wt-caption">All-time totals in {cash.currency} · Snapshot timeframe only applies to Overview.</span>
+            </div>
             <div className="wt-kpi-grid">
               <div className="wt-kpi-card wt-v63-stagger" style={{ "--i": 0 }}>
                 <div className="wt-kpi-head">
@@ -557,21 +596,21 @@ export default function Dashboard({
                     <span><span className="wt-alloc-dot" style={{ background: "var(--md-sys-color-error)" }} aria-hidden="true" />Expenses</span>
                   </div>
                   <div className="wt-capsule-grid" role="img"
-                    aria-label={`Monthly income and expense bar chart for ${monthlyBars.length} months`}>
+                    aria-label={privacyBlur ? "Monthly cash flow chart hidden while privacy blur is active" : `Monthly income and expense bar chart for ${monthlyBars.length} months`}>
                     {monthlyBars.map((bucket, idx) => (
                       <div key={bucket.month} className="wt-capsule-col">
                         <div className="wt-capsule-bars">
                           <div
                             className="wt-capsule-bar"
                             data-series="income"
-                            style={{ blockSize: `${Math.max(4, (bucket.income / maxBarValue) * 100)}%`, "--i": idx * 2 }}
-                            title={`${bucket.month} income: ${formatCurrency(bucket.income, cash.currency)}`}
+                            style={{ blockSize: `${bucket.income > 0 ? Math.max(4, (bucket.income / maxBarValue) * 100) : 0}%`, "--i": idx * 2 }}
+                            title={privacyBlur ? `${bucket.month} income: hidden` : `${bucket.month} income: ${formatCurrency(bucket.income, cash.currency)}`}
                           />
                           <div
                             className="wt-capsule-bar"
                             data-series="expense"
-                            style={{ blockSize: `${Math.max(4, (bucket.expense / maxBarValue) * 100)}%`, "--i": idx * 2 + 1 }}
-                            title={`${bucket.month} expenses: ${formatCurrency(bucket.expense, cash.currency)}`}
+                            style={{ blockSize: `${bucket.expense > 0 ? Math.max(4, (bucket.expense / maxBarValue) * 100) : 0}%`, "--i": idx * 2 + 1 }}
+                            title={privacyBlur ? `${bucket.month} expenses: hidden` : `${bucket.month} expenses: ${formatCurrency(bucket.expense, cash.currency)}`}
                           />
                         </div>
                         <span className="wt-capsule-label">{formatMonthLabel(bucket.month)}</span>

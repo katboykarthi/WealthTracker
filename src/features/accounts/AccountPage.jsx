@@ -424,13 +424,22 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
           <div>{current.type} · {current.archived ? "Archived" : "Current balance"}<strong>{display(current.balance, current.currency)}</strong></div>
           <div>Opening · {current.date}<strong>{display(current.history[0].delta, current.currency)}</strong></div>
         </div>
-        <div className="wt-form-row">
+        <div className="wt-form-actions" style={{ justifyContent: "flex-start" }}>
           {openStatement && canReceive(current) &&
-            <Button variant="tonal" icon="upload" onClick={() => openStatement(current.id)}>Import statement</Button>}
+            <Button icon="upload" onClick={() => openStatement(current.id)}>Import statement</Button>}
           {!current.archived && <Button variant="tonal" onClick={() => setCompare(true)}>Compare cash assets</Button>}
-          {(current.archived ? ["reopen"] : ["link", "transfer", "adjust", "check", "edit", "archive"]).map(kind =>
-            <Button variant="tonal" key={kind} disabled={(kind === "transfer" && !targets.length) || (kind === "link" && !choices.length)}
-              onClick={() => open(kind)}>{titles[kind]}</Button>)}
+          {(current.archived ? ["reopen"] : ["link", "transfer", "adjust", "check", "edit", "archive"]).map(kind => {
+            const disabled = (kind === "transfer" && !targets.length) || (kind === "link" && !choices.length);
+            const reason = kind === "transfer" && !targets.length
+              ? "Add another active account to transfer funds."
+              : kind === "link" && !choices.length
+                ? "No eligible unlinked records match this account."
+                : undefined;
+            return (
+              <Button variant={kind === "edit" || kind === "archive" ? "text" : "tonal"} key={kind}
+                disabled={disabled} title={reason} onClick={() => open(kind)}>{titles[kind]}</Button>
+            );
+          })}
         </div>
         {!current.archived && <span className="wt-caption">{choices.length} eligible unlinked records with a unique ID,
           matching currency and a date since opening. Add another account to transfer funds.</span>}

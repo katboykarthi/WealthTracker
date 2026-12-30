@@ -21,9 +21,11 @@ export default function NetWorthPage({ wealth, loans, portfolioFx, currency, sna
 
   return (
     <FinancePage title="Net worth" action={
-      <Button icon="snapshot" disabled={netWorth === null} onClick={() => setConfirm(true)}>Take snapshot</Button>
+      <div className="wt-form-actions">
+        {savePastSnapshot && <Button variant="tonal" onClick={() => setPast(true)}>Add past snapshot</Button>}
+        <Button icon="snapshot" disabled={netWorth === null} onClick={() => setConfirm(true)}>Take snapshot</Button>
+      </div>
     }>
-      {savePastSnapshot && <Button variant="tonal" onClick={() => setPast(true)}>Add past snapshot</Button>}
       {past && <PastSnapshotDialog currency={currency} snapshots={snapshots} save={savePastSnapshot} close={() => setPast(false)} />}
       <Summary items={[
         { label: "Total assets", detail: assets.length + (assets.length === 1 ? " asset" : " assets"),

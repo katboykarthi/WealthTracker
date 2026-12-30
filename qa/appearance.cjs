@@ -17,7 +17,6 @@ async function checkAppearance(page, width, out, errors) {
   const dialog = page.getByRole("dialog", { name: "Appearance" });
   const radio = name => dialog.getByRole("radio", { name, exact: true });
   const button = name => dialog.getByRole("button", { name, exact: true });
-  const hex = dialog.getByRole("textbox", { name: /Hex color/ });
   const mode = () => page.locator("html").getAttribute("data-theme");
   const shot = name => page.screenshot({ path: path.join(out, width + "-" + name + ".png") });
   const bounds = async () => {
@@ -60,26 +59,25 @@ async function checkAppearance(page, width, out, errors) {
   await radio("Lavender").check();
   await shot("Appearance-dark");
   await audit(page, "appearance-dark", errors, checks);
+
+  await radio("Rose-Espresso").check();
+  assert(await radio("Dark").isDisabled());
+  assert(await radio("Sage").isDisabled());
+  await shot("Appearance-rose");
+  await audit(page, "appearance-rose", errors, checks);
+
+  await radio("Pixel Live").check();
+  assert(await radio("Dark").isEnabled());
   await radio("AMOLED").check();
-  await hex.fill("#oops");
-  assert(await button("Apply").isDisabled());
-  assert.equal(await hex.getAttribute("aria-invalid"), "true");
-  await hex.fill("F5B905");
-  assert(await radio("Custom").isChecked());
-  await shot("Appearance-amoled");
-  await audit(page, "appearance-amoled", errors, checks);
-  await dialog.getByRole("switch").check();
   await bounds();
   await button("Apply").click();
   await page.reload();
   await trigger.waitFor();
   await page.locator(".wt-dashboard").waitFor();
   assert.equal(await mode(), "amoled");
-  assert.equal(await page.locator("html").getAttribute("data-font"), "system");
   await shot("Dashboard-amoled");
   await audit(page, "dashboard-amoled", errors, checks);
   await trigger.click();
-  assert.equal(await hex.inputValue(), "#f5b905");
   await button("Reset").click();
   assert(await radio("Dark").isChecked());
   assert(await radio("Sage").isChecked());
@@ -95,26 +93,9 @@ async function checkAppearance(page, width, out, errors) {
   await trigger.click();
   await button("Reset").click();
   await radio("Light").check();
-  const input = dialog.locator('input[type="file"]');
-  await input.setInputFiles({ name: "bad.png", mimeType: "image/png", buffer: Buffer.from("invalid") });
-  await dialog.getByRole("alert").waitFor();
-  assert(await radio("Sage").isChecked());
-  const png = await page.evaluate(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 8;
-    const ctx = canvas.getContext("2d");
-    ctx.fillStyle = "#3377cc";
-    ctx.fillRect(0, 0, 8, 8);
-    return canvas.toDataURL().split(",")[1];
-  });
-  await input.setInputFiles({ name: "swatch.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
-  await dialog.locator('input[type="radio"][value="custom"]:checked').waitFor();
-  assert.equal(await hex.inputValue(), "#3377cc");
-  await hex.focus();
   await shot("Appearance-light");
   await audit(page, "appearance-light", errors, checks);
   await button("Apply").click();
-  assert.equal(await page.evaluate(() => localStorage.getItem("wealthtracker.theme.customAccent")), "#3377cc");
   assert(await page.evaluate(() => Object.keys(localStorage).every(key =>
     key.startsWith("wealthtracker.theme.") && localStorage.getItem(key).length < 12)));
 
@@ -122,7 +103,6 @@ async function checkAppearance(page, width, out, errors) {
     await page.setViewportSize({ width: 844, height: 390 });
     await trigger.click();
     await bounds();
-    await hex.focus();
     await shot("Appearance-landscape");
     await page.keyboard.press("Escape");
     await page.setViewportSize({ width: 390, height: 844 });
@@ -138,7 +118,7 @@ async function checkAppearance(page, width, out, errors) {
 }
 
 async function waitForDialogEntry(dialog) {
-  // A visible sheet can still be translating up from below the viewport.
+  // A visible popover can still be animating into place.
   await dialog.evaluate(el => Promise.all(el.getAnimations()
     .filter(animation => ["wt-sheet-in", "wt-dialog-in", "wt-popover-in"].includes(animation.animationName))
     .map(animation => animation.finished)));

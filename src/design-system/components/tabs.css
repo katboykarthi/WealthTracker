@@ -1,36 +1,58 @@
 .wt-tabs {
-  display: flex;
-  gap: var(--gap-join);
+  display: inline-flex;
+  gap: 4px;
   flex: none;
   max-inline-size: 100%;
-  padding: var(--space-1);
-  border-radius: var(--radius-group);
-  background: var(--wt-glass-bg);
-  backdrop-filter: var(--wt-glass-blur);
-  -webkit-backdrop-filter: var(--wt-glass-blur);
-  border: 1px solid var(--wt-glass-border);
+  padding: 4px;
+  border-radius: var(--radius-full);
+  background: var(--wt-pill-bg, var(--wt-glass-bg));
+  backdrop-filter: var(--wt-chip-blur);
+  -webkit-backdrop-filter: var(--wt-chip-blur);
+  border: 1px solid var(--wt-pill-border, var(--wt-glass-border));
   overflow-x: auto;
+  scrollbar-width: none;
+}
+.wt-tabs::-webkit-scrollbar {
+  display: none;
 }
 .wt-tabs > button {
-  flex: 1;
-  min-block-size: var(--target);
+  flex: 0 0 auto;
+  min-block-size: 40px;
   color: var(--md-sys-color-on-surface-variant);
   border: none;
   background: transparent;
   font: var(--type-label);
+  font-weight: 600;
   white-space: nowrap;
-  padding-inline: var(--space-3);
-  border-radius: var(--radius-sm);
-  transition: transform var(--motion-press-curve, var(--motion-fast)), background var(--motion-effect), color var(--motion-effect), border-radius var(--motion-fast);
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-full);
+  transition: transform var(--motion-press-curve, var(--motion-fast)), background var(--motion-effect), color var(--motion-effect);
 }
-.wt-tabs > button:hover:not([aria-selected="true"]) { background: var(--md-sys-color-surface-container-highest); }
+.wt-tabs > button:hover:not([aria-selected="true"]) {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
+  color: var(--md-sys-color-on-surface);
+}
 .wt-tabs > [aria-selected="true"] {
   font-weight: 720;
   color: var(--md-sys-color-on-primary);
   background: var(--md-sys-color-primary);
-  border-radius: var(--radius-group);
 }
-.wt-tabs > button:focus-visible { outline-offset: -3px; }
+.wt-tabs > button:focus-visible {
+  outline-offset: -3px;
+}
+@media (max-width: 767px) {
+  .wt-tabs {
+    inline-size: 100%;
+  }
+  .wt-tabs > button {
+    flex: 1 0 auto;
+    min-block-size: 44px;
+    padding-inline: var(--space-3);
+  }
+}
 @media (max-width: 360px) {
-  .wt-tabs > button { font-size: .8125rem; padding-inline: var(--space-2); }
+  .wt-tabs > button {
+    font-size: .8125rem;
+    padding-inline: var(--space-2);
+  }
 }

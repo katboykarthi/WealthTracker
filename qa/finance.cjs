@@ -53,16 +53,6 @@ async function checkFinance(context, out, errors, checks) {
     for (const [width, theme] of [[390, "light"], [1440, "dark"], [320, "amoled"]]) {
       await load(width, "empty", theme);
       await button("Wealth").click();
-      await button("Open theme settings").click();
-      await dialog.getByText("Privacy, help and installation").click();
-      await dialog.getByText("Recover a profile").waitFor();
-      await dialog.getByRole("switch", { name: "Hide monetary amounts" }).check();
-      await check("device-preferences", true);
-      await button("Apply").click();
-      await button("Show financial details").waitFor();
-      await page.reload();
-      await button("Show financial details").click();
-      await button("Wealth").click();
       await button("Add asset").click();
       await button("EPF / PPF / NPS").click();
       await field("Name").fill("Pension");

@@ -14,25 +14,58 @@ export function formatBalance(value, currency = "INR", signed = false, minimumFr
   return sign + symbol + digits;
 }
 
+function currencySymbol(currency) {
+  return CURRENCIES.find(item => item.code === currency)?.symbol ?? (currency + " ");
+}
+
 /**
- * Formats amount as currency string with appropriate scaling
- * @param {number} amount - Amount to format
- * @param {string} currency - Currency code (e.g., 'INR', 'USD')
- * @returns {string} Formatted currency string
+ * Formats amount as compact currency string with sign before symbol (e.g., −₹35.5K).
+ * Uses K/L/Cr for INR and K/M/B for USD and other currencies.
  */
-export function formatCurrency(amount, currency = "INR") {
+export function formatCurrency(amount, currency = "INR", { signed = false, precision } = {}) {
   const numAmount = Number(amount);
-  if (amount == null || !Number.isFinite(numAmount)) return '—';
-  if (Math.abs(numAmount) < 1000) return formatBalance(numAmount, currency);
-  const c = CURRENCIES.find(c => c.code === currency) ?? { symbol: currency + " " };
-  
-  if (Math.abs(numAmount) >= 10000000) {
-    return `${c.symbol}${(numAmount / 10000000).toFixed(2)}Cr`;
+  if (amount == null || !Number.isFinite(numAmount)) return "—";
+  const abs = Math.abs(numAmount);
+  if (abs === 0) return formatBalance(0, currency, signed);
+  if (abs < 1000) return formatBalance(numAmount, currency, signed);
+  const symbol = currencySymbol(currency);
+  const sign = numAmount < 0 ? "−" : signed ? "+" : "";
+  const isINR = currency === "INR";
+
+  let scaled = abs;
+  let suffix = "";
+  let defaultDecimals = 1;
+  if (isINR) {
+    if (abs >= 10000000) {
+      scaled = abs / 10000000;
+      suffix = "Cr";
+      defaultDecimals = 2;
+    } else if (abs >= 100000) {
+      scaled = abs / 100000;
+      suffix = "L";
+      defaultDecimals = 2;
+    } else {
+      scaled = abs / 1000;
+      suffix = "K";
+      defaultDecimals = 1;
+    }
+  } else {
+    if (abs >= 1000000000) {
+      scaled = abs / 1000000000;
+      suffix = "B";
+      defaultDecimals = 2;
+    } else if (abs >= 1000000) {
+      scaled = abs / 1000000;
+      suffix = "M";
+      defaultDecimals = 2;
+    } else {
+      scaled = abs / 1000;
+      suffix = "K";
+      defaultDecimals = 1;
+    }
   }
-  if (Math.abs(numAmount) >= 100000) {
-    return `${c.symbol}${(numAmount / 100000).toFixed(2)}L`;
-  }
-  return `${c.symbol}${(numAmount / 1000).toFixed(1)}K`;
+  const decimals = precision ?? defaultDecimals;
+  return `${sign}${symbol}${scaled.toFixed(decimals)}${suffix}`;
 }
 
 /**
@@ -166,8 +199,11 @@ export function getTodayDate() {
  * @param {number} decimals - Number of decimal places
  * @returns {string} Formatted percentage
  */
-export function formatPercent(value, decimals = 1) {
+export function formatPercent(value, decimals = 1, { signed = false } = {}) {
   const num = Number(value);
-  if (isNaN(num)) return '0%';
-  return `${num.toFixed(decimals)}%`;
+  if (!Number.isFinite(num)) return "0%";
+  const rounded = Math.abs(num).toFixed(decimals);
+  const isZero = /^0(?:\.0+)?$/.test(rounded);
+  const sign = isZero ? "" : num < 0 ? "−" : signed ? "+" : "";
+  return `${sign}${rounded}%`;
 }

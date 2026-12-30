@@ -67,7 +67,8 @@
 
 /* ── Tabs & Panel Transition ───────────────────────────────────────────────── */
 .wt-dashboard > .wt-tabs {
-  max-inline-size: 30rem;
+  inline-size: fit-content;
+  max-inline-size: 100%;
 }
 @keyframes wtV63Enter {
   from { opacity: 0; transform: translateY(14px); }
@@ -93,9 +94,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-6);
-  padding: var(--space-6);
-  border-radius: 24px;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-6);
+  border-radius: 22px;
   background: var(--wt-hero-bg);
   color: var(--wt-hero-color);
   border: 1px solid var(--wt-hero-border);
@@ -164,8 +165,8 @@
 /* ── Circular Progress Ring ────────────────────────────────────────────────── */
 .wt-hero-ring-wrap {
   position: relative;
-  inline-size: 132px;
-  block-size: 132px;
+  inline-size: 112px;
+  block-size: 112px;
   flex-shrink: 0;
 }
 .wt-hero-ring-wrap svg {
@@ -197,11 +198,17 @@
   margin-block-start: 2px;
 }
 
-/* ── 4-Column KPI Row ──────────────────────────────────────────────────────── */
+/* ── 4-Column KPI Row (4 -> 2 -> 1, never 3+1) ─────────────────────────────── */
 .wt-kpi-grid {
   display: grid;
   gap: var(--space-4);
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@container (max-width: 58rem) {
+  .wt-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 22rem) {
+  .wt-kpi-grid { grid-template-columns: minmax(0, 1fr); }
 }
 .wt-kpi-card {
   min-inline-size: 0;
@@ -295,6 +302,33 @@
   padding-block: var(--space-6);
   font: var(--type-label);
   color: var(--md-sys-color-on-surface-variant);
+}
+.wt-dashboard-empty-compact {
+  padding-block: var(--space-3);
+  gap: var(--space-2);
+}
+.wt-alloc-split {
+  display: grid;
+  gap: var(--space-5);
+  align-items: center;
+}
+@container (min-width: 44rem) {
+  .wt-alloc-split { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+}
+.wt-alloc-single {
+  display: grid;
+  gap: var(--space-3);
+}
+.wt-cashflow-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.wt-cashflow-toolbar > .wt-field {
+  max-inline-size: 14rem;
+  flex: 1 1 10rem;
 }
 .wt-dashboard-empty > span:first-child { color: var(--md-sys-color-primary); }
 
@@ -494,8 +528,10 @@
   .wt-panel-grid { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
 }
 @container (max-width: 42rem) {
-  .wt-balance { flex-direction: column; align-items: stretch; padding: var(--space-5); }
-  .wt-hero-ring-wrap { align-self: center; }
+  .wt-balance { flex-direction: row; flex-wrap: wrap; align-items: center; padding: var(--space-4); gap: var(--space-3); }
+  .wt-hero-ring-wrap { inline-size: 92px; block-size: 92px; }
+  .wt-hero-ring-label strong { font-size: 1.15rem; }
+  .wt-actions { inline-size: 100%; }
   .wt-actions .wt-button { flex: 1 0 auto; padding-inline: var(--space-3); }
 }
 @container (max-width: 21rem) {

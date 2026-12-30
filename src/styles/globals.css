@@ -17,12 +17,42 @@ button:active:not(:disabled) { --motion-press-curve: var(--motion-press); transf
 input:focus, select:focus, textarea:focus { border-color: var(--md-sys-color-primary) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--md-sys-color-primary) 22%, transparent) !important; }
 input::placeholder { color: var(--md-sys-color-on-surface-variant); opacity: 1; }
 option { color: var(--md-sys-color-on-surface); background: var(--md-sys-color-surface-container); }
+.wt-sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
 .money, [data-money], .tabular-nums, .wt-financial-row > strong, .wt-portfolio-total, .wt-goal-preview-pct, .wt-record-table [data-number="true"] {
   font-variant-numeric: tabular-nums;
   letter-spacing: -.02em;
 }
 .privacy-blur,
-[data-privacy-blur="true"] :is(.money, [data-money], .wt-financial-row > strong, .wt-portfolio-total, .wt-record-table [data-number="true"], .wt-alloc-legend-row > strong, .wt-finance-preview strong, .wt-goal-preview-foot > span) {
+[data-privacy-blur="true"] :is(
+  .money,
+  [data-money],
+  .wt-financial-row > strong,
+  .wt-portfolio-total,
+  .wt-record-table [data-number="true"],
+  .wt-alloc-legend-row > strong,
+  .wt-finance-preview strong,
+  .wt-goal-preview-foot > span,
+  .wt-kpi-value,
+  .wt-hero-value,
+  .wt-hero-delta,
+  .wt-hero-ring-label strong,
+  .wt-holding-card-foot strong,
+  .wt-pnl-pill,
+  .wt-summary strong,
+  .wt-donut-center strong,
+  .recharts-wrapper .recharts-cartesian-axis-tick-value,
+  .recharts-tooltip-wrapper
+) {
   filter: blur(8px);
   transition: filter 0.2s ease;
   user-select: none;

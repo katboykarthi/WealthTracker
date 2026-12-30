@@ -157,7 +157,7 @@ export default function AssetsPage({
               {prices.length > 0 && <Button variant="tonal" onClick={() => setEditor({ prices })}>Update prices</Button>}
               {assets.some(row => ["epf", "gold", "real_estate"].includes(row.typeId)) &&
                 <Button variant="tonal" onClick={() => setEditor({ valuations: true })}>Review valuations</Button>}
-              {report && <Button variant="text" onClick={() => setEditor({ report })}>Export portfolio</Button>}
+              {report && <Button variant="text" icon="download" onClick={() => setEditor({ report })}>Export portfolio</Button>}
             </div>}
             {total === null && <span role="alert">Check missing, invalid or out-of-range asset values.</span>}
             {covered < assets.length && <span className="wt-caption">Gain and return include only assets with a known cost.</span>}

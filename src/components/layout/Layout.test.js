@@ -119,16 +119,13 @@ test("Sidebar and BottomTabbar mark active destinations and Sidebar toggles aria
   expect(container.querySelector('button[aria-current="page"]').textContent).toBe("Wealth");
 });
 
-test("TopNavbar exposes accessible dashboard brand, 3-theme switcher and sign out buttons", () => {
+test("TopNavbar exposes accessible dashboard brand and sign out buttons without theme strip", () => {
   const onDashboard = jest.fn();
   const onSignOut = jest.fn();
-  const onBackdropChange = jest.fn();
   act(() => root.render(
     <TopNavbar
       isMobile={false}
       headerScrolled={false}
-      backdrop="pixel-live"
-      onBackdropChange={onBackdropChange}
       onDashboardClick={onDashboard}
       onSignOut={onSignOut}
     />
@@ -136,9 +133,7 @@ test("TopNavbar exposes accessible dashboard brand, 3-theme switcher and sign ou
 
   act(() => container.querySelector('button[aria-label="WealthTracker dashboard"]').click());
   act(() => container.querySelector('button[aria-label="Sign out"]').click());
-  const roseBtn = [...container.querySelectorAll('button')].find(btn => btn.textContent === "Rose-Espresso");
-  act(() => roseBtn.click());
+  expect(container.querySelector('[aria-label="Theme switcher"]')).toBeNull();
   expect(onDashboard).toHaveBeenCalledTimes(1);
   expect(onSignOut).toHaveBeenCalledTimes(1);
-  expect(onBackdropChange).toHaveBeenCalledWith("rose", expect.any(Object));
 });

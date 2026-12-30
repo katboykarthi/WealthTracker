@@ -8,7 +8,8 @@ const Surface = styled.main({
   position: "relative", zIndex: 1, background: "transparent",
 });
 const Scroll = styled.div(({ $isMobile }) => ({
-  flex: 1, minBlockSize: 0, overflowY: "auto", overflowX: "hidden", paddingBlockEnd: $isMobile ? 12 : 24,
+  flex: 1, minBlockSize: 0, overflowY: "auto", overflowX: "hidden",
+  paddingBlockEnd: $isMobile ? "calc(20px + env(safe-area-inset-bottom, 0px))" : 24,
   scrollPaddingBlock: "calc(var(--pinned, 0px) + 12px) 12px",
   "&:focus-visible, & > #section-content:focus-visible": { outlineOffset: -3 },
 }));
@@ -17,7 +18,19 @@ const Heading = styled.div({
   "&[data-pinned]": { position: "sticky", insetBlockStart: 0, zIndex: 140 },
 });
 const SectionTabs = styled.div({
-  alignSelf: "center", maxInlineSize: "calc(100% - 32px)", marginBlockStart: "var(--space-3)",
+  display: "flex",
+  justifyContent: "flex-start",
+  inlineSize: "100%",
+  maxInlineSize: 1400,
+  marginInline: "auto",
+  paddingInline: "var(--gutter)",
+  paddingBlock: "var(--space-2)",
+});
+const SectionTabBar = styled.div({
+  background: "color-mix(in srgb, var(--wt-glass-bg-elevated) 78%, transparent)",
+  backdropFilter: "var(--wt-chip-blur)",
+  WebkitBackdropFilter: "var(--wt-chip-blur)",
+  borderBlockEnd: "1px solid var(--wt-glass-border)",
 });
 
 export default function PageContainer({ isMobile, topBar, syncMessage, activeSectionItems, activeNav, onTabSelect, onScroll, bottomBar, children, scroll }) {
@@ -50,10 +63,12 @@ export default function PageContainer({ isMobile, topBar, syncMessage, activeSec
           {topBar}
           {syncMessage && <SyncNotice {...syncMessage} />}
           {hasTabs && (
-            <SectionTabs>
-              <TabList id="section-view" panelId="section-content" label="Section pages"
-                tabs={activeSectionItems} active={activeNav} onSelect={onTabSelect} />
-            </SectionTabs>
+            <SectionTabBar>
+              <SectionTabs>
+                <TabList id="section-view" panelId="section-content" label="Section pages"
+                  tabs={activeSectionItems} active={activeNav} onSelect={onTabSelect} />
+              </SectionTabs>
+            </SectionTabBar>
           )}
         </Heading>
         <div id="section-content" role={hasTabs ? "tabpanel" : undefined} tabIndex={hasTabs ? 0 : -1}

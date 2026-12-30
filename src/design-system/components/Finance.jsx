@@ -3,10 +3,17 @@ import { ConnectedGroup, Progress } from "./Controls";
 import { FinancialRow } from "./FinancialRow";
 import "./finance.css";
 
-export function FinancePage({ title, action, children }) {
+export function FinancePage({ title, action, hideTitle = false, children }) {
   return (
     <div className="wt-finance">
-      <header><h1>{title}</h1>{action}</header>
+      {hideTitle ? (
+        <>
+          <h1 className="wt-sr-only">{title}</h1>
+          {action && <header>{action}</header>}
+        </>
+      ) : (
+        <header><h1>{title}</h1>{action}</header>
+      )}
       {children}
     </div>
   );

@@ -113,15 +113,18 @@ export function TextAreaField({ label, hint, error, rows = 3, ...props }) {
 }
 
 // Native radios keep arrow-key movement and a single tab stop for the group.
-export function ChoiceGroup({ label, options, value, onChange, disabled = false, swatches = false }) {
+export function ChoiceGroup({ label, options, value, onChange, disabled = false, swatches = false, hint }) {
   const name = useId();
+  const hintId = useId();
   return (
-    <fieldset className="wt-choices" disabled={disabled} data-swatches={swatches}>
+    <fieldset className="wt-choices" disabled={disabled} data-swatches={swatches}
+      aria-describedby={hint ? hintId : undefined}>
       <legend>{label}</legend>
       <div>
-        {options.map(({ id, label: text, icon, swatch }) => (
-          <label key={id}>
+        {options.map(({ id, label: text, icon, swatch, disabled: optionDisabled = false }) => (
+          <label key={id} data-disabled={disabled || optionDisabled ? "true" : undefined}>
             <input className="wt-overlay" type="radio" name={name} value={id}
+              disabled={disabled || optionDisabled}
               checked={id === value} onChange={() => onChange(id)} />
             <span className="wt-choice">
               {swatches ? swatch : icon && <Icon name={icon} size={22} />}
@@ -130,6 +133,7 @@ export function ChoiceGroup({ label, options, value, onChange, disabled = false,
           </label>
         ))}
       </div>
+      {hint && <span id={hintId} className="wt-caption wt-choices-hint">{hint}</span>}
     </fieldset>
   );
 }
