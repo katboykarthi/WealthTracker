@@ -107,7 +107,7 @@ async function checkImportedCash(page, width, out, errors, checks) {
   await page.getByText("Saved 3 records.").waitFor();
   await button("View expenses").waitFor();
   await button("View income").press("Enter");
-  await button("Edit Winter credit").waitFor();
+  await button("Actions for Winter credit").waitFor();
   await button("Overview").click();
   await button("View full insights").waitFor();
   const dashboard = page.locator(".wt-dashboard .wt-financial-row");
@@ -118,16 +118,16 @@ async function checkImportedCash(page, width, out, errors, checks) {
   assert.equal(await period.inputValue(), "all");
   const expected = ["₹152.35", "₹15.75", "+₹136.60"];
   assert.deepEqual(await totals(), expected);
-  await button("Edit Winter credit").waitFor();
-  await button("Edit January pay").waitFor();
+  await button("Actions for Winter credit").waitFor();
+  await button("Actions for January pay").waitFor();
   await period.selectOption("2024-01");
   assert.deepEqual(await totals(), ["₹32.10", "₹15.75", "+₹16.35"]);
-  assert.equal(await button("Edit Winter credit").count(), 0);
+  assert.equal(await button("Actions for Winter credit").count(), 0);
   await button("Show all time").click();
   assert.deepEqual(await totals(), expected);
   await tab("Expenses");
   assert.equal(await period.inputValue(), "all");
-  await button("Edit Bus fare").waitFor();
+  await button("Actions for Bus fare").waitFor();
   assert.deepEqual(await totals(), expected);
   await audit(page, "CSV expenses", errors, checks);
   await page.screenshot({ path: path.join(out, width + "-ImportedExpenses.png") });
@@ -135,9 +135,9 @@ async function checkImportedCash(page, width, out, errors, checks) {
   await page.getByText("No expense entries").waitFor();
   assert.deepEqual(await totals(), ["₹120.25", "₹0.00", "+₹120.25"]);
   await button("Show all time").click();
-  await button("Edit Bus fare").waitFor();
+  await button("Actions for Bus fare").waitFor();
   await currency.selectOption("USD");
-  assert.equal(await button("Edit Bus fare").count(), 0);
+  assert.equal(await button("Actions for Bus fare").count(), 0);
   await button("Tools").click();
   await page.getByRole("tab", { name: "Income & Expenses", exact: true }).click();
   await page.locator('input[type="file"]').setInputFiles({
@@ -148,7 +148,7 @@ async function checkImportedCash(page, width, out, errors, checks) {
   await button("View expenses").waitFor();
   assert.equal(await button("View income").count(), 0);
   await button("View expenses").click();
-  await button("Edit Parking").waitFor();
+  await button("Actions for Parking").waitFor();
   assert.equal(await currency.inputValue(), "INR");
   assert.deepEqual(await totals(), ["₹152.35", "₹17.85", "+₹134.50"]);
 }
@@ -220,7 +220,7 @@ async function checkStatement(page, width, out, errors, checks) {
   assert.equal(await dialog.locator("input:disabled").count(), 1);
   assert(await button("Import 1").isEnabled());
   await button("Cancel").click();
-  await button("Assets").click();
+  await page.getByRole("tab", { name: "Assets", exact: true }).click();
   await page.evaluate(() => {
     Object.defineProperty(window, "LanguageModel", { configurable: true, value: {
       availability: async () => "available",
@@ -274,7 +274,8 @@ async function checkStatement(page, width, out, errors, checks) {
   await page.getByText(/already has broker trades/).waitFor();
   assert(await button("Import 0").isDisabled());
   await button("Cancel").click();
-  await button("Review undo").click();
+  await page.locator("tbody tr").first().getByRole("button", { name: /^Actions for / }).click();
+  await page.getByRole("menuitem", { name: "Review undo", exact: true }).click();
   await button("Undo stock import").click();
   await page.getByText("No imports yet").waitFor();
   await mapFile(mappedTrade.replace("Instrument", "Trading Symbol").replace("01/03/26 11:12", "02/03/26 11:12"));
@@ -348,7 +349,8 @@ async function checkStatement(page, width, out, errors, checks) {
   await button("Import 25").click();
   await page.getByText("Saved 25 records.").waitFor();
   await page.evaluate(() => sessionStorage.removeItem("fixture.full"));
-  await button("Undo").click();
+  await page.locator("tbody tr").first().getByRole("button", { name: /^Actions for / }).click();
+  await page.getByRole("menuitem", { name: "Undo", exact: true }).click();
   await button("Undo import").click();
   await page.getByText("No imports yet").waitFor();
 
@@ -358,7 +360,7 @@ async function checkStatement(page, width, out, errors, checks) {
   await dialog.getByRole("alert").filter({ hasText: /retry this selection/ }).waitFor();
   assert.equal(await dialog.locator("input:checked").count(), 3);
   await button("Import 3").click();
-  await button("Undo").waitFor();
+  await page.locator("tbody tr").first().getByRole("button", { name: /^Actions for / }).waitFor();
   await upload();
   await dialog.getByText(/3 possible duplicates/).waitFor();
   assert(await button("Import 0").isDisabled());
@@ -379,7 +381,8 @@ async function checkStatement(page, width, out, errors, checks) {
   await button("Overview").click();
   await button("Tools").click();
   await audit(page, "history", errors, checks);
-  await button("Undo").click();
+  await page.locator("tbody tr").first().getByRole("button", { name: /^Actions for / }).click();
+  await page.getByRole("menuitem", { name: "Undo", exact: true }).click();
   await button("Undo import").click();
   await page.getByRole("tab", { name: "Income & Expenses", exact: true }).click();
   await upload();
@@ -395,10 +398,11 @@ async function checkStatement(page, width, out, errors, checks) {
   assert.equal(await choices.nth(2).isChecked(), true);
   assert(await button("Import 1").isEnabled());
   await button("Cancel").click();
-  await button("Undo").click();
+  await page.locator("tbody tr").first().getByRole("button", { name: /^Actions for / }).click();
+  await page.getByRole("menuitem", { name: "Undo", exact: true }).click();
   await button("Undo import").click();
 
-  await button("Assets").click();
+  await page.getByRole("tab", { name: "Assets", exact: true }).click();
   const holdings = page.getByRole("dialog", { name: "Review holdings" });
   async function broker(value) {
     const book = XLSX.utils.book_new();
@@ -457,17 +461,20 @@ async function checkStatement(page, width, out, errors, checks) {
   await audit(page, "original report", errors, checks);
   await button("Tools").click();
   const undo = page.getByRole("dialog", { name: "Undo holdings import" });
-  const reviewUndo = account => page.getByRole("row").filter({ hasText: account }).getByRole("button", { name: "Review undo" });
-  await reviewUndo("Angel One").press("Enter");
+  const reviewUndo = async account => {
+    await page.getByRole("row").filter({ hasText: account }).getByRole("button", { name: /^Actions for / }).click();
+    await page.getByRole("menuitem", { name: "Review undo", exact: true }).click();
+  };
+  await reviewUndo("Angel One");
   await undo.getByText(/Restore Sample equity · ₹812.75/).waitFor();
   assert(await undo.evaluate(el => el.scrollWidth <= el.clientWidth));
   await page.screenshot({ path: path.join(out, width + "-HoldingUndo.png") });
   await audit(page, "holding undo", errors, checks);
   await button("Cancel").click();
-  await reviewUndo("Angel One").click();
+  await reviewUndo("Angel One");
   await button("Undo 1").click();
-  await page.getByText("No undo", { exact: true }).waitFor();
-  await reviewUndo("Portfolio").click();
+  await page.getByRole("row").filter({ hasText: "Angel One" }).getByRole("button", { name: /^Actions for / }).waitFor({ state: "hidden" });
+  await reviewUndo("Portfolio");
   await page.evaluate(() => sessionStorage.setItem("fixture.import", "conflict"));
   await button("Undo 1").click();
   await undo.getByRole("alert").filter({ hasText: /refreshed holdings and goals/ }).waitFor();

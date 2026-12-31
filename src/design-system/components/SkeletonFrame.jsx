@@ -1,16 +1,20 @@
 import { useRef } from "react";
-import { useGsapMotion } from "../motion/gsapMotion";
+import { DURATION, EASE, useGsapMotion } from "../motion/gsapMotion";
 import "../motion/motion.css";
 
 /**
  * Reserves exact dimensions while loading, then cross-fades content in
- * without layout shift (respecting prefers-reduced-motion).
+ * with a subtle GSAP settle and zero layout shift (respecting prefers-reduced-motion).
  */
 export function SkeletonFrame({ height = 180, label = "Loading content", loading = true, children }) {
   const ref = useRef(null);
   useGsapMotion(gsap => {
     if (!ref.current) return;
-    gsap.fromTo(ref.current, { opacity: 0 }, { opacity: 1, duration: 0.22, ease: "power2.out", clearProps: "opacity" });
+    gsap.fromTo(
+      ref.current,
+      { opacity: 0, y: 4 },
+      { opacity: 1, y: 0, duration: DURATION.tab, ease: EASE.enter, clearProps: "transform,opacity" }
+    );
   }, [loading], ref);
 
   if (loading) {

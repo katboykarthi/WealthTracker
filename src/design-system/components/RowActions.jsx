@@ -8,13 +8,16 @@ function positionMenu(trigger, menu) {
   const rect = trigger.getBoundingClientRect();
   const width = window.innerWidth;
   const height = window.innerHeight;
+  const rtl = getComputedStyle(trigger).direction === "rtl";
   const menuRect = menu.getBoundingClientRect();
   const top = rect.bottom + menuRect.height + 8 > height && rect.top > menuRect.height + 8
     ? rect.top - menuRect.height - 4
     : rect.bottom + 4;
-  const left = Math.max(8, Math.min(rect.right - menuRect.width, width - menuRect.width - 8));
+  const desiredStart = rtl ? rect.left : rect.right - menuRect.width;
+  const clampedStart = Math.max(8, Math.min(desiredStart, width - menuRect.width - 8));
   menu.style.top = `${Math.max(8, top)}px`;
-  menu.style.left = `${left}px`;
+  menu.style.left = `${clampedStart}px`;
+  return rtl ? "top left" : "top right";
 }
 
 /**
@@ -30,8 +33,8 @@ export function RowActionsMenu({ label, actions = [] }) {
     if (!open || !triggerRef.current || !menuRef.current) return undefined;
     const trigger = triggerRef.current;
     const menu = menuRef.current;
-    positionMenu(trigger, menu);
-    animateMenuOpen(menu);
+    const origin = positionMenu(trigger, menu);
+    animateMenuOpen(menu, origin);
     menu.querySelector("button:enabled")?.focus({ preventScroll: true });
 
     const onOutside = event => {

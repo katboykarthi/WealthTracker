@@ -7,6 +7,7 @@ import Sidebar from "./Sidebar";
 import TopNavbar from "./TopNavbar";
 
 jest.mock("./pixel-aura.css", () => ({}));
+jest.mock("../../routes", () => ({ prefetchFrequentRoutes: jest.fn(), prefetchRoute: jest.fn() }));
 jest.mock("../../design-system/components/controls.css", () => ({}));
 jest.mock("../../design-system/components/tabs.css", () => ({}));
 jest.mock("../../design-system/Icon", () => () => null);
@@ -105,11 +106,16 @@ test("PageContainer omits dangling aria-labelledby when activeNav does not match
 
 test("Sidebar and BottomTabbar mark active destinations and Sidebar toggles aria-expanded", () => {
   const onNavigate = jest.fn();
-  act(() => root.render(<Sidebar sections={sections} activeSection="Wealth" onNavigateSection={onNavigate} />));
+  const user = { displayName: "Example User", email: "example@test.local" };
+  act(() => root.render(<Sidebar sections={sections} activeSection="Wealth" onNavigateSection={onNavigate} user={user} />));
   const toggle = container.querySelector('button[aria-expanded]');
   expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(container.textContent).toContain("Example User");
   act(() => toggle.click());
   expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(container.textContent).not.toContain("Example User");
+  expect(container.textContent).toContain("EU");
+  expect(container.querySelector('[aria-label="Example User · example@test.local"]')).not.toBeNull();
   expect(container.querySelector('button[aria-current="page"]').getAttribute("aria-label")).toBe("Wealth");
 
   act(() => root.render(<BottomTabbar isMobile={false} sections={sections} activeSection="Wealth" onSelectSection={onNavigate} />));
@@ -131,7 +137,7 @@ test("TopNavbar exposes accessible dashboard brand and sign out buttons without 
     />
   ));
 
-  act(() => container.querySelector('button[aria-label="WealthTracker dashboard"]').click());
+  act(() => container.querySelector('button[title="Go to Dashboard"]').click());
   act(() => container.querySelector('button[aria-label="Sign out"]').click());
   expect(container.querySelector('[aria-label="Theme switcher"]')).toBeNull();
   expect(onDashboard).toHaveBeenCalledTimes(1);

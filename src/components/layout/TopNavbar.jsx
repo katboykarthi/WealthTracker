@@ -3,12 +3,14 @@ import Icon from "../../design-system/Icon";
 import ThemePicker from "../../features/settings/appearance/ThemePicker";
 
 const Header = styled.header(({ $isMobile, $scrolled }) => ({
-  minBlockSize: $isMobile ? 60 : 64,
+  minBlockSize: $scrolled ? 52 : ($isMobile ? 60 : 64),
   padding: $isMobile ? "0 12px" : "0 20px",
-  marginBlockStart: $isMobile ? "calc(8px + env(safe-area-inset-top, 0px))" : 12,
+  marginBlockStart: $scrolled
+    ? ($isMobile ? "calc(4px + env(safe-area-inset-top, 0px))" : 6)
+    : ($isMobile ? "calc(8px + env(safe-area-inset-top, 0px))" : 12),
   marginInline: $isMobile ? 8 : 12,
   borderRadius: "var(--wt-radius-card, 22px)",
-  boxShadow: "0 18px 40px rgba(0, 0, 0, 0.16)",
+  boxShadow: $scrolled ? "0 14px 32px rgba(0, 0, 0, 0.22)" : "0 18px 40px rgba(0, 0, 0, 0.16)",
   display: "flex",
   alignItems: "center",
   justifyContent: "space-between",
@@ -18,7 +20,7 @@ const Header = styled.header(({ $isMobile, $scrolled }) => ({
   backdropFilter: "var(--wt-glass-blur-heavy)",
   WebkitBackdropFilter: "var(--wt-glass-blur-heavy)",
   border: $scrolled ? "1px solid var(--wt-glass-border-strong)" : "1px solid var(--wt-glass-border)",
-  transition: "background 0.3s ease, border-color 0.25s ease",
+  transition: "min-block-size var(--motion-tab-ms) var(--motion-ease-enter), margin-block-start var(--motion-tab-ms) var(--motion-ease-enter), background var(--motion-tab-ms) var(--motion-ease-enter), border-color var(--motion-tab-ms) var(--motion-ease-enter), box-shadow var(--motion-tab-ms) var(--motion-ease-enter)",
 }));
 const Brand = styled.button({
   border: "none",
@@ -67,10 +69,13 @@ const BlurToggle = styled.button(({ $active }) => ({
   placeItems: "center",
   background: $active ? "var(--md-sys-color-secondary-container)" : "var(--wt-pill-bg, var(--wt-glass-bg))",
   color: $active ? "var(--md-sys-color-on-secondary-container)" : "var(--md-sys-color-on-surface-variant)",
-  transition: "background var(--motion-effect), color var(--motion-effect), border-color var(--motion-effect)",
-  "&:hover": {
-    background: "var(--md-sys-color-secondary-container)",
-    color: "var(--md-sys-color-on-secondary-container)",
+  transition: "transform var(--motion-press-curve, var(--motion-hover-ms)) var(--motion-ease-enter), background var(--motion-hover-ms) var(--motion-ease-enter), color var(--motion-hover-ms) var(--motion-ease-enter), border-color var(--motion-hover-ms) var(--motion-ease-enter)",
+  "@media (hover: hover)": {
+    "&:hover": {
+      transform: "scale(1.05)",
+      background: "var(--md-sys-color-secondary-container)",
+      color: "var(--md-sys-color-on-secondary-container)",
+    },
   },
 }));
 const TextAction = styled.button(({ $mobile }) => ({
@@ -84,10 +89,12 @@ const TextAction = styled.button(({ $mobile }) => ({
   font: "var(--type-label)",
   fontWeight: 700,
   whiteSpace: "nowrap",
-  transition: "transform var(--motion-press-curve, var(--motion-fast)), background var(--motion-effect), color var(--motion-effect)",
-  "&:hover": {
-    background: "var(--md-sys-color-error-container)",
-    color: "var(--md-sys-color-on-error-container)",
+  transition: "transform var(--motion-press-curve, var(--motion-hover-ms)) var(--motion-ease-enter), background var(--motion-hover-ms) var(--motion-ease-enter), color var(--motion-hover-ms) var(--motion-ease-enter)",
+  "@media (hover: hover)": {
+    "&:hover": {
+      background: "var(--md-sys-color-error-container)",
+      color: "var(--md-sys-color-on-error-container)",
+    },
   },
 }));
 
@@ -124,8 +131,8 @@ export default function TopNavbar({
           <Title $isMobile={isMobile}>WealthTracker</Title>
         </Brand>
       ) : (
-        <Brand type="button" onClick={onDashboardClick} aria-label="WealthTracker dashboard">
-          <Crumb>{sectionLabel || pageLabel || "WealthTracker"}</Crumb>
+        <Brand type="button" onClick={onDashboardClick} title="Go to Dashboard">
+          <Crumb>{pageLabel || sectionLabel || "WealthTracker"}</Crumb>
         </Brand>
       )}
       <Actions>

@@ -129,10 +129,15 @@ export default function AssistantPanel({ wealth, cash, goals, allocation }) {
           />
 
           <div className="wt-form-actions">
-            <Button type="submit" disabled={busy || offline || !appCheck.configured || !modelValid || !question.trim()}>
+            <Button type="submit" loading={busy} disabled={busy || offline || !appCheck.configured || !modelValid || !question.trim()}>
               {busy ? "Generating explanation…" : "Ask AI"}
             </Button>
           </div>
+          {busy && (
+            <div className="wt-ai-typing" role="status" aria-label="Generating explanation">
+              <i aria-hidden="true" /><i aria-hidden="true" /><i aria-hidden="true" />
+            </div>
+          )}
         </form>
       )}
 

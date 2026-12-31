@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Checkbox } from "./Checkbox";
 import { Button, IconButton, SelectField, TextField } from "./Controls";
 import { ChoiceMenu } from "./ChoiceMenu";
@@ -8,7 +8,12 @@ import { EmptyState } from "./Finance";
 import { HoldToDeleteButton } from "./HoldToDeleteButton";
 import { Modal } from "./Modal";
 import { RowActionsMenu } from "./RowActions";
-import { animateEmptyStateRise, animateRowCollapse } from "../motion/gsapMotion";
+import {
+  animateEmptyStateRise,
+  animateRowCollapse,
+  animateRowEnter,
+  animateRowReorder,
+} from "../motion/gsapMotion";
 import "./records.css";
 
 const pageSize = 10;
@@ -80,7 +85,7 @@ export function RecordBrowser({ records, label, sorts, filter, quickFilters = []
         Showing {rows.length} of {records.length}. Filters only affect this list.
       </span>}
       {rows.length
-        ? <Records key={JSON.stringify([category, query, terms, active, sort])} rows={rows} label={label} {...props} />
+        ? <Records filterKey={JSON.stringify([category, query, terms, active, sort])} rows={rows} label={label} {...props} />
         : <div ref={emptyRef}><EmptyState icon="search" title="No matches">Try another search or filter.</EmptyState></div>}
     </div>
   );
@@ -97,7 +102,7 @@ export function recordSorts(amount, extra = []) {
 }
 
 // The same column definitions and cells supply the table and narrow card views.
-export function Records({ rows, label, columns, onEdit, onDelete, rowActions, rowKey = row => JSON.stringify(row.id),
+export function Records({ rows, label, columns, onEdit, onDelete, rowActions, filterKey, rowKey = row => JSON.stringify(row.id),
   selectionKey = row => row.id, describe = row => row.name, canDelete = () => true }) {
   const [current, setCurrent] = useState(1);
   const [ids, setIds] = useState(new Set());
@@ -106,7 +111,12 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowActions, ro
   const confirmingRef = useRef(false);
   const cancelledRef = useRef(false);
   const status = useRef(null);
+  const tbodyRef = useRef(null);
   const rowRefs = useRef(new Map());
+  const prevOrderRef = useRef(null);
+  const prevRectsRef = useRef(new Map());
+  const prevPageRef = useRef(null);
+  const prevFilterRef = useRef(filterKey);
   const swipeState = useRef(null);
   const pages = Math.max(1, Math.ceil(rows.length / pageSize));
   const page = Math.min(current, pages);
@@ -118,6 +128,61 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowActions, ro
   const changed = pending && (selected.length !== pending.length || pending.some((row, i) => row !== selected[i]));
   const blocked = pending?.some(row => !canDelete(row));
   const hasActionCol = Boolean(onEdit || rowActions);
+
+  useEffect(() => {
+    if (prevFilterRef.current !== filterKey) {
+      prevFilterRef.current = filterKey;
+      setCurrent(1);
+      setIds(new Set());
+    }
+  }, [filterKey]);
+
+  const visibleSignature = visible.map((row, idx) => String(rowKey(row) ?? idx)).join("\x1f");
+  useLayoutEffect(() => {
+    const keys = visibleSignature ? visibleSignature.split("\x1f") : [];
+    const prev = prevOrderRef.current;
+    const prevRects = prevRectsRef.current;
+    const pageChanged = prevPageRef.current !== null && prevPageRef.current !== page;
+
+    const nextRects = new Map();
+    for (const key of keys) {
+      const el = rowRefs.current.get(key);
+      if (el) nextRects.set(key, el.getBoundingClientRect());
+    }
+
+    prevOrderRef.current = keys;
+    prevRectsRef.current = nextRects;
+    prevPageRef.current = page;
+    if (!prev || !tbodyRef.current || pageChanged) return;
+
+    const prevSet = new Set(prev);
+    const addedKeys = keys.filter(k => !prevSet.has(k));
+    const reordered =
+      addedKeys.length === 0 &&
+      keys.length === prev.length &&
+      keys.some((k, i) => k !== prev[i]);
+
+    if (addedKeys.length > 0 && addedKeys.length <= 3) {
+      for (const key of addedKeys) {
+        const el = rowRefs.current.get(key);
+        if (el) animateRowEnter(el);
+      }
+      return;
+    }
+
+    if (reordered) {
+      const moves = [];
+      for (const key of keys) {
+        const el = rowRefs.current.get(key);
+        const oldRect = prevRects.get(key);
+        const newRect = nextRects.get(key);
+        if (el && oldRect && newRect) {
+          moves.push({ el, dy: oldRect.top - newRect.top });
+        }
+      }
+      animateRowReorder(`records-flip:${label}`, moves);
+    }
+  }, [label, page, visibleSignature]);
 
   useEffect(() => () => {
     cancelledRef.current = true;
@@ -188,6 +253,7 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowActions, ro
     const clamped = Math.max(-88, Math.min(0, dx));
     drag.dx = clamped;
     drag.el.style.transform = clamped ? `translateX(${clamped}px)` : "";
+    drag.el.toggleAttribute("data-swiping", clamped <= -16);
   }
 
   function onRowPointerEnd() {
@@ -196,6 +262,7 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowActions, ro
     const { el, dx, row } = drag;
     swipeState.current = null;
     el.style.transform = "";
+    el.removeAttribute("data-swiping");
     if (dx <= -60) {
       if (onDelete && canDelete(row)) {
         setIds(new Set([selectionKey(row)]));
@@ -238,9 +305,11 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowActions, ro
             : rows.length + (rows.length === 1 ? " record" : " records")}
         </span>
         {selected.length > 0 && (
-          <Button variant="danger" icon="remove" onClick={() => setPending(selected)}>
-            Delete ({selected.length})
-          </Button>
+          <div className="wt-bulk-bar">
+            <Button variant="danger" icon="remove" onClick={() => setPending(selected)}>
+              Delete ({selected.length})
+            </Button>
+          </div>
         )}
       </div>
       <table className="wt-record-table" aria-label={label}
@@ -252,7 +321,7 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowActions, ro
             {hasActionCol && <th scope="col" className="wt-record-action">{rowActions ? "Actions" : "Edit"}</th>}
           </tr>
         </thead>
-        <tbody>
+        <tbody ref={tbodyRef}>
           {(() => {
             const seenKeys = new Map();
             return visible.map((row, rowIndex) => {
@@ -310,7 +379,7 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowActions, ro
             <HoldToDeleteButton disabled={changed || blocked || deleting} onConfirm={confirm} aria-label="Hold 1.2s to delete permanently">
               Hold 1.2s
             </HoldToDeleteButton>
-            <Button variant="danger" disabled={changed || blocked || deleting} onClick={confirm}>Delete permanently</Button>
+            <Button variant="tonal" disabled={changed || blocked || deleting} onClick={confirm}>Delete permanently</Button>
           </>}>
           {changed ? <p role="alert">The selection changed. Close this dialog and review the records again.</p> :
             <>This cannot be undone. Hold the button for 1.2s (release cancels), or press Delete permanently for keyboard confirmation.

@@ -11,6 +11,7 @@ jest.mock("../../design-system/components/controls.css", () => ({}));
 jest.mock("../../design-system/components/checkbox.css", () => ({}));
 jest.mock("../../design-system/components/finance.css", () => ({}));
 jest.mock("../../design-system/components/financial-row.css", () => ({}));
+jest.mock("../../design-system/motion/motion.css", () => ({}));
 jest.mock("../../design-system/Icon", () => () => null);
 
 let container, root;

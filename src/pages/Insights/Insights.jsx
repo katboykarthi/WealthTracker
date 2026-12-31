@@ -55,10 +55,10 @@ export default function InsightsPage({ cash, wealth, goals, allocation, book, sh
   return (
     <FinancePage title="Insights" action={
       <div className="wt-form-actions">
-        {shortcut && <Button variant="tonal" onClick={() => setActivity(true)}>Explore activity</Button>}
         <Button variant="tonal" icon="info" onClick={() => setAssistantOpen(open => !open)}>
           {assistantOpen ? "Hide AI assistant" : "AI assistant"}
         </Button>
+        {shortcut && <Button onClick={() => setActivity(true)}>Explore activity</Button>}
       </div>
     }>
       {assistantOpen && (

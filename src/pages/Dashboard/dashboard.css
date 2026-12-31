@@ -2,11 +2,11 @@
 .wt-dashboard {
   container-type: inline-size;
   inline-size: 100%;
-  max-inline-size: 1400px;
+  max-inline-size: var(--wt-page-max-width, 1180px);
   margin-inline: auto;
   padding: var(--space-5) var(--gutter);
   display: grid;
-  gap: var(--space-5);
+  gap: var(--space-4);
 }
 
 /* ── Control Strip ─────────────────────────────────────────────────────────── */
@@ -148,8 +148,10 @@
   color: var(--wt-hero-color);
   border: 1px solid rgba(255, 255, 255, 0.25);
 }
-.wt-balance .wt-button[data-variant="tonal"]:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.22);
+@media (hover: hover) {
+  .wt-balance .wt-button[data-variant="tonal"]:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.22);
+  }
 }
 
 /* ── Circular Progress Ring ────────────────────────────────────────────────── */
@@ -165,7 +167,7 @@
   transform: rotate(-90deg);
 }
 .wt-hero-ring-progress {
-  transition: stroke-dashoffset 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: stroke-dashoffset 600ms var(--motion-ease-enter);
 }
 .wt-hero-ring-label {
   position: absolute;
@@ -212,12 +214,14 @@
   display: grid;
   gap: var(--space-2);
   color: var(--md-sys-color-on-surface);
-  transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.25s ease, box-shadow 0.25s ease, background 0.3s ease;
+  transition: transform var(--motion-hover-ms) var(--motion-ease-enter), border-color var(--motion-hover-ms) var(--motion-ease-enter), box-shadow var(--motion-hover-ms) var(--motion-ease-enter), background var(--motion-tab-ms) var(--motion-ease-enter);
 }
-.wt-kpi-card:hover {
-  transform: translateY(-5px);
-  border-color: var(--wt-glass-border-strong);
-  box-shadow: var(--elevation-2);
+@media (hover: hover) {
+  .wt-kpi-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--wt-glass-border-strong);
+    box-shadow: var(--elevation-2);
+  }
 }
 .wt-kpi-head {
   display: flex;
@@ -279,9 +283,11 @@
   box-shadow: var(--elevation-1);
   border-radius: var(--wt-radius-card, 22px);
   color: var(--md-sys-color-on-surface);
-  transition: background 0.3s ease, border-color 0.25s ease, box-shadow 0.3s ease;
+  transition: background var(--motion-tab-ms) var(--motion-ease-enter), border-color var(--motion-hover-ms) var(--motion-ease-enter), box-shadow var(--motion-hover-ms) var(--motion-ease-enter);
 }
-.wt-panel:hover { border-color: var(--wt-glass-border-strong); }
+@media (hover: hover) {
+  .wt-panel:hover { border-color: var(--wt-glass-border-strong); }
+}
 .wt-panel > .wt-button { inline-size: 100%; margin-block-start: var(--space-4); }
 .wt-panel > .wt-field, .wt-panel > .wt-caption { display: grid; margin-block-end: var(--space-3); }
 .wt-dashboard-empty {
@@ -375,7 +381,10 @@
   block-size: 100%;
   border-radius: var(--radius-full);
   transform-origin: left;
-  animation: wtGrowX 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: wtGrowX 600ms var(--motion-ease-enter) both;
+}
+.wt-bar-fill:dir(rtl) {
+  transform-origin: right;
 }
 
 /* ── Holdings Card Grid ────────────────────────────────────────────────────── */
@@ -394,12 +403,14 @@
   box-shadow: var(--elevation-1);
   display: grid;
   gap: var(--space-3);
-  transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+  transition: transform var(--motion-hover-ms) var(--motion-ease-enter), border-color var(--motion-hover-ms) var(--motion-ease-enter), box-shadow var(--motion-hover-ms) var(--motion-ease-enter);
 }
-.wt-holding-card:hover {
-  transform: translateY(-5px);
-  border-color: var(--wt-glass-border-strong);
-  box-shadow: var(--elevation-2);
+@media (hover: hover) {
+  .wt-holding-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--wt-glass-border-strong);
+    box-shadow: var(--elevation-2);
+  }
 }
 .wt-holding-card-head {
   display: flex;
@@ -487,7 +498,7 @@
   inline-size: clamp(10px, 2vw, 18px);
   border-radius: var(--radius-full);
   transform-origin: bottom;
-  animation: wtGrowY 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: wtGrowY 600ms var(--motion-ease-enter) both;
   animation-delay: calc(var(--i, 0) * 40ms);
 }
 .wt-capsule-bar[data-series="income"] { background: var(--md-sys-color-success); }
@@ -519,8 +530,10 @@
 }
 @container (max-width: 42rem) {
   .wt-balance { flex-direction: row; flex-wrap: wrap; align-items: center; padding: var(--space-4); gap: var(--space-3); }
-  .wt-hero-ring-wrap { inline-size: 92px; block-size: 92px; }
+  .wt-hero-ring-wrap { inline-size: 96px; block-size: 96px; }
+  .wt-hero-ring-label { padding: 8px; }
   .wt-hero-ring-label strong { font-size: 1.15rem; }
+  .wt-hero-ring-label span { font-size: 0.625rem; }
   .wt-actions { inline-size: 100%; }
   .wt-actions .wt-button { flex: 1 0 auto; padding-inline: var(--space-3); }
 }

@@ -155,7 +155,7 @@ export default function GoalsPage({ assets, goals, setGoals, currency }) {
     { label: "Saved / target", numeric: true, render: goal => <>{money(goal.current)}
       <span className="wt-caption">of {money(goal.target)}</span></> },
     { label: "Progress", numeric: true, render: goal => <>
-      <Meter label={goal.name} percent={goal.percent.toFixed(1)} />
+      <Meter label={goal.name} percent={goal.percent.toFixed(1)} milestones />
       <span className="wt-caption">{goal.status}</span>
     </> },
     { label: "Remaining", numeric: true, render: goal => money(goal.remaining) },

@@ -3,10 +3,22 @@ import Icon from "../Icon";
 import { animateValidationError } from "../motion/gsapMotion";
 import "./controls.css";
 
-export function Button({ icon, variant = "filled", children, ...props }) {
+export function Button({ icon, variant = "filled", loading = false, success = false, disabled, children, ...props }) {
+  const showCheck = !loading && success;
   return (
-    <button type="button" className="wt-button" data-variant={variant} {...props}>
-      {icon && <Icon name={icon} size={20} />}{children}
+    <button
+      type="button"
+      className="wt-button"
+      data-variant={variant}
+      data-loading={loading || undefined}
+      data-success={showCheck || undefined}
+      aria-busy={loading || undefined}
+      disabled={disabled || loading}
+      {...props}
+    >
+      {loading && <span className="wt-btn-spinner" aria-hidden="true" />}
+      {!loading && (showCheck ? <span className="wt-btn-check" aria-hidden="true"><Icon name="check" size={18} /></span> : icon && <Icon name={icon} size={20} />)}
+      {children}
     </button>
   );
 }
@@ -66,17 +78,27 @@ export function FileInput({ onFiles, ...props }) {
   return <input {...props} type="file" onChange={select} />;
 }
 
-export function TextField({ label, hint, error, suffix, ...props }) {
+export function TextField({ label, hint, error, valid = false, suffix, ...props }) {
   const id = useId();
   const errorRef = useRef(null);
   useEffect(() => {
     if (error && errorRef.current) animateValidationError(errorRef.current);
   }, [error]);
+  const showValid = valid && !error;
   return (
     <label className="wt-field">
       {label && <span>{label}</span>}
-      <input type="text" {...props} aria-invalid={error ? true : props["aria-invalid"] ?? false}
-        aria-describedby={error || hint ? [props["aria-describedby"], id].filter(Boolean).join(" ") : props["aria-describedby"]} />{suffix}
+      {showValid ? (
+        <span className="wt-field-control">
+          <input type="text" {...props} aria-invalid={props["aria-invalid"] ?? false}
+            aria-describedby={hint ? [props["aria-describedby"], id].filter(Boolean).join(" ") : props["aria-describedby"]} />
+          <span className="wt-field-valid" aria-hidden="true"><Icon name="check" size={18} /></span>
+        </span>
+      ) : (
+        <input type="text" {...props} aria-invalid={error ? true : props["aria-invalid"] ?? false}
+          aria-describedby={error || hint ? [props["aria-describedby"], id].filter(Boolean).join(" ") : props["aria-describedby"]} />
+      )}
+      {suffix}
       {(error || hint) && (
         <span ref={error ? errorRef : undefined} className="wt-caption" id={id} role={error ? "alert" : undefined}>
           {error || hint}
@@ -145,13 +167,21 @@ export function Slider({ label, min = 0, max = 100, step = 1, ...props }) {
   );
 }
 
-export function Progress({ label, value }) {
+export function Progress({ label, value, milestones = false }) {
   const raw = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
   const percent = Number.isFinite(raw) ? Math.min(100, Math.max(0, raw)) : 0;
   return (
-    <div role="progressbar" className="wt-progress" aria-label={label}
-      aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+    <div role="progressbar" className="wt-progress" data-milestones={milestones || undefined}
+      aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
       <span style={{ transform: "scaleX(" + percent / 100 + ")" }} />
+      {milestones && (
+        <span className="wt-progress-ticks" aria-hidden="true">
+          <i style={{ insetInlineStart: "25%" }} />
+          <i style={{ insetInlineStart: "50%" }} />
+          <i style={{ insetInlineStart: "75%" }} />
+          <i style={{ insetInlineStart: "100%" }} />
+        </span>
+      )}
     </div>
   );
 }

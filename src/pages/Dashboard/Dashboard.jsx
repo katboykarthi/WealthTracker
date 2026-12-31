@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useMemo } from "react";
+import { lazy, Suspense, useRef, useState, useMemo } from "react";
 import styled from "@emotion/styled";
 import Icon from "../../design-system/Icon";
 import { Button, ChoiceGroup, ConnectedGroup, Progress, SelectField } from "../../design-system/components/Controls";
@@ -9,6 +9,8 @@ import { TabList } from "../../design-system/components/Tabs";
 import { SkeletonFrame } from "../../design-system/components/SkeletonFrame";
 import "./dashboard.css";
 import { useReducedMotion } from "../../design-system/motion/useReducedMotion";
+import { DURATION, EASE, useGsapMotion } from "../../design-system/motion/gsapMotion";
+import { useCardSpotlight } from "../../design-system/motion/useCardSpotlight";
 import { useTheme } from "../../design-system/theme/ThemeProvider";
 import { DASHBOARD_TABS } from "../../constants/navigation";
 import { ASSET_TYPES } from "../../constants";
@@ -40,7 +42,7 @@ const PanelCard = ({ children, className = "", style }) => (
 );
 
 const PanelTitle = styled.h2({ marginBlock: "0 6px", marginInline: 0, font: "var(--type-title)", color: "var(--md-sys-color-on-surface)" });
-const PanelHint  = styled.div({ font: "var(--type-caption)", color: "var(--md-sys-color-on-surface-variant)", marginBlockEnd: 14 });
+const PanelHint = styled.div({ font: "var(--type-caption)", color: "var(--md-sys-color-on-surface-variant)", marginBlockEnd: 14 });
 
 function deferredChart(load) {
   return lazy(() => load().catch(() => ({
@@ -110,11 +112,14 @@ export default function Dashboard({
 }) {
   const reducedMotion = useReducedMotion();
   const privacyBlur = Boolean(useTheme()?.privacyBlur);
+  const spotlight = useCardSpotlight();
+  const ringRef = useRef(null);
+  const prevRingOffsetRef = useRef(RING_CIRCUMFERENCE);
 
   const [showSnapshotModal, setShowSnapshotModal] = useState(false);
-  const [showAddModal,      setShowAddModal]      = useState(false);
-  const [selectedType,      setSelectedType]      = useState("stocks");
-  const [timeframe,         setTimeframe]         = useState("ALL");
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [selectedType, setSelectedType] = useState("stocks");
+  const [timeframe, setTimeframe] = useState("ALL");
 
   // ── Derived real values (zero mock data) ───────────────────────────────────
   const { assets, totalAssets, totalLiabilities, netWorth, cost, gain } = wealth;
@@ -189,7 +194,7 @@ export default function Dashboard({
   }, [goals, wealth.holdings, currency]);
   const ringRawPct = rawSavingsPct !== null ? rawSavingsPct : firstGoalPct;
   const ringVisualPct = ringRawPct !== null ? Math.max(0, Math.min(100, ringRawPct)) : 0;
-  const ringLabel = rawSavingsPct !== null ? `Savings · ${cash.currency}` : firstGoalPct !== null ? "Top Goal" : "No Target Yet";
+  const ringLabel = rawSavingsPct !== null ? "Savings" : firstGoalPct !== null ? "Top Goal" : "No Target Yet";
   const ringDisplayText = rawSavingsPct !== null ? rate : firstGoalPct !== null ? `${Math.round(firstGoalPct)}%` : "—";
   const ringStroke = rawSavingsPct !== null && rawSavingsPct < 0
     ? "var(--md-sys-color-error)"
@@ -197,6 +202,18 @@ export default function Dashboard({
       ? "rgba(255,255,255,0.45)"
       : "var(--wt-hero-ring, #86efac)";
   const ringOffset = RING_CIRCUMFERENCE * (1 - ringVisualPct / 100);
+
+  const isOverview = activeTab === "overview";
+  useGsapMotion(gsap => {
+    if (!ringRef.current) return;
+    const fromOffset = prevRingOffsetRef.current;
+    prevRingOffsetRef.current = ringOffset;
+    gsap.fromTo(
+      ringRef.current,
+      { strokeDashoffset: fromOffset },
+      { strokeDashoffset: ringOffset, duration: DURATION.ring, ease: EASE.countUp }
+    );
+  }, [isOverview, ringOffset], ringRef);
 
   const topHoldings = useMemo(
     () => [...wealth.holdings]
@@ -288,6 +305,7 @@ export default function Dashboard({
                   <svg viewBox="0 0 120 120">
                     <circle cx="60" cy="60" r={RING_RADIUS} fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="10" />
                     <circle
+                      ref={ringRef}
                       className="wt-hero-ring-progress"
                       cx="60" cy="60" r={RING_RADIUS} fill="none"
                       stroke={ringStroke} strokeWidth="10" strokeLinecap="round"
@@ -309,14 +327,14 @@ export default function Dashboard({
                   <div className="wt-goal-preview-list">
                     {goals.slice(0, 3).map((goal, index) => {
                       const { asset, current, percent: pct } = goalProgress(goal, wealth.holdings, currency);
-                      const pctLabel = Number.isFinite(pct) ? pct.toFixed(0) + "%" : "—";
+                      const pctLabel = Number.isFinite(pct) ? pct.toFixed(1) + "%" : "—";
                       return (
                         <div key={goal.id ?? index} className="wt-goal-preview-card">
                           <div className="wt-goal-preview-head">
                             <span className="wt-goal-preview-name"><Icon name="target" size={18} /> {goal.name}</span>
                             <span className="wt-goal-preview-pct">{pctLabel}</span>
                           </div>
-                          <Progress label={goal.name} value={pct} />
+                          <Progress label={goal.name} value={pct} milestones />
                           {goal.trackBy === "asset" && !asset && <span className="wt-caption">Using fallback balance</span>}
                           <div className="wt-goal-preview-foot">
                             <span className="money">{formatCurrency(current, currency)}</span>
@@ -339,7 +357,7 @@ export default function Dashboard({
 
             {/* ── 4-Column KPI Row ─────────────────────────────────────────── */}
             <div className="wt-kpi-grid">
-              <div className="wt-kpi-card wt-v63-stagger" style={{ "--i": 2 }}>
+              <div className="wt-kpi-card wt-card-spotlight wt-v63-stagger" style={{ "--i": 2 }} {...spotlight}>
                 <div className="wt-kpi-head">
                   <span>Total assets</span>
                   <span className="wt-kpi-icon" aria-hidden="true"><Icon name="wallet" size={18} /></span>
@@ -348,7 +366,7 @@ export default function Dashboard({
                 <span className="wt-kpi-detail">{assets.length} {assets.length === 1 ? "holding" : "holdings"} tracked</span>
               </div>
 
-              <div className="wt-kpi-card wt-v63-stagger" style={{ "--i": 3 }}>
+              <div className="wt-kpi-card wt-card-spotlight wt-v63-stagger" style={{ "--i": 3 }} {...spotlight}>
                 <div className="wt-kpi-head">
                   <span>Total invested</span>
                   <span className="wt-kpi-icon" data-tone="secondary" aria-hidden="true"><Icon name="up" size={18} /></span>
@@ -359,7 +377,7 @@ export default function Dashboard({
                 </span>
               </div>
 
-              <div className="wt-kpi-card wt-v63-stagger" style={{ "--i": 4 }}>
+              <div className="wt-kpi-card wt-card-spotlight wt-v63-stagger" style={{ "--i": 4 }} {...spotlight}>
                 <div className="wt-kpi-head">
                   <span>All-time cash flow</span>
                   <span className="wt-kpi-icon" aria-hidden="true"><Icon name="savings" size={18} /></span>
@@ -368,7 +386,7 @@ export default function Dashboard({
                 <span className="wt-kpi-detail">{income > 0 ? `${rate} savings rate · ${cash.currency}` : `No income · ${cash.currency}`}</span>
               </div>
 
-              <div className="wt-kpi-card wt-v63-stagger" style={{ "--i": 5 }}>
+              <div className="wt-kpi-card wt-card-spotlight wt-v63-stagger" style={{ "--i": 5 }} {...spotlight}>
                 <div className="wt-kpi-head">
                   <span>Total liabilities</span>
                   <span className="wt-kpi-icon" data-tone="error" aria-hidden="true"><Icon name="card" size={18} /></span>
@@ -492,7 +510,7 @@ export default function Dashboard({
                   const pct = row.cost > 0 && row.gain != null ? (row.gain / row.cost) * 100 : null;
                   const qty = row.shares ?? row.units ?? null;
                   return (
-                    <article key={row.id ?? idx} className="wt-holding-card wt-v63-stagger" style={{ "--i": idx + 2 }}>
+                    <article key={row.id ?? idx} className="wt-holding-card wt-card-spotlight wt-v63-stagger" style={{ "--i": idx + 2 }} {...spotlight}>
                       <div className="wt-holding-card-head">
                         <strong>{row.name}</strong>
                         {pct !== null && (
@@ -536,7 +554,7 @@ export default function Dashboard({
               <span className="wt-caption">All-time totals in {cash.currency} · Snapshot timeframe only applies to Overview.</span>
             </div>
             <div className="wt-kpi-grid">
-              <div className="wt-kpi-card wt-v63-stagger" style={{ "--i": 0 }}>
+              <div className="wt-kpi-card wt-card-spotlight wt-v63-stagger" style={{ "--i": 0 }} {...spotlight}>
                 <div className="wt-kpi-head">
                   <span>Income</span>
                   <span className="wt-kpi-icon" aria-hidden="true"><Icon name="income" size={18} /></span>
@@ -544,7 +562,7 @@ export default function Dashboard({
                 <p className="wt-kpi-value money"><AnimatedValue value={formatBalance(income, cash.currency)} /></p>
                 <span className="wt-kpi-detail">All time · {cash.currency}</span>
               </div>
-              <div className="wt-kpi-card wt-v63-stagger" style={{ "--i": 1 }}>
+              <div className="wt-kpi-card wt-card-spotlight wt-v63-stagger" style={{ "--i": 1 }} {...spotlight}>
                 <div className="wt-kpi-head">
                   <span>Expenses</span>
                   <span className="wt-kpi-icon" data-tone="error" aria-hidden="true"><Icon name="expense" size={18} /></span>
@@ -552,7 +570,7 @@ export default function Dashboard({
                 <p className="wt-kpi-value money"><AnimatedValue value={formatBalance(expense, cash.currency)} /></p>
                 <span className="wt-kpi-detail">After marked refunds</span>
               </div>
-              <div className="wt-kpi-card wt-v63-stagger" style={{ "--i": 2 }}>
+              <div className="wt-kpi-card wt-card-spotlight wt-v63-stagger" style={{ "--i": 2 }} {...spotlight}>
                 <div className="wt-kpi-head">
                   <span>Net cash flow</span>
                   <span className="wt-kpi-icon" data-tone="secondary" aria-hidden="true"><Icon name="up" size={18} /></span>
@@ -560,12 +578,12 @@ export default function Dashboard({
                 <p className="wt-kpi-value money"><AnimatedValue value={formatBalance(net, cash.currency, true)} /></p>
                 <span className="wt-kpi-detail">Transfers excluded</span>
               </div>
-              <div className="wt-kpi-card wt-v63-stagger" style={{ "--i": 3 }}>
+              <div className="wt-kpi-card wt-card-spotlight wt-v63-stagger" style={{ "--i": 3 }} {...spotlight}>
                 <div className="wt-kpi-head">
                   <span>Savings rate</span>
                   <span className="wt-kpi-icon" aria-hidden="true"><Icon name="savings" size={18} /></span>
                 </div>
-                <p className="wt-kpi-value tabular-nums">{rate}</p>
+                <p className="wt-kpi-value tabular-nums"><AnimatedValue value={rate} /></p>
                 <span className="wt-kpi-detail">{income > 0 ? "Net / income" : "No income yet"}</span>
               </div>
             </div>
@@ -613,12 +631,12 @@ export default function Dashboard({
               {combinedCashflow.length === 0
                 ? <EmptyState compact>Add income and expense entries to view cash flow.</EmptyState>
                 : <Records key={cash.currency} label="Cash flow entries" rows={combinedCashflow}
-                    columns={[
-                      { label: "Name", render: row => row.name || row.type },
-                      { label: "Type", render: row => <strong style={{ color: row.cashTreatment ? "inherit" : row.color }}>{row.type}</strong> },
-                      { label: "Date", render: row => row.date || row.month || "Undated" },
-                      { label: "Amount", numeric: true, render: row => formatBalance(row.amount, cash.currency) },
-                    ]} />}
+                  columns={[
+                    { label: "Name", render: row => row.name || row.type },
+                    { label: "Type", render: row => <strong style={{ color: row.cashTreatment ? "inherit" : row.color }}>{row.type}</strong> },
+                    { label: "Date", render: row => row.date || row.month || "Undated" },
+                    { label: "Amount", numeric: true, render: row => formatBalance(row.amount, cash.currency) },
+                  ]} />}
             </PanelCard>
           </div>
         )}

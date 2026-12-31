@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useOverlayBack } from "../../../design-system/components/OverlayHistory";
 import { Button, ChoiceGroup, IconButton } from "../../../design-system/components/Controls";
 import Icon from "../../../design-system/Icon";
+import { animateMenuOpen } from "../../../design-system/motion/gsapMotion";
 import { useTheme } from "../../../design-system/theme/ThemeProvider";
 import { backdropCapabilities, backdropModes, defaults, modes, seeds } from "../../../design-system/theme/preferences";
 import "./appearance.css";
@@ -36,6 +37,13 @@ function placePopover(trigger, popover) {
   popover.style.insetBlockStart = `${preferredTop}px`;
   popover.style.insetInlineEnd = `${endOffset}px`;
   popover.style.maxBlockSize = `${Math.max(160, Math.round(viewTop + viewHeight - preferredTop - gutter))}px`;
+  const popRect = popover.getBoundingClientRect();
+  if (popRect.width > 0) {
+    const ox = Math.max(0, Math.min(popRect.width, Math.round(rect.left + rect.width / 2 - popRect.left)));
+    const oy = Math.max(-24, Math.min(popRect.height, Math.round(rect.top + rect.height / 2 - popRect.top)));
+    return `${ox}px ${oy}px`;
+  }
+  return rtl ? "top left" : "top right";
 }
 
 function Appearance({ id, triggerRef, close }) {
@@ -68,7 +76,8 @@ function Appearance({ id, triggerRef, close }) {
       if (event?.type === "scroll" && event.target instanceof Node && dialog.contains(event.target)) return;
       placePopover(trigger, dialog);
     };
-    reposition();
+    const origin = reposition();
+    animateMenuOpen(dialog, origin);
     closeBtnRef.current?.focus({ preventScroll: true });
 
     const onPointerDown = event => {

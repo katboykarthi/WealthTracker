@@ -16,6 +16,8 @@ const mockAnimateRowCollapse = jest.fn(() => Promise.resolve());
 jest.mock("../motion/gsapMotion", () => ({
   animateEmptyStateRise: jest.fn(() => Promise.resolve()),
   animateRowCollapse: (...args) => mockAnimateRowCollapse(...args),
+  animateRowEnter: jest.fn(() => Promise.resolve()),
+  animateRowReorder: jest.fn(() => Promise.resolve()),
 }));
 
 const columns = [

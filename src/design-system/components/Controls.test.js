@@ -1,6 +1,6 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { ActionRow, FileInput, Progress, Switch, TextField } from "./Controls";
+import { ActionRow, Button, FileInput, Progress, Switch, TextField } from "./Controls";
 
 jest.mock("./controls.css", () => ({}));
 jest.mock("../Icon", () => () => null);
@@ -92,6 +92,15 @@ describe("Progress", () => {
     expect(bar.getAttribute("aria-valuenow")).toBe(String(expected));
     expect(bar.firstElementChild.style.transform).toBe("scaleX(" + expected / 100 + ")");
   });
+  test("renders decorative 25/50/75/100 milestone ticks when enabled while keeping bar as first child", () => {
+    render(<Progress label="Goal" value={50} milestones />);
+    const bar = container.querySelector('[role="progressbar"]');
+    expect(bar.getAttribute("data-milestones")).toBe("true");
+    expect(bar.firstElementChild.style.transform).toBe("scaleX(0.5)");
+    const ticks = bar.querySelector(".wt-progress-ticks");
+    expect(ticks.getAttribute("aria-hidden")).toBe("true");
+    expect(ticks.querySelectorAll("i")).toHaveLength(4);
+  });
 });
 
 describe("Switch", () => {
@@ -131,5 +140,36 @@ describe("TextField", () => {
     expect(input.getAttribute("aria-invalid")).toBe("true");
     expect(described.textContent).toBe("Too long.");
     expect(described.getAttribute("role")).toBe("alert");
+  });
+
+  test("renders decorative valid checkmark only when valid and no error is present", () => {
+    render(<TextField label="Symbol" valid value="INFY" onChange={() => {}} />);
+    let check = container.querySelector(".wt-field-valid");
+    expect(check).not.toBeNull();
+    expect(check.getAttribute("aria-hidden")).toBe("true");
+
+    render(<TextField label="Symbol" valid error="Invalid symbol" value="???" onChange={() => {}} />);
+    check = container.querySelector(".wt-field-valid");
+    expect(check).toBeNull();
+  });
+});
+
+describe("Button", () => {
+  test("supports loading spinner and success check states without delaying clicks", () => {
+    const onClick = jest.fn();
+    render(<Button loading onClick={onClick}>Save</Button>);
+    let btn = container.querySelector("button");
+    expect(btn.disabled).toBe(true);
+    expect(btn.getAttribute("aria-busy")).toBe("true");
+    expect(btn.querySelector(".wt-btn-spinner")).not.toBeNull();
+    act(() => btn.click());
+    expect(onClick).not.toHaveBeenCalled();
+
+    render(<Button success onClick={onClick}>Saved</Button>);
+    btn = container.querySelector("button");
+    expect(btn.disabled).toBe(false);
+    expect(btn.getAttribute("data-success")).toBe("true");
+    expect(btn.querySelector(".wt-btn-check")).not.toBeNull();
+    expect(btn.querySelector(".wt-btn-spinner")).toBeNull();
   });
 });

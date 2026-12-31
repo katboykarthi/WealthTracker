@@ -33,14 +33,26 @@
   --md-sys-color-info-container: #083344;
   --md-sys-color-on-info-container: #cffafe;
   --md-sys-color-error: #fca5a5;
+  --md-sys-color-on-error: #450a0a;
   --md-sys-color-error-container: #450a0a;
   --md-sys-color-on-error-container: #fee2e2;
   --elevation-1: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 12px 32px rgba(0, 0, 0, 0.4);
   --elevation-2: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 24px 60px rgba(0, 0, 0, 0.56);
-  --motion-short: 150ms;
-  --motion-medium: 300ms;
-  --motion-emphasized: cubic-bezier(.2, 0, 0, 1);
+  --motion-press-ms: 80ms;
+  --motion-hover-ms: 120ms;
+  --motion-tab-ms: 200ms;
+  --motion-menu-ms: 200ms;
+  --motion-dialog-ms: 260ms;
+  --motion-page-ms: 260ms;
+  --motion-hold-delete-ms: 1200ms;
+  --motion-ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --motion-ease-move: cubic-bezier(0.4, 0, 0.2, 1);
+  --motion-short: 120ms;
+  --motion-medium: 260ms;
+  --motion-emphasized: var(--motion-ease-enter);
   --app-shell-max-width: 100%;
+  --wt-page-max-width: 1180px;
 
   /* Material 3 Obsidian-Slate glassmorphism tokens */
   --wt-bg-base: #07090e;
@@ -51,6 +63,11 @@
   --wt-glass-border-strong: rgba(255, 255, 255, 0.16);
   --wt-glass-blur: blur(18px) saturate(145%);
   --wt-glass-blur-heavy: blur(22px) saturate(145%);
+  --wt-dock-bg: rgba(14, 18, 26, 0.56);
+  --wt-dock-blur: blur(24px) saturate(165%);
+  --wt-dock-border: rgba(255, 255, 255, 0.16);
+  --wt-dock-sheen: rgba(255, 255, 255, 0.08);
+  --wt-dock-shadow: 0 20px 44px -12px rgba(0, 0, 0, 0.58), 0 4px 12px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.18);
   --wt-chip-border: rgba(255, 255, 255, 0.08);
   --wt-chip-blur: blur(8px);
   --wt-bull-border: rgba(134, 239, 172, 0.30);
@@ -97,11 +114,11 @@
   --radius-group: 20px;
   --radius-xl: 20px;
   --radius-full: 999px;
-  --motion-rail: 380ms;
-  --motion-press: 120ms var(--motion-emphasized);
-  --motion-fast: 380ms var(--motion-emphasized);
-  --motion-spatial: 500ms var(--motion-emphasized);
-  --motion-effect: 220ms var(--motion-emphasized);
+  --motion-rail: 260ms;
+  --motion-press: 80ms var(--motion-ease-enter);
+  --motion-fast: 200ms var(--motion-ease-enter);
+  --motion-spatial: 280ms var(--motion-ease-enter);
+  --motion-effect: 120ms var(--motion-ease-enter);
 
   --md-sys-color-gain: var(--md-sys-color-success);
   --md-sys-color-loss: var(--md-sys-color-error);
@@ -133,6 +150,8 @@
   --wt-glass-border: rgba(255, 255, 255, 0.08);
   --wt-glass-border-strong: rgba(255, 255, 255, 0.16);
   --wt-hero-bg: rgba(10, 11, 14, 0.72);
+  --wt-dock-bg: rgba(8, 10, 14, 0.64);
+  --wt-dock-border: rgba(255, 255, 255, 0.16);
 }
 :root[data-theme="light"] {
   --wt-bg-base: #f4f7fb;
@@ -143,6 +162,11 @@
   --wt-glass-bg-elevated: rgba(255, 255, 255, 0.94);
   --wt-glass-border: rgba(15, 23, 42, 0.09);
   --wt-glass-border-strong: rgba(15, 23, 42, 0.16);
+  --wt-dock-bg: rgba(255, 255, 255, 0.62);
+  --wt-dock-blur: blur(24px) saturate(175%);
+  --wt-dock-border: rgba(15, 23, 42, 0.12);
+  --wt-dock-sheen: rgba(255, 255, 255, 0.5);
+  --wt-dock-shadow: 0 18px 40px -12px rgba(15, 23, 42, 0.18), 0 4px 10px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.88);
   --wt-chip-border: rgba(15, 23, 42, 0.12);
   --wt-bull-border: rgba(16, 185, 129, 0.28);
   --wt-bull-glow: 0 10px 28px -12px rgba(16, 185, 129, 0.22);
@@ -225,6 +249,11 @@
   --wt-glass-border-strong: rgba(74, 28, 34, 0.22);
   --wt-glass-blur: blur(20px) saturate(145%);
   --wt-glass-blur-heavy: blur(22px) saturate(145%);
+  --wt-dock-bg: rgba(255, 248, 244, 0.62);
+  --wt-dock-blur: blur(24px) saturate(170%);
+  --wt-dock-border: rgba(74, 28, 34, 0.16);
+  --wt-dock-sheen: rgba(255, 255, 255, 0.55);
+  --wt-dock-shadow: 0 20px 42px -12px rgba(74, 28, 34, 0.22), 0 4px 12px rgba(74, 28, 34, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
   --wt-chip-border: rgba(74, 28, 34, 0.14);
   --wt-bull-border: rgba(20, 108, 67, 0.25);
   --wt-bull-glow: 0 16px 36px -14px rgba(74, 28, 34, 0.24);
@@ -252,15 +281,18 @@
     --wt-glass-blur: none;
     --wt-glass-blur-heavy: none;
     --wt-chip-blur: none;
+    --wt-dock-bg: var(--md-sys-color-surface-container-high);
+    --wt-dock-blur: none;
+    --wt-dock-sheen: transparent;
   }
 }
 :root[data-font="system"] { --font-family: system-ui, sans-serif; }
 
-/* Unit-mass damped step responses sampled every 5% of the duration. */
+/* Unit-mass damped step responses tuned to the 80/120/200/280ms timing budget. */
 @supports (animation-timing-function: linear(0, 1)) {
   :root {
-    --motion-fast: 380ms linear(0, .093, .2918, .511, .704, .8514, .9511, 1.0098, 1.038, 1.046, 1.0423, 1.0334, 1.0233, 1.0143, 1.0073, 1.0025, .9997, .9983, .9979, .998, 1);
-    --motion-spatial: 500ms linear(0, .0739, .2326, .4121, .578, .7153, .8205, .8959, .9467, .9787, .9973, 1.0068, 1.0105, 1.011, 1.0098, 1.0079, 1.0059, 1.0042, 1.0027, 1.0017, 1);
-    --motion-effect: 220ms linear(0, .0606, .1888, .3337, .4707, .5894, .6871, .7649, .8252, .8713, .9059, .9317, .9506, .9645, .9746, .9819, .9871, .9909, .9935, .9954, 1);
+    --motion-fast: 200ms linear(0, .093, .2918, .511, .704, .8514, .9511, 1.0098, 1.038, 1.046, 1.0423, 1.0334, 1.0233, 1.0143, 1.0073, 1.0025, .9997, .9983, .9979, .998, 1);
+    --motion-spatial: 280ms linear(0, .0739, .2326, .4121, .578, .7153, .8205, .8959, .9467, .9787, .9973, 1.0068, 1.0105, 1.011, 1.0098, 1.0079, 1.0059, 1.0042, 1.0027, 1.0017, 1);
+    --motion-effect: 120ms linear(0, .0606, .1888, .3337, .4707, .5894, .6871, .7649, .8252, .8713, .9059, .9317, .9506, .9645, .9746, .9819, .9871, .9909, .9935, .9954, 1);
   }
 }

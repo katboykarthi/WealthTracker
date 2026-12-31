@@ -1,16 +1,19 @@
 import { useState } from "react";
-import { Cell, Pie, PieChart } from "recharts";
+import { Cell, Pie, PieChart, Tooltip } from "recharts";
 import { ActionRow, Button } from "../../design-system/components/Controls";
 import { Modal } from "../../design-system/components/Modal";
 import { Records } from "../../design-system/components/Records";
-import { useReducedMotion } from "../../design-system/motion/useReducedMotion";
+import { useDrawOnce } from "../../design-system/motion/useDrawOnce";
+import { MS } from "../../design-system/motion/tokens";
+import { useTheme } from "../../design-system/theme/ThemeProvider";
 import { formatBalance } from "../../utils/formatting";
 import { computeGaps, groupAssetsByCategory, mapAssetsToCategories, percent } from "./allocationHelpers";
 import AllocationInsights from "./AllocationInsights";
 
 export default function CurrentAllocation({ assets, total, targets, currency }) {
   const [detail, setDetail] = useState(null);
-  const reduced = useReducedMotion();
+  const drawOnce = useDrawOnce(MS.ring);
+  const privacyBlur = Boolean(useTheme()?.privacyBlur);
   const actuals = mapAssetsToCategories(assets);
   const rows = computeGaps(targets ?? {}, actuals, total);
   const slices = rows.filter(row => row.currValue > 0);
@@ -29,9 +32,10 @@ export default function CurrentAllocation({ assets, total, targets, currency }) 
                 <PieChart width={180} height={180} accessibilityLayer={false}>
                   <Pie data={slices} dataKey="currValue" nameKey="label" innerRadius={59} outerRadius={85}
                     stroke="var(--md-sys-color-surface-container-low)" strokeWidth={slices.length > 1 ? 2 : 0}
-                    isAnimationActive={!reduced} animationDuration={400}>
+                    isAnimationActive={drawOnce} animationDuration={MS.ring}>
                     {slices.map(row => <Cell key={row.id} fill={row.color} />)}
                   </Pie>
+                  <Tooltip formatter={value => privacyBlur ? "Hidden" : money(value)} />
                 </PieChart>
               </div>
               <span><strong>{assets.length}</strong>{assets.length === 1 ? "holding" : "holdings"}</span>
@@ -40,7 +44,7 @@ export default function CurrentAllocation({ assets, total, targets, currency }) 
               {slices.map(row => (
                 <ActionRow key={row.id} onClick={() => setDetail(row)} aria-haspopup="dialog"
                   leading={<span className="wt-mix-dot" style={{ background: row.color }} />}
-                  label={row.label} description={money(row.currValue)}
+                  label={row.label} description={<span className="money">{money(row.currValue)}</span>}
                   trailing={<strong>{percent(row.currPct)}%</strong>} />
               ))}
             </div>

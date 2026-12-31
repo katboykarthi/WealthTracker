@@ -1,7 +1,9 @@
 import styled from "@emotion/styled";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useIsMobile } from "../../hooks/useWindowSize";
 import Icon from "../../design-system/Icon";
+import { animateIndicatorGlide } from "../../design-system/motion/gsapMotion";
+import { useReducedMotion } from "../../design-system/motion/useReducedMotion";
 
 const Rail = styled.aside(({ $collapsed }) => ({
   inlineSize: $collapsed ? 76 : 244,
@@ -21,7 +23,7 @@ const Rail = styled.aside(({ $collapsed }) => ({
   WebkitBackdropFilter: "var(--wt-glass-blur-heavy)",
   border: "1px solid var(--wt-sidebar-border, var(--wt-glass-border))",
   boxShadow: "0 18px 40px rgba(0, 0, 0, 0.16)",
-  transition: "inline-size var(--motion-rail) var(--motion-emphasized), background 0.35s ease, border-color 0.35s ease",
+  transition: "inline-size var(--motion-rail) var(--motion-ease-enter), background 0.26s ease, border-color 0.26s ease",
 }));
 const RailTop = styled.div(({ $collapsed }) => ({
   minBlockSize: 64,
@@ -32,12 +34,15 @@ const RailTop = styled.div(({ $collapsed }) => ({
   gap: 8,
   borderBlockEnd: "1px solid color-mix(in srgb, var(--wt-sidebar-text, var(--md-sys-color-on-surface)) 8%, transparent)",
 }));
-const BrandRow = styled.div({
+const BrandRow = styled.div(({ $collapsed }) => ({
   display: "flex",
   alignItems: "center",
   gap: 10,
   minInlineSize: 0,
-});
+  opacity: $collapsed ? 0 : 1,
+  transform: $collapsed ? "translateX(-4px)" : "translateX(0)",
+  transition: "opacity var(--motion-tab-ms) var(--motion-ease-enter), transform var(--motion-tab-ms) var(--motion-ease-enter)",
+}));
 const BrandMark = styled.span({
   flexShrink: 0,
   inlineSize: 34,
@@ -78,12 +83,15 @@ const Toggle = styled.button({
   placeItems: "center",
   background: "transparent",
   color: "var(--wt-sidebar-text, var(--md-sys-color-on-surface))",
-  transition: "background var(--motion-effect)",
-  "&:hover": {
-    background: "color-mix(in srgb, var(--wt-sidebar-text, var(--md-sys-color-on-surface)) 10%, transparent)",
+  transition: "background var(--motion-hover-ms) var(--motion-ease-enter), transform var(--motion-press-curve, var(--motion-hover-ms)) var(--motion-ease-enter)",
+  "@media (hover: hover)": {
+    "&:hover": {
+      background: "color-mix(in srgb, var(--wt-sidebar-text, var(--md-sys-color-on-surface)) 10%, transparent)",
+    },
   },
 });
 const Nav = styled.nav({
+  position: "relative",
   display: "grid",
   alignContent: "start",
   gap: 4,
@@ -99,10 +107,33 @@ const NavHeading = styled.span({
   letterSpacing: "0.1em",
   textTransform: "uppercase",
   color: "var(--wt-sidebar-muted, var(--md-sys-color-on-surface-variant))",
-  opacity: 0.78,
+  opacity: 1,
 });
+const ActiveHighlight = styled.span(({ $collapsed }) => ({
+  position: "absolute",
+  insetBlockStart: 0,
+  insetInlineStart: 0,
+  zIndex: 0,
+  pointerEvents: "none",
+  borderRadius: $collapsed ? 16 : 14,
+  background: "var(--wt-sidebar-active-bg, var(--md-sys-color-primary))",
+  opacity: 0,
+  willChange: "transform",
+  "&::before": !$collapsed ? {
+    content: '""',
+    position: "absolute",
+    insetInlineStart: 0,
+    insetBlock: 10,
+    inlineSize: 3,
+    borderRadius: 999,
+    background: "var(--wt-sidebar-active-text, var(--md-sys-color-on-primary))",
+    opacity: 0.85,
+  } : undefined,
+  "@media (forced-colors: active)": { display: "none" },
+}));
 const MenuButton = styled.button(({ $active, $collapsed }) => ({
   position: "relative",
+  zIndex: 1,
   minBlockSize: $collapsed ? 56 : 44,
   inlineSize: "100%",
   flexDirection: $collapsed ? "column" : "row",
@@ -116,46 +147,67 @@ const MenuButton = styled.button(({ $active, $collapsed }) => ({
   color: $active
     ? "var(--wt-sidebar-active-text, var(--md-sys-color-on-primary))"
     : "var(--wt-sidebar-muted, var(--md-sys-color-on-surface-variant))",
-  background: $active ? "var(--wt-sidebar-active-bg, var(--md-sys-color-primary))" : "transparent",
+  background: "transparent",
   font: $collapsed ? "600 0.6875rem/1.15 var(--font-family)" : "var(--type-label)",
   fontWeight: $active ? 720 : 560,
-  transition: "transform var(--motion-press-curve, var(--motion-fast)), background var(--motion-effect), color var(--motion-effect)",
+  transition: "transform var(--motion-press-curve, var(--motion-hover-ms)) var(--motion-ease-enter), background var(--motion-hover-ms) var(--motion-ease-enter), color var(--motion-tab-ms) var(--motion-ease-enter)",
+  "& > span:first-of-type": {
+    transition: "transform var(--motion-hover-ms) var(--motion-ease-enter)",
+  },
   "& > span:last-child": {
     whiteSpace: "nowrap",
     overflow: "hidden",
     textOverflow: "ellipsis",
     maxInlineSize: "100%",
+    transition: "opacity var(--motion-tab-ms) var(--motion-ease-enter)",
   },
-  "&::before": $active && !$collapsed ? {
-    content: '""',
-    position: "absolute",
-    insetInlineStart: 0,
-    insetBlock: 10,
-    inlineSize: 3,
-    borderRadius: 999,
-    background: "currentColor",
-    opacity: 0.85,
+  "@media (forced-colors: active)": $active ? {
+    background: "Highlight",
+    color: "HighlightText",
   } : undefined,
-  "&:hover": {
-    background: $active
-      ? "var(--wt-sidebar-active-bg, var(--md-sys-color-primary))"
-      : "color-mix(in srgb, var(--wt-sidebar-text, var(--md-sys-color-on-surface)) 8%, transparent)",
-    color: $active
-      ? "var(--wt-sidebar-active-text, var(--md-sys-color-on-primary))"
-      : "var(--wt-sidebar-text, var(--md-sys-color-on-surface))",
+  "@media (hover: hover)": {
+    "&:hover": {
+      background: $active
+        ? "transparent"
+        : "color-mix(in srgb, var(--wt-sidebar-text, var(--md-sys-color-on-surface)) 8%, transparent)",
+      color: $active
+        ? "var(--wt-sidebar-active-text, var(--md-sys-color-on-primary))"
+        : "var(--wt-sidebar-text, var(--md-sys-color-on-surface))",
+      "& > span:first-of-type": {
+        transform: $collapsed ? "translateY(-1px)" : "translateX(2px)",
+      },
+    },
+    "&:dir(rtl):hover > span:first-of-type": {
+      transform: $collapsed ? "translateY(-1px)" : "translateX(-2px)",
+    },
   },
 }));
-const UserChip = styled.div({
-  margin: 10,
-  padding: 10,
-  borderRadius: 16,
+const UserChip = styled.div(({ $collapsed }) => ({
+  margin: $collapsed ? "10px auto" : 10,
+  padding: $collapsed ? 8 : 10,
+  borderRadius: $collapsed ? "50%" : 16,
+  inlineSize: $collapsed ? 48 : "auto",
+  blockSize: $collapsed ? 48 : "auto",
   display: "flex",
   alignItems: "center",
+  justifyContent: $collapsed ? "center" : "flex-start",
   gap: 10,
-  background: "color-mix(in srgb, var(--wt-sidebar-text, var(--md-sys-color-on-surface)) 6%, transparent)",
-  border: "1px solid color-mix(in srgb, var(--wt-sidebar-text, var(--md-sys-color-on-surface)) 10%, transparent)",
+  background: $collapsed
+    ? "transparent"
+    : "color-mix(in srgb, var(--wt-sidebar-text, var(--md-sys-color-on-surface)) 6%, transparent)",
+  border: $collapsed
+    ? "1px solid transparent"
+    : "1px solid color-mix(in srgb, var(--wt-sidebar-text, var(--md-sys-color-on-surface)) 10%, transparent)",
   minInlineSize: 0,
-});
+  flexShrink: 0,
+  transition: "background var(--motion-hover-ms) var(--motion-ease-enter), border-color var(--motion-hover-ms) var(--motion-ease-enter)",
+  "@media (hover: hover)": $collapsed ? {
+    "&:hover": {
+      background: "color-mix(in srgb, var(--wt-sidebar-text, var(--md-sys-color-on-surface)) 8%, transparent)",
+      borderColor: "color-mix(in srgb, var(--wt-sidebar-text, var(--md-sys-color-on-surface)) 14%, transparent)",
+    },
+  } : undefined,
+}));
 const Avatar = styled.span({
   inlineSize: 34,
   blockSize: 34,
@@ -182,16 +234,78 @@ function initialsOf(user) {
   return parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : source.slice(0, 2).toUpperCase();
 }
 
-export default function Sidebar({ navigationRef, sections, activeSection, onNavigateSection, user }) {
+function measureHighlight(button) {
+  return {
+    left: button.offsetLeft,
+    top: button.offsetTop,
+    width: button.offsetWidth,
+    height: button.offsetHeight,
+    x: button.offsetLeft,
+    y: button.offsetTop,
+  };
+}
+
+function placeHighlight(pill, rect) {
+  if (!pill || !rect) return;
+  pill.style.width = `${rect.width}px`;
+  pill.style.height = `${rect.height}px`;
+  pill.style.transform = `translate3d(${rect.x}px, ${rect.y}px, 0)`;
+}
+
+export default function Sidebar({ navigationRef, sections, activeSection, onNavigateSection, onPrefetchSection, user }) {
   const compact = useIsMobile(1024);
+  const reduced = useReducedMotion();
   const [override, setOverride] = useState({});
   const collapsed = override[compact] ?? compact;
+  const navRef = useRef(null);
+  const pillRef = useRef(null);
+  const prevSectionRef = useRef(activeSection);
+  const prevRectRef = useRef(null);
   const onToggleCollapsed = () => setOverride({ ...override, [compact]: !collapsed });
+
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    const pill = pillRef.current;
+    if (!nav || !pill) return undefined;
+    const target = [...nav.querySelectorAll("[data-section]")].find(
+      button => button.dataset.section === activeSection
+    );
+    if (!target) {
+      pill.style.opacity = "0";
+      prevSectionRef.current = activeSection;
+      prevRectRef.current = null;
+      return undefined;
+    }
+
+    const prevRect = prevRectRef.current;
+    const changed = prevSectionRef.current !== activeSection;
+    prevSectionRef.current = activeSection;
+    pill.style.opacity = "1";
+
+    const nextRect = measureHighlight(target);
+    placeHighlight(pill, nextRect);
+    prevRectRef.current = nextRect;
+
+    if (changed && !reduced && prevRect) {
+      animateIndicatorGlide("sidebar-active", pill, prevRect, nextRect);
+    }
+
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(() => {
+      const updated = measureHighlight(target);
+      placeHighlight(pill, updated);
+      prevRectRef.current = updated;
+    });
+    ro.observe(nav);
+    ro.observe(target);
+    return () => ro.disconnect();
+  }, [activeSection, collapsed, reduced, sections]);
+
   return (
     <Rail ref={navigationRef} $collapsed={collapsed}>
       <RailTop $collapsed={collapsed}>
         {!collapsed && (
-          <BrandRow>
+          <BrandRow $collapsed={collapsed}>
             <BrandMark aria-hidden="true"><Icon name="up" size={18} /></BrandMark>
             <BrandMeta>
               <BrandText>WealthTracker</BrandText>
@@ -204,27 +318,36 @@ export default function Sidebar({ navigationRef, sections, activeSection, onNavi
           <Icon name="menu" size={20} />
         </Toggle>
       </RailTop>
-      <Nav aria-label="Primary navigation">
+      <Nav ref={navRef} aria-label="Primary navigation">
         {!collapsed && <NavHeading aria-hidden="true">Navigation</NavHeading>}
         {sections.map(({ section, ...details }) => {
           const active = section === activeSection;
           return (
             <MenuButton key={section} data-section={section} type="button" title={section} aria-label={section}
               aria-current={active ? "page" : undefined} $active={active} $collapsed={collapsed}
+              onPointerEnter={() => onPrefetchSection?.({ section, ...details })}
+              onFocus={() => onPrefetchSection?.({ section, ...details })}
               onClick={() => onNavigateSection({ section, ...details })}>
               <Icon name={section.toLowerCase()} filled={active} size={collapsed ? 22 : 20} />
               <span>{section}</span>
             </MenuButton>
           );
         })}
+        <ActiveHighlight ref={pillRef} $collapsed={collapsed} aria-hidden="true" />
       </Nav>
-      {user && !collapsed && (
-        <UserChip>
+      {user && (
+        <UserChip
+          $collapsed={collapsed}
+          title={collapsed ? [user.displayName || "Account", user.email].filter(Boolean).join(" · ") : undefined}
+          aria-label={collapsed ? [user.displayName || "Account", user.email].filter(Boolean).join(" · ") : undefined}
+        >
           <Avatar aria-hidden="true">{initialsOf(user)}</Avatar>
-          <UserMeta>
-            <strong>{user.displayName || "Account"}</strong>
-            <span>{user.email || "Signed in"}</span>
-          </UserMeta>
+          {!collapsed && (
+            <UserMeta>
+              <strong>{user.displayName || "Account"}</strong>
+              <span>{user.email || "Signed in"}</span>
+            </UserMeta>
+          )}
         </UserChip>
       )}
     </Rail>

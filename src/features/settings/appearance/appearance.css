@@ -18,7 +18,6 @@
   box-shadow: var(--elevation-2);
   font: var(--type-body);
   transform-origin: top right;
-  animation: wt-popover-in var(--motion-effect);
 }
 .wt-appearance-popover:dir(rtl) {
   transform-origin: top left;
@@ -68,9 +67,6 @@
 .wt-appearance-popover > footer > :first-child {
   margin-inline-end: auto;
 }
-@keyframes wt-popover-in {
-  from { opacity: 0; transform: translateY(-6px) scale(.97); }
-}
 
 .wt-appearance {
   display: grid;
@@ -79,6 +75,15 @@
 .wt-appearance .wt-choices:first-child > div {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
+}
+.wt-appearance .wt-choices:nth-child(2) > div {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+@media (max-width: 300px) {
+  .wt-appearance .wt-choices:nth-child(2) > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .wt-appearance .wt-choices:first-child .wt-choice {
   flex-direction: row;
@@ -107,8 +112,10 @@
   background: conic-gradient(from -90deg, var(--seed) 50%, color-mix(in srgb, var(--seed), white 72%) 50% 75%, color-mix(in srgb, var(--seed), white 36%) 75%);
   transition: transform var(--motion-fast);
 }
-.wt-choices label:hover:not([data-disabled="true"]) .wt-swatch {
-  transform: scale(1.08);
+@media (hover: hover) {
+  .wt-choices label:hover:not([data-disabled="true"]) .wt-swatch {
+    transform: scale(1.08);
+  }
 }
 .wt-swatch > span {
   display: grid;

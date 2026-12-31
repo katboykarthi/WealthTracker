@@ -22,6 +22,50 @@
   animation: wt-skeleton-shimmer 1.2s linear infinite;
 }
 
+.wt-route-skeleton {
+  inline-size: 100%;
+  max-inline-size: var(--wt-page-max-width, 1180px);
+  margin-inline: auto;
+  padding: var(--space-5) var(--gutter);
+  display: grid;
+  gap: var(--space-4);
+}
+.wt-skel-heading {
+  inline-size: min(220px, 55%);
+  block-size: 36px;
+}
+.wt-skel-hero-grid {
+  display: grid;
+  gap: var(--space-4);
+}
+.wt-skel-chart-grid {
+  display: grid;
+  gap: var(--space-4);
+}
+.wt-skel-kpi-grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.wt-skel-kpi-grid.wt-skel-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.wt-skel-rows {
+  display: grid;
+  gap: var(--gap-join);
+}
+@media (min-width: 768px) {
+  .wt-skel-hero-grid { grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr); }
+  .wt-skel-chart-grid { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+}
+@media (max-width: 900px) {
+  .wt-skel-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .wt-skel-kpi-grid,
+  .wt-skel-kpi-grid.wt-skel-three { grid-template-columns: minmax(0, 1fr); }
+}
+
 @keyframes wt-skeleton-shimmer {
   from { background-position: 100% 0; }
   to { background-position: -100% 0; }
@@ -42,10 +86,13 @@
   transform: scaleX(0);
   pointer-events: none;
 }
+.wt-hold-delete-fill:dir(rtl) {
+  transform-origin: right center;
+}
 
 .wt-hold-delete[data-holding="true"] .wt-hold-delete-fill {
   transform: scaleX(1);
-  transition: transform 1.2s linear;
+  transition: transform var(--motion-hold-delete-ms, 1.2s) linear;
 }
 
 .wt-row-overflow {
@@ -86,7 +133,17 @@
   cursor: pointer;
 }
 
-.wt-row-menu button:hover:not(:disabled),
+@media (hover: hover) {
+  .wt-row-menu button:hover:not(:disabled) {
+    background: var(--md-sys-color-secondary-container);
+    color: var(--md-sys-color-on-secondary-container);
+  }
+  .wt-row-menu button[data-danger="true"]:hover:not(:disabled) {
+    background: var(--md-sys-color-error-container);
+    color: var(--md-sys-color-on-error-container);
+  }
+}
+
 .wt-row-menu button:focus-visible {
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
@@ -96,7 +153,6 @@
   color: var(--md-sys-color-error);
 }
 
-.wt-row-menu button[data-danger="true"]:hover:not(:disabled),
 .wt-row-menu button[data-danger="true"]:focus-visible {
   background: var(--md-sys-color-error-container);
   color: var(--md-sys-color-on-error-container);
@@ -124,7 +180,84 @@
   background: var(--md-sys-color-success);
 }
 
+/* ── Spotlight card hover (clickable cards only get pointer + press) ──────── */
+.wt-card-spotlight {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.wt-card-spotlight::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    220px circle at var(--wt-spot-x, 50%) var(--wt-spot-y, 50%),
+    color-mix(in srgb, var(--md-sys-color-primary) 12%, transparent),
+    transparent 70%
+  );
+  transition: opacity var(--motion-hover-ms) var(--motion-ease-enter);
+}
+.wt-card-spotlight > * {
+  position: relative;
+  z-index: 1;
+}
+.wt-card-clickable {
+  cursor: pointer;
+}
+.wt-card-clickable:active {
+  transform: scale(0.99);
+  transition-duration: var(--motion-press-ms);
+}
+@media (hover: hover) {
+  .wt-card-spotlight:hover::after {
+    opacity: 1;
+  }
+}
+
+/* ── Price delta brief tint + arrow ───────────────────────────────────────── */
+.wt-price-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border-radius: 6px;
+  padding-inline: 2px;
+  transition: background 260ms var(--motion-ease-enter), color 260ms var(--motion-ease-enter);
+}
+.wt-price-delta[data-delta="up"] {
+  background: color-mix(in srgb, var(--md-sys-color-gain) 18%, transparent);
+  color: var(--md-sys-color-gain);
+}
+.wt-price-delta[data-delta="down"] {
+  background: color-mix(in srgb, var(--md-sys-color-loss) 18%, transparent);
+  color: var(--md-sys-color-loss);
+}
+.wt-price-arrow {
+  font-size: 0.85em;
+  font-weight: 700;
+  animation: wt-arrow-pop var(--motion-tab-ms) var(--motion-ease-enter);
+}
+@keyframes wt-arrow-pop {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Newly saved snapshot point pop ───────────────────────────────────────── */
+@keyframes wt-point-pop {
+  0% { transform: scale(1.9); opacity: 0.65; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.wt-point-new {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wt-point-pop 300ms var(--motion-ease-enter);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wt-skeleton-block { animation: none; }
-  .wt-hold-delete[data-holding="true"] .wt-hold-delete-fill { transition: none; }
+  .wt-card-spotlight::after { display: none; }
+  .wt-price-arrow, .wt-point-new { animation: none; }
 }

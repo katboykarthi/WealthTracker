@@ -54,7 +54,23 @@ option { color: var(--md-sys-color-on-surface); background: var(--md-sys-color-s
   .recharts-tooltip-wrapper
 ) {
   filter: blur(8px);
-  transition: filter 0.2s ease;
+  transition: filter var(--motion-tab-ms, 200ms) ease var(--wt-blur-delay, 0ms);
   user-select: none;
 }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+[data-privacy-blur="true"] :is(.wt-kpi-card, .wt-holding-card, .wt-financial-row, .wt-record-table tbody tr):nth-child(2) { --wt-blur-delay: 25ms; }
+[data-privacy-blur="true"] :is(.wt-kpi-card, .wt-holding-card, .wt-financial-row, .wt-record-table tbody tr):nth-child(3) { --wt-blur-delay: 50ms; }
+[data-privacy-blur="true"] :is(.wt-kpi-card, .wt-holding-card, .wt-financial-row, .wt-record-table tbody tr):nth-child(4) { --wt-blur-delay: 75ms; }
+[data-privacy-blur="true"] :is(.wt-kpi-card, .wt-holding-card, .wt-financial-row, .wt-record-table tbody tr):nth-child(n+5) { --wt-blur-delay: 100ms; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+  /* Keep progress feedback visible for hold-to-delete under reduced motion. */
+  .wt-hold-delete[data-holding="true"] .wt-hold-delete-fill {
+    transition-duration: var(--motion-hold-delete-ms, 1.2s) !important;
+    transition-timing-function: linear !important;
+  }
+}

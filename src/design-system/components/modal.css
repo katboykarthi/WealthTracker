@@ -12,7 +12,7 @@ html:has(.wt-modal[open]) { overflow: hidden; }
   border-radius: var(--radius-xl);
   box-shadow: var(--elevation-2);
   font: var(--type-body);
-  animation: wt-dialog-in var(--motion-fast);
+  animation: wt-dialog-in var(--motion-dialog-ms) var(--motion-ease-enter);
 }
 .wt-modal[data-wide="true"] { inline-size: min(35rem, 100% - 2 * var(--gutter)); }
 .wt-modal[data-wide="table"] { inline-size: min(56rem, 100% - 2 * var(--gutter)); }
@@ -57,7 +57,7 @@ html:has(.wt-modal[open]) { overflow: hidden; }
     inline-size: 100%;
     border-end-start-radius: 0;
     border-end-end-radius: 0;
-    animation: wt-sheet-in var(--motion-spatial);
+    animation: wt-sheet-in 280ms var(--motion-ease-enter);
   }
   .wt-modal[data-sheet="true"] .wt-modal-panel {
     max-block-size: calc(100dvh - max(48px, env(safe-area-inset-top)));
@@ -72,5 +72,5 @@ html:has(.wt-modal[open]) { overflow: hidden; }
   .wt-modal { border: 1px solid CanvasText; }
 }
 @keyframes wt-scrim-in { from { opacity: 0; } }
-@keyframes wt-dialog-in { from { transform: translateY(16px) scale(.94); } }
+@keyframes wt-dialog-in { from { opacity: 0; transform: translateY(10px) scale(.96); } }
 @keyframes wt-sheet-in { from { transform: translateY(100%); } }

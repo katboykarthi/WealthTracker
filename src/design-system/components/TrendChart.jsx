@@ -1,5 +1,6 @@
+import { useEffect, useRef, useState } from "react";
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { useReducedMotion } from "../motion/useReducedMotion";
+import { useDrawOnce } from "../motion/useDrawOnce";
 import { useTheme } from "../theme/ThemeProvider";
 import { formatBalance, formatCurrency } from "../../utils/formatting";
 
@@ -91,11 +92,46 @@ export function computeYAxis(data, keys, currency) {
 }
 
 export default function TrendChart({ data, currency, cashFlow = false, label, height = 240 }) {
-  const animate = !useReducedMotion();
+  const animate = useDrawOnce(600);
   const privacyBlur = Boolean(useTheme()?.privacyBlur);
+  const [hoveredSeries, setHoveredSeries] = useState(null);
+  const prevLenRef = useRef(data?.length ?? 0);
+  const [highlightIndex, setHighlightIndex] = useState(null);
+
+  useEffect(() => {
+    const nextLen = data?.length ?? 0;
+    if (!cashFlow && nextLen > prevLenRef.current && prevLenRef.current > 0) {
+      setHighlightIndex(nextLen - 1);
+      const timer = setTimeout(() => setHighlightIndex(null), 500);
+      prevLenRef.current = nextLen;
+      return () => clearTimeout(timer);
+    }
+    prevLenRef.current = nextLen;
+    return undefined;
+  }, [cashFlow, data?.length]);
+
   const valueKeys = cashFlow ? ["income", "expense", "net"] : ["value"];
   const yAxis = computeYAxis(data, valueKeys, currency);
   const ariaLabel = privacyBlur ? "Chart amounts hidden while privacy blur is active." : label;
+  const seriesOpacity = key => (!hoveredSeries || hoveredSeries === key ? 1 : 0.35);
+
+  const renderDot = dotProps => {
+    const { cx, cy, index } = dotProps;
+    if (cx == null || cy == null) return null;
+    const isNew = index === highlightIndex;
+    return (
+      <circle
+        key={`dot-${index}`}
+        cx={cx}
+        cy={cy}
+        r={isNew ? 5.5 : 3}
+        fill={cashFlow ? "var(--md-sys-color-info)" : "var(--md-sys-color-primary)"}
+        stroke="var(--md-sys-color-surface)"
+        strokeWidth={isNew ? 2 : 0}
+        className={isNew ? "wt-point-new" : undefined}
+      />
+    );
+  };
 
   return (
     <div role="img" aria-label={ariaLabel} style={{ minWidth: 0, font: "var(--type-caption)" }}>
@@ -116,18 +152,32 @@ export default function TrendChart({ data, currency, cashFlow = false, label, he
             isAnimationActive={animate}
             formatter={value => privacyBlur ? "Hidden" : formatBalance(value, currency)}
             labelFormatter={(key, items) => items?.[0]?.payload?.tooltipLabel ?? key}
-            cursor={{ fill: "var(--md-sys-color-surface-container-high)" }}
+            cursor={cashFlow
+              ? { fill: "var(--md-sys-color-surface-container-high)" }
+              : { stroke: "var(--md-sys-color-outline)", strokeDasharray: "3 3" }}
             contentStyle={{ background: "var(--md-sys-color-surface-container-high)", border: "1px solid var(--md-sys-color-outline)", borderRadius: 12 }}
             itemStyle={{ color: "var(--md-sys-color-on-surface)" }}
           />
-          {cashFlow && <Legend itemSorter={null} />}
-          {cashFlow && <Bar name="Income" dataKey="income" fill="var(--md-sys-color-income)" maxBarSize={36}
-            radius={[6, 6, 0, 0]} isAnimationActive={animate} />}
-          {cashFlow && <Bar name="Expenses" dataKey="expense" fill="var(--md-sys-color-expense)" maxBarSize={36}
-            radius={[6, 6, 0, 0]} isAnimationActive={animate} />}
+          {cashFlow && (
+            <Legend
+              itemSorter={null}
+              onMouseEnter={item => setHoveredSeries(item?.dataKey || null)}
+              onMouseLeave={() => setHoveredSeries(null)}
+            />
+          )}
+          {cashFlow && <Bar name="Income" dataKey="income" fill="var(--md-sys-color-income)" fillOpacity={seriesOpacity("income")} maxBarSize={36}
+            radius={[6, 6, 0, 0]} isAnimationActive={animate} animationDuration={500}
+            onMouseEnter={() => setHoveredSeries("income")} onMouseLeave={() => setHoveredSeries(null)} />}
+          {cashFlow && <Bar name="Expenses" dataKey="expense" fill="var(--md-sys-color-expense)" fillOpacity={seriesOpacity("expense")} maxBarSize={36}
+            radius={[6, 6, 0, 0]} isAnimationActive={animate} animationDuration={500}
+            onMouseEnter={() => setHoveredSeries("expense")} onMouseLeave={() => setHoveredSeries(null)} />}
           <Line name={cashFlow ? "Net" : "Net worth"} dataKey={cashFlow ? "net" : "value"}
             type="monotone" stroke={cashFlow ? "var(--md-sys-color-info)" : "var(--md-sys-color-primary)"}
-            strokeWidth={3} dot={{ r: 3 }} isAnimationActive={animate} />
+            strokeOpacity={seriesOpacity(cashFlow ? "net" : "value")}
+            strokeWidth={hoveredSeries === (cashFlow ? "net" : "value") ? 4 : 3}
+            dot={renderDot}
+            activeDot={{ r: 6, strokeWidth: 2, stroke: "var(--md-sys-color-surface)" }}
+            isAnimationActive={animate} animationDuration={600} />
         </ComposedChart>
       </ResponsiveContainer>
     </div>

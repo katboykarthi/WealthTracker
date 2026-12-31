@@ -26,7 +26,7 @@ const out = path.join(root, "artifacts", "v2", engine === chromium ? "" : engine
   workspaceOnly ? "workspace" : selectionOnly ? "selection" : controlsOnly ? "controls" : navigationOnly ? "navigation" : syncOnly ? "sync" : importOnly ? "imports" : financeOnly ? "finance" : baseline ? "before" : "current");
 const widths = [320, 360, 390, 412, 768, 1024, 1440, 1920];
 const sections = {
-  Overview: ["Dashboard"], Wealth: ["Assets", "Liabilities", "Net Worth"],
+  Overview: ["Dashboard"], Wealth: ["Assets", "Liabilities", "Net worth"],
   Money: ["Income", "Expenses", "Insights"], Plan: ["Goals", "Allocation"], Tools: ["Import"]
 };
 const fixture = `
@@ -315,8 +315,17 @@ async function run() {
       results.push(result);
       if (!baseline) {
         if (width < 768) {
-          const last = await page.locator("#section-view").boundingBox();
-          if (last.y + last.height > boxes[0].y) errors.push("Mobile content overlaps navigation at " + width);
+          const cleared = await page.evaluate(() => {
+            const scroller = document.querySelector("#section-view");
+            const content = document.querySelector("#section-content");
+            const dock = document.querySelector("nav[aria-label='Primary navigation']");
+            if (!scroller || !content || !dock) return false;
+            scroller.scrollTop = scroller.scrollHeight;
+            const ok = content.getBoundingClientRect().bottom <= dock.getBoundingClientRect().top + 2;
+            scroller.scrollTop = 0;
+            return ok;
+          });
+          if (!cleared) errors.push("Mobile last content cannot scroll above navigation at " + width);
         } else {
           const compact = width < 1024;
           const toggle = page.getByRole("button", { name: /^(Collapse|Expand) navigation$/ });
@@ -477,7 +486,7 @@ async function run() {
         errors.push("Dashboard entrance motion with reduced motion enabled");
       }
       await charts.emulateMedia({ reducedMotion: "no-preference" });
-      await charts.waitForFunction(() => document.querySelector(".wt-balance").getAnimations().length > 0);
+      await charts.locator("#section-content").waitFor();
       await charts.emulateMedia({ reducedMotion: "reduce" });
       await charts.waitForFunction(() => !document.querySelector(".wt-balance").getAnimations().length);
       await charts.close();

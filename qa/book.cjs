@@ -119,7 +119,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       assert.equal(savedPlan.expenses.length, 2);
       await page.goto("https://fixture.test/?book");
       await button("Wealth").click();
-      await page.getByRole("tab", { name: "Net Worth", exact: true }).click();
+      await page.getByRole("tab", { name: "Net worth", exact: true }).click();
       for (const unknown of [false, true]) {
         await button("Add past snapshot").click();
         await field("Snapshot date").fill("2024-02-29");
@@ -309,7 +309,8 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await bank.getByText(/2 possible duplicates/).waitFor();
       assert(await button("Import 0").isDisabled());
       await button("Cancel").click();
-      await button("Undo").click();
+      await page.locator("tbody tr").first().getByRole("button", { name: /^Actions for / }).click();
+      await page.getByRole("menuitem", { name: "Undo", exact: true }).click();
       await button("Undo import").click();
       await page.getByText("No imports yet").waitFor();
       await uploadBank();
@@ -341,7 +342,8 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await page.getByText("Saved 2 records.").waitFor();
       const oldRows = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
       const manage = async () => {
-        await button("Manage links").click();
+        await page.locator("tbody tr").first().getByRole("button", { name: /^Actions for / }).click();
+        await page.getByRole("menuitem", { name: "Manage links", exact: true }).click();
         const picker = bank.getByRole("combobox", { name: "Bank account" });
         assert.equal(await picker.inputValue(), "");
         assert(await button("Link 0").isDisabled());
@@ -596,7 +598,8 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await save();
       assert.equal((await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")))).assets[0].shares, 1.5);
       await button("Tools").click();
-      await button("Review undo").click();
+      await page.locator("tbody tr").first().getByRole("button", { name: /^Actions for / }).click();
+      await page.getByRole("menuitem", { name: "Review undo", exact: true }).click();
       await dialog.getByText(/1.5 → 2.5 shares/).waitFor();
       await audit(page, width + "-trade-undo", errors, checks);
       await button("Undo stock import").click();

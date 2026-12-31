@@ -363,7 +363,7 @@ export default function CashRecords({ book, saveEvent, income = false, cash, onA
             describe={row => [row.name, !canDelete(row) && "Check account links before deleting", statementLabel(row), row.cashTreatment && cashLabel(row, income), row.date || row.month, formatBalance(cashAmount(row), currency)]
               .filter(Boolean).join(" · ")}
             rowKey={row => entries.indexOf(row)} selectionKey={row => row}
-            columns={columns} canDelete={canDelete} onEdit={record => setEditor({ record, matched: matched(record) })} onDelete={onDelete} />}
+            columns={columns} canDelete={canDelete} rowActions={() => []} onEdit={record => setEditor({ record, matched: matched(record) })} onDelete={onDelete} />}
       {editor?.matched && <Modal title="Matched loan payment" onDismiss={close}>
         <p>Remove the match in Liabilities before editing this expense.</p>
         <Button onClick={close}>Close</Button>

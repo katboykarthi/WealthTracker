@@ -24,15 +24,24 @@ export default function AssetAllocation({ assets, currency, allocation, saveRegi
   const canPlan = allocation.draft && ["INR", "USD"].includes(unit) && summary.totalMinor > 0;
 
   return (
-    <FinancePage title="Allocation" action={picker}>
-      {picker &&
-        <p className="wt-caption">Showing {unit} holdings only. The same targets apply to each currency.</p>}
+    <FinancePage title="Allocation" action={
+      canPlan ? (
+        <Button icon="target" disabled={Boolean(allocation.conflict || Object.keys(allocation.invalidInputs ?? {}).length)}
+          onClick={() => setPreview(true)}>Preview rebalancing</Button>
+      ) : undefined
+    }>
+      {picker && (
+        <div className="wt-form-row" style={{ alignItems: "end" }}>
+          {picker}
+          <p className="wt-caption" style={{ margin: 0 }}>Showing {unit} holdings only. The same targets apply to each currency.</p>
+        </div>
+      )}
       {allocation.invalid
         ? <div role="alert">Saved targets are invalid. Editing and comparisons are paused to protect your data.</div>
         : allocation.draft ? <TargetAllocation allocation={allocation} />
           : <div role="status">Loading targets…</div>}
       {notes && <span className="wt-caption">{notes}</span>}
-      {((moneyPlan && savePlan) || ["INR", "USD"].includes(unit) || portfolio.length > 0 || canPlan) && (
+      {((moneyPlan && savePlan) || ["INR", "USD"].includes(unit) || portfolio.length > 0) && (
         <section className="wt-finance-panel" aria-label="Planning and analysis tools">
           <div className="wt-form-row" style={{ alignItems: "end" }}>
             {moneyPlan && savePlan && (
@@ -47,10 +56,6 @@ export default function AssetAllocation({ assets, currency, allocation, saveRegi
               </div>
             )}
             <div className="wt-form-actions" style={{ justifyContent: "flex-start" }}>
-              {canPlan && (
-                <Button icon="target" disabled={Boolean(allocation.conflict || Object.keys(allocation.invalidInputs ?? {}).length)}
-                  onClick={() => setPreview(true)}>Preview rebalancing</Button>
-              )}
               {["INR", "USD"].includes(unit) && (
                 <Button variant="tonal" onClick={() => setScenario(true)}>Explore scenarios</Button>
               )}

@@ -5,6 +5,7 @@ import { ManualPriceOverride } from "./ManualPriceOverride";
 
 jest.mock("./quote-status.css", () => ({}));
 jest.mock("../../design-system/components/controls.css", () => ({}));
+jest.mock("../../design-system/motion/motion.css", () => ({}));
 jest.mock("../../design-system/Icon", () => () => null);
 
 let container, root;

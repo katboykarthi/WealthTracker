@@ -301,7 +301,7 @@ async function checkFinance(context, out, errors, checks) {
       await summary.getByText("₹0.33", { exact: true }).first().waitFor();
       await page.getByRole("combobox", { name: "Portfolio currency" }).selectOption("USD");
       await summary.getByText("USD 60", { exact: true }).first().waitFor();
-      await tab("Net Worth");
+      await tab("Net worth");
       await table.getByText("₹10,825", { exact: true }).waitFor();
       await table.getByText("₹503.17", { exact: true }).waitFor();
       await check("valued-history", true);
@@ -333,7 +333,7 @@ async function checkFinance(context, out, errors, checks) {
       await check("consolidated", true);
       await shot("Consolidated");
       await tab("Liabilities");
-      await tab("Net Worth");
+      await tab("Net worth");
       await portfolio.getByText("USD 1070.22").waitFor();
       await button("Edit exchange rate").click();
       assert.equal(await field("INR per USD").inputValue(), "82.5");
@@ -709,7 +709,7 @@ async function checkFinance(context, out, errors, checks) {
     await page.getByRole("alert").filter({ hasText: /Check missing/ }).waitFor();
     assert(await button("Take snapshot").isDisabled());
     await button("Wealth").click();
-    await tab("Net Worth");
+    await tab("Net worth");
     assert(await button("Take snapshot").isDisabled());
 
     for (const width of [390, 1440]) {
@@ -776,7 +776,7 @@ async function checkFinance(context, out, errors, checks) {
       await button("Overview").click();
       await page.locator(".wt-balance").getByText("₹12,100.5", { exact: true }).waitFor();
       await button("Wealth").click();
-      await tab("Net Worth");
+      await tab("Net worth");
       await button("Take snapshot").click();
       await button("Save snapshot").click();
       await table.getByText(/₹12,100\.5/).waitFor();
@@ -829,7 +829,7 @@ async function checkFinance(context, out, errors, checks) {
       await button("Delete (11)").click();
       await button("Delete permanently").click();
       assert.equal(await table.locator("tbody tr").count(), 1);
-      await tab("Net Worth");
+      await tab("Net worth");
       await page.locator(".recharts-line-curve").waitFor();
       await shot("Timeline");
       await check("timeline", true);

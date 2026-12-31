@@ -10,6 +10,7 @@ import { makeBackup } from "../features/backup/archive";
 import { emptyBook } from "../features/accounts/book";
 import { validPastSnapshot } from "../features/wealth/historyPreview";
 import { readPlan, emptyPlan } from "../features/money/plan";
+import { clearCachedTracker, readCachedTracker, writeCachedTracker } from "../services/database/readCache";
 
 export function useTrackerCloudSync({
   phase,
@@ -40,6 +41,7 @@ export function useTrackerCloudSync({
   const [conflict, setConflict] = useState(false);
   const [moneyPlan, setMoneyPlan] = useState(emptyPlan);
   const [accountBook, setAccountBook] = useState(emptyBook);
+  const [cachedSummary, setCachedSummary] = useState(null);
 
   function pauseForReview(session, cloud, refreshed = false) {
     const revision = (session.review?.revision ?? 0) + 1;
@@ -71,6 +73,7 @@ export function useTrackerCloudSync({
     try {
       if ((sessionRef.current?.unsaved || sessionRef.current?.importing || allocation.dirty) &&
           !window.confirm("Some changes haven’t been saved. Sign out and risk losing them?")) return;
+      clearCachedTracker(authUser?.uid);
       await signOut(auth);
     } catch (error) {
       setAuthError("Unable to sign out right now. Please retry.");
@@ -97,6 +100,7 @@ export function useTrackerCloudSync({
       setConflict(false);
       setAccountBook(emptyBook);
       setMoneyPlan(emptyPlan);
+      setCachedSummary(user ? readCachedTracker(user.uid) : null);
       resetTrackerState();
       setAuthUser(user);
       setAuthLoading(false);
@@ -145,6 +149,17 @@ export function useTrackerCloudSync({
         setExpenses(state.expenses);
         setGoals(state.goals);
         setSnapshots(state.snapshots);
+        writeCachedTracker(user.uid, {
+          counts: {
+            assets: state.assets.length,
+            liabilities: state.liabilities.length,
+            incomes: state.incomes.length,
+            expenses: state.expenses.length,
+            goals: state.goals.length,
+            snapshots: state.snapshots.length,
+          },
+          phase: state.phase,
+        });
         setCloudHydrated(true);
       } catch (error) {
         if (sessionRef.current !== session) return;
@@ -201,6 +216,17 @@ export function useTrackerCloudSync({
         session.saved = next;
         session.unsaved = session.latest !== next;
         setAuthError("");
+        writeCachedTracker(authUser.uid, {
+          counts: {
+            assets: next.assets.length,
+            liabilities: next.liabilities.length,
+            incomes: next.incomes.length,
+            expenses: next.expenses.length,
+            goals: next.goals.length,
+            snapshots: next.snapshots.length,
+          },
+          phase: next.phase,
+        });
       } catch (error) {
         if (sessionRef.current !== session) return;
         session.unsaved = true;
@@ -413,6 +439,7 @@ export function useTrackerCloudSync({
     allocation,
     accountBook,
     moneyPlan,
+    cachedSummary,
     matchPayment,
     savePastSnapshot,
     savePlan,

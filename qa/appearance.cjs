@@ -63,6 +63,7 @@ async function checkAppearance(page, width, out, errors) {
   await radio("Rose-Espresso").check();
   assert(await radio("Dark").isDisabled());
   assert(await radio("Sage").isDisabled());
+  await page.waitForTimeout(80);
   await shot("Appearance-rose");
   await audit(page, "appearance-rose", errors, checks);
 
@@ -93,6 +94,7 @@ async function checkAppearance(page, width, out, errors) {
   await trigger.click();
   await button("Reset").click();
   await radio("Light").check();
+  await page.waitForTimeout(80);
   await shot("Appearance-light");
   await audit(page, "appearance-light", errors, checks);
   await button("Apply").click();

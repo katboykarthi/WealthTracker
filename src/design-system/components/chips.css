@@ -38,4 +38,6 @@
 }
 .wt-chip:disabled { opacity: .55; }
 .wt-chip:active:enabled { border-radius: var(--radius-sm); }
-.wt-chip:hover:enabled { box-shadow: inset 0 0 0 100px color-mix(in srgb, currentColor 8%, transparent); }
+@media (hover: hover) {
+  .wt-chip:hover:enabled { box-shadow: inset 0 0 0 100px color-mix(in srgb, currentColor 8%, transparent); }
+}

@@ -64,7 +64,12 @@ function FilePicker({ busy, choose, bank }) {
       onDrop={event => { event.preventDefault(); setDragging(false); choose(event.dataTransfer.files); }}>
       <FileInput accept={bank ? ".csv,.tsv,.zip,.xls,.xlsx,.pdf" : ".csv,.tsv,.zip,.xls,.xlsx"} hidden ref={input} aria-label="Import file"
         onFiles={choose} disabled={busy} />
-      <Button icon="upload" disabled={busy} onClick={() => input.current.click()}>Choose file</Button>
+      <Button icon="upload" loading={busy} disabled={busy} onClick={() => input.current.click()}>Choose file</Button>
+      {busy && (
+        <div className="wt-import-progress" role="progressbar" aria-label="Reading import file">
+          <span aria-hidden="true" />
+        </div>
+      )}
       <span className="wt-caption">Or drop a CSV, TSV, XLS or XLSX file{bank && " or a text-based PDF"} here · up to 10 MB</span>
       <span className="wt-caption">You can also choose a ZIP containing one CSV or TSV. If locked, you’ll be asked for the file password.</span>
     </div>
@@ -104,19 +109,36 @@ function History({ matchedKeys, batches, incomes, expenses, onUndo, assets, goal
         onRequestUndo={row => { setStatus(""); setProblem(""); setUndo(row.source); }} /> : <>
       {batches.length ? <>
         <span className="wt-caption">Counts include remaining entries only. Each holding shows its latest import. Older imports may lack recovery data.</span>
-        <Records rows={batches} label="Import history" rowKey={row => row.kind + "/" + row.id} columns={[
+        <Records rows={batches} label="Import history" rowKey={row => row.kind + "/" + row.id}
+          describe={row => row.account}
+          rowActions={row => {
+            const actions = [];
+            if (row.kind === "statement") {
+              actions.push({
+                id: "links",
+                label: "Manage links",
+                icon: "link",
+                disabled: busy,
+                onSelect: () => { setStatus(""); setLinkBatch(row); },
+              });
+            }
+            if (row.kind !== "holdings" || row.hasRecovery) {
+              actions.push({
+                id: "undo",
+                label: row.kind === "statement" ? "Undo" : "Review undo",
+                icon: "undo",
+                danger: true,
+                disabled: busy,
+                onSelect: () => { setStatus(""); setProblem(""); setUndo(row); },
+              });
+            }
+            return actions;
+          }}
+          columns={[
           { label: "Account", render: row => row.account },
           { label: "Import", render: row => row.kind === "statement" ? "Statement" : row.kind === "trades" ? "Stock trades" : "Holdings" },
           { label: "Imported", render: row => row.importedAt ? new Date(row.importedAt).toLocaleString() : "Date unavailable" },
           { label: "Records", numeric: true, render: row => row.count },
-          { label: "Action", render: row => <div className="wt-form-actions">
-            {row.kind === "statement" && <Button variant="tonal" disabled={busy}
-              onClick={() => { setStatus(""); setLinkBatch(row); }}>Manage links</Button>}
-            {row.kind !== "holdings" || row.hasRecovery ?
-            <Button variant="tonal" disabled={busy} onClick={() => { setStatus(""); setProblem(""); setUndo(row); }}>
-              {row.kind === "statement" ? "Undo" : "Review undo"}
-            </Button> : "No undo"}
-          </div> },
         ]} />
       </> : <EmptyState icon="history" title="No imports yet">Reviewed entries will appear here.</EmptyState>}
       </>}

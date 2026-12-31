@@ -1,17 +1,26 @@
 import { useEffect, useState } from "react";
-import { loadGsap } from "../motion/gsapMotion";
+import { DURATION, EASE, loadGsap } from "../motion/gsapMotion";
 import { useReducedMotion } from "../motion/useReducedMotion";
+import { useTheme } from "../theme/ThemeProvider";
 
 const AMOUNT = /^([^\d]*)(\d[\d,]*(?:\.\d+)?)(\D*)$/;
 
-/** Counts up to a formatted figure. The exact original string is always shown at the end. */
+/**
+ * Counts up to a formatted figure. The exact original string is always shown at the end.
+ * Cancels immediately and skips animation when privacy blur or reduced motion is active
+ * so real figures never flash during count-up or page switches.
+ */
 export function AnimatedValue({ value, locale = "en-IN" }) {
   const [frame, setFrame] = useState(null);
   const reduced = useReducedMotion();
+  const privacyBlur = Boolean(useTheme()?.privacyBlur);
 
   useEffect(() => {
     const match = typeof value === "string" && AMOUNT.exec(value);
-    if (!match || reduced || !window.matchMedia) return undefined;
+    if (!match || reduced || privacyBlur || !window.matchMedia) {
+      setFrame(null);
+      return undefined;
+    }
     const [, prefix, digits, suffix] = match;
     const decimals = digits.split(".")[1]?.length || 0;
     const format = new Intl.NumberFormat(locale,
@@ -22,13 +31,23 @@ export function AnimatedValue({ value, locale = "en-IN" }) {
       if (!live || !gsap) return;
       const state = { n: 0 };
       tween = gsap.to(state, {
-        n: Number(digits.replace(/,/g, "")), duration: 0.6, ease: "power3.out",
-        onUpdate: () => setFrame(prefix + format.format(state.n) + suffix),
-        onComplete: () => setFrame(null),
+        n: Number(digits.replace(/,/g, "")),
+        duration: DURATION.countUp,
+        ease: EASE.countUp,
+        onUpdate: () => {
+          if (live) setFrame(prefix + format.format(state.n) + suffix);
+        },
+        onComplete: () => {
+          if (live) setFrame(null);
+        },
       });
     });
-    return () => { live = false; tween?.kill(); setFrame(null); };
-  }, [value, reduced, locale]);
+    return () => {
+      live = false;
+      tween?.kill();
+      setFrame(null);
+    };
+  }, [value, reduced, privacyBlur, locale]);
 
-  return frame ?? value;
+  return privacyBlur ? value : (frame ?? value);
 }
