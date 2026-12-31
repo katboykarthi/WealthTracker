@@ -5,6 +5,7 @@ import BottomTabbar from "./BottomTabbar";
 import PageContainer from "./PageContainer";
 import Sidebar from "./Sidebar";
 import TopNavbar from "./TopNavbar";
+import { ShellContext } from "../../features/navigation/ShellStatus";
 
 jest.mock("./pixel-aura.css", () => ({}));
 jest.mock("../../routes", () => ({ prefetchFrequentRoutes: jest.fn(), prefetchRoute: jest.fn() }));
@@ -123,6 +124,22 @@ test("Sidebar and BottomTabbar mark active destinations and Sidebar toggles aria
 
   act(() => root.render(<BottomTabbar isMobile sections={sections} activeSection="Wealth" onSelectSection={onNavigate} />));
   expect(container.querySelector('button[aria-current="page"]').textContent).toBe("Wealth");
+});
+
+test("Sidebar renders Install WealthTracker directly above user chip when prompted", () => {
+  const onInstall = jest.fn();
+  const user = { displayName: "Example User", email: "example@test.local" };
+  act(() => root.render(
+    <ShellContext.Provider value={{ showInstallPrompt: true, onInstall }}>
+      <Sidebar sections={sections} activeSection="Wealth" onNavigateSection={jest.fn()} user={user} />
+    </ShellContext.Provider>
+  ));
+  const installBtn = container.querySelector("button.wt-install-link");
+  expect(installBtn).not.toBeNull();
+  expect(installBtn.textContent).toBe("Install WealthTracker");
+  expect(installBtn.nextElementSibling.textContent).toContain("Example User");
+  act(() => installBtn.click());
+  expect(onInstall).toHaveBeenCalledTimes(1);
 });
 
 test("TopNavbar exposes accessible dashboard brand and sign out buttons without theme strip", () => {

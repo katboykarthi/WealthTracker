@@ -1,7 +1,8 @@
 import styled from "@emotion/styled";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useContext, useLayoutEffect, useRef, useState } from "react";
 import { useIsMobile } from "../../hooks/useWindowSize";
 import Icon from "../../design-system/Icon";
+import { ShellContext } from "../../features/navigation/ShellStatus";
 import { animateIndicatorGlide } from "../../design-system/motion/gsapMotion";
 import { useReducedMotion } from "../../design-system/motion/useReducedMotion";
 
@@ -182,6 +183,35 @@ const MenuButton = styled.button(({ $active, $collapsed }) => ({
     },
   },
 }));
+const InstallLink = styled.button(({ $collapsed }) => ({
+  marginInline: $collapsed ? "auto" : 14,
+  marginBlockEnd: 2,
+  padding: $collapsed ? 6 : "4px 6px",
+  border: "none",
+  borderRadius: 10,
+  background: "transparent",
+  color: "var(--md-sys-color-primary)",
+  fontSize: "0.75rem",
+  fontWeight: 600,
+  lineHeight: 1.2,
+  letterSpacing: "0.01em",
+  textAlign: "start",
+  inlineSize: $collapsed ? 36 : "fit-content",
+  blockSize: $collapsed ? 36 : "auto",
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: $collapsed ? "center" : "flex-start",
+  gap: 6,
+  flexShrink: 0,
+  textDecoration: $collapsed ? "none" : "underline",
+  textUnderlineOffset: "2px",
+  transition: "background var(--motion-hover-ms) var(--motion-ease-enter), opacity var(--motion-tab-ms) var(--motion-ease-enter)",
+  "@media (hover: hover)": {
+    "&:hover": {
+      background: "color-mix(in srgb, var(--wt-sidebar-text, var(--md-sys-color-on-surface)) 8%, transparent)",
+    },
+  },
+}));
 const UserChip = styled.div(({ $collapsed }) => ({
   margin: $collapsed ? "10px auto" : 10,
   padding: $collapsed ? 8 : 10,
@@ -253,6 +283,7 @@ function placeHighlight(pill, rect) {
 }
 
 export default function Sidebar({ navigationRef, sections, activeSection, onNavigateSection, onPrefetchSection, user }) {
+  const { showInstallPrompt, onInstall } = useContext(ShellContext);
   const compact = useIsMobile(1024);
   const reduced = useReducedMotion();
   const [override, setOverride] = useState({});
@@ -335,6 +366,18 @@ export default function Sidebar({ navigationRef, sections, activeSection, onNavi
         })}
         <ActiveHighlight ref={pillRef} $collapsed={collapsed} aria-hidden="true" />
       </Nav>
+      {showInstallPrompt && onInstall && (
+        <InstallLink
+          type="button"
+          className="wt-install-link"
+          $collapsed={collapsed}
+          onClick={onInstall}
+          title="Install WealthTracker"
+          aria-label="Install WealthTracker"
+        >
+          {collapsed ? <Icon name="download" size={18} /> : "Install WealthTracker"}
+        </InstallLink>
+      )}
       {user && (
         <UserChip
           $collapsed={collapsed}

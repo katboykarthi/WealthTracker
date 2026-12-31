@@ -76,6 +76,7 @@ export default function ShellStatus({ children }) {
   const controls = {
     installed,
     installable: Boolean(install && !waiting),
+    showInstallPrompt: showInstallOnly,
     updateReady: Boolean(waiting),
     disabled: !online,
     onInstall: install && !waiting ? accept : undefined,
@@ -107,36 +108,6 @@ export default function ShellStatus({ children }) {
             </div>
           )}
         </aside>
-      )}
-      {showInstallOnly && (
-        <button
-          type="button"
-          className="wt-install-link"
-          onClick={accept}
-          style={{
-            position: "fixed",
-            insetInline: 0,
-            insetBlockEnd: "calc(6.25rem + env(safe-area-inset-bottom, 0px))",
-            zIndex: 250,
-            marginInline: "auto",
-            inlineSize: "fit-content",
-            border: "none",
-            background: "transparent",
-            padding: "4px 8px",
-            minBlockSize: "auto",
-            minInlineSize: "auto",
-            fontSize: "0.75rem",
-            fontWeight: 600,
-            lineHeight: 1.2,
-            letterSpacing: "0.01em",
-            color: "var(--md-sys-color-primary)",
-            textDecoration: "underline",
-            textUnderlineOffset: "2px",
-            cursor: "pointer",
-          }}
-        >
-          Install WealthTracker
-        </button>
       )}
     </ShellContext.Provider>
   );

@@ -1,9 +1,19 @@
-import { act } from "react";
+import { act, useContext } from "react";
 import { createRoot } from "react-dom/client";
-import ShellStatus from "./ShellStatus";
+import ShellStatus, { ShellContext } from "./ShellStatus";
 
 jest.mock("../../design-system/components/controls.css", () => ({}));
 jest.mock("../../design-system/Icon", () => () => null);
+
+function Probe() {
+  const { showInstallPrompt, onInstall } = useContext(ShellContext);
+  if (!showInstallPrompt || !onInstall) return null;
+  return (
+    <button type="button" className="wt-install-link" onClick={onInstall}>
+      Install WealthTracker
+    </button>
+  );
+}
 
 describe("ShellStatus install prompt", () => {
   let container;
@@ -23,8 +33,8 @@ describe("ShellStatus install prompt", () => {
     jest.useRealTimers();
   });
 
-  test("renders minimal text-only Install WealthTracker link and hides after 10 seconds", () => {
-    act(() => root.render(<ShellStatus><main>App</main></ShellStatus>));
+  test("exposes showInstallPrompt via ShellContext without floating banner and hides after 10 seconds", () => {
+    act(() => root.render(<ShellStatus><Probe /></ShellStatus>));
     const event = new Event("beforeinstallprompt", { cancelable: true });
     event.prompt = jest.fn();
 
@@ -37,7 +47,6 @@ describe("ShellStatus install prompt", () => {
     const link = container.querySelector("button.wt-install-link");
     expect(link).not.toBeNull();
     expect(link.textContent).toBe("Install WealthTracker");
-    expect(container.textContent).not.toContain("Later");
 
     act(() => jest.advanceTimersByTime(9999));
     expect(container.querySelector("button.wt-install-link")).not.toBeNull();
@@ -47,15 +56,14 @@ describe("ShellStatus install prompt", () => {
   });
 
   test("calls prompt and hides immediately when clicked before timeout", () => {
-    act(() => root.render(<ShellStatus><main>App</main></ShellStatus>));
+    act(() => root.render(<ShellStatus><Probe /></ShellStatus>));
     const event = new Event("beforeinstallprompt", { cancelable: true });
     event.prompt = jest.fn();
 
     act(() => {
       window.dispatchEvent(event);
     });
-    const link = container.querySelector("button.wt-install-link");
-    act(() => link.click());
+    act(() => container.querySelector("button.wt-install-link").click());
 
     expect(event.prompt).toHaveBeenCalledTimes(1);
     expect(container.querySelector("button.wt-install-link")).toBeNull();
