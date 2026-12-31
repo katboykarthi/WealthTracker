@@ -17,5 +17,60 @@ button:active:not(:disabled) { --motion-press-curve: var(--motion-press); transf
 input:focus, select:focus, textarea:focus { border-color: var(--md-sys-color-primary) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--md-sys-color-primary) 22%, transparent) !important; }
 input::placeholder { color: var(--md-sys-color-on-surface-variant); opacity: 1; }
 option { color: var(--md-sys-color-on-surface); background: var(--md-sys-color-surface-container); }
-.money, [data-money] { font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+.wt-sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.money, [data-money], .tabular-nums, .wt-financial-row > strong, .wt-portfolio-total, .wt-goal-preview-pct, .wt-record-table [data-number="true"] {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.02em;
+}
+.privacy-blur,
+[data-privacy-blur="true"] :is(
+  .money,
+  [data-money],
+  .wt-financial-row > strong,
+  .wt-portfolio-total,
+  .wt-record-table [data-number="true"],
+  .wt-alloc-legend-row > strong,
+  .wt-finance-preview strong,
+  .wt-goal-preview-foot > span,
+  .wt-kpi-value,
+  .wt-hero-value,
+  .wt-hero-delta,
+  .wt-hero-ring-label strong,
+  .wt-holding-card-foot strong,
+  .wt-pnl-pill,
+  .wt-summary strong,
+  .wt-donut-center strong,
+  .recharts-wrapper .recharts-cartesian-axis-tick-value,
+  .recharts-tooltip-wrapper
+) {
+  filter: blur(8px);
+  transition: filter var(--motion-tab-ms, 200ms) ease var(--wt-blur-delay, 0ms);
+  user-select: none;
+}
+[data-privacy-blur="true"] :is(.wt-kpi-card, .wt-holding-card, .wt-financial-row, .wt-record-table tbody tr):nth-child(2) { --wt-blur-delay: 25ms; }
+[data-privacy-blur="true"] :is(.wt-kpi-card, .wt-holding-card, .wt-financial-row, .wt-record-table tbody tr):nth-child(3) { --wt-blur-delay: 50ms; }
+[data-privacy-blur="true"] :is(.wt-kpi-card, .wt-holding-card, .wt-financial-row, .wt-record-table tbody tr):nth-child(4) { --wt-blur-delay: 75ms; }
+[data-privacy-blur="true"] :is(.wt-kpi-card, .wt-holding-card, .wt-financial-row, .wt-record-table tbody tr):nth-child(n+5) { --wt-blur-delay: 100ms; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+  /* Keep progress feedback visible for hold-to-delete under reduced motion. */
+  .wt-hold-delete[data-holding="true"] .wt-hold-delete-fill {
+    transition-duration: var(--motion-hold-delete-ms, 1.2s) !important;
+    transition-timing-function: linear !important;
+  }
+}

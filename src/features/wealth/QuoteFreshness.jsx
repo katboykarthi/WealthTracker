@@ -1,3 +1,4 @@
+import { PriceDelta } from "../../design-system/components/PriceDelta";
 import Icon from "../../design-system/Icon";
 import "./quote-status.css";
 
@@ -20,6 +21,7 @@ export function QuoteFreshness({
   symbol = "",
   quotedAt = "",
   priceLabel = "",
+  priceValue,
   note = "",
   offline = false,
   error = "",
@@ -42,7 +44,9 @@ export function QuoteFreshness({
           <Icon name={state.icon} size={16} />
           <span>{state.label}</span>
         </span>
-        <strong className="wt-quote-price money">{displayPrice}</strong>
+        <strong className="wt-quote-price money">
+          <PriceDelta value={priceValue}>{displayPrice}</PriceDelta>
+        </strong>
       </div>
       {(listing || source || quotedAt) && (
         <dl className="wt-quote-meta">

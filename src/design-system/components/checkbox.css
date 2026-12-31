@@ -15,7 +15,7 @@
   inline-size: var(--target);
   block-size: var(--target);
   border-radius: var(--radius-full);
-  transition: background var(--motion-effect);
+  transition: background var(--motion-hover-ms) var(--motion-ease-enter);
 }
 .wt-check-box {
   display: grid;
@@ -25,19 +25,39 @@
   border: 2px solid var(--md-sys-color-on-surface-variant);
   border-radius: var(--radius-join);
   color: var(--md-sys-color-on-primary);
-  transition: background var(--motion-effect), border-color var(--motion-effect);
+  transition: background var(--motion-hover-ms) var(--motion-ease-enter), border-color var(--motion-hover-ms) var(--motion-ease-enter);
 }
-.wt-check-box > * { transform: scale(0); transition: transform var(--motion-fast); }
+.wt-check-box > * {
+  opacity: 0;
+  clip-path: inset(0 100% 0 0);
+  transform: scale(0.85);
+  transition:
+    clip-path var(--motion-tab-ms) var(--motion-ease-enter),
+    transform var(--motion-tab-ms) var(--motion-ease-enter),
+    opacity var(--motion-hover-ms) var(--motion-ease-enter);
+}
+.wt-check-box:dir(rtl) > * {
+  clip-path: inset(0 0 0 100%);
+}
 .wt-check-dash { inline-size: 12px; block-size: 2px; background: currentColor; }
 .wt-checkbox input:is(:checked, :indeterminate) + .wt-check-box {
   background: var(--md-sys-color-primary);
   border-color: var(--md-sys-color-primary);
 }
-.wt-checkbox input:is(:checked, :indeterminate) + .wt-check-box > * { transform: scale(1); }
+.wt-checkbox input:is(:checked, :indeterminate) + .wt-check-box > * {
+  opacity: 1;
+  clip-path: inset(0 0 0 0);
+  transform: scale(1);
+}
 .wt-checkbox:has(:disabled) { cursor: default; }
 .wt-checkbox input:disabled + .wt-check-box { opacity: .45; }
-.wt-checkbox:is(:hover, :active):has(:enabled) .wt-check-target {
-  background: color-mix(in srgb, var(--md-sys-color-primary) 10%, transparent);
+@media (hover: hover) {
+  .wt-checkbox:hover:has(:enabled) .wt-check-target {
+    background: color-mix(in srgb, var(--md-sys-color-primary) 10%, transparent);
+  }
+}
+.wt-checkbox:active:has(:enabled) .wt-check-target {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 14%, transparent);
 }
 @media (forced-colors: active) {
   .wt-checkbox .wt-overlay { position: static; opacity: 1; inline-size: 22px; block-size: 22px; }

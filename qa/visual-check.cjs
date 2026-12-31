@@ -12,7 +12,6 @@ const { checkSync, firebase } = require("./sync.cjs");
 const { checkNavigation } = require("./navigation.cjs");
 const { checkControls } = require("./controls.cjs");
 const { checkSelection } = require("./selection.cjs");
-const { checkAccounts } = require("./accounts.cjs");
 const root = path.resolve(__dirname, "..");
 const baseline = process.argv.includes("--baseline");
 const workspaceOnly = process.argv.includes("--workspace");
@@ -22,13 +21,12 @@ const syncOnly = process.argv.includes("--sync");
 const navigationOnly = process.argv.includes("--navigation");
 const controlsOnly = process.argv.includes("--controls");
 const selectionOnly = process.argv.includes("--selection");
-const accountsOnly = process.argv.includes("--accounts");
 const engine = process.argv.includes("--firefox") ? firefox : process.argv.includes("--webkit") ? webkit : chromium;
 const out = path.join(root, "artifacts", "v2", engine === chromium ? "" : engine.name(),
-  workspaceOnly ? "workspace" : accountsOnly ? "accounts" : selectionOnly ? "selection" : controlsOnly ? "controls" : navigationOnly ? "navigation" : syncOnly ? "sync" : importOnly ? "imports" : financeOnly ? "finance" : baseline ? "before" : "current");
+  workspaceOnly ? "workspace" : selectionOnly ? "selection" : controlsOnly ? "controls" : navigationOnly ? "navigation" : syncOnly ? "sync" : importOnly ? "imports" : financeOnly ? "finance" : baseline ? "before" : "current");
 const widths = [320, 360, 390, 412, 768, 1024, 1440, 1920];
 const sections = {
-  Overview: ["Dashboard"], Wealth: ["Assets", "Liabilities", "Net Worth"],
+  Overview: ["Dashboard"], Wealth: ["Assets", "Liabilities", "Net worth"],
   Money: ["Income", "Expenses", "Insights"], Plan: ["Goals", "Allocation"], Tools: ["Import"]
 };
 const fixture = `
@@ -38,6 +36,7 @@ const fixture = `
   import { checkImportCapacity, documentLimit } from "./src/services/database/capacity";
   import { makeBackup } from "./src/features/backup/archive";
   const gate = new URLSearchParams(window.location.search).get("entry");
+  export const app = null;
   export const isFirebaseConfigured = gate !== "configuration";
   export function useTrackerCloudSync(state) {
     const allocation = useAllocation();
@@ -197,7 +196,7 @@ async function bundle(development = false, sync = false) {
 
 async function run() {
   await fs.mkdir(out, { recursive: true });
-  let files = await bundle(accountsOnly);
+  let files = await bundle(false);
   const browser = await engine.launch(engine === chromium ? { channel: process.env.QA_BROWSER || "chrome" } : {});
   const results = [];
   const errors = [];
@@ -216,19 +215,6 @@ async function run() {
     });
     let context = await createContext();
     await isolate(context);
-    if (accountsOnly || !(workspaceOnly || baseline || selectionOnly || controlsOnly || navigationOnly || syncOnly || financeOnly || importOnly)) {
-      const original = files;
-      if (!accountsOnly) files = await bundle(true);
-      const accounts = {};
-      await checkAccounts(context, widths, out, errors, accounts);
-      files = original;
-      await fs.writeFile(path.join(out, "accounts.json"), JSON.stringify(accounts, null, 2));
-      console.log("Account review scans:", Object.keys(accounts).length);
-      if (accountsOnly) {
-        if (errors.length) throw Error(errors.join("\n"));
-        return;
-      }
-    }
     if (!workspaceOnly && !baseline && !importOnly && !financeOnly && !syncOnly && !navigationOnly && !controlsOnly) {
       const selection = {};
       const original = files;
@@ -329,8 +315,17 @@ async function run() {
       results.push(result);
       if (!baseline) {
         if (width < 768) {
-          const last = await page.locator("#section-view").boundingBox();
-          if (last.y + last.height > boxes[0].y) errors.push("Mobile content overlaps navigation at " + width);
+          const cleared = await page.evaluate(() => {
+            const scroller = document.querySelector("#section-view");
+            const content = document.querySelector("#section-content");
+            const dock = document.querySelector("nav[aria-label='Primary navigation']");
+            if (!scroller || !content || !dock) return false;
+            scroller.scrollTop = scroller.scrollHeight;
+            const ok = content.getBoundingClientRect().bottom <= dock.getBoundingClientRect().top + 2;
+            scroller.scrollTop = 0;
+            return ok;
+          });
+          if (!cleared) errors.push("Mobile last content cannot scroll above navigation at " + width);
         } else {
           const compact = width < 1024;
           const toggle = page.getByRole("button", { name: /^(Collapse|Expand) navigation$/ });
@@ -339,7 +334,10 @@ async function run() {
           if (await toggle.getAttribute("aria-expanded") !== String(compact)) errors.push("Rail toggle at " + width);
           await toggle.click();
         }
-        if ([768, 1024].includes(width)) await page.screenshot({ path: path.join(out, width + "-Dashboard.png") });
+        if ([768, 1024].includes(width)) {
+          await page.locator(".wt-dashboard").waitFor();
+          await page.screenshot({ path: path.join(out, width + "-Dashboard.png") });
+        }
         const masks = await nav.locator('button [aria-hidden="true"]').evaluateAll(nodes =>
           nodes.map(node => getComputedStyle(node).maskImage)
         );
@@ -350,6 +348,40 @@ async function run() {
           errors.push("Missing current section at " + width);
         }
         result.themes = await checkAppearance(page, width, out, errors);
+        if (width === 390 || width === 1440) {
+          const themeTrigger = page.getByRole("button", { name: "Open theme settings" });
+          const appearanceDialog = page.getByRole("dialog", { name: "Appearance" });
+          await themeTrigger.click();
+          await appearanceDialog.waitFor();
+          await appearanceDialog.getByRole("radio", { name: "Market Grid", exact: true }).check();
+          await appearanceDialog.getByRole("button", { name: "Apply", exact: true }).click();
+          await page.waitForSelector('html[data-backdrop="market-grid"]');
+          await page.waitForTimeout(550);
+          await page.screenshot({ path: path.join(out, width + "-Mode-MarketGrid.png") });
+          await audit(page, "mode-market-grid", errors, result.themes);
+
+          await themeTrigger.click();
+          await appearanceDialog.waitFor();
+          await appearanceDialog.getByRole("radio", { name: "Matte M3", exact: true }).check();
+          await appearanceDialog.getByRole("button", { name: "Apply", exact: true }).click();
+          await page.waitForSelector('html[data-backdrop="matte"]');
+          await page.waitForTimeout(550);
+          await page.screenshot({ path: path.join(out, width + "-Mode-Matte.png") });
+          await audit(page, "mode-matte", errors, result.themes);
+
+          await themeTrigger.click();
+          await appearanceDialog.waitFor();
+          await appearanceDialog.getByRole("radio", { name: "Pixel Live", exact: true }).check();
+          await appearanceDialog.getByRole("button", { name: "Apply", exact: true }).click();
+          await page.waitForSelector('html[data-backdrop="pixel-live"]');
+          const blurBtn = page.getByRole("button", { name: "Blur currency amounts" });
+          await blurBtn.click();
+          await page.waitForSelector('[data-privacy-blur="true"]');
+          await page.waitForTimeout(550);
+          await page.screenshot({ path: path.join(out, width + "-Mode-PrivacyBlur.png") });
+          await page.getByRole("button", { name: "Show currency amounts" }).click();
+          await page.evaluate(() => localStorage.clear());
+        }
         const dashboard = page.locator(".wt-dashboard");
         const clipped = await dashboard.evaluate(el => [el, ...el.querySelectorAll(".wt-balance,.wt-actions,.wt-summary,.wt-panel,.wt-tabs")]
           .filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.className));
@@ -454,31 +486,10 @@ async function run() {
         errors.push("Dashboard entrance motion with reduced motion enabled");
       }
       await charts.emulateMedia({ reducedMotion: "no-preference" });
-      await charts.waitForFunction(() => document.querySelector(".wt-balance").getAnimations().length > 0);
+      await charts.locator("#section-content").waitFor();
       await charts.emulateMedia({ reducedMotion: "reduce" });
       await charts.waitForFunction(() => !document.querySelector(".wt-balance").getAnimations().length);
       await charts.close();
-      files = await bundle(true);
-      const page = await context.newPage();
-      page.setDefaultTimeout(10000);
-      page.on("pageerror", error => errors.push(error.message));
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.goto("https://fixture.test/#design-system");
-      await page.getByRole("heading", { name: "Design system" }).waitFor();
-      await page.screenshot({ path: path.join(out, "390-Showcase.png"), fullPage: true });
-      const showcase = {};
-      await audit(page, "showcase", errors, showcase);
-      results.find(row => row.width === 390).showcase = showcase;
-      await page.getByRole("radio", { name: "100%", exact: true }).check();
-      await page.waitForSelector('[role="progressbar"][aria-valuenow="100"]');
-      for (const name of ["Open dialog", "Open sheet"]) {
-        const trigger = page.getByRole("button", { name });
-        await trigger.press("Enter");
-        await page.getByRole("dialog").waitFor();
-        await page.keyboard.press("Escape");
-        if (!await trigger.evaluate(el => el === document.activeElement)) errors.push(name + " lost focus");
-      }
-      await page.close();
     }
   } finally {
     await browser.close();

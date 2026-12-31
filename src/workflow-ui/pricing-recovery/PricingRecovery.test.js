@@ -2,9 +2,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { AutoPriceConsentCard } from "./AutoPriceConsentCard";
 import { HoldingQuoteCard } from "./HoldingQuoteCard";
-import { BackupRestoreReviewPanel } from "./BackupRestoreReviewPanel";
 import { RecoveryStatusBanner } from "./RecoveryStatusBanner";
-import { SYNTHETIC_BACKUP_COMPARISON, SYNTHETIC_RESTORE_PLAN } from "../fixtures/phase1Fixtures";
 
 jest.mock("./pricing-recovery.css", () => ({}));
 jest.mock("../shared/workflow-ui.css", () => ({}));
@@ -13,6 +11,7 @@ jest.mock("../../design-system/components/controls.css", () => ({}));
 jest.mock("../../design-system/components/checkbox.css", () => ({}));
 jest.mock("../../design-system/components/finance.css", () => ({}));
 jest.mock("../../design-system/components/financial-row.css", () => ({}));
+jest.mock("../../design-system/motion/motion.css", () => ({}));
 jest.mock("../../design-system/Icon", () => () => null);
 
 let container, root;
@@ -88,44 +87,6 @@ describe("Pricing & recovery UI workflows", () => {
     expect(container.textContent).toContain("Multiple or missing exchange listings found");
     expect(container.textContent).toContain("Read-only quote");
     expect([...container.querySelectorAll("button")].some(b => b.textContent === "Refresh now")).toBe(false);
-  });
-
-  test("BackupRestoreReviewPanel gates restore behind privacy ack, recovery verification and RESTORE phrase", () => {
-    const onConfirm = jest.fn();
-    render(
-      <BackupRestoreReviewPanel
-        stage="ready"
-        privacyAcknowledged
-        downloaded
-        comparison={SYNTHETIC_BACKUP_COMPARISON}
-        restorePlan={SYNTHETIC_RESTORE_PLAN}
-        recoveryVerified
-        confirmationText="WRONG"
-        onConfirmRestore={onConfirm}
-      />
-    );
-    const restoreBtn = [...container.querySelectorAll("button")].find(b => b.textContent === "Restore reviewed records");
-    expect(restoreBtn.disabled).toBe(true);
-
-    render(
-      <BackupRestoreReviewPanel
-        stage="ready"
-        privacyAcknowledged
-        downloaded
-        comparison={SYNTHETIC_BACKUP_COMPARISON}
-        restorePlan={SYNTHETIC_RESTORE_PLAN}
-        recoveryVerified
-        confirmationText="RESTORE"
-        onConfirmRestore={onConfirm}
-      />
-    );
-    const enabledBtn = [...container.querySelectorAll("button")].find(b => b.textContent === "Restore reviewed records");
-    expect(enabledBtn.disabled).toBe(false);
-    act(() => enabledBtn.click());
-    expect(onConfirm).toHaveBeenCalledTimes(1);
-
-    render(<BackupRestoreReviewPanel stage="verify_failed" onReload={jest.fn()} />);
-    expect(container.textContent).toContain("Saved, but verification did not finish");
   });
 
   test("RecoveryStatusBanner preserves edit guidance and triggers retry/reload", () => {

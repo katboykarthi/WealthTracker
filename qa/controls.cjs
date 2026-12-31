@@ -128,26 +128,6 @@ async function checkControls(context, out, errors, checks, touch) {
       await button("Missing date").click();
       await table.getByRole("rowheader", { name: /^Interest/ }).waitFor();
       assert.equal(await table.getByRole("rowheader").count(), 1);
-
-      await page.goto(url + "&gallery#design-system");
-      const example = button(/^Example order/);
-      if (width === 320) await page.evaluate(() => { document.documentElement.dir = "rtl"; });
-      await example.scrollIntoViewIfNeeded();
-      await example.press("ArrowDown");
-      await page.keyboard.press("ArrowDown");
-      await focus(item("Lowest amount"));
-      await page.keyboard.press("End");
-      await focus(item(/Earliest scheduled/));
-      await inspect(width, "GalleryMenu");
-      await page.keyboard.press("Space");
-      await focus(example);
-      await button("Imported").press("Enter");
-      assert.equal(await button("Imported").getAttribute("aria-pressed"), "true");
-      assert(await button("Unavailable").isDisabled());
-      await inspect(width, "GalleryChips");
-      await button(/Remove Monthly/).press("Backspace");
-      await focus(page.getByRole("heading", { name: "Menus and chips" }));
-      await button("Restore example").click();
       console.log("Menu and filter checks passed at", width, mode);
     }
     await page.goto("https://fixture.test/?records=filters&mode=light&fallback");

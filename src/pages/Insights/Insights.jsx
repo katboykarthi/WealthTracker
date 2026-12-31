@@ -1,8 +1,5 @@
 import { Activity } from "../../features/money/Activity";
-import { useMemo, useState } from "react";
-import { Wrapped2026 } from "../../features/wrapped/Wrapped2026";
-import { wrappedSummary } from "../../features/wrapped/summary";
-import { Modal } from "../../design-system/components/Modal";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { Button, ConnectedGroup } from "../../design-system/components/Controls";
 import { EmptyState, FinancePage } from "../../design-system/components/Finance";
 import { FinancialRow } from "../../design-system/components/FinancialRow";
@@ -14,19 +11,26 @@ import { cashAmount } from "../../features/money/cashFlow";
 import { buildMonthlyTrendData, getMonthValueFromEntry, parseEntryDate } from "../../utils/dateFilters";
 import { formatBalance } from "../../utils/formatting";
 
+const AssistantPanel = lazy(() => import("../../features/assistant/AssistantPanel").catch(() => ({
+  default: () => <section className="wt-finance-panel"><p role="alert">AI assistant unavailable offline. Reload when connected.</p></section>,
+})));
+
 function monthlyAverage(entries, total) {
   if (total === null) return null;
   const months = new Set(entries.map(getMonthValueFromEntry).filter(Boolean));
   return total / Math.max(1, months.size);
 }
 
-export default function InsightsPage({ cash, wealth, goals, snapshots, book, shortcut }) {
+export default function InsightsPage({ cash, wealth, goals, allocation, book, shortcut }) {
   const [activity, setActivity] = useState(false);
-  const [recap, setRecap] = useState(false);
-  const close = () => setRecap(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const { incomes, expenses, currency } = cash;
   const data = usePeriod(incomes, expenses, "3m");
   const { income, expense, incoming, outgoing, earnings, purchases, refunds } = data;
+  const totalDated = useMemo(
+    () => [...incomes, ...expenses].filter(item => parseEntryDate(item)).length,
+    [incomes, expenses]
+  );
   const trend = useMemo(() => buildMonthlyTrendData(incoming, outgoing), [incoming, outgoing]);
   const highest = expense === null ? null : purchases.reduce((max, item) =>
     !max || cashAmount(item) > cashAmount(max) ? item : max, null);
@@ -49,14 +53,29 @@ export default function InsightsPage({ cash, wealth, goals, snapshots, book, sho
     <Activity cash={cash} book={book} shortcut={shortcut} />
   </FinancePage>;
   return (
-    <FinancePage title="Insights" action={<Button icon="timeline" onClick={() => setRecap(true)}>2026 Wrapped</Button>}>
-      {recap && <Modal title="Annual recap" wide="table" onDismiss={close}>
-        <Wrapped2026 initialRedacted summary={wrappedSummary({ cash, wealth, goals, snapshots })} onClose={close} />
-      </Modal>}
-      {shortcut && <Button variant="tonal" onClick={() => setActivity(true)}>Explore activity</Button>}
+    <FinancePage title="Insights" action={
+      <div className="wt-form-actions">
+        <Button variant="tonal" icon="info" onClick={() => setAssistantOpen(open => !open)}>
+          {assistantOpen ? "Hide AI assistant" : "AI assistant"}
+        </Button>
+        {shortcut && <Button onClick={() => setActivity(true)}>Explore activity</Button>}
+      </div>
+    }>
+      {assistantOpen && (
+        <Suspense fallback={<div role="status" className="wt-finance-panel">Loading AI assistant…</div>}>
+          <AssistantPanel wealth={wealth} cash={cash} goals={goals} allocation={allocation} />
+        </Suspense>
+      )}
       <PeriodSummary data={data} cash={cash} />
       {trend.length === 0
-        ? <EmptyState icon="timeline" title="No monthly trend">Choose a period with dated records.</EmptyState>
+        ? <EmptyState icon="timeline" title="No monthly trend">
+            <span>{data.period !== "all" && totalDated > 0
+              ? "No dated records fall in the selected period."
+              : "Add dated income or expense records to view trends."}</span>
+            {data.period !== "all" && totalDated > 0 && (
+              <Button variant="tonal" onClick={() => data.setPeriod("all")}>Show all time</Button>
+            )}
+          </EmptyState>
         : <>
             <section className="wt-finance-panel">
               <h2>Monthly income and expenses</h2>

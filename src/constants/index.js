@@ -28,36 +28,35 @@ export const LIABILITY_TYPES = [
 ];
 
 export const NAV_ITEMS = [
-  { section: "Overview", items: [{ id: "dashboard", label: "Dashboard", icon: "⊞" }] },
+  { section: "Overview", items: [{ id: "dashboard", label: "Dashboard" }] },
   {
     section: "Wealth",
     items: [
-      { id: "assets", label: "Assets", icon: "🏛" },
-      { id: "liabilities", label: "Liabilities", icon: "💳" },
-      { id: "networth", label: "Net Worth", icon: "📈" },
+      { id: "assets", label: "Assets" },
+      { id: "liabilities", label: "Liabilities" },
+      { id: "networth", label: "Net worth" },
     ],
   },
   {
     section: "Money",
     items: [
-      { id: "income", label: "Income", icon: "💼" },
-      { id: "expenses", label: "Expenses", icon: "🛒" },
-      { id: "insights", label: "Insights", icon: "📊" },
-      { id: "accounts", label: "Accounts", icon: "wallet" },
+      { id: "income", label: "Income" },
+      { id: "expenses", label: "Expenses" },
+      { id: "insights", label: "Insights" },
+      { id: "accounts", label: "Accounts" },
     ],
   },
-
   {
     section: "Plan",
     items: [
-      { id: "goals", label: "Goals", icon: "🎯" },
-      { id: "allocation", label: "Allocation", icon: "🕐" },
+      { id: "goals", label: "Goals" },
+      { id: "allocation", label: "Allocation" },
     ],
   },
   {
     section: "Tools",
     items: [
-      { id: "import", label: "Import", icon: "📥" },
+      { id: "import", label: "Import" },
     ],
   },
 ];

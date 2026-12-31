@@ -62,7 +62,9 @@
   border: none;
   cursor: pointer;
 }
-.wt-portfolio-legend button:hover { background: var(--md-sys-color-surface-container-highest); }
+@media (hover: hover) {
+  .wt-portfolio-legend button:hover { background: var(--md-sys-color-surface-container-highest); }
+}
 .wt-allocation-insights { font: var(--type-body); gap: var(--space-4); }
 .wt-allocation-notice {
   background: var(--md-sys-color-secondary-container);

@@ -1,4 +1,5 @@
 import Icon from "../Icon";
+import { AnimatedValue } from "./AnimatedValue";
 import "./financial-row.css";
 
 export function FinancialRow({ label, value, detail, icon, tone = "primary" }) {
@@ -11,7 +12,7 @@ export function FinancialRow({ label, value, detail, icon, tone = "primary" }) {
         <Icon name={icon} size={20} />
       </span>
       <span>{label}{detail && <span className="wt-caption">{detail}</span>}</span>
-      <strong className="money" style={{ color: "var(--md-sys-color-" + tone + ")" }}>{value}</strong>
+      <strong className="money" style={{ color: "var(--md-sys-color-" + tone + ")" }}><AnimatedValue value={value} /></strong>
     </div>
   );
 }

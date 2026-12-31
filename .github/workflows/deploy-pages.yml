@@ -45,6 +45,9 @@ jobs:
           REACT_APP_FIREBASE_STORAGE_BUCKET: ${{ secrets.REACT_APP_FIREBASE_STORAGE_BUCKET }}
           REACT_APP_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.REACT_APP_FIREBASE_MESSAGING_SENDER_ID }}
           REACT_APP_FIREBASE_APP_ID: ${{ secrets.REACT_APP_FIREBASE_APP_ID }}
+          REACT_APP_FIREBASE_APPCHECK_SITE_KEY: ${{ secrets.REACT_APP_FIREBASE_APPCHECK_SITE_KEY }}
+          REACT_APP_FIREBASE_APPCHECK_PROVIDER: ${{ secrets.REACT_APP_FIREBASE_APPCHECK_PROVIDER }}
+          REACT_APP_FIREBASE_AI_MODEL: ${{ secrets.REACT_APP_FIREBASE_AI_MODEL }}
         run: |
           required_vars=(
             REACT_APP_FIREBASE_API_KEY
@@ -81,6 +84,12 @@ jobs:
             cp .env.example .env
             echo "Using Firebase config from .env.example fallback."
           fi
+
+          for optional_key in REACT_APP_FIREBASE_APPCHECK_SITE_KEY REACT_APP_FIREBASE_APPCHECK_PROVIDER REACT_APP_FIREBASE_AI_MODEL; do
+            if [ -n "${!optional_key}" ]; then
+              echo "${optional_key}=${!optional_key}" >> .env
+            fi
+          done
 
           for key in "${required_vars[@]}"; do
             if ! grep -Eq "^${key}=.+$" .env; then

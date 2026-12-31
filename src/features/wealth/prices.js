@@ -24,13 +24,18 @@ export function priceInfo(asset, today) {
   const observed = source === "statement" ? asset.holdingImport?.report?.asOf : asset.priceAsOf;
   const day = source === "legacy" ? timestampDay(asset.priceUpdatedAt) : calendarDay(observed) ? observed : null;
   const label = source === "twelvedata" ? "Twelve Data · " + asset.quoteListing
-    : source === "manual" ? "Manual price" : source === "mfapi" ? "Fund NAV"
+    : source === "manual" ? "Manual price" : source === "mfapi" ? "Fund NAV (mfapi.in · daily)"
     : source === "statement" ? "Imported value" : source === "cache" ? "Cached price"
       : source === "trade" ? "Trade price" : "Recorded price";
-  if (!day || day > today) return { day: null, review: true, text: label + " · date unknown" };
+  const timing = source === "twelvedata" && typeof asset.quoteListing === "string"
+    ? (asset.quoteListing.startsWith("NSE:") || asset.quoteListing.startsWith("BSE:")
+      ? "end of day" : asset.quoteListing.startsWith("NASDAQ:") || asset.quoteListing.startsWith("NYSE:")
+        ? "may be delayed" : "")
+    : "";
+  if (!day || day > today) return { day: null, review: true, text: [label, timing, "date unknown"].filter(Boolean).join(" · ") };
   const age = (calendarDay(today) - calendarDay(day)) / 86400000;
   const review = age > 7;
-  return { review, day, text: label + " · " + day + (review ? " · stale" : "") };
+  return { review, day, text: [label, day, timing, review ? "stale" : ""].filter(Boolean).join(" · ") };
 }
 
 export function cacheObservation(date) {

@@ -1,7 +1,7 @@
 .wt-finance {
   container-type: inline-size;
   inline-size: 100%;
-  max-inline-size: 1180px;
+  max-inline-size: var(--wt-page-max-width, 1180px);
   margin-inline: auto;
   padding: var(--space-5) var(--gutter);
   display: grid;
@@ -9,6 +9,9 @@
   gap: var(--space-4);
   color: var(--md-sys-color-on-surface);
   overflow-wrap: anywhere;
+}
+[data-has-section-tabs="true"] .wt-finance {
+  padding-block-start: var(--space-4);
 }
 .wt-finance > header, .wt-form-actions {
   display: flex;
@@ -19,15 +22,23 @@
 .wt-finance > header { justify-content: space-between; }
 .wt-history-toggle { cursor: pointer; min-block-size: var(--target); padding-block: var(--space-3); }
 .wt-finance > .wt-field { max-inline-size: 22rem; }
+.wt-finance > .wt-tabs { max-inline-size: 100%; justify-self: start; }
+@media (min-width: 768px) {
+  .wt-finance > .wt-tabs { inline-size: fit-content; }
+}
 .wt-finance h1 { margin: 0; font: var(--type-headline); letter-spacing: -.025em; }
 .wt-finance h2 { margin: 0; font: var(--type-title); }
-.wt-finance-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.wt-finance-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .wt-finance-panel, .wt-empty {
   padding: var(--gutter);
-  background: var(--md-sys-color-surface-container-low);
+  background: var(--wt-glass-bg);
+  backdrop-filter: var(--wt-glass-blur);
+  -webkit-backdrop-filter: var(--wt-glass-blur);
+  border: 1px solid var(--wt-glass-border);
+  box-shadow: var(--elevation-1);
   border-radius: var(--radius-group);
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-4);
   grid-template-columns: minmax(0, 1fr);
 }
 .wt-empty {
@@ -35,12 +46,12 @@
   text-align: center;
   font: var(--type-body);
   color: var(--md-sys-color-on-surface-variant);
-  padding-block: var(--space-8);
+  padding-block: var(--space-6);
 }
 .wt-empty-compact {
   margin: 0;
-  border: 1px dashed var(--md-sys-color-outline);
-  border-radius: var(--radius-lg);
+  background: var(--md-sys-color-surface-container);
+  border-radius: max(0px, calc(var(--radius-group) - var(--space-3)));
   padding: var(--space-4) var(--space-3);
   text-align: center;
   color: var(--md-sys-color-on-surface-variant);
@@ -62,7 +73,7 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   padding: var(--space-3);
-  border-radius: var(--radius-md);
+  border-radius: max(0px, calc(var(--radius-group) - var(--space-4)));
   background: var(--md-sys-color-surface-container-high);
   font: var(--type-label);
 }

@@ -6,6 +6,7 @@ import { Button, ChoiceGroup, FileInput, SelectField, TextField } from "../../de
 import { EmptyState, FinancePage } from "../../design-system/components/Finance";
 import { Modal } from "../../design-system/components/Modal";
 import { Records } from "../../design-system/components/Records";
+import { TabList } from "../../design-system/components/Tabs";
 import { readBook } from "../../features/accounts/book";
 import { activeStatementLinks, canReceive } from "../../features/imports/statementPosting";
 import { importHistory } from "../../features/imports/history";
@@ -63,7 +64,12 @@ function FilePicker({ busy, choose, bank }) {
       onDrop={event => { event.preventDefault(); setDragging(false); choose(event.dataTransfer.files); }}>
       <FileInput accept={bank ? ".csv,.tsv,.zip,.xls,.xlsx,.pdf" : ".csv,.tsv,.zip,.xls,.xlsx"} hidden ref={input} aria-label="Import file"
         onFiles={choose} disabled={busy} />
-      <Button icon="upload" disabled={busy} onClick={() => input.current.click()}>Choose file</Button>
+      <Button icon="upload" loading={busy} disabled={busy} onClick={() => input.current.click()}>Choose file</Button>
+      {busy && (
+        <div className="wt-import-progress" role="progressbar" aria-label="Reading import file">
+          <span aria-hidden="true" />
+        </div>
+      )}
       <span className="wt-caption">Or drop a CSV, TSV, XLS or XLSX file{bank && " or a text-based PDF"} here · up to 10 MB</span>
       <span className="wt-caption">You can also choose a ZIP containing one CSV or TSV. If locked, you’ll be asked for the file password.</span>
     </div>
@@ -86,9 +92,14 @@ function History({ matchedKeys, batches, incomes, expenses, onUndo, assets, goal
   const current = undo && batches.find(batch => batch.kind === "statement" && batch.id === undo.id);
   return (
     <section className="wt-finance-section">
-      {batches.length > 0 && <Button variant="tonal" onClick={() => setCards(!cards)}>
-        {cards ? "Show history table" : "Show history cards"}
-      </Button>}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-2)", flexWrap: "wrap" }}>
+        <h2>Import history</h2>
+        {batches.length > 0 && (
+          <Button variant="text" onClick={() => setCards(!cards)}>
+            {cards ? "Show table view" : "Show card view"}
+          </Button>
+        )}
+      </div>
       {cards && batches.length > 0 ? <ImportHistoryPanel disabled={busy || saving}
         batches={batches.map(row => ({
           ...row, source: row, importedAtLabel: row.importedAt ? new Date(row.importedAt).toLocaleString() : "",
@@ -96,22 +107,38 @@ function History({ matchedKeys, batches, incomes, expenses, onUndo, assets, goal
         }))}
         onManageLinks={row => { setStatus(""); setLinkBatch(row.source); }}
         onRequestUndo={row => { setStatus(""); setProblem(""); setUndo(row.source); }} /> : <>
-      <h2>Import history</h2>
       {batches.length ? <>
         <span className="wt-caption">Counts include remaining entries only. Each holding shows its latest import. Older imports may lack recovery data.</span>
-        <Records rows={batches} label="Import history" rowKey={row => row.kind + "/" + row.id} columns={[
+        <Records rows={batches} label="Import history" rowKey={row => row.kind + "/" + row.id}
+          describe={row => row.account}
+          rowActions={row => {
+            const actions = [];
+            if (row.kind === "statement") {
+              actions.push({
+                id: "links",
+                label: "Manage links",
+                icon: "link",
+                disabled: busy,
+                onSelect: () => { setStatus(""); setLinkBatch(row); },
+              });
+            }
+            if (row.kind !== "holdings" || row.hasRecovery) {
+              actions.push({
+                id: "undo",
+                label: row.kind === "statement" ? "Undo" : "Review undo",
+                icon: "undo",
+                danger: true,
+                disabled: busy,
+                onSelect: () => { setStatus(""); setProblem(""); setUndo(row); },
+              });
+            }
+            return actions;
+          }}
+          columns={[
           { label: "Account", render: row => row.account },
           { label: "Import", render: row => row.kind === "statement" ? "Statement" : row.kind === "trades" ? "Stock trades" : "Holdings" },
           { label: "Imported", render: row => row.importedAt ? new Date(row.importedAt).toLocaleString() : "Date unavailable" },
           { label: "Records", numeric: true, render: row => row.count },
-          { label: "Action", render: row => <div className="wt-form-actions">
-            {row.kind === "statement" && <Button variant="tonal" disabled={busy}
-              onClick={() => { setStatus(""); setLinkBatch(row); }}>Manage links</Button>}
-            {row.kind !== "holdings" || row.hasRecovery ?
-            <Button variant="tonal" disabled={busy} onClick={() => { setStatus(""); setProblem(""); setUndo(row); }}>
-              {row.kind === "statement" ? "Undo" : "Review undo"}
-            </Button> : "No undo"}
-          </div> },
         ]} />
       </> : <EmptyState icon="history" title="No imports yet">Reviewed entries will appear here.</EmptyState>}
       </>}
@@ -290,14 +317,25 @@ export default function ImportPage({ liabilities, initialAccountId, assets, goal
   }
 
   return (
-    <FinancePage title="Import">
-      <div className="wt-import-options">
-        <Button variant={wealth ? "filled" : "tonal"} aria-pressed={wealth} disabled={busy} icon="wallet"
-          onClick={() => { setKind("wealth"); setTargetId(""); setError(""); }}>Assets</Button>
-        <Button variant={wealth ? "tonal" : "filled"} aria-pressed={!wealth} disabled={busy} icon="money"
-          onClick={() => { setKind("money"); setError(""); }}>Income &amp; Expenses</Button>
-      </div>
-      <section className="wt-finance-panel">
+    <FinancePage title="Import" tabs={
+      <TabList
+        id="import-kind"
+        panelId="import-panel"
+        label="Import type"
+        active={kind}
+        tabs={[
+          { id: "wealth", label: "Assets" },
+          { id: "money", label: "Income & Expenses" },
+        ]}
+        onSelect={next => {
+          if (busy) return;
+          setKind(next);
+          if (next === "wealth") setTargetId("");
+          setError("");
+        }}
+      />
+    }>
+      <section id="import-panel" role="tabpanel" aria-labelledby={"import-kind-" + kind} className="wt-finance-panel">
         <h2>{mapped ? (wealth ? "Angel One reports" : "Map bank statement") : actions ? "Corporate actions" : trades ? "Broker trades" : wealth ? "Holdings report" : "Bank statement"}</h2>
         <div className="wt-form-row">
           <SelectField label="Source" disabled={busy} value={sources[kind]} onChange={event => {

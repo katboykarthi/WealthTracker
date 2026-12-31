@@ -1,6 +1,8 @@
 import { createContext, useEffect, useState } from "react";
 import { Button } from "../../design-system/components/Controls";
 
+const INSTALL_AUTO_HIDE_MS = 10000;
+
 export const ShellContext = createContext({});
 
 export default function ShellStatus({ children }) {
@@ -10,11 +12,14 @@ export default function ShellStatus({ children }) {
   const [waiting, setWaiting] = useState(null);
   const [install, setInstall] = useState(null);
   const [hidden, setHidden] = useState(false);
+  const [installHidden, setInstallHidden] = useState(false);
+
   useEffect(() => {
     const connection = () => setOnline(navigator.onLine);
     const prompt = event => {
       event.preventDefault();
       setInstall(event);
+      setInstallHidden(false);
     };
     const complete = () => { setInstalled(true); setInstall(null); };
     window.addEventListener("appinstalled", complete);
@@ -46,27 +51,64 @@ export default function ShellStatus({ children }) {
       window.removeEventListener("beforeinstallprompt", prompt);
     };
   }, []);
-  const show = !online || (!hidden && (waiting || install));
+
+  const showInstallOnly = online && !waiting && Boolean(install) && !installHidden;
+
+  useEffect(() => {
+    if (!showInstallOnly) return undefined;
+    const timer = setTimeout(() => setInstallHidden(true), INSTALL_AUTO_HIDE_MS);
+    return () => clearTimeout(timer);
+  }, [showInstallOnly, install]);
+
+  const showBanner = !online || (!hidden && Boolean(waiting));
+
   function accept() {
     if (waiting) {
       if (!window.confirm("Reload for the update? Finish saving changes first.")) return;
       navigator.serviceWorker.addEventListener("controllerchange", () => window.location.reload(), { once: true });
       waiting.postMessage("activate-update");
-    } else {
+    } else if (install) {
       install.prompt();
       setInstall(null);
     }
   }
-  const controls = { installed, installable: Boolean(install && !waiting), updateReady: Boolean(waiting),
-    disabled: !online, onInstall: install && !waiting ? accept : undefined,
-    onDismissInstall: () => { setInstall(null); setHidden(true); },
-    onApplyUpdate: waiting && online ? accept : undefined };
-  return <ShellContext.Provider value={controls}>{children}{show && <aside role="status" style={{ position: "fixed", insetInline: "1rem", insetBlockEnd: "6rem",
-    zIndex: 250, marginInline: "auto", maxInlineSize: "30rem", padding: "1rem", borderRadius: "1rem",
-    background: "var(--md-sys-color-inverse-surface, #2d312c)", color: "var(--md-sys-color-inverse-on-surface, #f1f1eb)" }}>
-    {!online ? "Offline. Reconnect to load and save financial records." : <div className="wt-form-row">
-      <Button onClick={accept}>{waiting ? "Update available" : "Install WealthTracker"}</Button>
-      <Button variant="tonal" onClick={() => setHidden(true)}>Later</Button>
-    </div>}
-  </aside>}</ShellContext.Provider>;
+
+  const controls = {
+    installed,
+    installable: Boolean(install && !waiting),
+    showInstallPrompt: showInstallOnly,
+    updateReady: Boolean(waiting),
+    disabled: !online,
+    onInstall: install && !waiting ? accept : undefined,
+    onDismissInstall: () => { setInstall(null); setInstallHidden(true); },
+    onApplyUpdate: waiting && online ? accept : undefined,
+  };
+
+  return (
+    <ShellContext.Provider value={controls}>
+      {children}
+      {showBanner && (
+        <aside role="status" style={{
+          position: "fixed",
+          insetInline: "1rem",
+          insetBlockEnd: "calc(6rem + env(safe-area-inset-bottom, 0px))",
+          zIndex: 250,
+          marginInline: "auto",
+          maxInlineSize: "30rem",
+          padding: "1rem",
+          borderRadius: "var(--radius-md)",
+          boxShadow: "var(--elevation-2)",
+          background: "var(--md-sys-color-inverse-surface, #2d312c)",
+          color: "var(--md-sys-color-inverse-on-surface, #f1f1eb)",
+        }}>
+          {!online ? "Offline. Reconnect to load and save financial records." : (
+            <div className="wt-form-row">
+              <Button onClick={accept}>Update available</Button>
+              <Button variant="tonal" onClick={() => setHidden(true)}>Later</Button>
+            </div>
+          )}
+        </aside>
+      )}
+    </ShellContext.Provider>
+  );
 }

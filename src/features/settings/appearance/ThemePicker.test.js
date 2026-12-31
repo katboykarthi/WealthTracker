@@ -2,15 +2,8 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { ThemeProvider } from "../../../design-system/theme/ThemeProvider";
 import ThemePicker from "./ThemePicker";
-import ShellStatus from "../../navigation/ShellStatus";
-
-jest.mock("../../../workflow-ui/specialist-assets/specialist-assets.css", () => ({}));
-jest.mock("../../../workflow-ui/shared/workflow-ui.css", () => ({}));
-jest.mock("../../../design-system/components/finance.css", () => ({}));
-jest.mock("../../../design-system/components/financial-row.css", () => ({}));
 
 jest.mock("./appearance.css", () => ({}));
-jest.mock("../../../design-system/components/modal.css", () => ({}));
 jest.mock("../../../design-system/components/controls.css", () => ({}));
 jest.mock("../../../design-system/Icon", () => () => null);
 
@@ -38,63 +31,114 @@ afterEach(() => {
   root = null;
 });
 
-test("install control consumes the deferred browser prompt once from device help", () => {
-  act(() => root.render(<ThemeProvider><ShellStatus><ThemePicker privacy={{ privateView: false }} /></ShellStatus></ThemeProvider>));
-  const event = new Event("beforeinstallprompt", { cancelable: true });
-  event.prompt = jest.fn();
-  act(() => window.dispatchEvent(event));
-  expect(event.defaultPrevented).toBe(true);
-  act(() => container.querySelector('button[aria-label="Open theme settings"]').click());
-  const install = () => [...document.querySelectorAll("dialog button")].find(button => button.textContent === "Install app");
-  act(() => install().click());
-  expect(event.prompt).toHaveBeenCalledTimes(1);
-  expect(install()).toBeUndefined();
-  act(() => window.dispatchEvent(new Event("appinstalled")));
-  expect(document.querySelector("dialog").textContent).toContain("already running as an installed app");
-});
-
 function renderPicker() {
   act(() => {
     root.render(<ThemeProvider><ThemePicker /></ThemeProvider>);
   });
 }
 
-test("opens Appearance sheet, validates hex color and disables Apply when invalid", () => {
+const getRadio = (dialog, label) => [...dialog.querySelectorAll("label")]
+  .find(el => el.textContent.trim() === label)?.querySelector('input[type="radio"]');
+
+test("opens minimal non-modal Appearance popover with only Background, Color mode and Palette", () => {
+  const modalSpy = jest.spyOn(HTMLDialogElement.prototype, "showModal");
+  try {
+    renderPicker();
+    const trigger = container.querySelector('button[aria-label="Open theme settings"]');
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+
+    act(() => trigger.click());
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    expect(modalSpy).not.toHaveBeenCalled();
+
+    const dialog = document.body.querySelector("dialog");
+    expect(dialog.classList.contains("wt-appearance-popover")).toBe(true);
+    expect(dialog.open).toBe(true);
+    expect(dialog.getAttribute("popover")).toBe("manual");
+    expect(trigger.getAttribute("aria-controls")).toBe(dialog.id);
+
+    const legends = [...dialog.querySelectorAll("legend")].map(el => el.textContent);
+    expect(legends).toEqual(["Background", "Color mode", "Palette"]);
+    expect(dialog.textContent).not.toContain("Privacy, help and installation");
+    expect(dialog.textContent).not.toContain("Pick from an image");
+    expect(dialog.textContent).not.toContain("Use system font");
+    expect(dialog.querySelector(".wt-preview")).toBeNull();
+    expect(dialog.querySelector('input[type="text"]')).toBeNull();
+
+    act(() => {
+      [...dialog.querySelectorAll("button")].find(button => button.textContent === "Cancel").click();
+    });
+    expect(document.body.querySelector("dialog")).toBeNull();
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  } finally {
+    modalSpy.mockRestore();
+  }
+});
+
+test("disables unsupported Color mode and Palette controls when Rose-Espresso is selected", () => {
   renderPicker();
   const trigger = container.querySelector('button[aria-label="Open theme settings"]');
-  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  act(() => trigger.click());
+  const dialog = document.body.querySelector("dialog");
+
+  const modeFieldset = [...dialog.querySelectorAll("fieldset")].find(f => f.querySelector("legend")?.textContent === "Color mode");
+  const paletteFieldset = [...dialog.querySelectorAll("fieldset")].find(f => f.querySelector("legend")?.textContent === "Palette");
+  expect(modeFieldset.disabled).toBe(false);
+  expect(paletteFieldset.disabled).toBe(false);
+
+  act(() => getRadio(dialog, "Rose-Espresso").click());
+  expect(document.documentElement.dataset.backdrop).toBe("rose");
+  expect(document.documentElement.style.colorScheme).toBe("light");
+  expect(modeFieldset.disabled).toBe(true);
+  expect(paletteFieldset.disabled).toBe(true);
+  expect([...modeFieldset.querySelectorAll('input[type="radio"]')].every(input => input.disabled)).toBe(true);
+  expect([...paletteFieldset.querySelectorAll('input[type="radio"]')].every(input => input.disabled)).toBe(true);
+  expect(dialog.textContent).toContain("Not used by Rose-Espresso.");
+  expect(dialog.textContent).toContain("Fixed Rose-Espresso palette.");
+
+  act(() => getRadio(dialog, "Market Grid").click());
+  expect(modeFieldset.disabled).toBe(false);
+  expect(paletteFieldset.disabled).toBe(false);
+  expect([...modeFieldset.querySelectorAll('input[type="radio"]')].every(input => !input.disabled)).toBe(true);
+});
+
+test("previews, reverts, resets and commits backdrop and theme settings together", () => {
+  renderPicker();
+  const trigger = container.querySelector('button[aria-label="Open theme settings"]');
 
   act(() => trigger.click());
-  expect(trigger.getAttribute("aria-expanded")).toBe("true");
-  const dialog = document.body.querySelector("dialog");
-  expect(dialog.open).toBe(true);
+  let dialog = document.body.querySelector("dialog");
+  expect(document.documentElement.dataset.backdrop).toBe("pixel-live");
 
-  const hexInput = [...dialog.querySelectorAll('input[type="text"]')][0];
-  const apply = [...dialog.querySelectorAll("button")].find(button => button.textContent === "Apply");
-  expect(apply.disabled).toBe(false);
+  act(() => getRadio(dialog, "Market Grid").click());
+  expect(document.documentElement.dataset.backdrop).toBe("market-grid");
+  expect(localStorage.getItem("wealthtracker.theme.backdrop")).toBeNull();
 
-  act(() => {
-    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
-    setter.call(hexInput, "#xyz");
-    hexInput.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  expect(hexInput.getAttribute("aria-invalid")).toBe("true");
-  expect(apply.disabled).toBe(true);
-  expect(dialog.querySelector('[role="alert"]').textContent).toContain("six hex digits");
+  // Cancel reverts unsaved backdrop preview.
+  act(() => [...dialog.querySelectorAll("button")].find(button => button.textContent === "Cancel").click());
+  expect(document.documentElement.dataset.backdrop).toBe("pixel-live");
 
-  const color = dialog.querySelector('input[aria-label="Custom accent color"]');
-  act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(color, "#123456");
-    color.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  expect(hexInput.value).toBe("#123456");
-  expect(apply.disabled).toBe(false);
+  // Apply persists Matte M3 and updates background token.
+  act(() => trigger.click());
+  dialog = document.body.querySelector("dialog");
+  act(() => getRadio(dialog, "Matte M3").click());
+  act(() => getRadio(dialog, "Lavender").click());
+  expect(document.documentElement.dataset.backdrop).toBe("matte");
+  expect(document.documentElement.dataset.accent).toBe("lavender");
+  expect(document.documentElement.style.getPropertyValue("--md-sys-color-background")).toBe("#121214");
+  act(() => [...dialog.querySelectorAll("button")].find(button => button.textContent === "Apply").click());
+  expect(localStorage.getItem("wealthtracker.theme.backdrop")).toBe("matte");
+  expect(localStorage.getItem("wealthtracker.theme.accent")).toBe("lavender");
 
-  act(() => {
-    [...dialog.querySelectorAll("button")].find(button => button.textContent === "Cancel").click();
-  });
+  // Reset returns to defaults and outside click dismisses without saving.
+  act(() => trigger.click());
+  dialog = document.body.querySelector("dialog");
+  act(() => [...dialog.querySelectorAll("button")].find(button => button.textContent === "Reset").click());
+  expect(document.documentElement.dataset.backdrop).toBe("pixel-live");
+  expect(document.documentElement.dataset.accent).toBe("sage");
+  act(() => document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })));
   expect(document.body.querySelector("dialog")).toBeNull();
-  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  expect(document.documentElement.dataset.backdrop).toBe("matte");
 });
 
 test("shows dismissible alert when device storage fails on Apply", () => {

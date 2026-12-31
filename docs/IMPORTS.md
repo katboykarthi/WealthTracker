@@ -157,7 +157,7 @@ Open **Check statement balances** in a bank review. Enter the statement opening 
 
 The calculated closing balance is the opening balance plus selected credits minus selected debits across all review pages. A positive difference means the statement closed higher than this calculation. For example, an opening balance of ₹100, credits of ₹20 and debits of ₹30 give ₹90. If the statement ends at ₹95, the difference is ₹5 higher.
 
-Check excluded rows even when the totals match. Possible duplicates may already be in the tracker. Two omitted entries could also cancel out. A difference is a prompt to review the selection. It does not prevent importing a deliberate subset. The check creates no adjustment, transfer, account or stored balance. Transfers and refunds still affect statement balances even when they receive a different [reporting treatment](AUDIT.md#reporting-choices-and-goal-balances) later.
+Check excluded rows even when the totals match. Possible duplicates may already be in the tracker. Two omitted entries could also cancel out. A difference is a prompt to review the selection. It does not prevent importing a deliberate subset. The check creates no adjustment, transfer, account or stored balance. Transfers and refunds still affect statement balances even when they receive a different reporting treatment later.
 
 ### Statement data contract
 
@@ -263,4 +263,4 @@ New imports keep [one recovery step per holding](architecture/0001-backend.md#ho
 
 ## Remaining limits
 
-The fixed and mapped formats were tested with synthetic files. Verify each real broker export before confirming entries. Exclude transfers at import time or [review eligible pairs](#review-statement-transfers) after saving. Mark an incoming refund on its credit record. The [mixed profile checks](VERIFICATION.md#import-recovery-and-cash-flow) cover an estimate. File size and row count alone cannot predict whether a save will succeed. [Profile backups](BACKUP.md) are independent of import undo.
+The fixed and mapped formats were tested with synthetic files. Verify each real broker export before confirming entries. Exclude transfers at import time or [review eligible pairs](#review-statement-transfers) after saving. Mark an incoming refund on its credit record. The [mixed profile checks](VERIFICATION.md) cover an estimate. File size and row count alone cannot predict whether a save will succeed. [Profile backups](BACKUP.md) are independent of import undo.

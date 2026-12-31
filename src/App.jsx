@@ -16,6 +16,9 @@ export default function App() {
     wealth,
     toast,
     pushToast,
+    dismissToast,
+    pauseToast,
+    resumeToast,
     phase,
     setPhase,
     assets,
@@ -149,6 +152,10 @@ export default function App() {
       navSections={navSections}
       renderedPage={renderedPage}
       toast={toast}
+      onDismissToast={dismissToast}
+      onPauseToast={pauseToast}
+      onResumeToast={resumeToast}
+      user={authUser}
     />
     </QuoteContext.Provider>
   );

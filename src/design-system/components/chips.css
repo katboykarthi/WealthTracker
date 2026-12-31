@@ -14,8 +14,10 @@
   min-block-size: var(--target);
   max-inline-size: 100%;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--md-sys-color-outline);
-  background: transparent;
+  border: 1px solid var(--wt-chip-border, rgba(255, 255, 255, 0.06));
+  background: var(--wt-glass-bg);
+  backdrop-filter: var(--wt-chip-blur, blur(8px));
+  -webkit-backdrop-filter: var(--wt-chip-blur, blur(8px));
   color: var(--md-sys-color-on-surface-variant);
   font: var(--type-label);
   border-radius: var(--radius-md);
@@ -36,4 +38,6 @@
 }
 .wt-chip:disabled { opacity: .55; }
 .wt-chip:active:enabled { border-radius: var(--radius-sm); }
-.wt-chip:hover:enabled { box-shadow: inset 0 0 0 100px color-mix(in srgb, currentColor 8%, transparent); }
+@media (hover: hover) {
+  .wt-chip:hover:enabled { box-shadow: inset 0 0 0 100px color-mix(in srgb, currentColor 8%, transparent); }
+}

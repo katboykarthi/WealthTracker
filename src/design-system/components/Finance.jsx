@@ -3,10 +3,18 @@ import { ConnectedGroup, Progress } from "./Controls";
 import { FinancialRow } from "./FinancialRow";
 import "./finance.css";
 
-export function FinancePage({ title, action, children }) {
+export function FinancePage({ title, action, tabs, hideTitle = false, className = "", children }) {
   return (
-    <div className="wt-finance">
-      <header><h1>{title}</h1>{action}</header>
+    <div className={"wt-finance" + (className ? " " + className : "")}>
+      {tabs}
+      {hideTitle ? (
+        <>
+          <h1 className="wt-sr-only">{title}</h1>
+          {action && <header>{action}</header>}
+        </>
+      ) : (
+        <header><h1>{title}</h1>{action}</header>
+      )}
       {children}
     </div>
   );
@@ -33,14 +41,14 @@ export function EmptyState({ icon, title, children, compact = false }) {
   );
 }
 
-export function Meter({ label, percent, suffix = "%" }) {
+export function Meter({ label, percent, suffix = "%", milestones = false }) {
   const display = typeof percent === "string" ? percent.trim() : percent;
   const raw = typeof display === "string" && display !== "" ? Number(display) : display;
   const valid = Number.isFinite(raw);
   return (
     <div className="wt-meter">
       <span>{valid ? display + suffix : "—"}</span>
-      <Progress label={label} value={valid ? raw : 0} />
+      <Progress label={label} value={valid ? raw : 0} milestones={milestones} />
     </div>
   );
 }

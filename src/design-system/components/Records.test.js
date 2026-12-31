@@ -10,7 +10,15 @@ jest.mock("./choice-menu.css", () => ({}));
 jest.mock("./finance.css", () => ({}));
 jest.mock("./financial-row.css", () => ({}));
 jest.mock("./modal.css", () => ({}));
+jest.mock("../motion/motion.css", () => ({}));
 jest.mock("../Icon", () => () => null);
+const mockAnimateRowCollapse = jest.fn(() => Promise.resolve());
+jest.mock("../motion/gsapMotion", () => ({
+  animateEmptyStateRise: jest.fn(() => Promise.resolve()),
+  animateRowCollapse: (...args) => mockAnimateRowCollapse(...args),
+  animateRowEnter: jest.fn(() => Promise.resolve()),
+  animateRowReorder: jest.fn(() => Promise.resolve()),
+}));
 
 const columns = [
   { label: "Asset", render: row => row.name },
@@ -113,4 +121,52 @@ test("paginates 10 records per page and updates status range", () => {
 
   act(() => button("First").click());
   expect(status()).toBe("1–10 of 12");
+});
+
+test("aborts last-row deletion if Cancel is clicked during collapse animation", async () => {
+  let resolveCollapse;
+  mockAnimateRowCollapse.mockImplementationOnce(() => new Promise(resolve => { resolveCollapse = resolve; }));
+  const onDelete = jest.fn();
+  act(() => {
+    root.render(<Records rows={rows.slice(0, 1)} label="assets" columns={columns} onDelete={onDelete} />);
+  });
+
+  act(() => container.querySelector("tbody input[type='checkbox']").click());
+  act(() => [...container.querySelectorAll("button")].find(button => button.textContent === "Delete (1)").click());
+
+  const dialog = document.body.querySelector("dialog");
+  const confirm = [...dialog.querySelectorAll("button")].find(button => button.textContent === "Delete permanently");
+  const cancel = [...dialog.querySelectorAll("button")].find(button => button.textContent === "Cancel");
+
+  act(() => confirm.click());
+  expect(confirm.disabled).toBe(true);
+  act(() => cancel.click());
+  await act(async () => { resolveCollapse(); });
+
+  expect(onDelete).not.toHaveBeenCalled();
+  expect(document.body.querySelector("dialog")).toBeNull();
+});
+
+test("invokes onDelete only once when Delete permanently is clicked repeatedly during collapse", async () => {
+  let resolveCollapse;
+  mockAnimateRowCollapse.mockImplementationOnce(() => new Promise(resolve => { resolveCollapse = resolve; }));
+  const onDelete = jest.fn();
+  act(() => {
+    root.render(<Records rows={rows.slice(0, 1)} label="assets" columns={columns} onDelete={onDelete} />);
+  });
+
+  act(() => container.querySelector("tbody input[type='checkbox']").click());
+  act(() => [...container.querySelectorAll("button")].find(button => button.textContent === "Delete (1)").click());
+
+  const dialog = document.body.querySelector("dialog");
+  const confirm = [...dialog.querySelectorAll("button")].find(button => button.textContent === "Delete permanently");
+
+  act(() => {
+    confirm.click();
+    confirm.click();
+  });
+  await act(async () => { resolveCollapse(); });
+
+  expect(onDelete).toHaveBeenCalledTimes(1);
+  expect(onDelete).toHaveBeenCalledWith(1);
 });

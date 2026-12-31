@@ -1,11 +1,19 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export function useGlobalToast(eventName) {
   const [toast, setToast] = useState(null);
+  const [paused, setPaused] = useState(false);
+  const timerRef = useRef(null);
+
+  const dismissToast = useCallback(() => {
+    setPaused(false);
+    setToast(null);
+  }, []);
 
   const pushToast = useCallback((message, type = "info") => {
     const text = String(message || "").trim();
     if (!text) return;
+    setPaused(false);
     setToast({ id: Date.now(), message: text, type });
   }, []);
 
@@ -23,10 +31,16 @@ export function useGlobalToast(eventName) {
   }, [eventName, pushToast]);
 
   useEffect(() => {
-    if (!toast) return undefined;
-    const timeoutId = setTimeout(() => setToast(null), 2600);
-    return () => clearTimeout(timeoutId);
-  }, [toast]);
+    if (!toast || paused) return undefined;
+    timerRef.current = setTimeout(() => setToast(null), 2600);
+    return () => clearTimeout(timerRef.current);
+  }, [toast, paused]);
 
-  return { toast, pushToast };
+  return {
+    toast,
+    pushToast,
+    dismissToast,
+    pauseToast: useCallback(() => setPaused(true), []),
+    resumeToast: useCallback(() => setPaused(false), []),
+  };
 }

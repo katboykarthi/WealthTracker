@@ -34,17 +34,17 @@ Initial read and creation use one Firestore transaction. Missing legacy arrays a
 
 [Imports](../IMPORTS.md#saving-and-retrying) wait for queued edits to finish. The modal keeps the proposed batch separate until the server acknowledges the write. A transaction conflict returns the current values of all groups touched by the batch for a fresh review. Unrelated arrays retain their local state. Statement undo and ordinary edits use the queue and review below.
 
-Each import transaction estimates the document after applying just its patch to the latest raw profile. This includes unknown fields, path segments, map overhead, UTF-8 strings and the new timestamp. The app follows [Firestore storage sizing](https://firebase.google.com/docs/firestore/storage-size) and blocks estimates over the [1 MiB document limit](https://firebase.google.com/docs/firestore/quotas). The service still decides whether the write is acceptable. The estimate omits index sizes and individual field limits. It reserves no space for later edits. The [emulator measurements](../VERIFICATION.md#import-recovery-and-cash-flow) are specific to a synthetic profile.
+Each import transaction estimates the document after applying just its patch to the latest raw profile. This includes unknown fields, path segments, map overhead, UTF-8 strings and the new timestamp. The app follows [Firestore storage sizing](https://firebase.google.com/docs/firestore/storage-size) and blocks estimates over the [1 MiB document limit](https://firebase.google.com/docs/firestore/quotas). The service still decides whether the write is acceptable. The estimate omits index sizes and individual field limits. It reserves no space for later edits. The [emulator measurements](../VERIFICATION.md) are specific to a synthetic profile.
 
 The optional `allocationTargets` map stores ten whole percentages totaling 100 for the owner. It uses an explicit save transaction independent of the array queue. Missing targets use in-memory defaults. Invalid stored targets disable editing. A conflict offers to load the values observed in that transaction. The same profile may have changed again by the next save.
 
-[Candidate rules](../../qa/firestore.rules) are for the [local emulator](https://firebase.google.com/docs/firestore/security/test-rules-emulator) only. They restrict access to the owner, validate the group containers and changed targets and limit updated keys. They do not validate every row or establish which rules are live. Large imports remain constrained by the [Firestore document limit](https://firebase.google.com/docs/firestore/quotas). See the [verification log](../VERIFICATION.md).
+Production rules live at [firestore.rules](../../firestore.rules) (audited `4/5` and deployed to `karthick-wealth-tracker/(default)` as ruleset `a03af970-d97f-404f-98f2-e0d69c8338aa`): owner-only `get`/`create`/`update` on `wealthtrackerUsers/{userId}`, `list` and `delete` denied, schema/type/size bounds on all tracker groups, required-field removal protection, server-enforced `updatedAt`, verified email binding on `profile.email`, and explicit catch-all deny. The project also enables `firebaseappcheck.googleapis.com`, `firebasevertexai.googleapis.com`, and `generativelanguage.googleapis.com` for the opt-in read-only AI assistant. [Candidate rules](../../qa/firestore.rules) remain strictly for the [local emulator](https://firebase.google.com/docs/firestore/security/test-rules-emulator) (including rehearsal `/profiles/{uid}/**` paths). Large imports remain constrained by the [Firestore document limit](https://firebase.google.com/docs/firestore/quotas). See the [verification guide](../VERIFICATION.md).
 
 ### Holdings recovery
 
 New holdings imports include a versioned `holdingImport.undo` map on each accepted holding. Version 1 contains `expected`, the imported record before adding recovery metadata, and `previous`, the original record for updates or null for additions. The writer drops the older undo map when copying the previous holding. Existing IDs, unknown fields, previous import labels and quote details survive restoration. The profile holds at most one recovery step per imported record. No existing profile needs a backfill.
 
-The copies sync with the owner’s assets. They can retain the original values and notes after an edit even when undo is unavailable. The full copies trade storage for exact comparison across reloads. The size estimate includes them. The profile, document and field limits still apply. [Demo measurements](../VERIFICATION.md#holdings-recovery-and-record-identity) give one example of the overhead.
+The copies sync with the owner’s assets. They can retain the original values and notes after an edit even when undo is unavailable. The full copies trade storage for exact comparison across reloads. The size estimate includes them. The profile, document and field limits still apply. [Demo measurements](../VERIFICATION.md) give one example of the overhead.
 
 The app compares the current record to `expected` without the undo map. A match requires the same fields, types and array order. A removal must carry an ID from the same batch. A restoration requires the same typed ID and asset type and a compatible currency. Missing or repeated IDs block both operations. This checks consistency within the owner’s profile. It cannot prove the provenance of records written by another client.
 
@@ -59,11 +59,11 @@ An ordinary conflict pauses the queue for the signed-in owner. The app retains t
 3. Review assets and goals together. If an active link depends on a removed asset, the user can choose to retain the asset. Applying a result that would break or redirect an active link requires confirmation of the fallback. The inactive flag and selected balances are saved together.
 4. Recheck reviewed groups against the observed cloud versions inside another transaction, including the profile size estimate for writes. A further conflict refreshes the comparison and clears outdated choices. A connection failure leaves the open review available for retry. An identical result requires no update. On success the client adopts the confirmed groups and resumes ordinary saves.
 
-The [test evidence](../VERIFICATION.md#ordinary-save-conflicts) covers synthetic concurrent clients. Choosing a version replaces the other one. There is no version archive or automatic rollback.
+The [test evidence](../VERIFICATION.md) covers synthetic concurrent clients. Choosing a version replaces the other one. There is no version archive or automatic rollback.
 
 ### Reporting choices, goal events and backups
 
-The existing six groups remain intact. Income and expense rows can carry `cashTreatment: "transfer"`. Income rows can also carry `cashTreatment: "refund"`. Returning to normal reporting removes the annotation. The amount remains positive in the source currency. Neither annotation generates postings. See [report calculations](../AUDIT.md#reporting-choices-and-goal-balances).
+The existing six groups remain intact. Income and expense rows can carry `cashTreatment: "transfer"`. Income rows can also carry `cashTreatment: "refund"`. Returning to normal reporting removes the annotation. The amount remains positive in the source currency. Neither annotation generates postings.
 
 A manual INR goal can include `savingsEvents` in recording order. Each entry has a UUID, local calendar date, currency, signed integer `amountMinor` and resulting integer `balanceMinor`. An update also replaces `current` and `manualCurrent` in legacy major units. The saved balance is authoritative. Applying the event history again would double-count contributions. Historical starting amounts remain informational. Corrections and link changes preserve earlier events. Two devices editing the same goal must review the whole goal. Choosing one version drops the other version's new entries. These arrays count toward the document limit.
 
@@ -85,7 +85,7 @@ The separate `reconcileAccounts` model accepts one statement period per account 
 
 - Repeating the same typed event ID on one account with identical content counts once. Changed content under that ID fails the check. The same event ID on different accounts is allowed.
 - A transfer needs exactly two opposite amounts in the same currency on distinct accounts under one explicit transfer ID. Each side must fall in its own account period. The posting dates can differ. A missing, extra or mismatched side leaves the transfer unresolved, even if all supplied balances match.
-- The result contains each account's calculated balance, difference and posting count, and all unresolved transfer IDs. Arithmetic beyond safe integers stops the calculation. [Tests](../VERIFICATION.md#statement-reconciliation) cover supplied scales of zero, two and three. The model does not supply a currency registry, FX, durable account mappings, transfer suggestions or a production write path.
+- The result contains each account's calculated balance, difference and posting count, and all unresolved transfer IDs. Arithmetic beyond safe integers stops the calculation. [Tests](../VERIFICATION.md) cover supplied scales of zero, two and three. The model does not supply a currency registry, FX, durable account mappings, transfer suggestions or a production write path.
 
 ### Account mapping and transfer rehearsal
 
@@ -100,7 +100,7 @@ The [demo repository](../../src/services/database/ledger.js) accepts only the `d
 - An identical request under the same ID is a replay. A changed payload or stale revision is a conflict. After a denied write following successful reads, the repository checks once more without writing. If it cannot confirm a replay or conflict, access remains denied.
 - A reversal uses the reserved ID `r-{originalId}` and swaps the accounts for the original amount. Its date must be on or after both posting days. The original remains intact. Replaying it after reversal does not move money again.
 
-The [initial emulator evidence](../VERIFICATION.md#account-mapping-and-transfer-storage) covers owner-only transfers. The running app still uses `wealthtrackerUsers/{uid}`.
+The [initial emulator evidence](../VERIFICATION.md) covers owner-only transfers. The running app still uses `wealthtrackerUsers/{uid}`.
 
 ### Durable cash source links
 
@@ -112,7 +112,7 @@ Each committed row gets an immutable document at `profiles/{uid}/sources/{key}`.
 - Each transaction reads the current tracker. An added, missing or edited cash row stops a stale plan. A cash step creates one link and updates one account. A transfer step creates both links and the transfer and updates both accounts together. The [rules compare the state before and after the transaction](https://firebase.google.com/docs/firestore/security/rules-conditions) and require the original tracker to remain unchanged. Neither a later reversal nor a replay releases a source key. Manual transfers have no source claims.
 - The owner can list their own source links to recover committed choices. Changed and missing records require review. A new run still needs the statement periods, balances and any uncommitted decisions. Compare missing, changed and extra links, counts, category totals and account balances before treating the run as reconciled.
 
-This is an [emulator rehearsal](../VERIFICATION.md#durable-source-links-and-cash-postings). Each forward transaction rereads the full legacy document. Recovery queries the source links for a selected run. The [batch measurements](../VERIFICATION.md#reviewed-cash-batches) show how often that document was loaded. No production client or rules deployment uses these paths.
+This is an [emulator rehearsal](../VERIFICATION.md). Each forward transaction rereads the full legacy document. Recovery queries the source links for a selected run. The [batch measurements](../VERIFICATION.md) show how often that document was loaded. No production client or rules deployment uses these paths.
 
 ### Reviewed cash batches
 
@@ -132,9 +132,9 @@ The reviewer creates `checkpoints/{runId}` and its `pending/{page}` documents al
 
 The checkpoint stores the review ID, completed count, and the sequence numbers and source keys of the most recent group. The rules require a fresh ordinary receipt or transfer debit for each increment and a matching page update in the same transaction. A transfer also needs its credit and event. Correcting a posted row leaves its original receipt and checkpoint intact.
 
-On restart the client requests enough unfinished pages for the selected budget. It rereads the checkpoint in a transaction, verifies the latest group's receipts and checks the transfer event when applicable. A moving checkpoint triggers up to three planning attempts. Empty query results cannot certify an incomplete run. A finished run still has to pass the rollback, tracker and manifest checks. Earlier receipts rely on immutability until the full audit. The [large rehearsal](../VERIFICATION.md#forward-checkpoints-and-full-rollback) compares all links, balances and history.
+On restart the client requests enough unfinished pages for the selected budget. It rereads the checkpoint in a transaction, verifies the latest group's receipts and checks the transfer event when applicable. A moving checkpoint triggers up to three planning attempts. Empty query results cannot certify an incomplete run. A finished run still has to pass the rollback, tracker and manifest checks. Earlier receipts rely on immutability until the full audit. The [large rehearsal](../VERIFICATION.md) compares all links, balances and history.
 
-Before closing, the client compares the full receipt set with the approved plan and completed count. The closing transaction rechecks the checkpoint and latest receipts so a competing posting invalidates a stale close. Full history, close and rollback still read the complete relevant sets. Each posting group now writes a checkpoint and pending page and reads the affected page. See the measured costs below the [rehearsal results](../VERIFICATION.md#forward-checkpoints-and-full-rollback).
+Before closing, the client compares the full receipt set with the approved plan and completed count. The closing transaction rechecks the checkpoint and latest receipts so a competing posting invalidates a stale close. Full history, close and rollback still read the complete relevant sets. Each posting group now writes a checkpoint and pending page and reads the affected page. See the measured costs below the [rehearsal results](../VERIFICATION.md).
 
 ### Cash corrections and rollback
 
@@ -157,7 +157,7 @@ The [history calculation](../../src/features/accounts/history.js) starts with ea
 
 Corrections and reversals must offset the original event, after its revision and on or after its posting dates. The calculation checks intermediate amounts, final revisions, balances and last event IDs. It counts identical records once and rejects conflicting copies. Missing revisions and contradictory ordering prevent a report.
 
-This read is for the [demo rehearsal](../VERIFICATION.md#account-history-and-changed-statements). It still retains the full history in memory and incurs two reads of the accounts. The comparison cannot provide a single database snapshot across multiple queries or establish that the reviewed migration set was complete. Require a trusted manifest and recovery checks before cutover.
+This read is for the [demo rehearsal](../VERIFICATION.md). It still retains the full history in memory and incurs two reads of the accounts. The comparison cannot provide a single database snapshot across multiple queries or establish that the reviewed migration set was complete. Require a trusted manifest and recovery checks before cutover.
 
 ## Target schema and invariants
 

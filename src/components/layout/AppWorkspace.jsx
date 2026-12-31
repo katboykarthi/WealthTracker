@@ -1,13 +1,17 @@
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../../design-system/components/Controls";
 import { DASHBOARD_TABS } from "../../constants/navigation";
 import { OverlayHistory } from "../../design-system/components/OverlayHistory";
 import { createWorkspaceHistory } from "../../features/navigation/workspaceHistory";
+import { useOffline } from "../../hooks/useOffline";
+import { prefetchFrequentRoutes, prefetchRoute } from "../../routes";
+import { useTheme } from "../../design-system/theme/ThemeProvider";
 import Sidebar from "./Sidebar";
 import TopNavbar from "./TopNavbar";
 import BottomTabbar from "./BottomTabbar";
 import PageContainer from "./PageContainer";
-import { AppShell, SkipLink, ToastStack, ToastChip } from "./AppShellStyles";
+import PixelAuraBackground from "./PixelAuraBackground";
+import { AppShell, OfflineBanner, SkipLink, ToastStack, ToastChip } from "./AppShellStyles";
 
 export default function AppWorkspace({
   isMobile,
@@ -24,7 +28,19 @@ export default function AppWorkspace({
   navSections,
   renderedPage,
   toast,
+  onDismissToast,
+  onPauseToast,
+  onResumeToast,
+  user,
 }) {
+  const offline = useOffline();
+  const toastSwipe = useRef(null);
+  const themeCtx = useTheme();
+  const [localBlur, setLocalBlur] = useState(false);
+  const backdrop = themeCtx?.backdrop ?? "pixel-live";
+  const privacyBlur = themeCtx?.privacyBlur ?? localBlur;
+  const setPrivacyBlur = themeCtx?.setPrivacyBlur ?? setLocalBlur;
+
   const [privateView, setPrivateView] = useState(() => {
     try { return localStorage.getItem("wealthtracker.privacy") === "hidden"; } catch { return false; }
   });
@@ -64,8 +80,24 @@ export default function AppWorkspace({
   useLayoutEffect(() => visits.start(window, scroll.current, setActiveNav), [visits, setActiveNav]);
   useLayoutEffect(() => visits.show(activeNav, dashboardTab), [visits, activeNav, dashboardTab]);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(() => prefetchFrequentRoutes(), { timeout: 2000 });
+      return () => window.cancelIdleCallback?.(id);
+    }
+    const timer = setTimeout(() => prefetchFrequentRoutes(), 800);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const prefetchSection = useCallback(item => {
+    const first = item?.items?.[0]?.id;
+    if (first) prefetchRoute(first);
+  }, []);
+
   const shell = (
-    <AppShell className="wt-workspace" $isMobile={isMobile}>
+    <AppShell className="wt-workspace" $isMobile={isMobile} data-privacy-blur={privacyBlur ? "true" : undefined}>
+      <PixelAuraBackground mode={backdrop} />
       <SkipLink href="#section-content" tabIndex={0} onClick={event => {
         event.preventDefault();
         const content = scroll.current.querySelector("#section-content");
@@ -78,6 +110,8 @@ export default function AppWorkspace({
           sections={navSections}
           activeSection={activeSection}
           onNavigateSection={navigateToSection}
+          onPrefetchSection={prefetchSection}
+          user={user}
         />
       )}
 
@@ -87,8 +121,12 @@ export default function AppWorkspace({
         topBar={(
           <TopNavbar
             privacy={{ privateView, changePrivacy, temporary }}
+            privacyBlur={privacyBlur}
+            onTogglePrivacyBlur={() => setPrivacyBlur(!privacyBlur)}
             isMobile={isMobile}
             headerScrolled={headerScrolled}
+            sectionLabel={activeSection}
+            pageLabel={page}
             onDashboardClick={() => setActiveNav("dashboard")}
             onSignOut={handleSignOut}
           />
@@ -97,6 +135,7 @@ export default function AppWorkspace({
         activeSectionItems={activeSectionItems}
         activeNav={activeNav}
         onTabSelect={setActiveNav}
+        onTabPrefetch={prefetchRoute}
         onScroll={handleMainScroll}
         bottomBar={(
           <BottomTabbar
@@ -105,6 +144,7 @@ export default function AppWorkspace({
             sections={navSections}
             activeSection={activeSection}
             onSelectSection={navigateToSection}
+            onPrefetchSection={prefetchSection}
           />
         )}
       >
@@ -116,9 +156,53 @@ export default function AppWorkspace({
         <div style={{ display: privateView ? "none" : "contents" }}>{renderedPage}</div>
       </PageContainer>
 
+      {offline && (
+        <OfflineBanner role="status" aria-live="polite">
+          You’re offline. Changes stay on this device until you reconnect.
+        </OfflineBanner>
+      )}
       {!privateView && toast && (
         <ToastStack>
-          <ToastChip role={toast.type === "error" ? "alert" : "status"} $type={toast.type}>{toast.message}</ToastChip>
+          <ToastChip
+            role={toast.type === "error" ? "alert" : "status"}
+            $type={toast.type}
+            onMouseEnter={onPauseToast}
+            onMouseLeave={onResumeToast}
+            onFocus={onPauseToast}
+            onBlur={onResumeToast}
+            onPointerDown={event => {
+              if (event.pointerType === "touch") {
+                toastSwipe.current = { x: event.clientX, el: event.currentTarget, dx: 0 };
+              }
+            }}
+            onPointerMove={event => {
+              const drag = toastSwipe.current;
+              if (!drag) return;
+              drag.dx = event.clientX - drag.x;
+              drag.el.style.transform = `translateX(${drag.dx}px)`;
+              drag.el.style.opacity = String(Math.max(0.25, 1 - Math.abs(drag.dx) / 180));
+            }}
+            onPointerUp={() => {
+              const drag = toastSwipe.current;
+              if (!drag) return;
+              toastSwipe.current = null;
+              if (Math.abs(drag.dx) >= 72) {
+                onDismissToast?.();
+              } else {
+                drag.el.style.transform = "";
+                drag.el.style.opacity = "";
+              }
+            }}
+            onPointerCancel={() => {
+              const drag = toastSwipe.current;
+              if (!drag) return;
+              toastSwipe.current = null;
+              drag.el.style.transform = "";
+              drag.el.style.opacity = "";
+            }}
+          >
+            {toast.message}
+          </ToastChip>
         </ToastStack>
       )}
     </AppShell>

@@ -58,11 +58,11 @@ The other ten creation captures cover the main chooser, six category menus and e
 
 ### Limits of the review
 
-The images establish visible states only. Mobile layouts, keyboard and screen-reader behavior, failed saves, persistence, backend math, quote delivery, rule precedence, completed imports, paid workflows and actual permissions remain unverified by these captures. A menu item, confirmation prompt or release note alone cannot establish the result of an action. See the [delivery order](MASTER_PLAN.md#workflow-priorities-after-the-desktop-review), [design direction](DESIGN_SYSTEM.md#designing-from-workflows) and [proposed interaction contracts](UI_CONTRACTS.md#proposed-workflow-contracts).
+The images establish visible states only. Mobile layouts, keyboard and screen-reader behavior, failed saves, persistence, backend math, quote delivery, rule precedence, completed imports, paid workflows and actual permissions remain unverified by these captures. A menu item, confirmation prompt or release note alone cannot establish the result of an action. See the [design direction](DESIGN_SYSTEM.md#designing-from-workflows).
 
 ### Phase 1 implementation update
 
-The map and register retain the original source baseline. See [progress](PROGRESS.md#phase-1---accounts-and-transaction-integrity) for the delivered scope.
+The map and register retain the original source baseline.
 
 - **04** - New income, refunds and expenses can use an exact date and optional account. `src/features/money/CashRecords.jsx` previews the balance and `src/services/database/book.js` commits both records together. Use Accounts for previously saved rows.
 - **02 and 06** - `src/features/accounts/AccountPage.jsx` adds account search and paired transfer history. Correct a transfer by reversing the original once and entering the replacement. Selecting the report exclusion alone moves no funds.
@@ -71,7 +71,7 @@ The map and register retain the original source baseline. See [progress](PROGRES
 
 ### Desktop gap register
 
-Reviewed 156/156 local PNGs in contact sheets against the existing form notes and source. The numbered rows match [screen contracts](UI_CONTRACTS.md#screen-contracts). Each file has one primary row, even when a menu also belongs to another flow. The local directory still uses its legacy name. Find it with `Resolve-Path artifacts/v2/*/web` and check the count before reuse. The repository ignores all of `/artifacts/`.
+Reviewed 156/156 local PNGs in contact sheets against the existing form notes and source. Each file has one primary row, even when a menu also belongs to another flow. The local directory still uses its legacy name. Find it with `Resolve-Path artifacts/v2/*/web` and check the count before reuse. The repository ignores all of `/artifacts/`.
 
 **Done** means the named task exists in source. **Partial** means some steps exist. **Missing** means no dedicated flow was found. **Unverified** needs runtime evidence. Paths start at `src/` and identify the implementation or nearest extension point. The integrations capture only shows settings. Provider behavior and local inference are separate WealthTracker checks. Priorities here govern desktop work ahead of the older public comparison below. P2 includes intentionally deferred ideas.
 
@@ -120,7 +120,7 @@ Reviewed 156/156 local PNGs in contact sheets against the existing form notes an
 
 ## Capability comparison
 
-Tier counts come from the earlier public review. They can differ from limits displayed in individual captures. WealthTracker does not enforce those subscription limits. “Missing” means the feature is absent from the current WealthTracker UI. “Partial” means the baseline has a relevant workflow with gaps. Use these comparisons as optional ideas for the [personal tracker](MASTER_PLAN.md#personal-use-takes-priority). See [Progress](PROGRESS.md) for current delivery status.
+Tier counts come from the earlier public review. They can differ from limits displayed in individual captures. WealthTracker does not enforce those subscription limits. “Missing” means the feature is absent from the current WealthTracker UI. “Partial” means the baseline has a relevant workflow with gaps. Use these comparisons as optional ideas for the personal tracker.
 
 - In the tier column, two counts are Free / Pro. An asterisk means subject to fair use.
 - P0 protects correctness or enables the ledger. P1 is a core workflow. P2 covers optional integrations or later enhancements. The acceptance column proposes WealthTracker checks. It does not claim that a check passed or describe the reference implementation.

@@ -11,6 +11,7 @@ import { CURRENCIES } from "../../constants";
 import { Button, SelectField, TextField } from "../../design-system/components/Controls";
 import { EmptyState, FinancePage } from "../../design-system/components/Finance";
 import { Modal } from "../../design-system/components/Modal";
+import { TabList } from "../../design-system/components/Tabs";
 import { cashTotals, cashUnit } from "../money/cashFlow";
 import StatementExport from "./StatementExport";
 import ReportExport from "../money/ReportExport";
@@ -364,18 +365,31 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
     setSearch("");
     setAction(null);
   };
-  return <FinancePage title="Accounts" action={<div className="wt-form-actions">
-    <Button variant="tonal" onClick={() => open("bank")}>Add bank account</Button>
-    <Button icon="add" onClick={() => open("open")}>Add account</Button>
-  </div>}>
+  return <FinancePage
+    title="Accounts"
+    tabs={rows.length > 0 && (
+      <TabList
+        id="accounts-view"
+        panelId="accounts-panel"
+        label="Accounts views"
+        active={overview || "account"}
+        tabs={[
+          { id: "account", label: "Account" },
+          { id: "accounts", label: "Browse accounts" },
+          { id: "transfers", label: "All transfers" },
+        ]}
+        onSelect={tab => setOverview(tab === "account" ? "" : tab)}
+      />
+    )}
+    action={<div className="wt-form-actions">
+      <Button variant="tonal" onClick={() => open("bank")}>Add bank account</Button>
+      <Button icon="add" onClick={() => open("open")}>Add account</Button>
+    </div>}
+  >
     <span className="wt-caption">These balances are tracked separately from net worth. Link existing income and expenses to
       reflect them here. Choose a cash account when recording or importing stock trades to post the net amounts here.</span>
-    {rows.length > 0 && <div className="wt-form-actions">
-      <Button variant="tonal" aria-pressed={overview === "accounts"}
-        onClick={() => setOverview(overview === "accounts" ? "" : "accounts")}>Browse accounts</Button>
-      <Button variant="tonal" aria-pressed={overview === "transfers"}
-        onClick={() => setOverview(overview === "transfers" ? "" : "transfers")}>All transfers</Button>
-    </div>}
+    <div id="accounts-panel" role={rows.length > 0 ? "tabpanel" : undefined}
+      aria-labelledby={rows.length > 0 ? "accounts-view-" + (overview || "account") : undefined} className="wt-finance-section">
     {overview === "accounts" && <AccountListPanel selectedId={current?.id} note=""
       accounts={rows.map(row => ({
         id: row.id, name: row.name, group: row.group, type: row.type, currency: row.currency,
@@ -424,13 +438,22 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
           <div>{current.type} · {current.archived ? "Archived" : "Current balance"}<strong>{display(current.balance, current.currency)}</strong></div>
           <div>Opening · {current.date}<strong>{display(current.history[0].delta, current.currency)}</strong></div>
         </div>
-        <div className="wt-form-row">
+        <div className="wt-form-actions" style={{ justifyContent: "flex-start" }}>
           {openStatement && canReceive(current) &&
             <Button variant="tonal" icon="upload" onClick={() => openStatement(current.id)}>Import statement</Button>}
           {!current.archived && <Button variant="tonal" onClick={() => setCompare(true)}>Compare cash assets</Button>}
-          {(current.archived ? ["reopen"] : ["link", "transfer", "adjust", "check", "edit", "archive"]).map(kind =>
-            <Button variant="tonal" key={kind} disabled={(kind === "transfer" && !targets.length) || (kind === "link" && !choices.length)}
-              onClick={() => open(kind)}>{titles[kind]}</Button>)}
+          {(current.archived ? ["reopen"] : ["link", "transfer", "adjust", "check", "edit", "archive"]).map(kind => {
+            const disabled = (kind === "transfer" && !targets.length) || (kind === "link" && !choices.length);
+            const reason = kind === "transfer" && !targets.length
+              ? "Add another active account to transfer funds."
+              : kind === "link" && !choices.length
+                ? "No eligible unlinked records match this account."
+                : undefined;
+            return (
+              <Button variant={kind === "edit" || kind === "archive" ? "text" : "tonal"} key={kind}
+                disabled={disabled} title={reason} onClick={() => open(kind)}>{titles[kind]}</Button>
+            );
+          })}
         </div>
         {!current.archived && <span className="wt-caption">{choices.length} eligible unlinked records with a unique ID,
           matching currency and a date since opening. Add another account to transfer funds.</span>}
@@ -475,7 +498,7 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
               <div>Received minus quote <strong>{display(event.received - fx.quotedMinor, fx.to)}</strong></div>
               {fx.residual !== "0" && <span className="wt-caption">Quote rounding · {fx.to} {fx.residual}</span>}
             </>}
-            <div>Balance after posting · {display(balance, current.currency)}
+            <div>Balance after posting · <span className="money">{display(balance, current.currency)}</span>
               {!current.archived && !reversed && ["link", "transfer", "adjust", "trade"].includes(event.kind) &&
                 <Button variant="text" onClick={() => open("undo", event)}>Reverse entry</Button>}</div>
             {event.kind === "link" && !reversed && !linked &&
@@ -483,6 +506,7 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
           </div>;
         })}
       </section>)}
+    </div>
     <Planning events={book.events} {...{ state, incomes, expenses, month, setMonth, unit, cash, open }} />
     {statement && <StatementExport report={statement} close={() => setStatement(null)} />}
     {correction && <TransferCorrectionDialog selection={correction} currentBook={book}

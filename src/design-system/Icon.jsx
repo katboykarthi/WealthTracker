@@ -76,6 +76,9 @@ import help from "@material-symbols/svg-400/rounded/help.svg";
 import visibility from "@material-symbols/svg-400/rounded/visibility.svg";
 import visibilityOff from "@material-symbols/svg-400/rounded/visibility_off.svg";
 import refresh from "@material-symbols/svg-400/rounded/refresh.svg";
+import pixelLive from "@material-symbols/svg-400/rounded/gradient.svg";
+import marketGrid from "@material-symbols/svg-400/rounded/grid_view.svg";
+import matte from "@material-symbols/svg-400/rounded/layers.svg";
 
 const symbols = {
   edit, remove, search, calendar, home, metal, bonds, coin, shield, box,
@@ -84,7 +87,7 @@ const symbols = {
   wallet, card, savings, timeline, target, upload, history,
   warning, error, info, offline, sync, undo, archive, unarchive, link, unlink, download, restore,
   checkCircle, cancel, pending, category, payments, receipt, more, arrowForward, description,
-  lock, verified, compare, help, visibility, visibilityOff, refresh,
+  lock, verified, compare, help, visibility, visibilityOff, refresh, pixelLive, marketGrid, matte,
 };
 const filledSymbols = {
   overview: overviewFilled,

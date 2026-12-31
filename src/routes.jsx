@@ -8,6 +8,7 @@
 import { lazy, Suspense } from "react";
 import { EmptyState, FinancePage } from "./design-system/components/Finance";
 import { Button } from "./design-system/components/Controls";
+import { RouteSkeleton } from "./design-system/components/RouteSkeleton";
 
 function PageUnavailable() {
   return <section className="wt-finance-panel">
@@ -21,22 +22,75 @@ function deferredPage(load) {
   return lazy(() => load().catch(() => ({ default: PageUnavailable })));
 }
 
-const Dashboard = deferredPage(() => import("./pages/Dashboard/Dashboard"));
-const AssetAllocation = deferredPage(() => import("./pages/Allocation/AssetAllocation"));
-const AssetsPage = deferredPage(() => import("./pages/Assets/Assets"));
-const LiabilitiesPage = deferredPage(() => import("./pages/Liabilities/Liabilities"));
-const IncomePage = deferredPage(() => import("./pages/Income/Income"));
-const ExpensesPage = deferredPage(() => import("./pages/Expenses/Expenses"));
-const NetWorthPage = deferredPage(() => import("./pages/NetWorth/NetWorth"));
-const GoalsPage = deferredPage(() => import("./pages/Goals/Goals"));
-const InsightsPage = deferredPage(() => import("./pages/Insights/Insights"));
-const ImportPage = deferredPage(() => import("./pages/Import/Import"));
-const AccountPage = deferredPage(() => import("./features/accounts/AccountPage"));
+const routeLoaders = {
+  dashboard: () => import("./pages/Dashboard/Dashboard"),
+  allocation: () => import("./pages/Allocation/AssetAllocation"),
+  assets: () => import("./pages/Assets/Assets"),
+  liabilities: () => import("./pages/Liabilities/Liabilities"),
+  income: () => import("./pages/Income/Income"),
+  expenses: () => import("./pages/Expenses/Expenses"),
+  networth: () => import("./pages/NetWorth/NetWorth"),
+  goals: () => import("./pages/Goals/Goals"),
+  insights: () => import("./pages/Insights/Insights"),
+  import: () => import("./pages/Import/Import"),
+  accounts: () => import("./features/accounts/AccountPage"),
+};
+
+const prefetchedRoutes = new Set();
+const FREQUENT_ROUTES = ["dashboard", "assets", "income", "expenses", "insights"];
+
+function canPrefetch() {
+  if (typeof navigator === "undefined") return false;
+  if (navigator.onLine === false) return false;
+  const conn = navigator.connection;
+  if (conn?.saveData) return false;
+  if (conn?.effectiveType === "slow-2g" || conn?.effectiveType === "2g") return false;
+  return true;
+}
+
+/**
+ * Prefetches a route's lazy JS chunk once on hover/focus/idle.
+ * Safe no-op on offline, Save-Data, or 2G connections.
+ */
+export function prefetchRoute(navId) {
+  const loader = routeLoaders[navId];
+  if (!loader || prefetchedRoutes.has(navId) || !canPrefetch()) return;
+  prefetchedRoutes.add(navId);
+  loader().catch(() => {
+    prefetchedRoutes.delete(navId);
+  });
+}
+
+export function prefetchFrequentRoutes() {
+  if (!canPrefetch()) return;
+  for (const navId of FREQUENT_ROUTES) prefetchRoute(navId);
+}
+
+function skeletonVariant(navId) {
+  if (navId === "dashboard") return "dashboard";
+  if (["networth", "insights", "allocation"].includes(navId)) return "analytics";
+  if (["assets", "liabilities", "income", "expenses", "goals", "accounts"].includes(navId)) return "records";
+  return "default";
+}
+
+const Dashboard = deferredPage(routeLoaders.dashboard);
+const AssetAllocation = deferredPage(routeLoaders.allocation);
+const AssetsPage = deferredPage(routeLoaders.assets);
+const LiabilitiesPage = deferredPage(routeLoaders.liabilities);
+const IncomePage = deferredPage(routeLoaders.income);
+const ExpensesPage = deferredPage(routeLoaders.expenses);
+const NetWorthPage = deferredPage(routeLoaders.networth);
+const GoalsPage = deferredPage(routeLoaders.goals);
+const InsightsPage = deferredPage(routeLoaders.insights);
+const ImportPage = deferredPage(routeLoaders.import);
+const AccountPage = deferredPage(routeLoaders.accounts);
 
 export function renderAppRoute(props) {
-  return <Suspense key={props.activeNav} fallback={<div role="status"><h1>Loading page...</h1></div>}>
-    {routeContent(props)}
-  </Suspense>;
+  return (
+    <Suspense key={props.activeNav} fallback={<RouteSkeleton variant={skeletonVariant(props.activeNav)} />}>
+      {routeContent(props)}
+    </Suspense>
+  );
 }
 
 function routeContent(props) {
@@ -190,7 +244,7 @@ function routeContent(props) {
       return <AccountPage holdings={wealth.holdings} openStatement={openStatement} book={accountBook} save={saveEvent} incomes={incomes} expenses={expenses} cash={cash} />;
 
     case "insights":
-      return <InsightsPage {...{ cash, wealth, goals, snapshots }} book={accountBook}
+      return <InsightsPage {...{ cash, wealth, goals, snapshots, allocation }} book={accountBook}
         shortcut={(activeNav, returnToActivity) => renderAppRoute({ ...props, activeNav,
           statementAccountId: "", cash: { ...cash, returnToActivity } })} />;
 

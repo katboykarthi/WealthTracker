@@ -1,0 +1,144 @@
+rules_version = '2';
+
+// Assumed Data Model:
+//   Collection: wealthtrackerUsers/{userId} (doc ID == Firebase Auth UID)
+//   Fields:
+//     - phase: string ("app" | "onboarding"), required on create
+//     - assets, liabilities, incomes, expenses, goals, snapshots: list, required on create
+//     - allocationTargets: map (optional) — 10 exact integer keys 0..100 summing to 100
+//     - moneyPlan: map (optional) — { version: 1, categories, limits, rules, skips, [contributions] }
+//     - accountBook: map (optional) — { version: 1, events }
+//     - activeNav: string (optional, <= 40 chars), immutable after create
+//     - darkMode: bool (optional), immutable after create
+//     - profile: map (optional) — { email: string|null (<= 320), displayName: string|null (<= 200) }, immutable after create
+//     - createdAt: timestamp (required on create, == request.time), immutable after create
+//     - updatedAt: timestamp (required on create and when changed on update, == request.time)
+//
+// Access Matrix:
+//   - wealthtrackerUsers/{userId}:
+//       get: owner only (request.auth.uid == userId)
+//       list: denied
+//       create: owner only, strict schema + types + size bounds + server timestamps
+//       update: owner only, only mutable tracker fields may change, immutable fields preserved, types + size bounds
+//       delete: denied (prevents accidental wipe of financial records from client)
+//   - All other paths (including rehearsal /profiles/{uid}/**): denied
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isPercent(n) {
+      return n is int && n >= 0 && n <= 100;
+    }
+
+    function isValidTargets(t) {
+      return t is map &&
+        t.size() == 10 &&
+        t.keys().hasOnly([
+          'stocks', 'fixed_income', 'mutual_funds', 'gold', 'real_estate',
+          'cash', 'crypto', 'insurance', 'commodities', 'other'
+        ]) &&
+        isPercent(t.stocks) && isPercent(t.fixed_income) && isPercent(t.mutual_funds) &&
+        isPercent(t.gold) && isPercent(t.real_estate) && isPercent(t.cash) &&
+        isPercent(t.crypto) && isPercent(t.insurance) && isPercent(t.commodities) &&
+        isPercent(t.other) &&
+        t.stocks + t.fixed_income + t.mutual_funds + t.gold + t.real_estate +
+        t.cash + t.crypto + t.insurance + t.commodities + t.other == 100;
+    }
+
+    // List elements are bounded by Firestore's 1 MiB document limit; per-record
+    // element validation belongs on subcollection docs if migrated from the single-doc model.
+    function isValidMoneyPlan(p) {
+      return p is map &&
+        p.get('version', 0) == 1 &&
+        p.keys().hasOnly(['version', 'categories', 'limits', 'rules', 'skips', 'contributions']) &&
+        p.keys().hasAll(['version', 'categories', 'limits', 'rules', 'skips']) &&
+        p.categories is list && p.categories.size() <= 1000 &&
+        p.limits is list && p.limits.size() <= 1000 &&
+        p.rules is list && p.rules.size() <= 1000 &&
+        p.skips is list && p.skips.size() <= 1000 &&
+        (!('contributions' in p) || (p.contributions is list && p.contributions.size() <= 1000));
+    }
+
+    function isValidAccountBook(b) {
+      return b is map &&
+        b.get('version', 0) == 1 &&
+        b.keys().hasOnly(['version', 'events']) &&
+        b.keys().hasAll(['version', 'events']) &&
+        b.events is list && b.events.size() <= 5000;
+    }
+
+    function isValidProfileMeta(meta) {
+      return meta is map &&
+        meta.keys().hasOnly(['email', 'displayName']) &&
+        (!('email' in meta) || meta.email == null ||
+          (meta.email is string && meta.email.size() <= 320 &&
+            request.auth.token.email_verified == true && meta.email == request.auth.token.email)) &&
+        (!('displayName' in meta) || meta.displayName == null || (meta.displayName is string && meta.displayName.size() <= 200));
+    }
+
+    function isValidTrackerGroups(d) {
+      return d.get('phase', 'onboarding') in ['app', 'onboarding'] &&
+        d.get('assets', []) is list && d.get('assets', []).size() <= 2000 &&
+        d.get('liabilities', []) is list && d.get('liabilities', []).size() <= 500 &&
+        d.get('incomes', []) is list && d.get('incomes', []).size() <= 5000 &&
+        d.get('expenses', []) is list && d.get('expenses', []).size() <= 5000 &&
+        d.get('goals', []) is list && d.get('goals', []).size() <= 500 &&
+        d.get('snapshots', []) is list && d.get('snapshots', []).size() <= 2000 &&
+        (!('allocationTargets' in d) || isValidTargets(d.allocationTargets)) &&
+        (!('moneyPlan' in d) || isValidMoneyPlan(d.moneyPlan)) &&
+        (!('accountBook' in d) || isValidAccountBook(d.accountBook));
+    }
+
+    match /wealthtrackerUsers/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        request.resource.data.keys().hasOnly([
+          'phase', 'assets', 'liabilities', 'incomes', 'expenses', 'goals', 'snapshots',
+          'allocationTargets', 'moneyPlan', 'accountBook',
+          'activeNav', 'darkMode', 'profile', 'createdAt', 'updatedAt'
+        ]) &&
+        request.resource.data.keys().hasAll([
+          'phase', 'assets', 'liabilities', 'incomes', 'expenses', 'goals', 'snapshots',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidTrackerGroups(request.resource.data) &&
+        (!('activeNav' in request.resource.data) || (request.resource.data.activeNav is string && request.resource.data.activeNav.size() <= 40)) &&
+        (!('darkMode' in request.resource.data) || request.resource.data.darkMode is bool) &&
+        (!('profile' in request.resource.data) || isValidProfileMeta(request.resource.data.profile)) &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+
+      allow update: if isOwner(userId) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'phase', 'assets', 'liabilities', 'incomes', 'expenses', 'goals', 'snapshots',
+          'allocationTargets', 'updatedAt', 'accountBook', 'moneyPlan'
+        ]) &&
+        !request.resource.data.diff(resource.data).removedKeys().hasAny([
+          'phase', 'assets', 'liabilities', 'incomes', 'expenses', 'goals', 'snapshots',
+          'createdAt', 'updatedAt'
+        ]) &&
+        areImmutableFieldsUnchanged(['createdAt', 'profile', 'activeNav', 'darkMode']) &&
+        isValidTrackerGroups(request.resource.data) &&
+        request.resource.data.get('updatedAt', null) == request.time;
+
+      allow delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

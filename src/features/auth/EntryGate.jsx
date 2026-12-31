@@ -29,7 +29,18 @@ export default function EntryGate({
   }
 
   if (!cloudHydrated) {
-    if (cloudLoading) return <EntryLayout loading title="Opening your tracker" description="Loading your saved records…" />;
+    if (cloudLoading) return (
+      <EntryLayout loading title="Opening your tracker" description="Loading your saved records…">
+        <div aria-hidden="true" style={{ display: "grid", gap: 10 }}>
+          <div className="wt-skeleton-block" style={{ blockSize: 56 }} />
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
+            <div className="wt-skeleton-block" style={{ blockSize: 44 }} />
+            <div className="wt-skeleton-block" style={{ blockSize: 44 }} />
+          </div>
+          <div className="wt-skeleton-block" style={{ blockSize: 72 }} />
+        </div>
+      </EntryLayout>
+    );
     return (
       <EntryLayout title="Couldn’t open your tracker" description="Saving is paused until your records load.">
         <EntryError>{authError || "Your records are unavailable. Check your connection and try again."}</EntryError>

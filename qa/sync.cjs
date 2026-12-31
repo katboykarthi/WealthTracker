@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const fs = require("node:fs/promises");
 const { audit } = require("./appearance.cjs");
+const { rowAction, waitRowAction } = require("./row-action.cjs");
 
 // Keep the production hook, repository, review and editor. Only the Firebase
 // boundary is simulated. A second client changes the in-memory document.
@@ -287,21 +288,21 @@ async function checkSync(context, out, errors, checks) {
         await table.getByRole("checkbox", { name: "Select " + name }).check();
         await button("Delete (1)").click();
         await button("Delete permanently").click();
-        await button("Edit " + name).waitFor({ state: "hidden" });
+        await page.getByRole("button", { name: "Actions for " + name, exact: true }).waitFor({ state: "hidden" });
       };
       await button("Plan").click();
       await table.getByText("Using fallback balance").waitFor();
-      await button("Edit First goal").click();
+      await rowAction(page, "First goal", "Edit");
       const linked = page.getByRole("combobox", { name: "Linked asset" });
       await linked.waitFor();
       assert.equal(await linked.locator("option").count(), 1);
       await page.getByLabel("Goal name", { exact: true }).fill("Trip");
       await button("Save changes").click();
-      await button("Edit Trip").waitFor();
+      await waitRowAction(page, "Trip");
       await remove("Second goal");
       assert.deepEqual((await profile()).goals.map(row => [row.id, row.name]), [[9, "Trip"]]);
       await button("Wealth").click();
-      await button("Edit First wallet").click();
+      await rowAction(page, "First wallet", "Edit");
       await page.getByLabel("Value", { exact: true }).fill("18.50");
       await button("Save changes").click();
       await table.getByText("₹18.5", { exact: true }).first().waitFor();
@@ -310,10 +311,10 @@ async function checkSync(context, out, errors, checks) {
       assert.deepEqual(after.assets.map(row => [row.id, row.value]), [[7, 18.5]]);
       assert.equal(after.goals[0].linkedAssetDeleted, true);
       await page.getByRole("tab", { name: "Liabilities", exact: true }).click();
-      await button("Edit First debt").click();
+      await rowAction(page, "First debt", "Edit");
       await page.getByLabel("Loan name", { exact: true }).fill("Study loan");
       await button("Save changes").click();
-      await button("Edit Study loan").waitFor();
+      await waitRowAction(page, "Study loan");
       await remove("Second debt");
       assert.deepEqual((await profile()).liabilities.map(row => [row.id, row.name]), [[8, "Study loan"]]);
       await button("Plan").click();

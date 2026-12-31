@@ -13,7 +13,7 @@ const TOAST_EVENT_NAME = "wealthtracker:toast";
 export function useTrackerRuntime() {
   const isMobile = useIsMobile();
   const currency = "INR";
-  const { toast, pushToast } = useGlobalToast(TOAST_EVENT_NAME);
+  const { toast, pushToast, dismissToast, pauseToast, resumeToast } = useGlobalToast(TOAST_EVENT_NAME);
 
   const {
     phase,
@@ -162,6 +162,9 @@ export function useTrackerRuntime() {
     allocation,
     toast,
     pushToast,
+    dismissToast,
+    pauseToast,
+    resumeToast,
     phase,
     setPhase,
     assets,
