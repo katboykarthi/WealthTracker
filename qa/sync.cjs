@@ -190,7 +190,7 @@ async function checkSync(context, out, errors, checks) {
       await page.screenshot({ path: path.join(out, width + "-SyncAlert.png") });
       await audit(page, width + "-sync-alert", errors, checks);
       await button("Review changes").press("Enter");
-      await review.getByText("₹180", { exact: true }).waitFor();
+      await review.getByText("₹180.00", { exact: true }).waitFor();
       await page.keyboard.press("Escape");
       assert(await button("Review changes").evaluate(node => node === document.activeElement));
       await button("Review changes").click();
@@ -208,7 +208,7 @@ async function checkSync(context, out, errors, checks) {
       await event("again");
       await button("Apply changes").click();
       await review.getByText(/Records changed again/).waitFor();
-      await review.getByText("₹195", { exact: true }).waitFor();
+      await review.getByText("₹195.00", { exact: true }).waitFor();
       assert(await button("Apply changes").isDisabled());
       await review.getByRole("radio", { name: "Cloud", exact: true }).check();
       await event("offline");

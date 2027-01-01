@@ -11,6 +11,8 @@ jest.mock("./pixel-aura.css", () => ({}));
 jest.mock("../../routes", () => ({ prefetchFrequentRoutes: jest.fn(), prefetchRoute: jest.fn() }));
 jest.mock("../../design-system/components/controls.css", () => ({}));
 jest.mock("../../design-system/components/tabs.css", () => ({}));
+jest.mock("../../design-system/components/modal.css", () => ({}));
+jest.mock("../../features/navigation/command-palette.css", () => ({}));
 jest.mock("../../design-system/Icon", () => () => null);
 jest.mock("../../features/settings/appearance/ThemePicker", () => () => null);
 jest.mock("../../features/sync/SyncNotice", () => () => null);
@@ -67,6 +69,57 @@ test("AppWorkspace announces error toasts with role=alert and info toasts with r
     expect(status.textContent).toBe("Saved");
     expect(container.querySelector('[role="alert"]')).toBeNull();
   } finally {
+    window.history.replaceState(originalState, "");
+  }
+});
+
+test("AppWorkspace toggles CommandPalette on Ctrl+K and ignores it while another dialog is open", () => {
+  const originalState = window.history.state;
+  const hadShowModal = typeof HTMLDialogElement.prototype.showModal === "function";
+  if (!hadShowModal) {
+    HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
+    HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
+  }
+  const base = {
+    isMobile: false,
+    activeSection: "Overview",
+    navigateToSection: jest.fn(),
+    handleSignOut: jest.fn(),
+    headerScrolled: false,
+    setActiveNav: jest.fn(),
+    syncMessage: null,
+    activeSectionItems: sections[0].items,
+    activeNav: "dashboard",
+    dashboardTab: "overview",
+    handleMainScroll: jest.fn(),
+    navSections: sections,
+    renderedPage: <p>Content</p>,
+  };
+
+  const blocker = document.createElement("dialog");
+  blocker.setAttribute("open", "");
+  try {
+    act(() => root.render(<AppWorkspace {...base} />));
+    expect(document.body.querySelector(".wt-cmdk")).toBeNull();
+
+    document.body.appendChild(blocker);
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, cancelable: true }));
+    });
+    expect(document.body.querySelector(".wt-cmdk")).toBeNull();
+
+    blocker.remove();
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, cancelable: true }));
+    });
+    expect(document.body.querySelector(".wt-cmdk")).not.toBeNull();
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, cancelable: true }));
+    });
+    expect(document.body.querySelector(".wt-cmdk")).toBeNull();
+  } finally {
+    blocker.remove();
     window.history.replaceState(originalState, "");
   }
 });

@@ -57,4 +57,48 @@ describe("Account management UI", () => {
     render(<AccountListPanel accounts={[]} state="ready" onCreateAccount={jest.fn()} />);
     expect(container.textContent).toContain("Start with an opening balance");
   });
+
+  test("AccountListPanel paginates large account lists at 25 rows and resets on search", () => {
+    const manyAccounts = Array.from({ length: 30 }, (_, index) => ({
+      id: `acc-${index + 1}`,
+      name: `Account ${String(index + 1).padStart(2, "0")}`,
+      group: "Bank",
+      type: "Savings",
+      currency: "INR",
+      archived: false,
+      balanceLabel: "₹1,000.00",
+      openingLabel: "₹1,000.00",
+      openingDate: "2026-01-01",
+    }));
+
+    render(<AccountListPanel accounts={manyAccounts} />);
+    expect(container.textContent).toContain("Active accounts (30)");
+    expect(container.textContent).toContain("Showing 25 of 30 active accounts");
+    expect(container.querySelectorAll(".wt-acct-card")).toHaveLength(25);
+    expect(container.textContent).toContain("Account 25");
+    expect(container.textContent).not.toContain("Account 26");
+
+    const showMore = [...container.querySelectorAll("button")].find(b =>
+      b.textContent.includes("Show more active (5 remaining)")
+    );
+    expect(showMore).toBeTruthy();
+    act(() => showMore.click());
+    expect(container.querySelectorAll(".wt-acct-card")).toHaveLength(30);
+    expect(container.textContent).toContain("Account 30");
+
+    const search = container.querySelector('input[type="search"]');
+    const setInputValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+    act(() => {
+      setInputValue.call(search, "Account 0");
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(container.querySelectorAll(".wt-acct-card")).toHaveLength(9);
+
+    act(() => {
+      setInputValue.call(search, "");
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(container.querySelectorAll(".wt-acct-card")).toHaveLength(25);
+    expect(container.textContent).toContain("Showing 25 of 30 active accounts");
+  });
 });

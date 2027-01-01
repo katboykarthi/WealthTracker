@@ -218,6 +218,17 @@ async function checkNavigation(context, out, errors, checks) {
         assert.deepEqual(Object.keys(entry.state), ["wealthTracker"]);
         assert.match(entry.state.wealthTracker, /^\d+(-\d+){3}$/);
       }
+      if ([390, 1440].includes(width)) {
+        await page.keyboard.press("Control+k");
+        const combo = dialog.getByRole("combobox", { name: "Jump to page or action" });
+        await combo.waitFor();
+        assert(await combo.evaluate(node => node === document.activeElement));
+        await inspect(width, "QuickJump");
+        await combo.fill("liabilities");
+        await combo.press("Enter");
+        await dialog.waitFor({ state: "hidden" });
+        await tab("Liabilities").waitFor();
+      }
       console.log("History checks passed at", width, mode);
     }
   } finally {

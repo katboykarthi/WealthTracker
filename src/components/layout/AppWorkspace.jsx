@@ -11,6 +11,7 @@ import TopNavbar from "./TopNavbar";
 import BottomTabbar from "./BottomTabbar";
 import PageContainer from "./PageContainer";
 import PixelAuraBackground from "./PixelAuraBackground";
+import { CommandPalette } from "../../features/navigation/CommandPalette";
 import { AppShell, OfflineBanner, SkipLink, ToastStack, ToastChip } from "./AppShellStyles";
 
 export default function AppWorkspace({
@@ -45,6 +46,7 @@ export default function AppWorkspace({
     try { return localStorage.getItem("wealthtracker.privacy") === "hidden"; } catch { return false; }
   });
   const [temporary, setTemporary] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const changePrivacy = useCallback(hidden => {
     setPrivateView(hidden);
     try {
@@ -54,8 +56,15 @@ export default function AppWorkspace({
   }, []);
   useEffect(() => {
     const onKeyDown = event => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.key.toLowerCase() !== "p") return;
+      if (event.defaultPrevented || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && key === "k") {
+        if (!paletteOpen && document.querySelector("dialog[open]")) return;
+        event.preventDefault();
+        setPaletteOpen(prev => !prev);
+        return;
+      }
+      if (event.metaKey || event.ctrlKey || key !== "p") return;
       const target = event.target;
       if (target instanceof HTMLElement && (
         ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable
@@ -65,7 +74,7 @@ export default function AppWorkspace({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [changePrivacy, privateView]);
+  }, [changePrivacy, privateView, paletteOpen]);
   useEffect(() => {
     const root = document.documentElement;
     if (privacyBlur) root.dataset.privacyBlur = "true";
@@ -145,6 +154,7 @@ export default function AppWorkspace({
             privacy={{ privateView, changePrivacy, temporary }}
             privacyBlur={privacyBlur}
             onTogglePrivacyBlur={() => setPrivacyBlur(!privacyBlur)}
+            onOpenCommandPalette={() => setPaletteOpen(true)}
             isMobile={isMobile}
             headerScrolled={headerScrolled}
             sectionLabel={activeSection}
@@ -177,6 +187,19 @@ export default function AppWorkspace({
         </section>}
         <div style={{ display: privateView ? "none" : "contents" }}>{renderedPage}</div>
       </PageContainer>
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        navSections={navSections}
+        activeNav={activeNav}
+        onSelectPage={setActiveNav}
+        onPrefetchPage={prefetchRoute}
+        privacyBlur={privacyBlur}
+        onTogglePrivacyBlur={() => setPrivacyBlur(!privacyBlur)}
+        privateView={privateView}
+        onTogglePrivateView={() => changePrivacy(!privateView)}
+      />
 
       {offline && (
         <OfflineBanner role="status" aria-live="polite">
