@@ -39,12 +39,12 @@ export default function InsightsPage({ cash, wealth, goals, allocation, book, sh
     return date && (!last || date > parseEntryDate(last)) ? item : last;
   }, null);
   const describe = entry => [entry.name, getMonthValueFromEntry(entry)].filter(Boolean).join(" · ");
-  const money = value => formatBalance(value, currency);
+  const money = value => formatBalance(value, currency, false, 2);
   const columns = [
     { label: "Month", render: row => row.month },
     { label: "Income", numeric: true, render: row => <span className="wt-gain">{money(row.income)}</span> },
     { label: "Expenses", numeric: true, render: row => <span className="wt-loss">{money(row.expense)}</span> },
-    { label: "Net", numeric: true, render: row => formatBalance(row.net, currency, true) },
+    { label: "Net", numeric: true, render: row => formatBalance(row.net, currency, true, 2) },
     { label: "Savings rate", numeric: true, render: row => savingsRate(row.income, row.expense) },
   ];
 

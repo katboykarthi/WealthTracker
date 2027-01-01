@@ -5,6 +5,8 @@
 **Scope:** Phases 1–11 audit, functional bug fixes, shell/navigation refinement, responsive layout hardening, privacy blur alignment, and verification.
 
 > **Safety note:** Zero real financial records, auth identities, Firestore rules, database schemas, or backend contracts were modified. All validation used synthetic fixtures, unit tests, reconciliation invariants, ESLint, and an external production build.
+>
+> **Status note (2026-12-31):** This report captures the historical 30 December 2026 snapshot (`110/110` suites, pre-merge local run). Current verification status, test counts, and browser QA results live in [docs/VERIFICATION.md](docs/VERIFICATION.md).
 
 ---
 

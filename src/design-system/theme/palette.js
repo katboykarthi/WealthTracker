@@ -46,7 +46,8 @@ export function createRoles(seed, mode) {
   };
 
   const primary = tonal(0, 50);
-  const families = { primary, secondary: tonal(140, 28), tertiary: tonal(48, 36), ...semantic };
+  const secondaryOffset = hue >= 240 && hue <= 330 ? 280 : 140;
+  const families = { primary, secondary: tonal(secondaryOffset, 28), tertiary: tonal(48, 36), ...semantic };
   for (const [name, tone] of Object.entries(families)) {
     const on = "on" + name[0].toUpperCase() + name.slice(1);
     // Keep mint green (#86efac) / soft coral (#fca5a5) dark tones crisp with >= 4.5:1 text contrast.

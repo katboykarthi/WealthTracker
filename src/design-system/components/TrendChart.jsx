@@ -25,7 +25,7 @@ function hasDuplicateLabels(ticks, format) {
  * Computes a clean Y-axis domain, evenly spaced distinct ticks, and tick formatter
  * so flat, single-value, or narrow datasets never display repeated rounded labels.
  */
-export function computeYAxis(data, keys, currency) {
+export function computeYAxis(data, keys, currency, { anchorZero = false } = {}) {
   const values = [];
   for (const row of data || []) {
     for (const key of keys) {
@@ -46,7 +46,7 @@ export function computeYAxis(data, keys, currency) {
 
   if (min === max) {
     const pad = Math.max(Math.abs(min) * 0.05, 1);
-    const low = min >= 0 && min - pad < 0 ? 0 : min - pad;
+    const low = anchorZero && min >= 0 ? 0 : (min >= 0 && min - pad < 0 ? 0 : min - pad);
     const high = max + pad;
     const ticks = [low, min, high];
     const format = value => formatBalance(value, currency, false, Math.abs(high - low) < 10 ? 2 : 0);
@@ -59,7 +59,7 @@ export function computeYAxis(data, keys, currency) {
 
   const range = max - min;
   const pad = range * 0.1;
-  const low = min >= 0 && min - pad < 0 ? 0 : min - pad;
+  const low = anchorZero && min >= 0 ? 0 : (min >= 0 && min - pad < 0 ? 0 : min - pad);
   const high = max + pad;
   const steps = 4;
   const ticks = Array.from({ length: steps + 1 }, (_, i) => low + ((high - low) * i) / steps);
@@ -111,7 +111,7 @@ export default function TrendChart({ data, currency, cashFlow = false, label, he
   }, [cashFlow, data?.length]);
 
   const valueKeys = cashFlow ? ["income", "expense", "net"] : ["value"];
-  const yAxis = computeYAxis(data, valueKeys, currency);
+  const yAxis = computeYAxis(data, valueKeys, currency, { anchorZero: cashFlow });
   const ariaLabel = privacyBlur ? "Chart amounts hidden while privacy blur is active." : label;
   const seriesOpacity = key => (!hoveredSeries || hoveredSeries === key ? 1 : 0.35);
 
@@ -134,10 +134,12 @@ export default function TrendChart({ data, currency, cashFlow = false, label, he
   };
 
   return (
-    <div role="img" aria-label={ariaLabel} style={{ minWidth: 0, font: "var(--type-caption)" }}>
+    <div role="region" aria-label={ariaLabel} style={{ minWidth: 0, font: "var(--type-caption)" }}>
       <ResponsiveContainer width="100%" height={height}>
         <ComposedChart data={data} barSize={cashFlow && data.length === 1 ? 36 : undefined}
-          accessibilityLayer={false} margin={{ top: 12, right: 12, left: 4 }}>
+          accessibilityLayer={!privacyBlur} margin={{ top: 12, right: 12, left: 4 }}>
+          <title>{privacyBlur ? "Chart hidden" : label}</title>
+          <desc>{ariaLabel}</desc>
           <CartesianGrid vertical={false} strokeDasharray="3 4" stroke="var(--md-sys-color-outline-variant)" />
           <XAxis {...axis} dataKey={cashFlow ? "month" : "chartKey"}
             tickFormatter={cashFlow ? undefined : (key => data.find(row => row.chartKey === key)?.chartTick ?? key)} />

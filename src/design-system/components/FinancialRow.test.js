@@ -38,4 +38,11 @@ test("marks values longer than 12 characters with data-long and renders optional
   expect(row.getAttribute("data-long")).toBe("true");
   expect(row.querySelector(".wt-caption")).toBeNull();
   expect(row.querySelector("strong.money").style.color).toBe("var(--md-sys-color-primary)");
+
+  act(() => {
+    root.render(<FinancialRow label="Principal" icon="wealth" tone="neutral" value="₹12,000" />);
+  });
+  row = container.querySelector(".wt-financial-row");
+  expect(row.querySelector("strong.money").style.color).toBe("var(--md-sys-color-on-surface)");
+  expect(row.querySelector(".wt-leading").style.background).toBe("var(--md-sys-color-surface-container-highest)");
 });

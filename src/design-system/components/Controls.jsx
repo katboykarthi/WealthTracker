@@ -110,6 +110,10 @@ export function TextField({ label, hint, error, valid = false, suffix, ...props 
 
 export function SelectField({ label, hint, error, children, ...props }) {
   const id = useId();
+  const errorRef = useRef(null);
+  useEffect(() => {
+    if (error && errorRef.current) animateValidationError(errorRef.current);
+  }, [error]);
   return (
     <label className="wt-field">
       <span>{label}</span>
@@ -117,29 +121,42 @@ export function SelectField({ label, hint, error, children, ...props }) {
         aria-describedby={error || hint ? [props["aria-describedby"], id].filter(Boolean).join(" ") : props["aria-describedby"]}>
         {children}
       </select>
-      {(error || hint) && <span className="wt-caption" id={id} role={error ? "alert" : undefined}>{error || hint}</span>}
+      {(error || hint) && (
+        <span ref={error ? errorRef : undefined} className="wt-caption" id={id} role={error ? "alert" : undefined}>
+          {error || hint}
+        </span>
+      )}
     </label>
   );
 }
 
 export function TextAreaField({ label, hint, error, rows = 3, ...props }) {
   const id = useId();
+  const errorRef = useRef(null);
+  useEffect(() => {
+    if (error && errorRef.current) animateValidationError(errorRef.current);
+  }, [error]);
   return (
     <label className="wt-field">
       <span>{label}</span>
       <textarea rows={rows} {...props} aria-invalid={error ? true : props["aria-invalid"] || undefined}
         aria-describedby={error || hint ? [props["aria-describedby"], id].filter(Boolean).join(" ") : props["aria-describedby"]} />
-      {(error || hint) && <span className="wt-caption" id={id} role={error ? "alert" : undefined}>{error || hint}</span>}
+      {(error || hint) && (
+        <span ref={error ? errorRef : undefined} className="wt-caption" id={id} role={error ? "alert" : undefined}>
+          {error || hint}
+        </span>
+      )}
     </label>
   );
 }
 
 // Native radios keep arrow-key movement and a single tab stop for the group.
-export function ChoiceGroup({ label, options, value, onChange, disabled = false, swatches = false, hint }) {
+export function ChoiceGroup({ label, options, value, onChange, disabled = false, swatches = false, variant = "filled", hint }) {
   const name = useId();
   const hintId = useId();
   return (
     <fieldset className="wt-choices" disabled={disabled} data-swatches={swatches}
+      data-variant={variant !== "filled" ? variant : undefined}
       aria-describedby={hint ? hintId : undefined}>
       <legend>{label}</legend>
       <div>

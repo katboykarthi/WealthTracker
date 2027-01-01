@@ -31,16 +31,16 @@ afterEach(() => {
   root = null;
 });
 
-function renderPicker() {
+function renderPicker(props = {}) {
   act(() => {
-    root.render(<ThemeProvider><ThemePicker /></ThemeProvider>);
+    root.render(<ThemeProvider><ThemePicker {...props} /></ThemeProvider>);
   });
 }
 
 const getRadio = (dialog, label) => [...dialog.querySelectorAll("label")]
   .find(el => el.textContent.trim() === label)?.querySelector('input[type="radio"]');
 
-test("opens minimal non-modal Appearance popover with only Background, Color mode and Palette", () => {
+test("opens compact non-modal Appearance popover with Background, Color mode, Palette and collapsible Customize & privacy", () => {
   const modalSpy = jest.spyOn(HTMLDialogElement.prototype, "showModal");
   try {
     renderPicker();
@@ -59,9 +59,13 @@ test("opens minimal non-modal Appearance popover with only Background, Color mod
 
     const legends = [...dialog.querySelectorAll("legend")].map(el => el.textContent);
     expect(legends).toEqual(["Background", "Color mode", "Palette"]);
-    expect(dialog.textContent).not.toContain("Privacy, help and installation");
-    expect(dialog.textContent).not.toContain("Pick from an image");
-    expect(dialog.textContent).not.toContain("Use system font");
+    const more = dialog.querySelector("details.wt-appearance-more");
+    expect(more).not.toBeNull();
+    expect(more.open).toBe(false);
+    expect(more.querySelector("summary")?.textContent).toBe("Customize & privacy");
+    expect(dialog.textContent).toContain("Pick from an image");
+    expect(dialog.textContent).toContain("Use system font");
+    expect(dialog.textContent).not.toContain("Hide financial details");
     expect(dialog.querySelector(".wt-preview")).toBeNull();
     expect(dialog.querySelector('input[type="text"]')).toBeNull();
 
@@ -160,4 +164,46 @@ test("shows dismissible alert when device storage fails on Apply", () => {
   } finally {
     spy.mockRestore();
   }
+});
+
+test("validates and persists customAccent hex, systemFont toggle and Hide financial details", () => {
+  const changePrivacy = jest.fn();
+  renderPicker({ privacy: { privateView: false, temporary: false, changePrivacy } });
+  act(() => container.querySelector('button[aria-label="Open theme settings"]').click());
+  const dialog = document.body.querySelector("dialog");
+
+  act(() => getRadio(dialog, "Custom").click());
+  const hexInput = dialog.querySelector('input[type="text"]');
+  expect(hexInput).not.toBeNull();
+
+  const applyButton = () => [...dialog.querySelectorAll("button")].find(button => button.textContent === "Apply");
+  act(() => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+    setter.call(hexInput, "#12");
+    hexInput.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(dialog.textContent).toContain("Enter six hex digits");
+  expect(applyButton().disabled).toBe(true);
+
+  act(() => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+    setter.call(hexInput, "#1a4f7a");
+    hexInput.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(applyButton().disabled).toBe(false);
+
+  const more = dialog.querySelector("details.wt-appearance-more");
+  more.open = true;
+  const switches = [...more.querySelectorAll('input[type="checkbox"]')];
+  expect(switches).toHaveLength(2);
+  act(() => {
+    switches[0].click(); // Use system font
+    switches[1].click(); // Hide financial details
+  });
+
+  act(() => applyButton().click());
+  expect(localStorage.getItem("wealthtracker.theme.accent")).toBe("custom");
+  expect(localStorage.getItem("wealthtracker.theme.customAccent")).toBe("#1a4f7a");
+  expect(localStorage.getItem("wealthtracker.theme.systemFont")).toBe("true");
+  expect(changePrivacy).toHaveBeenCalledWith(true);
 });

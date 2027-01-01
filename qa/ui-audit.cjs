@@ -10,6 +10,7 @@ const rules = [
   ["page-shell: route pages render FinancePage", f => /^pages\/(\w+)\/(\1|AssetAllocation)\.jsx$/.test(f), s => !/<(FinancePage|CashRecords)\b/.test(s)],
   ["title: no hand-written <h1> (use FinancePage)", f => screen(f) && f !== "features/auth/EntryLayout.jsx", s => /<h1[\s>]/.test(s)],
   ["tabs: no hand-rolled toggle groups (use TabList or ChoiceGroup)", f => /^(pages|features)\//.test(f), s => /aria-pressed=|role="tablist"/.test(s)],
+  ["tablist: no hand-rolled tablists in workflow-ui (use TabList)", f => /^workflow-ui\//.test(f), s => /role="tablist"/.test(s)],
   ["motion: GSAP only through design-system/motion", f => !f.startsWith("design-system/motion/"), s => /(from|import\()\s*["']gsap/.test(s)],
   ["numbers: no page-local count-up (use AnimatedValue)", screen, s => /useCountUp/.test(s)],
   ["color: no hex colours in components (use tokens)", screen, s => /["'`]#[0-9a-fA-F]{3,8}\b/.test(s)],

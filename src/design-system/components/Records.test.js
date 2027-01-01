@@ -170,3 +170,49 @@ test("invokes onDelete only once when Delete permanently is clicked repeatedly d
   expect(onDelete).toHaveBeenCalledTimes(1);
   expect(onDelete).toHaveBeenCalledWith(1);
 });
+
+test("keeps failed async deletions pending with inline alert and allows retry", async () => {
+  const onDelete = jest.fn()
+    .mockRejectedValueOnce(new Error("network"))
+    .mockResolvedValueOnce(undefined);
+  renderRecords({ onDelete });
+
+  act(() => container.querySelector("tbody input[type='checkbox']").click());
+  act(() => [...container.querySelectorAll("button")].find(button => button.textContent === "Delete (1)").click());
+
+  const dialog = document.body.querySelector("dialog");
+  const confirm = [...dialog.querySelectorAll("button")].find(button => button.textContent === "Delete permanently");
+  await act(async () => { confirm.click(); });
+
+  expect(onDelete).toHaveBeenCalledTimes(1);
+  expect(document.body.querySelector("dialog")).not.toBeNull();
+  const alert = document.body.querySelector('dialog [role="alert"]');
+  expect(alert).not.toBeNull();
+  expect(alert.textContent).toContain("Could not delete this record.");
+
+  const retryConfirm = [...document.body.querySelector("dialog").querySelectorAll("button")]
+    .find(button => button.textContent === "Delete permanently");
+  await act(async () => { retryConfirm.click(); });
+
+  expect(onDelete).toHaveBeenCalledTimes(2);
+  expect(document.body.querySelector("dialog")).toBeNull();
+});
+
+test("ignores settled async deletion failure if dialog was cancelled", async () => {
+  let rejectDelete;
+  const onDelete = jest.fn(() => new Promise((_, reject) => { rejectDelete = reject; }));
+  renderRecords({ onDelete });
+
+  act(() => container.querySelector("tbody input[type='checkbox']").click());
+  act(() => [...container.querySelectorAll("button")].find(button => button.textContent === "Delete (1)").click());
+
+  const dialog = document.body.querySelector("dialog");
+  const confirm = [...dialog.querySelectorAll("button")].find(button => button.textContent === "Delete permanently");
+  const cancel = [...dialog.querySelectorAll("button")].find(button => button.textContent === "Cancel");
+
+  act(() => confirm.click());
+  act(() => cancel.click());
+  await act(async () => { rejectDelete(new Error("late failure")); });
+
+  expect(document.body.querySelector("dialog")).toBeNull();
+});

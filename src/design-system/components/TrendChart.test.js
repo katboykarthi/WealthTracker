@@ -1,4 +1,34 @@
-import { computeYAxis } from "./TrendChart";
+import { render, screen } from "@testing-library/react";
+import "@testing-library/jest-dom";
+import TrendChart, { computeYAxis } from "./TrendChart";
+
+let mockPrivacyBlur = false;
+const mockComposedProps = jest.fn();
+
+jest.mock("../theme/ThemeProvider", () => ({
+  useTheme: () => ({ privacyBlur: mockPrivacyBlur }),
+}));
+jest.mock("../motion/useDrawOnce", () => ({
+  useDrawOnce: () => false,
+}));
+jest.mock("recharts", () => {
+  const actual = jest.requireActual("recharts");
+  return {
+    ...actual,
+    ResponsiveContainer: ({ children }) => <div style={{ width: 600, height: 240 }}>{children}</div>,
+    ComposedChart: props => {
+      mockComposedProps(props);
+      return <svg data-testid="composed-chart" data-a11y={String(props.accessibilityLayer)}>{props.children}</svg>;
+    },
+    CartesianGrid: () => null,
+    XAxis: () => null,
+    YAxis: () => null,
+    Tooltip: () => null,
+    Legend: () => null,
+    Bar: () => null,
+    Line: () => null,
+  };
+});
 
 describe("computeYAxis", () => {
   test("pads single-value and flat datasets with distinct tick labels", () => {
@@ -23,5 +53,58 @@ describe("computeYAxis", () => {
     const labels = close.ticks.map(close.formatter);
     expect(labels.length).toBeGreaterThan(1);
     expect(new Set(labels).size).toBe(labels.length);
+  });
+
+  test("anchors domain minimum at zero when anchorZero is enabled for non-negative bars", () => {
+    const bars = computeYAxis(
+      [{ income: 25000, expense: 2400, net: 22600 }],
+      ["income", "expense", "net"],
+      "INR",
+      { anchorZero: true }
+    );
+    expect(bars.domain[0]).toBe(0);
+    const negative = computeYAxis(
+      [{ income: 1000, expense: 2500, net: -1500 }],
+      ["income", "expense", "net"],
+      "INR",
+      { anchorZero: true }
+    );
+    expect(negative.domain[0]).toBeLessThan(0);
+  });
+});
+
+describe("TrendChart accessibility", () => {
+  beforeEach(() => {
+    mockPrivacyBlur = false;
+  });
+
+  test("exposes region landmark, title, desc, and accessibilityLayer when unmasked", () => {
+    render(
+      <TrendChart
+        data={[{ chartKey: "2026-01", chartTick: "Jan", value: 10000 }]}
+        currency="INR"
+        label="Net worth history"
+      />
+    );
+    expect(screen.getByRole("region", { name: "Net worth history" })).toBeInTheDocument();
+    const chart = screen.getByTestId("composed-chart");
+    expect(chart).toHaveAttribute("data-a11y", "true");
+    expect(chart.querySelector("title")?.textContent).toBe("Net worth history");
+    expect(chart.querySelector("desc")?.textContent).toBe("Net worth history");
+  });
+
+  test("disables accessibilityLayer and masks chart title/desc during privacy blur", () => {
+    mockPrivacyBlur = true;
+    render(
+      <TrendChart
+        data={[{ chartKey: "2026-01", chartTick: "Jan", value: 10000 }]}
+        currency="INR"
+        label="Net worth history"
+      />
+    );
+    expect(screen.getByRole("region", { name: "Chart amounts hidden while privacy blur is active." })).toBeInTheDocument();
+    const chart = screen.getByTestId("composed-chart");
+    expect(chart).toHaveAttribute("data-a11y", "false");
+    expect(chart.querySelector("title")?.textContent).toBe("Chart hidden");
   });
 });

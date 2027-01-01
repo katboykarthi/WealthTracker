@@ -124,8 +124,8 @@ function PixelLiveCanvas({ active }) {
 
     const motionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)");
     let reduced = Boolean(motionQuery?.matches);
+    let pageHidden = Boolean(document.hidden);
     let rafId = null;
-    let pointerRaf = null;
     let width = window.innerWidth || 1280;
     let height = window.innerHeight || 720;
     let palette = readThemePalette();
@@ -153,23 +153,25 @@ function PixelLiveCanvas({ active }) {
     };
 
     const onPointerMove = event => {
-      if (!active || reduced || event.pointerType === "touch") return;
+      if (!active || reduced || pageHidden || event.pointerType === "touch") return;
       pointer.tx = event.clientX / Math.max(1, width);
       pointer.ty = event.clientY / Math.max(1, height);
-      if (pointerRaf == null) {
-        pointerRaf = requestAnimationFrame(() => {
-          pointerRaf = null;
-        });
-      }
     };
 
     const renderLoop = now => {
       pointer.x += (pointer.tx - pointer.x) * 0.03;
       pointer.y += (pointer.ty - pointer.y) * 0.03;
       drawNow(now - startTime);
-      if (active && !reduced) {
+      if (active && !reduced && !pageHidden) {
         rafId = requestAnimationFrame(renderLoop);
       } else {
+        rafId = null;
+      }
+    };
+
+    const stopLoop = () => {
+      if (rafId != null) {
+        cancelAnimationFrame(rafId);
         rafId = null;
       }
     };
@@ -177,10 +179,18 @@ function PixelLiveCanvas({ active }) {
     const onMotionChange = event => {
       reduced = Boolean(event.matches);
       if (reduced) {
-        if (rafId != null) cancelAnimationFrame(rafId);
-        rafId = null;
+        stopLoop();
         drawNow(0);
-      } else if (active && rafId == null) {
+      } else if (active && !pageHidden && rafId == null) {
+        rafId = requestAnimationFrame(renderLoop);
+      }
+    };
+
+    const onVisibilityChange = () => {
+      pageHidden = Boolean(document.hidden);
+      if (pageHidden) {
+        stopLoop();
+      } else if (active && !reduced && rafId == null) {
         rafId = requestAnimationFrame(renderLoop);
       }
     };
@@ -204,18 +214,19 @@ function PixelLiveCanvas({ active }) {
 
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", onPointerMove, { passive: true });
+    document.addEventListener("visibilitychange", onVisibilityChange);
     motionQuery?.addEventListener?.("change", onMotionChange);
 
     resize();
-    if (active && !reduced) {
+    if (active && !reduced && !pageHidden) {
       rafId = requestAnimationFrame(renderLoop);
     }
 
     return () => {
-      if (rafId != null) cancelAnimationFrame(rafId);
-      if (pointerRaf != null) cancelAnimationFrame(pointerRaf);
+      stopLoop();
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onPointerMove);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       motionQuery?.removeEventListener?.("change", onMotionChange);
       resizeObserver?.disconnect();
       themeObserver?.disconnect();

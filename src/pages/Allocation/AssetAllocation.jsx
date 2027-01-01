@@ -41,20 +41,18 @@ export default function AssetAllocation({ assets, currency, allocation, saveRegi
         : allocation.draft ? <TargetAllocation allocation={allocation} />
           : <div role="status">Loading targets…</div>}
       {notes && <span className="wt-caption">{notes}</span>}
-      {((moneyPlan && savePlan) || ["INR", "USD"].includes(unit) || portfolio.length > 0) && (
+      {moneyPlan && savePlan ? (
         <section className="wt-finance-panel" aria-label="Planning and analysis tools">
           <div className="wt-form-row" style={{ alignItems: "end" }}>
-            {moneyPlan && savePlan && (
-              <div style={{ display: "flex", gap: "var(--space-2)", alignItems: "end", flexWrap: "wrap" }}>
-                <SelectField label="Plan currency" value={planCurrency} onChange={event => setPlanCurrency(event.target.value)}>
-                  <option value="INR">INR</option>
-                  <option value="USD">USD</option>
-                </SelectField>
-                <Button variant="tonal" icon="calendar" onClick={() => setPlanning(planCurrency)}>
-                  Monthly investment plan
-                </Button>
-              </div>
-            )}
+            <div style={{ display: "flex", gap: "var(--space-2)", alignItems: "end", flexWrap: "wrap" }}>
+              <SelectField label="Plan currency" value={planCurrency} onChange={event => setPlanCurrency(event.target.value)}>
+                <option value="INR">INR</option>
+                <option value="USD">USD</option>
+              </SelectField>
+              <Button variant="tonal" icon="calendar" onClick={() => setPlanning(planCurrency)}>
+                Monthly investment plan
+              </Button>
+            </div>
             <div className="wt-form-actions" style={{ justifyContent: "flex-start" }}>
               {["INR", "USD"].includes(unit) && (
                 <Button variant="tonal" onClick={() => setScenario(true)}>Explore scenarios</Button>
@@ -65,6 +63,15 @@ export default function AssetAllocation({ assets, currency, allocation, saveRegi
             </div>
           </div>
         </section>
+      ) : (["INR", "USD"].includes(unit) || portfolio.length > 0) && (
+        <div className="wt-form-actions" role="group" aria-label="Planning and analysis tools" style={{ justifyContent: "flex-start" }}>
+          {["INR", "USD"].includes(unit) && (
+            <Button variant="tonal" onClick={() => setScenario(true)}>Explore scenarios</Button>
+          )}
+          {portfolio.length > 0 && (
+            <Button variant="tonal" onClick={() => setGeography(true)}>Geographic exposure</Button>
+          )}
+        </div>
       )}
       {planning && <ContributionDialog currency={planning} holdings={assets} plan={moneyPlan} save={savePlan}
         close={() => setPlanning(false)} />}

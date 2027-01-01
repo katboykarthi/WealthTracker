@@ -89,7 +89,7 @@
   flex-direction: row;
   justify-content: flex-start;
   padding: var(--space-2) var(--space-3);
-  min-block-size: 42px;
+  min-block-size: 44px;
   border-radius: var(--radius-md);
   font: var(--type-caption);
   font-weight: 600;
@@ -101,6 +101,50 @@
 .wt-appearance .wt-choices .wt-choice {
   padding: var(--space-2) 2px;
   min-block-size: 44px;
+}
+.wt-seed {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-2);
+}
+.wt-appearance-more {
+  border-block-start: 1px solid var(--md-sys-color-outline-variant);
+  padding-block-start: var(--space-2);
+}
+.wt-appearance-more > summary {
+  cursor: pointer;
+  list-style: none;
+  min-block-size: 44px;
+  padding-inline-end: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font: var(--type-label);
+  color: var(--md-sys-color-on-surface);
+}
+.wt-appearance-more > summary::-webkit-details-marker {
+  display: none;
+}
+.wt-appearance-more > summary::after {
+  content: "";
+  flex-shrink: 0;
+  inline-size: 7px;
+  block-size: 7px;
+  margin-inline-end: 3px;
+  border-inline-end: 2px solid var(--md-sys-color-on-surface-variant);
+  border-block-end: 2px solid var(--md-sys-color-on-surface-variant);
+  transform: translateY(-1px) rotate(45deg);
+  transition: transform var(--motion-hover-ms) var(--motion-ease-enter);
+}
+.wt-appearance-more[open] > summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+.wt-appearance-more-body {
+  display: grid;
+  gap: var(--space-2);
+  padding-block-start: var(--space-1);
 }
 .wt-swatch {
   display: grid;

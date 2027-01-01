@@ -42,6 +42,13 @@
   from { transform: translateX(0); }
   to { transform: translateX(150%); }
 }
+.wt-import-progress:dir(rtl) > span {
+  animation-name: wt-import-indeterminate-rtl;
+}
+@keyframes wt-import-indeterminate-rtl {
+  from { transform: translateX(0); }
+  to { transform: translateX(-150%); }
+}
 @container (max-width: 23rem) {
   .wt-import-options .wt-button { flex-grow: 1; padding-inline: var(--space-2); }
 }

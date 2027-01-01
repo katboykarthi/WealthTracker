@@ -37,8 +37,8 @@ function PayoutSummary({ totals, currency, entries, income }) {
   const peak = months.reduce((max, row) => Math.max(max, row.total || 0), 0);
   return <section className="wt-finance-preview" aria-label="Investment income">
     <div><h2>Investment income</h2><strong>{show(totals.total)}</strong></div>
-    <div>Dividends <span>{show(totals.dividends)}</span></div>
-    <div>Interest <span>{show(totals.interest)}</span></div>
+    <div>Dividends <span className="money">{show(totals.dividends)}</span></div>
+    <div>Interest <span className="money">{show(totals.interest)}</span></div>
     {income > 0 && totals.total != null &&
       <span className="wt-caption">{(totals.total * 100 / income).toFixed(1)}% of income for this period</span>}
     <details>
@@ -49,8 +49,8 @@ function PayoutSummary({ totals, currency, entries, income }) {
         return <div className="wt-finance-preview" key={row.month}>
           <div>{label}<strong>{show(row.total)}</strong></div>
           {peak > 0 && row.total !== null && <Progress label={label + " relative to peak"} value={100 * row.total / peak} />}
-          <div>Dividends <span>{show(row.dividends)}</span></div>
-          <div>Interest <span>{show(row.interest)}</span></div>
+          <div>Dividends <span className="money">{show(row.dividends)}</span></div>
+          <div>Interest <span className="money">{show(row.interest)}</span></div>
         </div>;
       })}
     </details>
@@ -59,7 +59,7 @@ function PayoutSummary({ totals, currency, entries, income }) {
       <div className="wt-finance-preview">
         {totals.sources.map(row => <div key={row.name}>
           <span>{row.name} · {row.count} {row.count === 1 ? "payment" : "payments"}</span>
-          <span>{show(row.amount)}</span>
+          <span className="money">{show(row.amount)}</span>
         </div>)}
       </div>
     </details>
@@ -331,7 +331,7 @@ export default function CashRecords({ book, saveEvent, income = false, cash, onA
       {row.statement && <span className="wt-caption">{statementLabel(row)}</span>}</>;
     } },
     { label: "Amount", numeric: true, render: row => <span className={row.cashTreatment ? undefined : income ? "wt-gain" : "wt-loss"}>
-      {cashAmount(row) === null ? "Check amount" : formatBalance(cashAmount(row), currency)}</span> },
+      {cashAmount(row) === null ? "Check amount" : formatBalance(cashAmount(row), currency, false, 2)}</span> },
     { label: "Period", render: row => {
       const month = getMonthValueFromEntry(row);
       if (!month) return "Undated";

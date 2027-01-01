@@ -12,13 +12,14 @@ import { useReducedMotion } from "../../design-system/motion/useReducedMotion";
 import { DURATION, EASE, useGsapMotion } from "../../design-system/motion/gsapMotion";
 import { useCardSpotlight } from "../../design-system/motion/useCardSpotlight";
 import { useTheme } from "../../design-system/theme/ThemeProvider";
+import { useOffline } from "../../hooks/useOffline";
 import { DASHBOARD_TABS } from "../../constants/navigation";
 import { ASSET_TYPES } from "../../constants";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { SnapshotDialog, ValuationNotes } from "../../features/wealth/ValuationNotes";
 import { snapshotTrend } from "../../features/wealth/valuation";
 import { holdingFilters } from "../../features/wealth/holdingFilters";
-import { buildSnapshotChartData, formatBalance } from "../../utils/formatting";
+import { buildSnapshotChartData, formatBalance, localeForCurrency } from "../../utils/formatting";
 import { EmptyState, FinancePage } from "../../design-system/components/Finance";
 import { RecordBrowser, Records, recordSorts } from "../../design-system/components/Records";
 import { goalProgress } from "../../features/goals/progress";
@@ -111,6 +112,7 @@ export default function Dashboard({
   onToast, onNavigate, activeTab,
 }) {
   const reducedMotion = useReducedMotion();
+  const offline = useOffline();
   const privacyBlur = Boolean(useTheme()?.privacyBlur);
   const spotlight = useCardSpotlight();
   const ringRef = useRef(null);
@@ -167,6 +169,17 @@ export default function Dashboard({
   }, [incomes, expenses]);
 
   const monthlyBars = useMemo(() => buildMonthlyBars(incomes, expenses), [incomes, expenses]);
+  const cashFlowTrend = useMemo(
+    () => monthlyBars.map(bucket => ({
+      monthKey: bucket.month,
+      month: formatMonthLabel(bucket.month),
+      tooltipLabel: bucket.month,
+      income: bucket.income,
+      expense: bucket.expense,
+      net: bucket.income - bucket.expense,
+    })),
+    [monthlyBars]
+  );
   const maxBarValue = useMemo(
     () => monthlyBars.reduce((max, row) => Math.max(max, row.income, row.expense), 0),
     [monthlyBars]
@@ -200,7 +213,7 @@ export default function Dashboard({
     ? "var(--md-sys-color-error)"
     : rawSavingsPct === 0
       ? "rgba(255,255,255,0.45)"
-      : "var(--wt-hero-ring, #86efac)";
+      : "var(--wt-hero-ring, var(--md-sys-color-primary))";
   const ringOffset = RING_CIRCUMFERENCE * (1 - ringVisualPct / 100);
 
   const isOverview = activeTab === "overview";
@@ -229,12 +242,15 @@ export default function Dashboard({
     onAddAsset?.(selectedType);
   };
 
-  const cashDetails = <>
-    <CashCurrency cash={cash} />
+  const cashNotes = <>
     <PanelHint>All time · {cash.currency} only</PanelHint>
     <CashWarning totals={totals} />
     {combinedCashflow.some(row => row.cashTreatment) &&
       <PanelHint>Transfers are excluded from totals. Refunds reduce expenses.</PanelHint>}
+  </>;
+  const cashDetails = <>
+    <CashCurrency cash={cash} />
+    {cashNotes}
   </>;
 
   const totalAssetsFormatted = totalAssets != null ? formatCurrency(totalAssets, currency) : "—";
@@ -249,12 +265,16 @@ export default function Dashboard({
       }
       action={
         activeTab === "cashflow"
-          ? <Button variant="tonal" icon="timeline" onClick={() => onNavigate?.("insights")}>Insights</Button>
-          : <Button icon="add" onClick={() => setShowAddModal(true)}>Add asset</Button>
+          ? <Button key="insights" variant="tonal" icon="timeline" onClick={() => onNavigate?.("insights")}>Insights</Button>
+          : <Button key="add-asset" icon="add" onClick={() => setShowAddModal(true)}>Add asset</Button>
       }
     >
       <div className="wt-dashboard-meta">
-        <p className="wt-caption">{activeTab === "cashflow" ? `${today} · All-time cash flow (${cash.currency})` : `${today} · Live wealth overview`}</p>
+        <p className="wt-caption">{activeTab === "cashflow"
+          ? `${today} · All-time cash flow (${cash.currency})`
+          : offline
+            ? `${today} · Offline snapshot`
+            : `${today} · Saved valuations (review quote dates)`}</p>
         {activeTab === "overview" && (
           <div className="wt-tf-choice">
             <ChoiceGroup
@@ -282,7 +302,7 @@ export default function Dashboard({
                     <span className="wt-hero-dot" aria-hidden="true" />
                     Net worth · {currency}
                   </h2>
-                  <div className="wt-hero-value money"><AnimatedValue value={formatBalance(netWorth, currency)} /></div>
+                  <div className="wt-hero-value money"><AnimatedValue locale={localeForCurrency(currency)} value={formatBalance(netWorth, currency)} /></div>
                   <p className="wt-hero-delta">
                     {periodDelta ? (
                       <span className="money">
@@ -362,7 +382,7 @@ export default function Dashboard({
                   <span>Total assets</span>
                   <span className="wt-kpi-icon" aria-hidden="true"><Icon name="wallet" size={18} /></span>
                 </div>
-                <p className="wt-kpi-value money"><AnimatedValue value={formatBalance(totalAssets, currency)} /></p>
+                <p className="wt-kpi-value money"><AnimatedValue locale={localeForCurrency(currency)} value={formatBalance(totalAssets, currency)} /></p>
                 <span className="wt-kpi-detail">{assets.length} {assets.length === 1 ? "holding" : "holdings"} tracked</span>
               </div>
 
@@ -371,7 +391,7 @@ export default function Dashboard({
                   <span>Total invested</span>
                   <span className="wt-kpi-icon" data-tone="secondary" aria-hidden="true"><Icon name="up" size={18} /></span>
                 </div>
-                <p className="wt-kpi-value money"><AnimatedValue value={formatBalance(cost, currency)} /></p>
+                <p className="wt-kpi-value money"><AnimatedValue locale={localeForCurrency(currency)} value={formatBalance(cost, currency)} /></p>
                 <span className="wt-kpi-detail">
                   {gain != null ? <span className="money">{formatBalance(gain, currency, true)} gain</span> : "Cost basis unavailable"}
                 </span>
@@ -382,8 +402,8 @@ export default function Dashboard({
                   <span>All-time cash flow</span>
                   <span className="wt-kpi-icon" aria-hidden="true"><Icon name="savings" size={18} /></span>
                 </div>
-                <p className="wt-kpi-value money"><AnimatedValue value={formatBalance(net, cash.currency, true)} /></p>
-                <span className="wt-kpi-detail">{income > 0 ? `${rate} savings rate · ${cash.currency}` : `No income · ${cash.currency}`}</span>
+                <p className="wt-kpi-value money"><AnimatedValue locale={localeForCurrency(cash.currency)} value={formatBalance(net, cash.currency, true)} /></p>
+                <span className="wt-kpi-detail">{income > 0 ? <><span className="money">{rate}</span>{` savings rate · ${cash.currency}`}</> : `No income · ${cash.currency}`}</span>
               </div>
 
               <div className="wt-kpi-card wt-card-spotlight wt-v63-stagger" style={{ "--i": 5 }} {...spotlight}>
@@ -391,9 +411,9 @@ export default function Dashboard({
                   <span>Total liabilities</span>
                   <span className="wt-kpi-icon" data-tone="error" aria-hidden="true"><Icon name="card" size={18} /></span>
                 </div>
-                <p className="wt-kpi-value money"><AnimatedValue value={formatBalance(totalLiabilities, currency)} /></p>
+                <p className="wt-kpi-value money"><AnimatedValue locale={localeForCurrency(currency)} value={formatBalance(totalLiabilities, currency)} /></p>
                 <span className="wt-kpi-detail">
-                  {debtRatio === null ? "Debt ratio unavailable" : `Debt ratio ${debtRatio.toFixed(1)}%`}
+                  {debtRatio === null ? "Debt ratio unavailable" : <>Debt ratio <span className="money">{debtRatio.toFixed(1)}%</span></>}
                 </span>
               </div>
             </div>
@@ -414,8 +434,29 @@ export default function Dashboard({
                     <>
                       <Suspense fallback={<SkeletonFrame height={200} label="Loading history chart…" />}>
                         <TrendChart data={snapshotChartData} currency={currency} height={200}
-                          label="Net worth by snapshot. Open snapshot history for all amounts." />
+                          label="Net worth by snapshot. Expand the table below or open snapshot history for all amounts." />
                       </Suspense>
+                      <details className="wt-chart-table-toggle">
+                        <summary>View snapshot values ({snapshotChartData.length})</summary>
+                        <div className="wt-chart-table-wrap">
+                          <table className="wt-record-table" aria-label="Snapshot values">
+                            <thead>
+                              <tr>
+                                <th scope="col">Date</th>
+                                <th scope="col" data-number="true">Net worth ({currency})</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {[...snapshotChartData].reverse().map((row, idx) => (
+                                <tr key={row.chartKey || `${row.date}-${idx}`}>
+                                  <th scope="row">{row.tooltipLabel || row.chartTick || row.date}</th>
+                                  <td data-number="true" className="money">{privacyBlur ? "Hidden" : formatBalance(row.value, currency)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </details>
                       <Button variant="tonal" onClick={() => onNavigate?.("networth")}>Snapshot history</Button>
                     </>
                   )}
@@ -446,15 +487,16 @@ export default function Dashboard({
                         <AllocationChart data={allocationData} currency={currency} animate={!reducedMotion}
                           centerLabel="Total" centerValue={totalAssetsFormatted} />
                       </Suspense>
-                      <div className="wt-alloc-legend">
+                      <ul className="wt-alloc-legend" aria-label="Allocation breakdown">
                         {allocationData.map(slice => (
-                          <div key={slice.name} className="wt-alloc-legend-row">
+                          <li key={slice.name} className="wt-alloc-legend-row">
                             <span className="wt-alloc-dot" style={{ background: slice.color }} aria-hidden="true" />
                             <span className="wt-alloc-name">{slice.name}</span>
+                            <span className="wt-alloc-legend-pct tabular-nums">{slice.pct.toFixed(1)}%</span>
                             <strong className="money">{formatCurrency(slice.value, currency)}</strong>
-                          </div>
+                          </li>
                         ))}
-                      </div>
+                      </ul>
                     </>
                   )}
                 </PanelCard>
@@ -522,7 +564,7 @@ export default function Dashboard({
                       <span className="wt-caption">{ASSET_TYPES.find(t => t.id === row.typeId)?.label || "Other"}</span>
                       <div className="wt-holding-card-foot">
                         <strong className="money">{formatBalance(row.value, rowCurrency)}</strong>
-                        <span>{qty != null ? `Qty ${qty}` : rowCurrency}</span>
+                        <span data-money={qty != null ? "" : undefined}>{qty != null ? `Qty ${qty}` : rowCurrency}</span>
                       </div>
                     </article>
                   );
@@ -559,7 +601,7 @@ export default function Dashboard({
                   <span>Income</span>
                   <span className="wt-kpi-icon" aria-hidden="true"><Icon name="income" size={18} /></span>
                 </div>
-                <p className="wt-kpi-value money"><AnimatedValue value={formatBalance(income, cash.currency)} /></p>
+                <p className="wt-kpi-value money"><AnimatedValue locale={localeForCurrency(cash.currency)} value={formatBalance(income, cash.currency)} /></p>
                 <span className="wt-kpi-detail">All time · {cash.currency}</span>
               </div>
               <div className="wt-kpi-card wt-card-spotlight wt-v63-stagger" style={{ "--i": 1 }} {...spotlight}>
@@ -567,7 +609,7 @@ export default function Dashboard({
                   <span>Expenses</span>
                   <span className="wt-kpi-icon" data-tone="error" aria-hidden="true"><Icon name="expense" size={18} /></span>
                 </div>
-                <p className="wt-kpi-value money"><AnimatedValue value={formatBalance(expense, cash.currency)} /></p>
+                <p className="wt-kpi-value money"><AnimatedValue locale={localeForCurrency(cash.currency)} value={formatBalance(expense, cash.currency)} /></p>
                 <span className="wt-kpi-detail">After marked refunds</span>
               </div>
               <div className="wt-kpi-card wt-card-spotlight wt-v63-stagger" style={{ "--i": 2 }} {...spotlight}>
@@ -575,7 +617,7 @@ export default function Dashboard({
                   <span>Net cash flow</span>
                   <span className="wt-kpi-icon" data-tone="secondary" aria-hidden="true"><Icon name="up" size={18} /></span>
                 </div>
-                <p className="wt-kpi-value money"><AnimatedValue value={formatBalance(net, cash.currency, true)} /></p>
+                <p className="wt-kpi-value money"><AnimatedValue locale={localeForCurrency(cash.currency)} value={formatBalance(net, cash.currency, true)} /></p>
                 <span className="wt-kpi-detail">Transfers excluded</span>
               </div>
               <div className="wt-kpi-card wt-card-spotlight wt-v63-stagger" style={{ "--i": 3 }} {...spotlight}>
@@ -583,51 +625,59 @@ export default function Dashboard({
                   <span>Savings rate</span>
                   <span className="wt-kpi-icon" aria-hidden="true"><Icon name="savings" size={18} /></span>
                 </div>
-                <p className="wt-kpi-value tabular-nums"><AnimatedValue value={rate} /></p>
+                <p className="wt-kpi-value tabular-nums"><AnimatedValue locale={localeForCurrency(cash.currency)} value={rate} /></p>
                 <span className="wt-kpi-detail">{income > 0 ? "Net / income" : "No income yet"}</span>
               </div>
             </div>
 
             <PanelCard className="wt-v63-stagger" style={{ "--i": 4 }}>
               <PanelTitle>Monthly cash flow</PanelTitle>
-              <PanelHint>Income vs. expenses across recent active months ({cash.currency}).</PanelHint>
+              <PanelHint>Income, expenses and net across recent months ({cash.currency}).</PanelHint>
               {monthlyBars.length === 0 || maxBarValue <= 0 ? (
                 <EmptyState compact>Add dated income and expense entries to see monthly bars.</EmptyState>
               ) : (
-                <>
-                  <div className="wt-capsule-legend">
-                    <span><span className="wt-alloc-dot" style={{ background: "var(--md-sys-color-success)" }} aria-hidden="true" />Income</span>
-                    <span><span className="wt-alloc-dot" style={{ background: "var(--md-sys-color-error)" }} aria-hidden="true" />Expenses</span>
-                  </div>
-                  <div className="wt-capsule-grid" role="img"
-                    aria-label={privacyBlur ? "Monthly cash flow chart hidden while privacy blur is active" : `Monthly income and expense bar chart for ${monthlyBars.length} months`}>
-                    {monthlyBars.map((bucket, idx) => (
-                      <div key={bucket.month} className="wt-capsule-col">
-                        <div className="wt-capsule-bars">
-                          <div
-                            className="wt-capsule-bar"
-                            data-series="income"
-                            style={{ blockSize: `${bucket.income > 0 ? Math.max(4, (bucket.income / maxBarValue) * 100) : 0}%`, "--i": idx * 2 }}
-                            title={privacyBlur ? `${bucket.month} income: hidden` : `${bucket.month} income: ${formatCurrency(bucket.income, cash.currency)}`}
-                          />
-                          <div
-                            className="wt-capsule-bar"
-                            data-series="expense"
-                            style={{ blockSize: `${bucket.expense > 0 ? Math.max(4, (bucket.expense / maxBarValue) * 100) : 0}%`, "--i": idx * 2 + 1 }}
-                            title={privacyBlur ? `${bucket.month} expenses: hidden` : `${bucket.month} expenses: ${formatCurrency(bucket.expense, cash.currency)}`}
-                          />
-                        </div>
-                        <span className="wt-capsule-label">{formatMonthLabel(bucket.month)}</span>
-                      </div>
-                    ))}
-                  </div>
-                </>
+                <figure className="wt-chart-figure">
+                  <Suspense fallback={<SkeletonFrame height={240} label="Loading monthly cash flow chart…" />}>
+                    <TrendChart
+                      data={cashFlowTrend}
+                      currency={cash.currency}
+                      cashFlow
+                      height={240}
+                      label="Monthly income, expenses and net cash flow. Expand the table below for exact totals."
+                    />
+                  </Suspense>
+                  <details className="wt-chart-table-toggle">
+                    <summary>View monthly totals ({cashFlowTrend.length})</summary>
+                    <div className="wt-chart-table-wrap">
+                      <table className="wt-record-table" aria-label="Monthly cash flow totals">
+                        <thead>
+                          <tr>
+                            <th scope="col">Month</th>
+                            <th scope="col" data-number="true">Income</th>
+                            <th scope="col" data-number="true">Expenses</th>
+                            <th scope="col" data-number="true">Net</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {[...cashFlowTrend].reverse().map(bucket => (
+                            <tr key={bucket.monthKey}>
+                              <th scope="row">{bucket.tooltipLabel}</th>
+                              <td data-number="true" className="money">{privacyBlur ? "Hidden" : formatBalance(bucket.income, cash.currency)}</td>
+                              <td data-number="true" className="money">{privacyBlur ? "Hidden" : formatBalance(bucket.expense, cash.currency)}</td>
+                              <td data-number="true" className="money">{privacyBlur ? "Hidden" : formatBalance(bucket.net, cash.currency, true)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </details>
+                </figure>
               )}
             </PanelCard>
 
             <PanelCard className="wt-v63-stagger" style={{ "--i": 5 }}>
               <PanelTitle>Cash flow entries</PanelTitle>
-              {cashDetails}
+              {cashNotes}
               {combinedCashflow.length === 0
                 ? <EmptyState compact>Add income and expense entries to view cash flow.</EmptyState>
                 : <Records key={cash.currency} label="Cash flow entries" rows={combinedCashflow}

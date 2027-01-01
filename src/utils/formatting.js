@@ -2,6 +2,10 @@
 
 import { CURRENCIES } from '../constants';
 
+export function localeForCurrency(currency = "INR") {
+  return currency === "INR" ? "en-IN" : "en-US";
+}
+
 // Use the full value for records, form previews, and chart tooltips. Only axes
 // and compact dashboard tiles use abbreviated values.
 export function formatBalance(value, currency = "INR", signed = false, minimumFractionDigits = 0) {
@@ -9,7 +13,7 @@ export function formatBalance(value, currency = "INR", signed = false, minimumFr
   const amount = Number(value);
   if (!Number.isFinite(amount)) return "—";
   const symbol = CURRENCIES.find(item => item.code === currency)?.symbol ?? (currency + " ");
-  const digits = Math.abs(amount).toLocaleString("en-IN", { minimumFractionDigits, maximumFractionDigits: 2 });
+  const digits = Math.abs(amount).toLocaleString(localeForCurrency(currency), { minimumFractionDigits, maximumFractionDigits: 2 });
   const sign = /^0(?:\.0+)?$/.test(digits) ? "" : amount < 0 ? "−" : signed ? "+" : "";
   return sign + symbol + digits;
 }

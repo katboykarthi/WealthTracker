@@ -44,6 +44,7 @@ export function HoldToDeleteButton({ onConfirm, disabled = false, children = "Ho
       onPointerUp={cancel}
       onPointerLeave={cancel}
       onPointerCancel={cancel}
+      onBlur={cancel}
       onClick={event => {
         // Allow keyboard activation (detail === 0) as the accessible fallback inside the confirm dialog.
         if (event.detail === 0 && !disabled) onConfirm?.();

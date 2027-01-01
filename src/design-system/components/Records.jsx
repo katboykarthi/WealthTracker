@@ -108,6 +108,7 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowActions, fi
   const [ids, setIds] = useState(new Set());
   const [pending, setPending] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const confirmingRef = useRef(false);
   const cancelledRef = useRef(false);
   const status = useRef(null);
@@ -124,7 +125,7 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowActions, fi
   const visible = rows.slice(start, start + pageSize);
   const selected = ids.size ? rows.filter(row => ids.has(selectionKey(row))) : [];
   const count = visible.filter(row => ids.has(selectionKey(row))).length;
-  const checked = count === visible.length;
+  const checked = visible.length > 0 && count === visible.length;
   const changed = pending && (selected.length !== pending.length || pending.some((row, i) => row !== selected[i]));
   const blocked = pending?.some(row => !canDelete(row));
   const hasActionCol = Boolean(onEdit || rowActions);
@@ -192,6 +193,7 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowActions, fi
     cancelledRef.current = true;
     confirmingRef.current = false;
     setDeleting(false);
+    setDeleteError("");
     setPending(null);
   }
 
@@ -210,6 +212,7 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowActions, fi
     confirmingRef.current = true;
     cancelledRef.current = false;
     setDeleting(true);
+    setDeleteError("");
     const collapseLast = targets.length === rows.length && targets.length === 1;
     const node = collapseLast ? rowRefs.current.get(rowKey(targets[0])) : null;
     if (node) {
@@ -221,9 +224,34 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowActions, fi
       }
     }
     if (cancelledRef.current) return;
-    targets.forEach(row => onDelete(selectionKey(row)));
+    const results = targets.map(row => {
+      try {
+        return { row, value: onDelete(selectionKey(row)) };
+      } catch (error) {
+        return { row, error };
+      }
+    });
+    const asyncResults = results.filter(item => typeof item.value?.then === "function");
+    let failedRows = results.filter(item => item.error).map(item => item.row);
+    if (asyncResults.length > 0) {
+      const settled = await Promise.allSettled(asyncResults.map(item => item.value));
+      if (cancelledRef.current) return;
+      settled.forEach((outcome, index) => {
+        if (outcome.status === "rejected") failedRows = [...failedRows, asyncResults[index].row];
+      });
+    }
     confirmingRef.current = false;
     setDeleting(false);
+    if (failedRows.length > 0) {
+      setIds(new Set(failedRows.map(selectionKey)));
+      setPending(failedRows);
+      setDeleteError(
+        failedRows.length === 1
+          ? "Could not delete this record. Check your connection and try again."
+          : `Could not delete ${failedRows.length} records. Check your connection and try again.`
+      );
+      return;
+    }
     setIds(new Set());
     setPending(null);
     status.current?.focus();
@@ -238,7 +266,8 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowActions, fi
   function onRowPointerDown(event, row) {
     if (event.pointerType !== "touch") return;
     if (event.target.closest("button, input, label, a")) return;
-    swipeState.current = { x: event.clientX, y: event.clientY, el: event.currentTarget, row, dx: 0 };
+    const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
+    swipeState.current = { x: event.clientX, y: event.clientY, el: event.currentTarget, row, dx: 0, rtl };
   }
 
   function onRowPointerMove(event) {
@@ -250,20 +279,20 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowActions, fi
       swipeState.current = null;
       return;
     }
-    const clamped = Math.max(-88, Math.min(0, dx));
+    const clamped = drag.rtl ? Math.min(88, Math.max(0, dx)) : Math.max(-88, Math.min(0, dx));
     drag.dx = clamped;
     drag.el.style.transform = clamped ? `translateX(${clamped}px)` : "";
-    drag.el.toggleAttribute("data-swiping", clamped <= -16);
+    drag.el.toggleAttribute("data-swiping", Math.abs(clamped) >= 16);
   }
 
   function onRowPointerEnd() {
     const drag = swipeState.current;
     if (!drag) return;
-    const { el, dx, row } = drag;
+    const { el, dx, row, rtl } = drag;
     swipeState.current = null;
     el.style.transform = "";
     el.removeAttribute("data-swiping");
-    if (dx <= -60) {
+    if (rtl ? dx >= 60 : dx <= -60) {
       if (onDelete && canDelete(row)) {
         setIds(new Set([selectionKey(row)]));
         setPending([row]);
@@ -381,6 +410,7 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowActions, fi
             </HoldToDeleteButton>
             <Button variant="tonal" disabled={changed || blocked || deleting} onClick={confirm}>Delete permanently</Button>
           </>}>
+          {deleteError && <p role="alert" className="wt-loss">{deleteError}</p>}
           {changed ? <p role="alert">The selection changed. Close this dialog and review the records again.</p> :
             <>This cannot be undone. Hold the button for 1.2s (release cancels), or press Delete permanently for keyboard confirmation.
               <ul className="wt-delete-list">

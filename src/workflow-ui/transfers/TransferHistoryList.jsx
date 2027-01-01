@@ -1,3 +1,4 @@
+import { useState } from "react";
 import Icon from "../../design-system/Icon";
 import { Button } from "../../design-system/components/Controls";
 import { StateView } from "../shared/StateView";
@@ -5,6 +6,8 @@ import { StatusPill } from "../shared/StatusPill";
 import { MoneyValue } from "../shared/MoneyValue";
 import { StateNotice } from "../shared/StateNotice";
 import "./transfers.css";
+
+const PAGE_SIZE = 25;
 
 const STATUS_META = {
   pending: { label: "Pending", icon: "pending", tone: "info" },
@@ -26,7 +29,10 @@ export function TransferHistoryList({
   onReverseTransfer,
   onCreateTransfer,
 }) {
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const resolvedState = state === "ready" && transfers.length === 0 ? "empty" : state;
+  const visibleTransfers = transfers.slice(0, visibleCount);
+  const remaining = transfers.length - visibleTransfers.length;
 
   return (
     <section className="wt-wf-surface wt-xfer" aria-label="Transfer history">
@@ -56,7 +62,7 @@ export function TransferHistoryList({
         onEmptyAction={!readOnly && !disabled && !offline ? onCreateTransfer : undefined}
       >
         <ul className="wt-wf-group wt-wf-reset-list" aria-label="Recorded transfers">
-          {transfers.map(item => {
+          {visibleTransfers.map(item => {
             const meta = STATUS_META[item.status] || STATUS_META.invalid;
             const locked = disabled || offline || readOnly;
             return (
@@ -106,6 +112,13 @@ export function TransferHistoryList({
             );
           })}
         </ul>
+        {remaining > 0 && (
+          <div className="wt-wf-actions">
+            <Button variant="tonal" onClick={() => setVisibleCount(count => count + PAGE_SIZE)}>
+              Show more ({remaining} remaining)
+            </Button>
+          </div>
+        )}
       </StateView>
     </section>
   );

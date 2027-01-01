@@ -3,11 +3,9 @@ import Icon from "../../design-system/Icon";
 import ThemePicker from "../../features/settings/appearance/ThemePicker";
 
 const Header = styled.header(({ $isMobile, $scrolled }) => ({
-  minBlockSize: $scrolled ? 52 : ($isMobile ? 60 : 64),
+  minBlockSize: $isMobile ? 60 : 64,
   padding: $isMobile ? "0 12px" : "0 20px",
-  marginBlockStart: $scrolled
-    ? ($isMobile ? "calc(4px + env(safe-area-inset-top, 0px))" : 6)
-    : ($isMobile ? "calc(8px + env(safe-area-inset-top, 0px))" : 12),
+  marginBlockStart: $isMobile ? "calc(8px + env(safe-area-inset-top, 0px))" : 12,
   marginInline: $isMobile ? 8 : 12,
   borderRadius: "var(--wt-radius-card, 22px)",
   boxShadow: $scrolled ? "0 14px 32px rgba(0, 0, 0, 0.22)" : "0 18px 40px rgba(0, 0, 0, 0.16)",
@@ -21,6 +19,11 @@ const Header = styled.header(({ $isMobile, $scrolled }) => ({
   WebkitBackdropFilter: "var(--wt-glass-blur-heavy)",
   border: $scrolled ? "1px solid var(--wt-glass-border-strong)" : "1px solid var(--wt-glass-border)",
   transition: "min-block-size var(--motion-tab-ms) var(--motion-ease-enter), margin-block-start var(--motion-tab-ms) var(--motion-ease-enter), background var(--motion-tab-ms) var(--motion-ease-enter), border-color var(--motion-tab-ms) var(--motion-ease-enter), box-shadow var(--motion-tab-ms) var(--motion-ease-enter)",
+  "@media (max-width: 360px)": {
+    padding: "0 8px",
+    marginInline: 6,
+    gap: 6,
+  },
 }));
 const Brand = styled.button({
   border: "none",
@@ -33,6 +36,7 @@ const Brand = styled.button({
   padding: 0,
   color: "var(--md-sys-color-on-surface)",
   textAlign: "start",
+  "@media (max-width: 360px)": { gap: 6 },
 });
 const Mark = styled.span({
   flexShrink: 0,
@@ -45,6 +49,7 @@ const Mark = styled.span({
   color: "var(--md-sys-color-on-primary-container)",
   border: "1px solid var(--wt-glass-border-strong)",
   font: "var(--type-title)",
+  "@media (max-width: 360px)": { inlineSize: 30, blockSize: 30, borderRadius: 9 },
 });
 const Title = styled.span({
   font: "var(--type-title)",
@@ -53,17 +58,19 @@ const Title = styled.span({
   whiteSpace: "nowrap",
   overflow: "hidden",
   textOverflow: "ellipsis",
+  "@media (max-width: 360px)": { fontSize: "1rem", letterSpacing: "-.03em" },
 });
 const Actions = styled.div({
   display: "inline-flex",
   alignItems: "center",
   gap: 6,
   flexShrink: 0,
+  "@media (max-width: 360px)": { gap: 2 },
 });
 const BlurToggle = styled.button(({ $active }) => ({
   minBlockSize: "var(--target)",
   inlineSize: "var(--target)",
-  border: $active ? "1px solid var(--wt-hero-border)" : "1px solid transparent",
+  border: $active ? "1px solid var(--md-sys-color-primary)" : "1px solid transparent",
   borderRadius: "50%",
   display: "grid",
   placeItems: "center",
@@ -126,12 +133,12 @@ export default function TopNavbar({
   return (
     <Header $isMobile={isMobile} $scrolled={headerScrolled}>
       {isMobile ? (
-        <Brand type="button" onClick={onDashboardClick} aria-label="WealthTracker dashboard">
+        <Brand type="button" onClick={onDashboardClick} aria-label={`${pageLabel || "WealthTracker"} — go to Dashboard`}>
           <Mark aria-hidden="true"><Icon name="up" size={18} /></Mark>
-          <Title $isMobile={isMobile}>WealthTracker</Title>
+          <Title $isMobile={isMobile}>{pageLabel || "WealthTracker"}</Title>
         </Brand>
       ) : (
-        <Brand type="button" onClick={onDashboardClick} title="Go to Dashboard">
+        <Brand type="button" onClick={onDashboardClick} title="Go to Dashboard" aria-label={`${pageLabel || sectionLabel || "WealthTracker"} — go to Dashboard`}>
           <Crumb>{pageLabel || sectionLabel || "WealthTracker"}</Crumb>
         </Brand>
       )}

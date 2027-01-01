@@ -348,7 +348,7 @@ export default function ImportPage({ liabilities, initialAccountId, assets, goal
             <option value="mapped">{wealth ? "Angel One reports" : "Map bank statement"}</option>
             <option value="standard">Standard import</option>
           </SelectField>
-          {wealth && !trades && !mapped && !actions && <ChoiceGroup label="Import mode" value={mode} disabled={busy} onChange={setMode}
+          {wealth && !trades && !mapped && !actions && <ChoiceGroup variant="tonal" label="Import mode" value={mode} disabled={busy} onChange={setMode}
             options={[{ id: "update", label: "Update matches" }, { id: "append", label: "Append" }]} />}
         </div>
         <span className="wt-caption">

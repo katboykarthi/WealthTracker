@@ -1,5 +1,6 @@
 .wt-tabs {
   position: relative;
+  isolation: isolate;
   display: inline-flex;
   gap: 4px;
   flex: none;
@@ -25,13 +26,12 @@
   background: var(--md-sys-color-primary);
   pointer-events: none;
   opacity: 0;
-  will-change: transform;
 }
 .wt-tabs > button {
   position: relative;
   z-index: 1;
   flex: 0 0 auto;
-  min-block-size: 40px;
+  min-block-size: 44px;
   color: var(--md-sys-color-on-surface-variant);
   border: none;
   background: transparent;
@@ -51,6 +51,9 @@
 .wt-tabs > [aria-selected="true"] {
   font-weight: 720;
   color: var(--md-sys-color-on-primary);
+}
+.wt-tabs:not([data-pill-ready="true"]) > [aria-selected="true"] {
+  background: var(--md-sys-color-primary);
 }
 .wt-tabs > button:focus-visible {
   outline-offset: -3px;

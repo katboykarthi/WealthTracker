@@ -113,7 +113,7 @@ export default function AssetsPage({
       {a.note && <span className="wt-caption">{a.note}</span>}
       {a.record.holdingImport?.report && <ReportDetails report={a.record.holdingImport.report} current={a.cmp} />}
       {a.trades && Number.isSafeInteger(a.realizedMinor) && ["INR", "USD"].includes(currency) &&
-        <span className="wt-caption">Realized {display(a.realizedMinor || 0, currency)}</span>}</> },
+        <span className="wt-caption">Realized <span className="money">{display(a.realizedMinor || 0, currency)}</span></span>}</> },
     { label: "Quantity", numeric: true, render: quantity },
     { label: "Current value", numeric: true, render: a => formatBalance(a.value, a.currency || currency) },
     { label: "Invested", numeric: true, render: a => formatBalance(a.cost, currency) },
@@ -143,10 +143,10 @@ export default function AssetsPage({
         : <>
             <Summary items={[
               { label: "Current value", icon: "wallet", value: formatBalance(total, currency) },
-              { label: "Known cost", icon: "savings", value: formatBalance(cost, currency),
+              { label: "Known cost", icon: "savings", tone: "neutral", value: formatBalance(cost, currency),
                 detail: covered + " of " + assets.length + " with cost" },
               { label: "Gain / loss", icon: gain == null ? "timeline" : gain >= 0 ? "up" : "down",
-                tone: gain == null ? "primary" : gain >= 0 ? "success" : "error",
+                tone: gain == null ? "neutral" : gain >= 0 ? "success" : "error",
                 value: formatBalance(gain, currency, true), detail: returnLabel(gain, cost) },
             ]} />
             {(report || prices.length > 0) && <div className="wt-form-actions">

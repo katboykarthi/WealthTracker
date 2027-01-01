@@ -119,6 +119,9 @@
 :root[data-backdrop="rose"] .wt-pixel-aura {
   background: #e7d4cb;
 }
+@media (prefers-reduced-transparency: reduce), (prefers-reduced-motion: reduce) {
+  .wt-pixel-aura-grain { display: none; }
+}
 @media (forced-colors: active) {
   .wt-pixel-aura { display: none; }
 }
