@@ -1,9 +1,11 @@
+import { lazy, Suspense } from "react";
 import { QuoteContext } from "./features/wealth/useStockSession";
 import { isFirebaseConfigured } from "./firebase";
 import { useTrackerRuntime } from "./hooks/useTrackerRuntime";
 import EntryGate from "./features/auth/EntryGate";
-import AppWorkspace from "./components/layout/AppWorkspace";
 import { renderAppRoute } from "./routes";
+
+const AppWorkspace = lazy(() => import("./components/layout/AppWorkspace"));
 
 export default function App() {
   const {
@@ -136,6 +138,7 @@ export default function App() {
 
   return (
     <QuoteContext.Provider value={stockSession}>
+    <Suspense fallback={<EntryGate authLoading isFirebaseConfigured={isFirebaseConfigured} handleSignOut={handleSignOut} handleGoogleSignIn={handleGoogleSignIn} signInBusy={false} authError="" authUser={authUser} cloudLoading={false} cloudHydrated={false} onStart={() => {}} />}>
     <AppWorkspace
       key={authUser.uid}
       isMobile={isMobile}
@@ -157,6 +160,7 @@ export default function App() {
       onResumeToast={resumeToast}
       user={authUser}
     />
+    </Suspense>
     </QuoteContext.Provider>
   );
 }
