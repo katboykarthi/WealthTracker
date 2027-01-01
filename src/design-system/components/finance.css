@@ -22,7 +22,12 @@
 .wt-finance > header { justify-content: space-between; }
 .wt-history-toggle { cursor: pointer; min-block-size: var(--target); padding-block: var(--space-3); }
 .wt-finance > .wt-field { max-inline-size: 22rem; }
-.wt-finance > .wt-tabs { max-inline-size: 100%; justify-self: start; }
+.wt-finance > .wt-tabs {
+  max-inline-size: 100%;
+  justify-self: start;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
 @media (min-width: 768px) {
   .wt-finance > .wt-tabs { inline-size: fit-content; }
 }

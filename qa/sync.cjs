@@ -133,7 +133,7 @@ async function checkSync(context, out, errors, checks) {
     await page.evaluate(() => sessionStorage.removeItem("fixture.written"));
     await button("Money").click();
     await page.getByRole("tab", { name: "Expenses", exact: true }).click();
-    await button("Edit Train pass").click();
+    await rowAction(page, "Train pass", "Edit");
     await page.getByLabel("Amount (INR)", { exact: true }).fill("175.50");
   };
   await page.addInitScript(() => localStorage.setItem("wealthtracker.theme.mode", new URLSearchParams(location.search).get("mode")));
@@ -184,7 +184,7 @@ async function checkSync(context, out, errors, checks) {
       await event("compete");
       await button("Save changes").click();
       await button("Review changes").waitFor();
-      await table.getByText("₹175.5", { exact: true }).waitFor();
+      await table.getByText("₹175.50", { exact: true }).waitFor();
       assert.equal(await saved(), null);
       await page.getByText("Expense updated successfully").waitFor({ state: "hidden" });
       await page.screenshot({ path: path.join(out, width + "-SyncAlert.png") });
@@ -217,15 +217,15 @@ async function checkSync(context, out, errors, checks) {
       assert(await review.getByRole("radio", { name: "Cloud", exact: true }).isChecked());
       await audit(page, width + "-sync-retry", errors, checks);
       await button("Apply changes").click();
-      await table.getByText("₹195", { exact: true }).waitFor();
+      await table.getByText("₹195.00", { exact: true }).waitFor();
       await table.getByText("Cloud addition").waitFor();
       assert.equal(await saved(), null);
       assert.equal(await button("Review changes").count(), 0);
 
       await load("same-id&mode=" + theme);
       await button("Save changes").click();
-      await table.getByText("₹175.5", { exact: true }).waitFor();
-      await table.getByText("₹35", { exact: true }).waitFor();
+      await table.getByText("₹175.50", { exact: true }).waitFor();
+      await table.getByText("₹35.00", { exact: true }).waitFor();
       await page.getByRole("checkbox", { name: "Select Lunch" }).check();
       await button("Delete (1)").click();
       await button("Delete permanently").click();
@@ -275,11 +275,11 @@ async function checkSync(context, out, errors, checks) {
       await button("Money").click();
       await page.getByRole("tab", { name: "Expenses", exact: true }).click();
       await button("Possible duplicates").press("Enter");
-      await button("Edit Lunch").waitFor({ state: "hidden" });
+      await page.getByRole("button", { name: "Actions for Lunch", exact: true }).waitFor({ state: "hidden" });
       assert.equal(await table.getByText("Possible duplicate. Same date, name and amount.").count(), 2);
       await page.screenshot({ path: path.join(out, width + "-DuplicateExpenses.png") });
       await button("Clear filters").click();
-      await button("Edit Lunch").waitFor();
+      await waitRowAction(page, "Lunch");
       assert.equal(await saved(), null);
 
       await page.goto("https://fixture.test/?scenario=duplicates&mode=" + theme);

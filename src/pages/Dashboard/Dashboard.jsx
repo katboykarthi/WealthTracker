@@ -242,12 +242,15 @@ export default function Dashboard({
     onAddAsset?.(selectedType);
   };
 
-  const cashDetails = <>
-    <CashCurrency cash={cash} />
+  const cashNotes = <>
     <PanelHint>All time · {cash.currency} only</PanelHint>
     <CashWarning totals={totals} />
     {combinedCashflow.some(row => row.cashTreatment) &&
       <PanelHint>Transfers are excluded from totals. Refunds reduce expenses.</PanelHint>}
+  </>;
+  const cashDetails = <>
+    <CashCurrency cash={cash} />
+    {cashNotes}
   </>;
 
   const totalAssetsFormatted = totalAssets != null ? formatCurrency(totalAssets, currency) : "—";
@@ -674,7 +677,7 @@ export default function Dashboard({
 
             <PanelCard className="wt-v63-stagger" style={{ "--i": 5 }}>
               <PanelTitle>Cash flow entries</PanelTitle>
-              {cashDetails}
+              {cashNotes}
               {combinedCashflow.length === 0
                 ? <EmptyState compact>Add income and expense entries to view cash flow.</EmptyState>
                 : <Records key={cash.currency} label="Cash flow entries" rows={combinedCashflow}

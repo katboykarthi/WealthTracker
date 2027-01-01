@@ -381,6 +381,7 @@ export default function Sidebar({ navigationRef, sections, activeSection, onNavi
       {user && (
         <UserChip
           $collapsed={collapsed}
+          role={collapsed ? "group" : undefined}
           title={collapsed ? [user.displayName || "Account", user.email].filter(Boolean).join(" · ") : undefined}
           aria-label={collapsed ? [user.displayName || "Account", user.email].filter(Boolean).join(" · ") : undefined}
         >

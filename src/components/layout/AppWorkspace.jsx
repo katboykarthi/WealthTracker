@@ -85,6 +85,7 @@ export default function AppWorkspace({
   const focusedSection = useRef(null);
   // The rail and dock replace each other at the mobile breakpoint.
   const navigationRef = useCallback(node => {
+    if (!node) return undefined;
     if (focusedSection.current) {
       const target = [...node.querySelectorAll("[data-section]")].find(
         button => button.dataset.section === focusedSection.current);
@@ -138,6 +139,7 @@ export default function AppWorkspace({
       <PageContainer
         scroll={scroll}
         isMobile={isMobile}
+        scrolled={headerScrolled}
         topBar={(
           <TopNavbar
             privacy={{ privateView, changePrivacy, temporary }}
@@ -186,8 +188,9 @@ export default function AppWorkspace({
           <ToastChip
             role={toast.type === "error" ? "alert" : "status"}
             $type={toast.type}
-            onMouseEnter={onPauseToast}
-            onMouseLeave={onResumeToast}
+            onPointerLeave={event => {
+              if (event.pointerType !== "touch") onResumeToast();
+            }}
             onFocus={onPauseToast}
             onBlur={onResumeToast}
             onPointerDown={event => {
@@ -196,6 +199,7 @@ export default function AppWorkspace({
               }
             }}
             onPointerMove={event => {
+              if (event.pointerType === "mouse" || event.pointerType === "pen") onPauseToast();
               const drag = toastSwipe.current;
               if (!drag) return;
               drag.dx = event.clientX - drag.x;

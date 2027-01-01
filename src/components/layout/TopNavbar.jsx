@@ -3,11 +3,9 @@ import Icon from "../../design-system/Icon";
 import ThemePicker from "../../features/settings/appearance/ThemePicker";
 
 const Header = styled.header(({ $isMobile, $scrolled }) => ({
-  minBlockSize: $scrolled ? 52 : ($isMobile ? 60 : 64),
+  minBlockSize: $isMobile ? 60 : 64,
   padding: $isMobile ? "0 12px" : "0 20px",
-  marginBlockStart: $scrolled
-    ? ($isMobile ? "calc(4px + env(safe-area-inset-top, 0px))" : 6)
-    : ($isMobile ? "calc(8px + env(safe-area-inset-top, 0px))" : 12),
+  marginBlockStart: $isMobile ? "calc(8px + env(safe-area-inset-top, 0px))" : 12,
   marginInline: $isMobile ? 8 : 12,
   borderRadius: "var(--wt-radius-card, 22px)",
   boxShadow: $scrolled ? "0 14px 32px rgba(0, 0, 0, 0.22)" : "0 18px 40px rgba(0, 0, 0, 0.16)",

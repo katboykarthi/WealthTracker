@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const fs = require("node:fs/promises");
 const { audit } = require("./appearance.cjs");
-const { rowAction } = require("./row-action.cjs");
+const { rowAction, waitRowAction } = require("./row-action.cjs");
 
 module.exports = async function checkBook(context, out, errors, checks) {
   const page = await context.newPage();
@@ -80,16 +80,17 @@ module.exports = async function checkBook(context, out, errors, checks) {
       assert.equal(await button("Correct").count(), 1);
       await button("Plan").click();
       await page.getByRole("tab", { name: "Allocation", exact: true }).click();
-      await button("Explore geographic exposure").click();
+      await button("Geographic exposure").click();
       await page.getByRole("combobox", { name: "Region for Wallet", exact: true }).selectOption("Asia");
       await audit(page, width + "-region-save", errors, checks);
       await button("Save regions").click();
       await page.getByRole("dialog").waitFor({ state: "hidden" });
-      await button("Explore geographic exposure").click();
+      await button("Geographic exposure").click();
       assert.equal(await page.getByRole("combobox", { name: "Region for Wallet", exact: true }).inputValue(), "Asia");
       assert.equal(await page.getByRole("combobox", { name: "Region for Till", exact: true }).inputValue(), "");
       await button("Done").click();
-      await button("Monthly investment plan (INR)").click();
+      await page.getByRole("combobox", { name: "Plan currency", exact: true }).selectOption("INR");
+      await button("Monthly investment plan").click();
       await page.getByRole("combobox", { name: "Instrument 1", exact: true }).selectOption("0");
       await field("Monthly amount 1 (INR)").fill("125.25");
       await button("Add instrument").click();
@@ -109,7 +110,8 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await page.getByText(/Save unconfirmed/).waitFor();
       await button("Save monthly plan").click();
       await page.getByRole("dialog").waitFor({ state: "hidden" });
-      await button("Monthly investment plan (INR)").click();
+      await page.getByRole("combobox", { name: "Plan currency", exact: true }).selectOption("INR");
+      await button("Monthly investment plan").click();
       assert.equal(await field("Monthly amount 2 (INR)").inputValue(), "74.75");
       await button("Cancel").click();
       const savedPlan = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
@@ -208,7 +210,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await page.getByRole("tab", { name: "All transfers", exact: true }).click();
       await transfers.getByText("Reversed", { exact: true }).waitFor();
       assert.equal(await button("Reverse").count(), 0);
-      await page.getByRole("tab", { name: "All transfers", exact: true }).click();
+      await page.getByRole("tab", { name: "Account", exact: true }).click();
       await button("Link record").click();
       const unlinked = page.getByRole("combobox", { name: "Unlinked cash record" });
       assert.match(await unlinked.locator("option:checked").innerText(), /Train pass/);
@@ -323,7 +325,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await bank.getByText(/2 possible duplicates/).waitFor();
       assert(await button("Import 0").isDisabled());
       await button("Cancel").click();
-      await button("Show history cards").click();
+      await button("Show card view").click();
       await audit(page, width + "-import-cards", errors, checks);
       await button("Undo import").click();
       await bank.getByText(/reverses 2 active account postings/).waitFor();
@@ -340,6 +342,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await bank.getByRole("textbox", { name: /Account nickname/ }).fill("Old nickname");
       await button("Import 2").click();
       await page.getByText("Saved 2 records.").waitFor();
+      await button("Show table view").click();
       const oldRows = await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
       const manage = async () => {
         await page.locator("tbody tr").first().getByRole("button", { name: /^Actions for / }).click();
@@ -390,7 +393,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await page.getByText("Saved.", { exact: true }).waitFor();
       await audit(page, width + "-categories", errors, checks);
       await page.screenshot({ path: path.join(out, width + "-Categories.png"), fullPage: true });
-      await button("Hide categories").click();
+      await bank.getByRole("button", { name: "Close", exact: true }).click();
       await button("Add expense").click();
       await bank.getByRole("combobox", { name: /^Category/ }).selectOption({ label: "Travel" });
       await field("Expense name").fill("Sample fare");
@@ -415,7 +418,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await bank.getByText("Save could not be confirmed").waitFor();
       assert(await field("Amount (INR)").isDisabled());
       await button("Retry payment").click();
-      await button("Edit Sample fare").click();
+      await rowAction(page, "Sample fare", "Edit");
       await field("Amount (INR)").fill("2");
       await button("Save changes").click();
       await bank.getByRole("alert").filter({ hasText: "reverse the link" }).waitFor();
@@ -468,6 +471,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       assert.equal(classified.moneyPlan.categories[0].name, "Trips");
       assert.equal(classified.expenses.find(row => row.name === "Ticket").categoryId, paid.expenses.at(-1).categoryId);
       assert.deepEqual(classified.accountBook, paid.accountBook);
+      await bank.getByRole("button", { name: "Close", exact: true }).click();
       await page.getByRole("tab", { name: "Insights", exact: true }).click();
       await button("Explore activity").click();
       const query = field("Search activity");
@@ -758,15 +762,15 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await page.getByRole("combobox", { name: "Entry currency" }).selectOption("USD");
       await field("Amount (USD)").fill("105.45");
       await button("Save income").click();
-      await button("Edit Consulting").waitFor();
+      await waitRowAction(page, "Consulting");
       assert.equal(await cash.inputValue(), "USD");
       await tab("Expenses");
-      assert.equal(await button("Edit Train pass").count(), 0);
+      assert.equal(await page.getByRole("button", { name: "Actions for Train pass", exact: true }).count(), 0);
       await button("Add expense").click();
       await field("Expense name").fill("Membership");
       await field("Amount (USD)").fill("20.15");
       await button("Save expense").click();
-      await button("Edit Membership").waitFor();
+      await waitRowAction(page, "Membership");
       await tab("Insights");
       assert.equal(await cash.inputValue(), "USD");
       await tab("Accounts");
@@ -798,8 +802,8 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await page.getByText("No limit set", { exact: true }).waitFor();
       await page.getByText("INR 185.00", { exact: true }).waitFor();
       await tab("Expenses");
-      await button("Edit Train pass").waitFor();
-      assert.equal(await button("Edit Membership").count(), 0);
+      await waitRowAction(page, "Train pass");
+      assert.equal(await page.getByRole("button", { name: "Actions for Membership", exact: true }).count(), 0);
 
       await page.goto("https://fixture.test/?quarterly");
       await button("Money").click();

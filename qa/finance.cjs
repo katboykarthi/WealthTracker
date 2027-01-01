@@ -43,7 +43,8 @@ async function checkFinance(context, out, errors, checks) {
     const key = page.viewportSize().width + "-" + name;
     const clipped = await page.locator(".wt-finance, .wt-modal-content, .wt-finance *, .wt-modal-content *")
       .evaluateAll(nodes => nodes.filter(n => n.clientWidth && n.scrollWidth > n.clientWidth + 2 &&
-        !n.matches("input, select, thead, .recharts-wrapper *") && !n.closest("thead"))
+        !n.matches("input, select, thead, .recharts-wrapper *") && !n.closest("thead") &&
+        getComputedStyle(n).clipPath !== "inset(50%)")
         .map(n => n.tagName + "." + n.className + " " + n.scrollWidth + "/" + n.clientWidth));
     if (clipped.length) errors.push(key + " overflow: " + clipped.join(", "));
     if (scan) await audit(page, key, errors, checks);
@@ -121,7 +122,7 @@ async function checkFinance(context, out, errors, checks) {
       }
       await load(width, "cash", theme);
       await button("Money").click();
-      await button("Edit Local interest").click();
+      await rowAction(page, "Local interest", "Edit");
       const treatment = dialog.getByRole("combobox", { name: "Include in reports as" });
       await treatment.selectOption("refund");
       await button("Save changes").click();
@@ -130,7 +131,7 @@ async function checkFinance(context, out, errors, checks) {
       await button("Refunds").click();
       assert.equal(await table.getByRole("rowheader").count(), 1);
       await tab("Expenses");
-      await button("Edit Local fee").click();
+      await rowAction(page, "Local fee", "Edit");
       await treatment.selectOption("transfer");
       await button("Save changes").click();
       await summary.getByText("−₹0.10", { exact: true }).waitFor();
@@ -144,7 +145,7 @@ async function checkFinance(context, out, errors, checks) {
       await table.getByText("150.0%").waitFor();
       assert.equal(await page.getByText("Highest expense").count(), 0);
       await tab("Income");
-      await button("Edit Local interest").click();
+      await rowAction(page, "Local interest", "Edit");
       assert.equal(await treatment.inputValue(), "refund");
       await treatment.selectOption("standard");
       const incomeType = dialog.getByRole("combobox", { name: "Income type" });
@@ -177,7 +178,7 @@ async function checkFinance(context, out, errors, checks) {
       await period.selectOption("this_month");
       await table.getByText(today, { exact: true }).first().waitFor();
       await button("Plan").click();
-      await button("New goal").click();
+      await button("New goal").first().click();
       await field("Goal name").fill("Reading fund");
       await field("Target (INR)").fill("10");
       await dialog.getByRole("radio", { name: "Savings" }).check();
@@ -205,11 +206,13 @@ async function checkFinance(context, out, errors, checks) {
       await load(width, "cash", theme);
       const unit = page.getByRole("combobox", { name: "Cash flow currency" });
       const totals = page.locator(".wt-summary");
-      await page.getByText("−₹0.01", { exact: true }).waitFor();
-      await totals.getByText("-3.3%").waitFor();
+      const cashRow = page.locator(".wt-financial-row").filter({ hasText: "Net cash flow" });
+      const cashKpi = page.locator(".wt-kpi-card").filter({ hasText: "All-time cash flow" });
+      await cashRow.getByText("−₹0.01", { exact: true }).waitFor();
+      await cashKpi.getByText("-3.3%").waitFor();
       await unit.selectOption("USD");
-      await page.getByText("+USD 80", { exact: true }).waitFor();
-      await totals.getByText("79.2%").waitFor();
+      await cashRow.getByText("+USD 80", { exact: true }).waitFor();
+      await cashKpi.getByText("79.2%").waitFor();
       await page.getByRole("heading", { name: "Net worth · INR" }).waitFor();
       await check("cash-dashboard", true);
       await tab("Cash flow");
@@ -222,7 +225,7 @@ async function checkFinance(context, out, errors, checks) {
       await tab("Insights");
       await period.selectOption("all");
       await page.getByText(/Totals include 1 undated entry/).waitFor();
-      await table.getByText("+USD 79", { exact: true }).waitFor();
+      await table.getByText("+USD 79.00", { exact: true }).waitFor();
       await page.locator(".wt-financial-row").filter({ hasText: "Highest expense" }).getByText(/Train/).waitFor();
       await page.locator(".recharts-cartesian-axis-tick-value").first().waitFor();
       await shot("Currency");
@@ -239,13 +242,13 @@ async function checkFinance(context, out, errors, checks) {
       await shot("Missing");
       await tab("Expenses");
       await table.getByText("Check amount").waitFor();
-      await button("Edit Hotel").click();
+      await rowAction(page, "Hotel", "Edit");
       await field("Amount (EUR)").fill("1.01");
       await button("Save changes").click();
       await totals.getByText("−EUR 1.01").waitFor();
       await button("Overview").click();
-      await totals.getByText(/No income/).waitFor();
-      await page.getByText("−EUR 1.01").waitFor();
+      await cashKpi.getByText(/No income/).waitFor();
+      await cashRow.getByText("−EUR 1.01").waitFor();
       await button("Money").click();
       await tab("Income");
       await button("Add income").click();
@@ -254,9 +257,9 @@ async function checkFinance(context, out, errors, checks) {
       await button("Save income").click();
       await totals.getByText("+EUR 0.01").waitFor();
       await button("Overview").click();
-      await page.getByText("+EUR 0.01", { exact: true }).waitFor();
+      await cashRow.getByText("+EUR 0.01", { exact: true }).waitFor();
       await unit.selectOption("INR");
-      await page.getByText("−₹0.01", { exact: true }).waitFor();
+      await cashRow.getByText("−₹0.01", { exact: true }).waitFor();
 
       await load(width, "valuation", theme);
       await page.locator(".wt-balance").getByText("₹10,825", { exact: true }).waitFor();
@@ -452,7 +455,7 @@ async function checkFinance(context, out, errors, checks) {
       await investment.scrollIntoViewIfNeeded();
       await check("monthly-payouts", true);
       await shot("MonthlyPayouts");
-      await button("Edit Broker credit").click();
+      await rowAction(page, "Broker credit", "Edit");
       assert.equal(await stockLink.locator("option:checked").innerText(), "Sample Equity · 2024-01-02");
       await button("Cancel").click();
       await button("Wealth").click();
@@ -743,7 +746,7 @@ async function checkFinance(context, out, errors, checks) {
       await page.getByRole("menuitemradio", { name: "Name Z–A" }).click();
 
       await button("Plan").click();
-      await button("New goal").click();
+      await button("New goal").first().click();
       await dialog.getByRole("combobox", { name: "Template" }).selectOption("emergency_fund");
       await field("Target (INR)").fill("25001.50");
       await dialog.getByRole("radio", { name: "Asset" }).check();
@@ -792,7 +795,7 @@ async function checkFinance(context, out, errors, checks) {
         await check(kind + "-invalid", true);
         await field("Amount (INR)").fill("0.25");
         await button("Save " + kind).click();
-        await button("Edit Sample " + kind).click();
+        await rowAction(page, "Sample " + kind, "Edit");
         await field("Notes (optional)").fill("Edited note");
         await button("Save changes").click();
         await table.getByText("Edited note").waitFor();
@@ -835,7 +838,7 @@ async function checkFinance(context, out, errors, checks) {
       await check("timeline", true);
       await button("Money").click();
       await period.selectOption("2023-12");
-      await button("Edit Consulting").click();
+      await rowAction(page, "Consulting", "Edit");
       await field("Notes (optional)").fill("Keep the day");
       await button("Save changes").click();
       await table.getByText("2023-12-19").waitFor();
@@ -850,7 +853,7 @@ async function checkFinance(context, out, errors, checks) {
       await check("cash-trend", true);
       await tab("Expenses");
       await period.selectOption("2023-12");
-      await button("Edit Meals").click();
+      await rowAction(page, "Meals", "Edit");
       await field("Month").fill("2024-01");
       await button("Save changes").click();
       await page.getByText("No expense entries").waitFor();
@@ -933,7 +936,7 @@ async function checkFinance(context, out, errors, checks) {
     await field("Expense name").fill("Landscape");
     await field("Amount (INR)").fill("0.01");
     await button("Save expense").click();
-    await button("Edit Landscape").waitFor();
+    await waitRowAction(page, "Landscape");
 
     const allocation = async () => {
       await button("Plan").click();
@@ -956,7 +959,7 @@ async function checkFinance(context, out, errors, checks) {
       await field("Duration (years)").fill("3");
       assert.equal(await dialog.getByText("INR 1210.00").count(), 0);
       await button("Done").click();
-      await button("Explore geographic exposure").click();
+      await button("Geographic exposure").click();
       await dialog.getByText("Unassigned: 100.0%").waitFor();
       const region = dialog.getByRole("combobox", { name: /^Region for / }).first();
       await region.selectOption("Asia");
@@ -964,7 +967,7 @@ async function checkFinance(context, out, errors, checks) {
       await check("exposure-" + mode, true);
       await dialog.getByRole("tab", { name: "Equity only" }).click();
       await button("Done").click();
-      await button("Explore geographic exposure").click();
+      await button("Geographic exposure").click();
       assert.equal(await region.inputValue(), "");
       await button("Done").click();
       await button("Preview rebalancing").press("Enter");

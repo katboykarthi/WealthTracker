@@ -114,7 +114,7 @@ async function checkSelection(context, isolate, out, errors, checks, touch) {
       await page.keyboard.press("Escape");
       assert(await button("Delete (10)").evaluate(n => document.activeElement === n));
       await button("Tools").click();
-      await button("Income & Expenses").click();
+      await page.getByRole("tab", { name: "Income & Expenses", exact: true }).click();
       const rows = Array.from({ length: 26 }, (_, i) => "01/03/26,Row " + i + ",-1.00,T" + i);
       rows[0] = "01/03/26,Example " + "Long".repeat(16) + ",-1223456.78,T0";
       rows[1] = "31/02/26,Invalid,1.00,T1";

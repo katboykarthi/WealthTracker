@@ -525,7 +525,7 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
                   <div>Received minus quote <strong>{display(event.received - fx.quotedMinor, fx.to)}</strong></div>
                   {fx.residual !== "0" && <span className="wt-caption">Quote rounding · <span className="money">{fx.to} {fx.residual}</span></span>}
                 </>}
-                <div>Balance after posting · <span className="money">{display(balance, current.currency)}</span>
+                <div><span>Balance after posting · <span className="money">{display(balance, current.currency)}</span></span>
                   {!current.archived && !reversed && ["link", "transfer", "adjust", "trade"].includes(event.kind) &&
                     <Button variant="text" onClick={() => open("undo", event)}>Reverse entry</Button>}</div>
                 {event.kind === "link" && !reversed && !linked &&

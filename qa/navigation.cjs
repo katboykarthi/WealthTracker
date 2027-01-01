@@ -175,7 +175,7 @@ async function checkNavigation(context, out, errors, checks) {
       await travel();
       await selected("Assets");
       await travel(true);
-      await button("Review undo").waitFor();
+      await page.locator("tbody tr").first().getByRole("button", { name: /^Actions for / }).waitFor();
       assert.equal(await dialog.count(), 0);
       assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")).assets.length), 13);
 

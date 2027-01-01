@@ -1,5 +1,5 @@
 import styled from "@emotion/styled";
-import { useLayoutEffect, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
 import Icon from "../../design-system/Icon";
 import { animateIndicatorGlide } from "../../design-system/motion/gsapMotion";
 import { useReducedMotion } from "../../design-system/motion/useReducedMotion";
@@ -133,11 +133,12 @@ export default function BottomTabbar({ navigationRef, isMobile, sections, active
   const prevRectRef = useRef(null);
   const reduced = useReducedMotion();
 
-  const setDockRef = node => {
+  const setDockRef = useCallback(node => {
     localDockRef.current = node;
-    if (typeof navigationRef === "function") navigationRef(node);
-    else if (navigationRef) navigationRef.current = node;
-  };
+    if (typeof navigationRef === "function") return navigationRef(node);
+    if (navigationRef) navigationRef.current = node;
+    return undefined;
+  }, [navigationRef]);
 
   useLayoutEffect(() => {
     if (!isMobile) return undefined;

@@ -1,5 +1,6 @@
 .wt-tabs {
   position: relative;
+  isolation: isolate;
   display: inline-flex;
   gap: 4px;
   flex: none;
@@ -25,7 +26,6 @@
   background: var(--md-sys-color-primary);
   pointer-events: none;
   opacity: 0;
-  will-change: transform;
 }
 .wt-tabs > button {
   position: relative;

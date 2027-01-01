@@ -24,6 +24,9 @@ const Scroll = styled.div(({ $isMobile }) => ({
 const Heading = styled.div({
   display: "flex", flexDirection: "column", background: "transparent",
   "&[data-pinned]": { position: "sticky", insetBlockStart: 0, zIndex: 140 },
+  "&[data-pinned][data-scrolled]": {
+    background: "linear-gradient(to bottom, color-mix(in srgb, var(--md-sys-color-surface) 92%, transparent) 0%, color-mix(in srgb, var(--md-sys-color-surface) 78%, transparent) 80%, transparent 100%)",
+  },
 });
 const SectionTabs = styled.div({
   display: "flex",
@@ -39,7 +42,7 @@ const SectionTabs = styled.div({
     WebkitBackdropFilter: "var(--wt-chip-blur)",
   },
 });
-export default function PageContainer({ isMobile, topBar, syncMessage, activeSectionItems, activeNav, onTabSelect, onTabPrefetch, onScroll, bottomBar, children, scroll }) {
+export default function PageContainer({ isMobile, scrolled = false, topBar, syncMessage, activeSectionItems, activeNav, onTabSelect, onTabPrefetch, onScroll, bottomBar, children, scroll }) {
   const hasTabs = activeSectionItems.length > 1;
   const activeTabMatches = hasTabs && activeSectionItems.some(item => item.id === activeNav);
   const heading = useRef(null);
@@ -83,16 +86,16 @@ export default function PageContainer({ isMobile, topBar, syncMessage, activeSec
   return (
     <Surface>
       <Scroll ref={scroll} $isMobile={isMobile} onScroll={onScroll} id="section-view">
-        <Heading ref={heading}>
+        <Heading ref={heading} data-scrolled={scrolled ? "true" : undefined}>
           {topBar}
           {syncMessage && <SyncNotice {...syncMessage} />}
+          {hasTabs && (
+            <SectionTabs className="wt-section-tabs">
+              <TabList id="section-view" panelId="section-content" label="Section pages"
+                tabs={activeSectionItems} active={activeNav} onSelect={onTabSelect} onPrefetch={onTabPrefetch} />
+            </SectionTabs>
+          )}
         </Heading>
-        {hasTabs && (
-          <SectionTabs className="wt-section-tabs">
-            <TabList id="section-view" panelId="section-content" label="Section pages"
-              tabs={activeSectionItems} active={activeNav} onSelect={onTabSelect} onPrefetch={onTabPrefetch} />
-          </SectionTabs>
-        )}
         <div ref={contentRef} id="section-content" data-has-section-tabs={hasTabs || undefined}
           role={hasTabs ? "tabpanel" : undefined} tabIndex={hasTabs ? 0 : -1}
           aria-labelledby={activeTabMatches ? "section-view-" + activeNav : undefined}>
