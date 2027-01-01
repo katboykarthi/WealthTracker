@@ -20,13 +20,13 @@ function Row({ row }) {
   return (
     <div className="wt-sync-record">
       <strong>{row.name || row.date || row.month || "Record"}</strong>
-      {amount != null && <span className="money">{formatBalance(amount, row.currency || "INR")}</span>}
+      {amount != null && <span className="money">{formatBalance(amount, row.currency || "INR", false, 2)}</span>}
       {row.name && (row.date || row.month) && <span className="wt-caption">{row.date || row.month}</span>}
       {row.notes && <span className="wt-caption">{row.notes}</span>}
       {row.cashTreatment === "transfer" && <span className="wt-caption">Transfer excluded from totals</span>}
       {row.cashTreatment === "refund" && <span className="wt-caption">Expense refund</span>}
       {Array.isArray(row.savingsEvents) && <span className="wt-caption">
-        Saved {formatBalance(row.manualCurrent ?? row.current)} · {row.savingsEvents.length} recorded changes
+        Saved {formatBalance(row.manualCurrent ?? row.current, row.currency || "INR", false, 2)} · {row.savingsEvents.length} recorded changes
       </span>}
       {row.linkedAssetDeleted && <span className="wt-caption">Using fallback balance</span>}
     </div>
@@ -142,7 +142,7 @@ function ConflictReview({ review, resolve, dismiss }) {
         </details>}
         {detached.length > 0 && <Checkbox className="wt-sync-confirm" checked={confirm} onChange={setConfirm}>
           Use the saved fallback balance for these goals because a linked asset was removed
-          {detached.map((goal, index) => <strong key={index}>{goal.name} · {formatBalance(goal.manualCurrent ?? goal.current ?? 0)}</strong>)}
+          {detached.map((goal, index) => <strong key={index}>{goal.name} · {formatBalance(goal.manualCurrent ?? goal.current ?? 0, goal.currency || "INR", false, 2)}</strong>)}
         </Checkbox>}
         <span className="wt-caption">Choose Later to keep working here. Unsaved edits are lost if you reload or sign out.</span>
       </div>

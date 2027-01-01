@@ -9,6 +9,8 @@ import { MoneyValue } from "../shared/MoneyValue";
 import { formatAccountMeta, getAccountTypeMeta } from "../shared/accountTypes";
 import "./account-management.css";
 
+const PAGE_SIZE = 25;
+
 // Presentation only: totals by currency, balances and permissions are supplied by Core.
 export function AccountListPanel({
   accounts = [],
@@ -33,6 +35,8 @@ export function AccountListPanel({
 }) {
   const [query, setQuery] = useState("");
   const [showArchived, setShowArchived] = useState(true);
+  const [activeLimit, setActiveLimit] = useState(PAGE_SIZE);
+  const [archivedLimit, setArchivedLimit] = useState(PAGE_SIZE);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -50,10 +54,21 @@ export function AccountListPanel({
     });
   }, [accounts, query, showArchived]);
 
-  const active = filtered.filter(account => !account.archived);
-  const archived = filtered.filter(account => account.archived);
-  const hasArchived = accounts.some(account => account.archived);
+  const { active, archived } = useMemo(() => ({
+    active: filtered.filter(account => !account.archived),
+    archived: filtered.filter(account => account.archived),
+  }), [filtered]);
+  const visibleActive = active.slice(0, activeLimit);
+  const visibleArchived = archived.slice(0, archivedLimit);
+  const activeRemaining = active.length - visibleActive.length;
+  const archivedRemaining = archived.length - visibleArchived.length;
+  const hasArchived = useMemo(() => accounts.some(account => account.archived), [accounts]);
   const resolvedState = state === "ready" && accounts.length === 0 ? "empty" : state;
+
+  function resetLimits() {
+    setActiveLimit(PAGE_SIZE);
+    setArchivedLimit(PAGE_SIZE);
+  }
 
   function renderAccount(account) {
     const meta = getAccountTypeMeta(account.type, account.typeLabel);
@@ -205,7 +220,10 @@ export function AccountListPanel({
             type="search"
             value={query}
             placeholder="Name, type, bank or last 4 digits"
-            onChange={event => setQuery(event.target.value)}
+            onChange={event => {
+              setQuery(event.target.value);
+              resetLimits();
+            }}
           />
           {hasArchived && (
             <div className="wt-chips">
@@ -213,7 +231,10 @@ export function AccountListPanel({
                 label="Show archived"
                 icon="archive"
                 selected={showArchived}
-                onChange={setShowArchived}
+                onChange={next => {
+                  setShowArchived(next);
+                  resetLimits();
+                }}
               />
             </div>
           )}
@@ -226,20 +247,48 @@ export function AccountListPanel({
             title="No matching accounts"
             message="Try clearing your search or showing archived accounts."
             actionLabel="Clear filter"
-            onAction={() => { setQuery(""); setShowArchived(true); }}
+            onAction={() => {
+              setQuery("");
+              setShowArchived(true);
+              resetLimits();
+            }}
           />
         ) : (
           <>
             {active.length > 0 && (
               <div className="wt-acct-list-group" role="region" aria-label="Active accounts">
                 <h3 className="wt-acct-group-title">Active accounts ({active.length})</h3>
-                <div className="wt-wf-group">{active.map(renderAccount)}</div>
+                {(activeRemaining > 0 || activeLimit > PAGE_SIZE) && (
+                  <span className="wt-caption" role="status">
+                    Showing {visibleActive.length} of {active.length} active accounts
+                  </span>
+                )}
+                <div className="wt-wf-group">{visibleActive.map(renderAccount)}</div>
+                {activeRemaining > 0 && (
+                  <div className="wt-wf-actions">
+                    <Button variant="tonal" onClick={() => setActiveLimit(count => count + PAGE_SIZE)}>
+                      Show more active ({activeRemaining} remaining)
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
             {archived.length > 0 && (
               <div className="wt-acct-list-group" role="region" aria-label="Archived accounts">
                 <h3 className="wt-acct-group-title">Archived accounts ({archived.length})</h3>
-                <div className="wt-wf-group">{archived.map(renderAccount)}</div>
+                {(archivedRemaining > 0 || archivedLimit > PAGE_SIZE) && (
+                  <span className="wt-caption" role="status">
+                    Showing {visibleArchived.length} of {archived.length} archived accounts
+                  </span>
+                )}
+                <div className="wt-wf-group">{visibleArchived.map(renderAccount)}</div>
+                {archivedRemaining > 0 && (
+                  <div className="wt-wf-actions">
+                    <Button variant="tonal" onClick={() => setArchivedLimit(count => count + PAGE_SIZE)}>
+                      Show more archived ({archivedRemaining} remaining)
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
           </>

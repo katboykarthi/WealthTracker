@@ -115,10 +115,46 @@ const Crumb = styled.span({
   color: "var(--md-sys-color-on-surface)",
 });
 
+const QuickJumpTrigger = styled.button({
+  minBlockSize: "var(--target)",
+  paddingInline: "12px 10px",
+  border: "1px solid var(--wt-pill-border, var(--wt-glass-border))",
+  borderRadius: "var(--radius-full)",
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 8,
+  background: "var(--wt-pill-bg, var(--wt-glass-bg))",
+  color: "var(--md-sys-color-on-surface-variant)",
+  font: "var(--type-label)",
+  fontWeight: 550,
+  whiteSpace: "nowrap",
+  transition: "background var(--motion-hover-ms) var(--motion-ease-enter), color var(--motion-hover-ms) var(--motion-ease-enter), border-color var(--motion-hover-ms) var(--motion-ease-enter)",
+  "@media (hover: hover)": {
+    "&:hover": {
+      background: "var(--md-sys-color-secondary-container)",
+      color: "var(--md-sys-color-on-secondary-container)",
+    },
+  },
+  "& kbd": {
+    fontFamily: "inherit",
+    fontSize: "0.75rem",
+    fontWeight: 650,
+    paddingInline: 6,
+    paddingBlock: 2,
+    borderRadius: 6,
+    border: "1px solid var(--md-sys-color-outline-variant)",
+    background: "var(--md-sys-color-surface-container-high)",
+    color: "var(--md-sys-color-on-surface)",
+  },
+});
+
+const isApplePlatform = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || "");
+
 export default function TopNavbar({
   privacy,
   privacyBlur = false,
   onTogglePrivacyBlur,
+  onOpenCommandPalette,
   isMobile,
   headerScrolled,
   sectionLabel,
@@ -130,6 +166,7 @@ export default function TopNavbar({
   const blurTitle = privacyBlur
     ? "Show amounts on screen (visual blur only, not data encryption)"
     : "Blur amounts on screen (visual privacy only, not data encryption)";
+  const shortcutLabel = isApplePlatform ? "⌘K" : "Ctrl K";
   return (
     <Header $isMobile={isMobile} $scrolled={headerScrolled}>
       {isMobile ? (
@@ -143,6 +180,18 @@ export default function TopNavbar({
         </Brand>
       )}
       <Actions>
+        {!isMobile && onOpenCommandPalette && (
+          <QuickJumpTrigger
+            type="button"
+            aria-keyshortcuts="Control+K Meta+K"
+            title={`Quick jump (${shortcutLabel})`}
+            onClick={onOpenCommandPalette}
+          >
+            <Icon name="search" size={18} />
+            <span>Jump to…</span>
+            <kbd>{shortcutLabel}</kbd>
+          </QuickJumpTrigger>
+        )}
         {onTogglePrivacyBlur && (
           <BlurToggle
             type="button"
