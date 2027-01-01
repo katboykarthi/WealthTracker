@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { InputChip } from "../../design-system/components/Chips";
 import { Button, SelectField, TextField } from "../../design-system/components/Controls";
 import { MoneyValue } from "../shared/MoneyValue";
@@ -5,6 +6,8 @@ import { StateNotice } from "../shared/StateNotice";
 import { StateView } from "../shared/StateView";
 import { StatusPill } from "../shared/StatusPill";
 import "./activity-insights.css";
+
+const PAGE_SIZE = 25;
 
 // Presentation only: filtering, authorization scope and reconciled totals are supplied by Core.
 export function UnifiedActivityPanel({
@@ -36,7 +39,21 @@ export function UnifiedActivityPanel({
   offline = false,
   disabled = false,
 }) {
+  const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
+  const filterSignature = JSON.stringify([
+    filters.query ?? "",
+    filters.period ?? "",
+    filters.kind ?? "all",
+    filters.accountId ?? "",
+    filters.categoryId ?? "",
+  ]);
+  useEffect(() => {
+    setVisibleLimit(PAGE_SIZE);
+  }, [filterSignature]);
+
   const hasFilters = activeChips.length > 0 || Boolean(filters.query?.trim());
+  const visibleRows = rows.slice(0, visibleLimit);
+  const remaining = rows.length - visibleRows.length;
 
   return (
     <section className="wt-wf-surface wt-act-panel" aria-label={title}>
@@ -45,7 +62,9 @@ export function UnifiedActivityPanel({
           <h2>{title}</h2>
           {state === "ready" && (
             <span className="wt-caption" role="status">
-              Showing {rows.length} of {totalRecords}. Totals below explain only the filtered rows.
+              {remaining > 0
+                ? `Showing ${visibleRows.length} of ${rows.length} matching (${totalRecords} total). Totals below explain all filtered rows.`
+                : `Showing ${rows.length} of ${totalRecords}. Totals below explain only the filtered rows.`}
             </span>
           )}
         </div>
@@ -156,32 +175,41 @@ export function UnifiedActivityPanel({
             disabled={disabled}
           />
         ) : (
-          <ul className="wt-wf-group wt-wf-reset-list" aria-label="Activity rows">
-            {rows.map(row => (
-              <li key={row.id}>
-                <article className="wt-act-row">
-                  <div className="wt-act-row-main">
-                    <div className="wt-act-row-head">
-                      <strong>{row.name}</strong>
-                      {row.kindLabel && <StatusPill label={row.kindLabel} tone={row.kindTone || "neutral"} />}
-                      {row.categoryName && <StatusPill label={row.categoryName} tone="secondary" />}
-                      {row.unlinked && <StatusPill label="Unlinked" icon="unlink" tone="neutral" />}
+          <>
+            <ul className="wt-wf-group wt-wf-reset-list" aria-label="Activity rows">
+              {visibleRows.map(row => (
+                <li key={row.id}>
+                  <article className="wt-act-row">
+                    <div className="wt-act-row-main">
+                      <div className="wt-act-row-head">
+                        <strong>{row.name}</strong>
+                        {row.kindLabel && <StatusPill label={row.kindLabel} tone={row.kindTone || "neutral"} />}
+                        {row.categoryName && <StatusPill label={row.categoryName} tone="secondary" />}
+                        {row.unlinked && <StatusPill label="Unlinked" icon="unlink" tone="neutral" />}
+                      </div>
+                      <span className="wt-caption">
+                        {[row.dateLabel, row.accountName, row.reference && "Ref " + row.reference].filter(Boolean).join(" · ")}
+                      </span>
                     </div>
-                    <span className="wt-caption">
-                      {[row.dateLabel, row.accountName, row.reference && "Ref " + row.reference].filter(Boolean).join(" · ")}
-                    </span>
-                  </div>
-                  <div className="wt-wf-actions">
-                    <strong><MoneyValue value={row.amountLabel} tone={row.amountTone} wrap /></strong>
-                    {selectionControl?.(row)}
-                    {onSelectRow && (
-                      <Button variant="text" aria-label={"Inspect " + row.name} disabled={disabled} onClick={() => onSelectRow(row.id)}>Inspect</Button>
-                    )}
-                  </div>
-                </article>
-              </li>
-            ))}
-          </ul>
+                    <div className="wt-wf-actions">
+                      <strong><MoneyValue value={row.amountLabel} tone={row.amountTone} wrap /></strong>
+                      {selectionControl?.(row)}
+                      {onSelectRow && (
+                        <Button variant="text" aria-label={"Inspect " + row.name} disabled={disabled} onClick={() => onSelectRow(row.id)}>Inspect</Button>
+                      )}
+                    </div>
+                  </article>
+                </li>
+              ))}
+            </ul>
+            {remaining > 0 && (
+              <div className="wt-wf-actions">
+                <Button variant="tonal" disabled={disabled} onClick={() => setVisibleLimit(limit => limit + PAGE_SIZE)}>
+                  Show more ({remaining} remaining)
+                </Button>
+              </div>
+            )}
+          </>
         )}
       </StateView>
     </section>

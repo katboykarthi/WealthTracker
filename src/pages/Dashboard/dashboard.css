@@ -44,12 +44,18 @@
 }
 .wt-tf-choice .wt-choice {
   flex-direction: row;
-  min-block-size: 30px;
+  min-block-size: 36px;
   padding: 0 11px;
   border-radius: var(--radius-full) !important;
   background: transparent;
   font-size: 0.75rem;
   font-weight: 600;
+}
+@media (pointer: coarse), (max-width: 767px) {
+  .wt-tf-choice .wt-choice {
+    min-block-size: 44px;
+    padding: 0 12px;
+  }
 }
 .wt-tf-choice .wt-choices input:checked + .wt-choice {
   background: var(--md-sys-color-primary);
@@ -116,7 +122,7 @@
   inline-size: 7px;
   block-size: 7px;
   border-radius: 50%;
-  background: var(--wt-hero-ring, #86efac);
+  background: var(--wt-hero-ring, var(--md-sys-color-primary));
 }
 .wt-balance .wt-hero-value {
   font: var(--type-display);
@@ -167,7 +173,7 @@
   transform: rotate(-90deg);
 }
 .wt-hero-ring-progress {
-  transition: stroke-dashoffset 600ms var(--motion-ease-enter);
+  /* Animated by GSAP inside Dashboard.jsx (no competing CSS transition). */
 }
 .wt-hero-ring-label {
   position: absolute;
@@ -185,7 +191,7 @@
   font-variant-numeric: tabular-nums;
 }
 .wt-hero-ring-label span {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   color: var(--wt-hero-muted);
   margin-block-start: 2px;
 }
@@ -339,7 +345,7 @@
   padding: 20px;
 }
 .wt-donut-center span {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   color: var(--md-sys-color-on-surface-variant);
 }
 .wt-donut-center strong {
@@ -347,10 +353,35 @@
   font-weight: 800;
   color: var(--md-sys-color-on-surface);
 }
-.wt-alloc-legend { display: grid; gap: var(--space-2); margin-block-start: var(--space-2); }
+.wt-alloc-legend { display: grid; gap: var(--space-2); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
 .wt-alloc-legend-row { display: flex; align-items: center; gap: var(--space-2); font: var(--type-caption); }
 .wt-alloc-dot { flex: none; inline-size: 9px; block-size: 9px; border-radius: var(--radius-full); }
 .wt-alloc-name { flex: 1; color: var(--md-sys-color-on-surface-variant); }
+.wt-alloc-legend-pct { color: var(--md-sys-color-on-surface-variant); font-weight: 600; }
+
+/* ── Accessible Chart Figure & Data Table Disclosure ───────────────────────── */
+.wt-chart-figure {
+  margin: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.wt-chart-table-toggle {
+  margin-block-start: var(--space-3);
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  padding-block-start: var(--space-2);
+}
+.wt-chart-table-toggle > summary {
+  cursor: pointer;
+  min-block-size: 44px;
+  display: inline-flex;
+  align-items: center;
+  font: var(--type-label);
+  color: var(--md-sys-color-primary);
+}
+.wt-chart-table-wrap {
+  margin-block-start: var(--space-2);
+  overflow-x: auto;
+}
 
 /* ── Breakdown Progress Bars (Holdings Split) ──────────────────────────────── */
 .wt-breakdown-list {
@@ -426,7 +457,7 @@
 .wt-pnl-pill {
   padding: 3px 9px;
   border-radius: var(--radius-full);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -449,64 +480,6 @@
   font-size: 1rem;
   font-weight: 760;
   color: var(--md-sys-color-on-surface);
-}
-
-/* ── Monthly Capsule Bar Chart (Cash flow / Analytics) ─────────────────────── */
-.wt-capsule-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-  font: var(--type-caption);
-  color: var(--md-sys-color-on-surface-variant);
-  margin-block-end: var(--space-4);
-}
-.wt-capsule-legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.wt-capsule-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
-  gap: var(--space-3);
-  align-items: end;
-  block-size: 210px;
-  padding-block: var(--space-4) var(--space-2);
-  border-block-end: 1px solid var(--md-sys-color-outline-variant);
-}
-.wt-capsule-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  block-size: 100%;
-  gap: var(--space-2);
-}
-.wt-capsule-bars {
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
-  flex: 1;
-  inline-size: 100%;
-  justify-content: center;
-}
-@keyframes wtGrowY {
-  from { transform: scaleY(0); }
-  to { transform: scaleY(1); }
-}
-.wt-capsule-bar {
-  inline-size: clamp(10px, 2vw, 18px);
-  border-radius: var(--radius-full);
-  transform-origin: bottom;
-  animation: wtGrowY 600ms var(--motion-ease-enter) both;
-  animation-delay: calc(var(--i, 0) * 40ms);
-}
-.wt-capsule-bar[data-series="income"] { background: var(--md-sys-color-success); }
-.wt-capsule-bar[data-series="expense"] { background: var(--md-sys-color-error); }
-.wt-capsule-label {
-  font-size: 0.72rem;
-  color: var(--md-sys-color-on-surface-variant);
-  white-space: nowrap;
 }
 
 /* ── Goal Preview Cards ────────────────────────────────────────────────────── */
@@ -533,7 +506,7 @@
   .wt-hero-ring-wrap { inline-size: 96px; block-size: 96px; }
   .wt-hero-ring-label { padding: 8px; }
   .wt-hero-ring-label strong { font-size: 1.15rem; }
-  .wt-hero-ring-label span { font-size: 0.625rem; }
+  .wt-hero-ring-label span { font-size: 0.75rem; }
   .wt-actions { inline-size: 100%; }
   .wt-actions .wt-button { flex: 1 0 auto; padding-inline: var(--space-3); }
 }
@@ -547,12 +520,8 @@
 @media (prefers-reduced-motion: reduce) {
   .wt-v63-panel,
   .wt-v63-stagger,
-  .wt-bar-fill,
-  .wt-capsule-bar {
+  .wt-bar-fill {
     animation: none !important;
-  }
-  .wt-hero-ring-progress {
-    transition: none !important;
   }
   .wt-kpi-card:hover,
   .wt-holding-card:hover {

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Cell, Pie, PieChart, Tooltip } from "recharts";
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { ActionRow, Button } from "../../design-system/components/Controls";
 import { Modal } from "../../design-system/components/Modal";
 import { Records } from "../../design-system/components/Records";
@@ -28,15 +28,17 @@ export default function CurrentAllocation({ assets, total, targets, currency }) 
           <strong className="wt-portfolio-total money">{money(total)}</strong>
           <div className="wt-portfolio-chart">
             <div className="wt-portfolio-ring">
-              <div inert aria-hidden="true">
-                <PieChart width={180} height={180} accessibilityLayer={false}>
-                  <Pie data={slices} dataKey="currValue" nameKey="label" innerRadius={59} outerRadius={85}
-                    stroke="var(--md-sys-color-surface-container-low)" strokeWidth={slices.length > 1 ? 2 : 0}
-                    isAnimationActive={drawOnce} animationDuration={MS.ring}>
-                    {slices.map(row => <Cell key={row.id} fill={row.color} />)}
-                  </Pie>
-                  <Tooltip formatter={value => privacyBlur ? "Hidden" : money(value)} />
-                </PieChart>
+              <div className="wt-portfolio-ring-chart" inert aria-hidden="true">
+                <ResponsiveContainer width="100%" height={180}>
+                  <PieChart accessibilityLayer={false}>
+                    <Pie data={slices} dataKey="currValue" nameKey="label" innerRadius={59} outerRadius={85}
+                      stroke="var(--md-sys-color-surface-container-low)" strokeWidth={slices.length > 1 ? 2 : 0}
+                      isAnimationActive={drawOnce} animationDuration={MS.ring}>
+                      {slices.map(row => <Cell key={row.id} fill={row.color} />)}
+                    </Pie>
+                    <Tooltip formatter={value => privacyBlur ? "Hidden" : money(value)} />
+                  </PieChart>
+                </ResponsiveContainer>
               </div>
               <span><strong>{assets.length}</strong>{assets.length === 1 ? "holding" : "holdings"}</span>
             </div>

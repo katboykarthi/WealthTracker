@@ -18,7 +18,8 @@ html:has(.wt-modal[open]) { overflow: hidden; }
 .wt-modal[data-wide="table"] { inline-size: min(56rem, 100% - 2 * var(--gutter)); }
 .wt-modal::backdrop {
   background: rgb(2 6 14 / 62%);
-  backdrop-filter: blur(4px);
+  backdrop-filter: var(--wt-modal-scrim-blur, blur(4px));
+  -webkit-backdrop-filter: var(--wt-modal-scrim-blur, blur(4px));
   animation: wt-scrim-in var(--motion-effect);
 }
 .wt-modal-panel {

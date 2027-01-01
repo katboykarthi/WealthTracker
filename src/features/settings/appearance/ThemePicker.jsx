@@ -1,11 +1,11 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useOverlayBack } from "../../../design-system/components/OverlayHistory";
-import { Button, ChoiceGroup, IconButton } from "../../../design-system/components/Controls";
+import { ActionRow, Button, ChoiceGroup, ColorField, ConnectedGroup, FileInput, IconButton, Switch, TextField } from "../../../design-system/components/Controls";
 import Icon from "../../../design-system/Icon";
 import { animateMenuOpen } from "../../../design-system/motion/gsapMotion";
 import { useTheme } from "../../../design-system/theme/ThemeProvider";
-import { backdropCapabilities, backdropModes, defaults, modes, seeds } from "../../../design-system/theme/preferences";
+import { backdropCapabilities, backdropModes, defaults, modes, normalizeHex, seedOf, seeds } from "../../../design-system/theme/preferences";
 import "./appearance.css";
 
 const labels = { sage: "Sage", lavender: "Lavender", ocean: "Ocean", peach: "Peach", custom: "Custom" };
@@ -46,15 +46,23 @@ function placePopover(trigger, popover) {
   return rtl ? "top left" : "top right";
 }
 
-function Appearance({ id, triggerRef, close }) {
+function Appearance({ id, triggerRef, close, privacy }) {
   const headingId = useId();
   const dialogRef = useRef(null);
   const closeBtnRef = useRef(null);
+  const fileRef = useRef(null);
+  const imageRequestRef = useRef(0);
   const { theme, preview, commit } = useTheme();
+  const [hex, setHex] = useState(() => seedOf(theme));
+  const [reading, setReading] = useState(false);
+  const [imageError, setImageError] = useState("");
+  const [hideDetails, setHideDetails] = useState(Boolean(privacy?.privateView));
+
   const capability = backdropCapabilities[theme.backdrop] || backdropCapabilities["pixel-live"];
   const allowedModes = capability.modes;
   const hasModes = allowedModes.length > 0;
   const hasPalette = capability.supportsPalette;
+  const invalidHex = hasPalette && theme.accent === "custom" && !normalizeHex(hex);
 
   useOverlayBack(true, () => ({ dismiss: () => close() }));
 
@@ -119,8 +127,15 @@ function Appearance({ id, triggerRef, close }) {
   }, [triggerRef]);
 
   useLayoutEffect(() => () => {
+    imageRequestRef.current++;
     preview(null);
   }, [preview]);
+
+  function stopImageRead() {
+    imageRequestRef.current++;
+    setReading(false);
+    setImageError("");
+  }
 
   function update(patch) {
     preview(previous => ({ ...(previous ?? theme), ...patch }));
@@ -132,6 +147,44 @@ function Appearance({ id, triggerRef, close }) {
       ? nextCap.modes[0]
       : theme.mode;
     update({ backdrop, mode: nextMode });
+  }
+
+  function chooseAccent(accent) {
+    stopImageRead();
+    setHex(seedOf({ ...theme, accent }));
+    update({ accent });
+  }
+
+  function chooseCustomHex(value) {
+    stopImageRead();
+    setHex(value);
+    const customAccent = normalizeHex(value);
+    if (customAccent) update({ customAccent, accent: "custom" });
+  }
+
+  async function readImage([image]) {
+    if (!image) return;
+    const reqId = ++imageRequestRef.current;
+    setReading(true);
+    setImageError("");
+    try {
+      const { seedFromFile } = await import("./image");
+      const color = await seedFromFile(image);
+      if (reqId === imageRequestRef.current) chooseCustomHex(color);
+    } catch (error) {
+      if (reqId !== imageRequestRef.current) return;
+      setReading(false);
+      setImageError(error.name === "ChunkLoadError"
+        ? "Image tools unavailable. Try again when connected."
+        : error.message);
+    }
+  }
+
+  function resetAll() {
+    stopImageRead();
+    setHex(seedOf(defaults));
+    setHideDetails(false);
+    preview(defaults);
   }
 
   const scopedModeOptions = modeOptions.map(option => ({
@@ -183,15 +236,70 @@ function Appearance({ id, triggerRef, close }) {
             value={theme.accent}
             disabled={!hasPalette}
             hint={!hasPalette ? "Fixed Rose-Espresso palette." : undefined}
-            onChange={accent => update({ accent })}
+            onChange={chooseAccent}
             swatches
           />
+          {hasPalette && theme.accent === "custom" && (
+            <div className="wt-seed">
+              <TextField
+                label="Hex color"
+                value={hex}
+                spellCheck={false}
+                autoComplete="off"
+                error={invalidHex ? "Enter six hex digits, like #386A42." : ""}
+                onChange={event => chooseCustomHex(event.target.value)}
+              />
+              <ColorField label="Custom accent color" value={normalizeHex(hex) || seedOf(theme)} onChange={chooseCustomHex} />
+            </div>
+          )}
+          <details className="wt-appearance-more">
+            <summary>Customize & privacy</summary>
+            <div className="wt-appearance-more-body">
+              <ConnectedGroup>
+                {hasPalette && (
+                  <ActionRow
+                    className="wt-image-row"
+                    onClick={() => fileRef.current?.click()}
+                    leading={<span className="wt-leading"><Icon name="image" size={20} /></span>}
+                    label="Pick from an image"
+                    description="Processed on this device, never stored"
+                    trailing={<Icon name="add" size={20} />}
+                  />
+                )}
+                <Switch
+                  icon="type"
+                  label="Use system font"
+                  description={theme.systemFont ? "Device default" : "Roboto Flex"}
+                  checked={Boolean(theme.systemFont)}
+                  onChange={systemFont => update({ systemFont })}
+                />
+                {privacy && (
+                  <Switch
+                    icon="visibilityOff"
+                    label="Hide financial details"
+                    description="Removes amounts from screen and screen readers (shortcut: P)"
+                    checked={hideDetails}
+                    onChange={setHideDetails}
+                  />
+                )}
+              </ConnectedGroup>
+              {privacy?.temporary && (
+                <span className="wt-caption" role="alert">Storage unavailable. Privacy setting lasts for this session.</span>
+              )}
+              {reading && <span className="wt-caption" role="status">Reading colors…</span>}
+              {imageError && <span className="wt-caption" role="alert">{imageError}</span>}
+              <FileInput hidden ref={fileRef} aria-label="Theme image" accept="image/jpeg,image/png,image/webp" onFiles={readImage} />
+            </div>
+          </details>
         </div>
       </div>
       <footer>
-        <Button variant="text" icon="reset" onClick={() => preview(defaults)}>Reset</Button>
+        <Button variant="text" icon="reset" onClick={resetAll}>Reset</Button>
         <Button variant="text" onClick={() => close()}>Cancel</Button>
-        <Button onClick={event => {
+        <Button disabled={invalidHex || reading} onClick={event => {
+          if (privacy && hideDetails !== Boolean(privacy.privateView)) {
+            privacy.changePrivacy(hideDetails);
+          }
           const rect = event.currentTarget?.getBoundingClientRect?.();
           const origin = rect ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : null;
           close(commit(origin));
@@ -202,7 +310,7 @@ function Appearance({ id, triggerRef, close }) {
   );
 }
 
-export default function ThemePicker() {
+export default function ThemePicker({ privacy }) {
   const popoverId = useId();
   const triggerRef = useRef(null);
   const restoreFocusRef = useRef(true);
@@ -228,7 +336,7 @@ export default function ThemePicker() {
           restoreFocusRef.current = true;
           setOpen(value => !value);
         }} />
-      {open && <Appearance id={popoverId} triggerRef={triggerRef} close={close} />}
+      {open && <Appearance id={popoverId} triggerRef={triggerRef} close={close} privacy={privacy} />}
       {temporary && !open && createPortal(
         <div className="wt-storage-alert" role="alert">
           Device storage unavailable. This theme lasts for this session.

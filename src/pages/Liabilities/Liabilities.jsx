@@ -68,8 +68,8 @@ export default function LiabilitiesPage({ matching, liabilities: loans, currency
         : <>
             <Summary items={[
               { label: "Outstanding", icon: "card", tone: "error", value: formatBalance(total, currency) },
-              { label: "Principal", icon: "wealth", value: formatBalance(principal, currency) },
-              { label: "Monthly EMIs", icon: "calendar", value: formatBalance(payments, currency) },
+              { label: "Principal", icon: "wealth", tone: "neutral", value: formatBalance(principal, currency) },
+              { label: "Monthly EMIs", icon: "calendar", tone: "neutral", value: formatBalance(payments, currency) },
             ]} />
             <span className="wt-caption">Net worth uses saved balances. Estimates assume on-time monthly payments at the stated rate, or 0% if blank.</span>
             {total === null && <span role="alert">Check missing, invalid or out-of-range liability values.</span>}

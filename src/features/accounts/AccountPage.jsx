@@ -34,8 +34,8 @@ function TransferPreview({ account, destination, sent, received = sent }) {
     const credit = minor(received, destination.currency);
     if (debit <= 0 || credit <= 0) return null;
     return <span role="status" className="wt-caption">
-      After transfer: {account.name} {display(account.balance - debit, account.currency)}
-      {" / "}{destination.name} {display(destination.balance + credit, destination.currency)}
+      After transfer: {account.name} <span className="money">{display(account.balance - debit, account.currency)}</span>
+      {" / "}{destination.name} <span className="money">{display(destination.balance + credit, destination.currency)}</span>
     </span>;
   } catch {
     return null;
@@ -325,12 +325,13 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
   const [statement, setStatement] = useState(null);
   const [period, setPeriod] = useState("");
   const [search, setSearch] = useState("");
+  const [historyLimit, setHistoryLimit] = useState(25);
   const state = useMemo(() => {
     try { return readBook(book); } catch { return null; }
   }, [book]);
   const sources = useMemo(() => availableCash({ incomes, expenses }, state?.linked), [incomes, expenses, state]);
   const labels = useMemo(() => cashLabels({ incomes, expenses }, sources), [incomes, expenses, sources]);
-  if (!state || !save) return <FinancePage title="Accounts"><span role="alert">Account history unavailable. Saving is paused.</span></FinancePage>;
+  if (!state || !save) return <FinancePage title="Accounts"><div className="wt-finance-panel"><span role="alert">Account history unavailable. Saving is paused.</span></div></FinancePage>;
   const rows = [...state.accounts.values()].sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
   const totals = currencyBalances(rows, { grouped: true });
   const current = state.accounts.get(selected) ?? rows.find(row => !row.archived) ?? rows[0];
@@ -350,6 +351,7 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
     setSelected(id);
     setPeriod("");
     setSearch("");
+    setHistoryLimit(25);
     setOverview("");
     if (kind) open(kind);
   }
@@ -461,8 +463,8 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
         <div className="wt-form-row">
           <TextField label="History month" type="month" min={current.date.slice(0, 7)}
             max={localDay().slice(0, 7)} value={period}
-            onChange={e => { if (e.target.validity.valid) setPeriod(e.target.value); }} />
-          <Button variant="text" disabled={!period} onClick={() => setPeriod("")}>All months</Button>
+            onChange={e => { if (e.target.validity.valid) { setPeriod(e.target.value); setHistoryLimit(25); } }} />
+          <Button variant="text" disabled={!period} onClick={() => { setPeriod(""); setHistoryLimit(25); }}>All months</Button>
         </div>
         {monthly && <div className="wt-finance-preview" role="status">
           {monthly.opening === null ? "Review amounts" : <>
@@ -476,35 +478,69 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
         </div>}
         {monthly && monthly.opening !== null &&
           <Button variant="tonal" onClick={reviewStatement}>Review statement export</Button>}
-        <TextField label="Find a date, amount, name, reference or note" value={search} onChange={e => setSearch(e.target.value)} />
-        {(monthly?.entries ?? current.history).slice().reverse().map(({ event, postingDate, delta, balance }) => {
-          const other = event.kind === "transfer" && state.accounts.get(event.account === current.id ? event.to : event.account);
-          const linked = event.kind === "link" && matchesSource(event, sources);
-          const summary = [postingDate, titles[event.kind], other?.name, event.note,
-            event.kind === "trade" && (event.side === "buy" ? "Stock purchase · " : "Stock sale · ") + event.name,
-            linked && labels.get(event.key),
-            event.kind === "link" && event.group + " " + event.sourceId,
-            event.kind === "check" && display(event.value, current.currency)].filter(Boolean).join(" · ");
-          const fx = event.fx;
-          const details = fx && [display(event.value, fx.from) + " sent", display(event.received, fx.to) + " received",
-            "1 " + fx.from + " = " + fx.rate + " " + fx.to, fx.source, fx.date].join(" · ");
-          const postedAmount = display(delta, current.currency);
-          if (!normalizeSearch([summary, details, postedAmount].join(" ")).includes(query)) return null;
-          const reversed = state.undone.has(event.id);
-          return <div className="wt-finance-preview" key={event.id}>
-            <div>{summary}{reversed && " · Reversed"}<strong>{postedAmount}</strong></div>
-            {fx && <>
-              <span>{details}</span>
-              <div>Received minus quote <strong>{display(event.received - fx.quotedMinor, fx.to)}</strong></div>
-              {fx.residual !== "0" && <span className="wt-caption">Quote rounding · {fx.to} {fx.residual}</span>}
-            </>}
-            <div>Balance after posting · <span className="money">{display(balance, current.currency)}</span>
-              {!current.archived && !reversed && ["link", "transfer", "adjust", "trade"].includes(event.kind) &&
-                <Button variant="text" onClick={() => open("undo", event)}>Reverse entry</Button>}</div>
-            {event.kind === "link" && !reversed && !linked &&
-              <span role="alert">The linked record changed or is missing. Review this posting and reverse it before relinking.</span>}
-          </div>;
-        })}
+        <TextField label="Find a date, amount, name, reference or note" value={search}
+          onChange={e => { setSearch(e.target.value); setHistoryLimit(25); }} />
+        {(() => {
+          const entries = (monthly?.entries ?? current.history).slice().reverse().map(entry => {
+            const { event, postingDate, delta, balance } = entry;
+            const other = event.kind === "transfer" && state.accounts.get(event.account === current.id ? event.to : event.account);
+            const linked = event.kind === "link" && matchesSource(event, sources);
+            const summaryParts = [postingDate, titles[event.kind], other?.name, event.note,
+              event.kind === "trade" && (event.side === "buy" ? "Stock purchase · " : "Stock sale · ") + event.name,
+              linked && labels.get(event.key),
+              event.kind === "link" && event.group + " " + event.sourceId].filter(Boolean);
+            const checkAmount = event.kind === "check" ? display(event.value, current.currency) : "";
+            const summaryText = [...summaryParts, checkAmount].filter(Boolean).join(" · ");
+            const fx = event.fx;
+            const sentLabel = fx ? display(event.value, fx.from) + " sent" : "";
+            const receivedLabel = fx ? display(event.received, fx.to) + " received" : "";
+            const rateLabel = fx ? "1 " + fx.from + " = " + fx.rate + " " + fx.to : "";
+            const detailsText = fx ? [sentLabel, receivedLabel, rateLabel, fx.source, fx.date].join(" · ") : "";
+            const postedAmount = display(delta, current.currency);
+            if (!normalizeSearch([summaryText, detailsText, postedAmount].join(" ")).includes(query)) return null;
+            return { event, balance, linked, summaryParts, checkAmount, fx, sentLabel, receivedLabel, rateLabel, postedAmount };
+          }).filter(Boolean);
+          const visibleEntries = entries.slice(0, historyLimit);
+          const remaining = entries.length - visibleEntries.length;
+          return <>
+            {entries.length > 0 && (remaining > 0 || historyLimit > 25) && (
+              <span className="wt-caption" role="status">Showing {visibleEntries.length} of {entries.length} entries</span>
+            )}
+            {visibleEntries.map(({ event, balance, linked, summaryParts, checkAmount, fx, sentLabel, receivedLabel, rateLabel, postedAmount }) => {
+              const reversed = state.undone.has(event.id);
+              return <div className="wt-finance-preview" key={event.id}>
+                <div>
+                  {summaryParts.join(" · ")}
+                  {checkAmount && <>{summaryParts.length > 0 ? " · " : ""}<span className="money">{checkAmount}</span></>}
+                  {reversed && " · Reversed"}
+                  <strong>{postedAmount}</strong>
+                </div>
+                {fx && <>
+                  <span>
+                    <span className="money">{sentLabel}</span>{" · "}
+                    <span className="money">{receivedLabel}</span>{" · "}
+                    <span className="money">{rateLabel}</span>{" · "}
+                    {[fx.source, fx.date].join(" · ")}
+                  </span>
+                  <div>Received minus quote <strong>{display(event.received - fx.quotedMinor, fx.to)}</strong></div>
+                  {fx.residual !== "0" && <span className="wt-caption">Quote rounding · <span className="money">{fx.to} {fx.residual}</span></span>}
+                </>}
+                <div>Balance after posting · <span className="money">{display(balance, current.currency)}</span>
+                  {!current.archived && !reversed && ["link", "transfer", "adjust", "trade"].includes(event.kind) &&
+                    <Button variant="text" onClick={() => open("undo", event)}>Reverse entry</Button>}</div>
+                {event.kind === "link" && !reversed && !linked &&
+                  <span role="alert">The linked record changed or is missing. Review this posting and reverse it before relinking.</span>}
+              </div>;
+            })}
+            {remaining > 0 && (
+              <div className="wt-form-actions" style={{ justifyContent: "flex-start" }}>
+                <Button variant="tonal" onClick={() => setHistoryLimit(limit => limit + 25)}>
+                  Show more ({remaining} remaining)
+                </Button>
+              </div>
+            )}
+          </>;
+        })()}
       </section>)}
     </div>
     <Planning events={book.events} {...{ state, incomes, expenses, month, setMonth, unit, cash, open }} />

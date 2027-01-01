@@ -23,6 +23,8 @@ test("cash summary preserves two digits, signs and unavailable values", () => {
   expect(formatBalance(0, "INR", true, 2)).toBe("₹0.00");
   expect(formatBalance(null, "INR", true, 2)).toBe("—");
   expect(formatBalance(5450.5, "INR")).toBe("₹5,450.5");
+  expect(formatBalance(123456.78, "INR", false, 2)).toBe("₹1,23,456.78");
+  expect(formatBalance(123456.78, "USD", false, 2)).toBe("USD 123,456.78");
 });
 
 test("allocation accounts for unrecognised assets and groups fixed income", () => {

@@ -38,6 +38,10 @@ const Dock = styled.nav({
   "@media (display-mode: standalone)": {
     insetBlockEnd: "calc(14px + env(safe-area-inset-bottom, 0px))",
   },
+  "@media (max-width: 340px)": {
+    insetInline: 6,
+    padding: 4,
+  },
   "@media (forced-colors: active)": {
     background: "Canvas",
     border: "2px solid CanvasText",
@@ -69,7 +73,7 @@ const Item = styled.button({
   justifyItems: "center",
   alignContent: "center",
   gap: 3,
-  fontSize: "clamp(10px, 2.9vw, 12px)",
+  fontSize: "0.75rem",
   lineHeight: "15px",
   fontWeight: 600,
   transition: "color var(--motion-tab-ms) var(--motion-ease-enter), background var(--motion-hover-ms) var(--motion-ease-enter)",
@@ -82,6 +86,7 @@ const Item = styled.button({
   '&[aria-current="page"]': { color: "var(--md-sys-color-primary)", fontWeight: 720 },
   "& > span:last-child": {
     whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxInlineSize: "100%", paddingInline: 2,
+    "@media (max-width: 340px)": { paddingInline: 0, letterSpacing: "-0.02em" },
   },
 });
 const Indicator = styled.span({

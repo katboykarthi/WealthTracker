@@ -70,4 +70,22 @@ describe("Activity, quick actions, and spending drill-down UI", () => {
     act(() => [...container.querySelectorAll("button")].find(b => b.textContent === "Selected").click());
     expect(onSelect).toHaveBeenCalledWith("cat-groceries");
   });
+
+  test("UnifiedActivityPanel paginates 25 rows incrementally and resets on filter change", () => {
+    const manyRows = Array.from({ length: 30 }, (_, i) => ({
+      id: `row-${i + 1}`,
+      name: `Entry ${i + 1}`,
+      dateLabel: "2026-12-01",
+      amountLabel: "₹100.00",
+    }));
+    render(<UnifiedActivityPanel rows={manyRows} totalRecords={30} filters={{ query: "" }} />);
+    expect(container.querySelectorAll("article.wt-act-row")).toHaveLength(25);
+    expect(container.textContent).toContain("Showing 25 of 30 matching (30 total)");
+
+    act(() => [...container.querySelectorAll("button")].find(b => b.textContent === "Show more (5 remaining)").click());
+    expect(container.querySelectorAll("article.wt-act-row")).toHaveLength(30);
+
+    render(<UnifiedActivityPanel rows={manyRows} totalRecords={30} filters={{ query: "Entry" }} />);
+    expect(container.querySelectorAll("article.wt-act-row")).toHaveLength(25);
+  });
 });

@@ -38,6 +38,7 @@ export function TabList({ id, panelId = id, label, tabs, active, onSelect, onPre
     const target = selectedIndex >= 0 ? buttons[selectedIndex] : null;
     if (!target) {
       pill.style.opacity = "0";
+      list.removeAttribute("data-pill-ready");
       prevActiveRef.current = active;
       prevRectRef.current = null;
       return undefined;
@@ -46,19 +47,24 @@ export function TabList({ id, panelId = id, label, tabs, active, onSelect, onPre
     const prevRect = prevRectRef.current;
     const activeChanged = prevActiveRef.current !== active;
     prevActiveRef.current = active;
-    pill.style.opacity = "1";
 
     const nextRect = measureRect(target);
+    const ready = nextRect.width > 0;
+    pill.style.opacity = ready ? "1" : "0";
+    list.dataset.pillReady = String(ready);
     placePill(pill, nextRect);
     prevRectRef.current = nextRect;
 
-    if (activeChanged && !reduced && prevRect) {
+    if (activeChanged && !reduced && prevRect && ready) {
       animateIndicatorGlide(`tab-pill:${id}`, pill, prevRect, nextRect);
     }
 
     if (typeof ResizeObserver === "undefined") return undefined;
     const ro = new ResizeObserver(() => {
       const updated = measureRect(target);
+      const isReady = updated.width > 0;
+      pill.style.opacity = isReady ? "1" : "0";
+      list.dataset.pillReady = String(isReady);
       placePill(pill, updated);
       prevRectRef.current = updated;
     });

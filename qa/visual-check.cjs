@@ -27,7 +27,7 @@ const out = path.join(root, "artifacts", "v2", engine === chromium ? "" : engine
 const widths = [320, 360, 390, 412, 768, 1024, 1440, 1920];
 const sections = {
   Overview: ["Dashboard"], Wealth: ["Assets", "Liabilities", "Net worth"],
-  Money: ["Income", "Expenses", "Insights"], Plan: ["Goals", "Allocation"], Tools: ["Import"]
+  Money: ["Income", "Expenses", "Insights", "Accounts"], Plan: ["Goals", "Allocation"], Tools: ["Import"]
 };
 const fixture = `
   import { useEffect } from "react";
@@ -379,6 +379,7 @@ async function run() {
           await page.waitForSelector('[data-privacy-blur="true"]');
           await page.waitForTimeout(550);
           await page.screenshot({ path: path.join(out, width + "-Mode-PrivacyBlur.png") });
+          await audit(page, "mode-privacy-blur", errors, result.themes);
           await page.getByRole("button", { name: "Show currency amounts" }).click();
           await page.evaluate(() => localStorage.clear());
         }
@@ -480,7 +481,7 @@ async function run() {
       await charts.getByText("Add assets to populate allocation.").waitFor();
       if (await charts.locator(".wt-dashboard .recharts-wrapper").count()) errors.push("Chart on empty Dashboard");
       await charts.goto("https://fixture.test/?records=many");
-      await charts.getByRole("img", { name: /Net worth by snapshot/ }).locator("svg").first().waitFor();
+      await charts.getByRole("region", { name: /Net worth by snapshot/ }).locator("svg").first().waitFor();
       await charts.locator(".wt-dashboard .recharts-pie-sector").first().waitFor();
       if (await charts.locator(".dashboard-anim").evaluateAll(nodes => nodes.some(n => n.getAnimations().length))) {
         errors.push("Dashboard entrance motion with reduced motion enabled");

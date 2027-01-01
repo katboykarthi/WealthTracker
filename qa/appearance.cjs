@@ -66,6 +66,17 @@ async function checkAppearance(page, width, out, errors) {
   await page.waitForTimeout(80);
   await shot("Appearance-rose");
   await audit(page, "appearance-rose", errors, checks);
+  await button("Apply").click();
+  await page.waitForSelector('html[data-backdrop="rose"]');
+  await shot("Dashboard-rose");
+  await audit(page, "dashboard-rose", errors, checks);
+
+  await trigger.click();
+  await dialog.waitFor();
+  const more = dialog.locator("details.wt-appearance-more");
+  await more.locator("summary").click();
+  await bounds();
+  await more.locator("summary").click();
 
   await radio("Pixel Live").check();
   assert(await radio("Dark").isEnabled());

@@ -68,7 +68,7 @@ const BrandText = styled.span({
   color: "var(--wt-sidebar-text, var(--md-sys-color-on-surface))",
 });
 const BrandSub = styled.span({
-  fontSize: "0.6875rem",
+  fontSize: "0.75rem",
   color: "var(--wt-sidebar-muted, var(--md-sys-color-on-surface-variant))",
   whiteSpace: "nowrap",
   overflow: "hidden",
@@ -76,8 +76,8 @@ const BrandSub = styled.span({
 });
 const Toggle = styled.button({
   flexShrink: 0,
-  inlineSize: 38,
-  blockSize: 38,
+  inlineSize: 44,
+  blockSize: 44,
   borderRadius: 12,
   border: "none",
   display: "grid",
@@ -103,9 +103,9 @@ const Nav = styled.nav({
 const NavHeading = styled.span({
   paddingInline: 12,
   paddingBlockEnd: 6,
-  fontSize: "0.625rem",
+  fontSize: "0.75rem",
   fontWeight: 700,
-  letterSpacing: "0.1em",
+  letterSpacing: "0.06em",
   textTransform: "uppercase",
   color: "var(--wt-sidebar-muted, var(--md-sys-color-on-surface-variant))",
   opacity: 1,
@@ -149,7 +149,7 @@ const MenuButton = styled.button(({ $active, $collapsed }) => ({
     ? "var(--wt-sidebar-active-text, var(--md-sys-color-on-primary))"
     : "var(--wt-sidebar-muted, var(--md-sys-color-on-surface-variant))",
   background: "transparent",
-  font: $collapsed ? "600 0.6875rem/1.15 var(--font-family)" : "var(--type-label)",
+  font: $collapsed ? "600 0.75rem/1.15 var(--font-family)" : "var(--type-label)",
   fontWeight: $active ? 720 : 560,
   transition: "transform var(--motion-press-curve, var(--motion-hover-ms)) var(--motion-ease-enter), background var(--motion-hover-ms) var(--motion-ease-enter), color var(--motion-tab-ms) var(--motion-ease-enter)",
   "& > span:first-of-type": {
@@ -186,7 +186,7 @@ const MenuButton = styled.button(({ $active, $collapsed }) => ({
 const InstallLink = styled.button(({ $collapsed }) => ({
   marginInline: $collapsed ? "auto" : 14,
   marginBlockEnd: 2,
-  padding: $collapsed ? 6 : "4px 6px",
+  padding: $collapsed ? 6 : "8px 6px",
   border: "none",
   borderRadius: 10,
   background: "transparent",
@@ -196,8 +196,8 @@ const InstallLink = styled.button(({ $collapsed }) => ({
   lineHeight: 1.2,
   letterSpacing: "0.01em",
   textAlign: "start",
-  inlineSize: $collapsed ? 36 : "fit-content",
-  blockSize: $collapsed ? 36 : "auto",
+  inlineSize: $collapsed ? 44 : "fit-content",
+  minBlockSize: $collapsed ? 44 : 44,
   display: "inline-flex",
   alignItems: "center",
   justifyContent: $collapsed ? "center" : "flex-start",
@@ -254,7 +254,7 @@ const UserMeta = styled.div({
   minInlineSize: 0,
   display: "grid",
   "& strong": { fontSize: "0.75rem", fontWeight: 650, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
-  "& span": { fontSize: "0.6875rem", color: "var(--wt-sidebar-muted, var(--md-sys-color-on-surface-variant))", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
+  "& span": { fontSize: "0.75rem", color: "var(--wt-sidebar-muted, var(--md-sys-color-on-surface-variant))", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
 });
 
 function initialsOf(user) {

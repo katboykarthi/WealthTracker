@@ -45,13 +45,33 @@ export default function AppWorkspace({
     try { return localStorage.getItem("wealthtracker.privacy") === "hidden"; } catch { return false; }
   });
   const [temporary, setTemporary] = useState(false);
-  function changePrivacy(hidden) {
+  const changePrivacy = useCallback(hidden => {
     setPrivateView(hidden);
     try {
       localStorage.setItem("wealthtracker.privacy", hidden ? "hidden" : "visible");
       setTemporary(false);
     } catch { setTemporary(true); }
-  }
+  }, []);
+  useEffect(() => {
+    const onKeyDown = event => {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key.toLowerCase() !== "p") return;
+      const target = event.target;
+      if (target instanceof HTMLElement && (
+        ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable
+      )) return;
+      event.preventDefault();
+      changePrivacy(!privateView);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [changePrivacy, privateView]);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (privacyBlur) root.dataset.privacyBlur = "true";
+    else delete root.dataset.privacyBlur;
+    return () => { delete root.dataset.privacyBlur; };
+  }, [privacyBlur]);
   const page = activeSectionItems.find(item => item.id === activeNav)?.label;
   const view = activeNav === "dashboard" && DASHBOARD_TABS.find(tab => tab.id === dashboardTab)?.label;
   const title = [view, page, "WealthTracker"].filter(Boolean).join(" - ");

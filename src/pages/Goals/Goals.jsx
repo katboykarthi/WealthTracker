@@ -171,7 +171,7 @@ export default function GoalsPage({ assets, goals, setGoals, currency }) {
         {rows.length === 0
           ? <EmptyState icon="target" title="No goals yet">
               <span>Set a target and track your savings or link an asset.</span>
-              <Button variant="tonal" icon="add" onClick={() => setEditor({})}>Create goal</Button>
+              <Button variant="tonal" icon="add" onClick={() => setEditor({})}>New goal</Button>
             </EmptyState>
           : <>
               <RecordBrowser records={rows} label="goals" columns={columns} sorts={sorts}

@@ -42,7 +42,8 @@
 .wt-allocation-overview > * { align-content: start; }
 .wt-portfolio-total { font: var(--type-money); }
 .wt-portfolio-chart { align-items: center; }
-.wt-portfolio-ring { display: grid; place-items: center; justify-self: center; }
+.wt-portfolio-ring { display: grid; place-items: center; justify-self: center; inline-size: min(180px, 100%); }
+.wt-portfolio-ring-chart { inline-size: 100%; block-size: 180px; }
 .wt-portfolio-ring > * { grid-area: 1 / 1; }
 .wt-portfolio-ring > span { font: var(--type-caption); text-align: center; max-inline-size: 6rem; }
 .wt-portfolio-ring strong { display: block; font: var(--type-title); }
@@ -74,7 +75,7 @@
   font: var(--type-label);
 }
 @container (min-width: 31rem) {
-  .wt-portfolio-chart { grid-template-columns: auto minmax(0, 1fr); }
+  .wt-portfolio-chart { grid-template-columns: 180px minmax(0, 1fr); }
   .wt-target-row { grid-template-columns: minmax(0, 1fr) minmax(5rem, 1fr) auto; }
   .wt-target-row .wt-field { grid-column: 3; grid-row: 1; }
 }
