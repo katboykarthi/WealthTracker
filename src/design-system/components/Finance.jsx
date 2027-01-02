@@ -1,4 +1,5 @@
 import Icon from "../Icon";
+import { useTheme } from "../theme/ThemeProvider";
 import { ConnectedGroup, Progress } from "./Controls";
 import { FinancialRow } from "./FinancialRow";
 import "./finance.css";
@@ -41,14 +42,16 @@ export function EmptyState({ icon, title, children, compact = false }) {
   );
 }
 
-export function Meter({ label, percent, suffix = "%", milestones = false }) {
+export function Meter({ label, percent, suffix = "%", milestones = false, hidden }) {
+  const privacyBlur = Boolean(useTheme()?.privacyBlur);
+  const masked = hidden ?? privacyBlur;
   const display = typeof percent === "string" ? percent.trim() : percent;
   const raw = typeof display === "string" && display !== "" ? Number(display) : display;
   const valid = Number.isFinite(raw);
   return (
     <div className="wt-meter">
-      <span>{valid ? display + suffix : "—"}</span>
-      <Progress label={label} value={valid ? raw : 0} milestones={milestones} />
+      <span className="tabular-nums">{valid ? display + suffix : "—"}</span>
+      <Progress label={label} value={valid ? raw : 0} hidden={masked} milestones={milestones} />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../../design-system/components/Controls";
+import Icon from "../../design-system/Icon";
 import { DASHBOARD_TABS } from "../../constants/navigation";
 import { OverlayHistory } from "../../design-system/components/OverlayHistory";
 import { createWorkspaceHistory } from "../../features/navigation/workspaceHistory";
@@ -12,7 +13,7 @@ import BottomTabbar from "./BottomTabbar";
 import PageContainer from "./PageContainer";
 import PixelAuraBackground from "./PixelAuraBackground";
 import { CommandPalette } from "../../features/navigation/CommandPalette";
-import { AppShell, OfflineBanner, SkipLink, ToastStack, ToastChip } from "./AppShellStyles";
+import { AppShell, OfflineBanner, SkipLink, ToastStack, ToastChip, ToastClose } from "./AppShellStyles";
 
 export default function AppWorkspace({
   isMobile,
@@ -207,9 +208,8 @@ export default function AppWorkspace({
         </OfflineBanner>
       )}
       {!privateView && toast && (
-        <ToastStack>
+        <ToastStack role="region" aria-label="Notifications">
           <ToastChip
-            role={toast.type === "error" ? "alert" : "status"}
             $type={toast.type}
             onPointerLeave={event => {
               if (event.pointerType !== "touch") onResumeToast();
@@ -248,7 +248,12 @@ export default function AppWorkspace({
               drag.el.style.opacity = "";
             }}
           >
-            {toast.message}
+            <span role={toast.type === "error" ? "alert" : "status"}>{toast.message}</span>
+            {onDismissToast && (
+              <ToastClose type="button" aria-label="Dismiss notification" onClick={onDismissToast}>
+                <Icon name="close" size={18} />
+              </ToastClose>
+            )}
           </ToastChip>
         </ToastStack>
       )}

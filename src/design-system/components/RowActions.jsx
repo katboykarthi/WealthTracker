@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Icon from "../Icon";
 import { animateMenuOpen } from "../motion/gsapMotion";
+import { useOverlayBack } from "./OverlayHistory";
 import "../motion/motion.css";
 
 function positionMenu(trigger, menu) {
@@ -28,6 +29,13 @@ export function RowActionsMenu({ label, actions = [] }) {
   const triggerRef = useRef(null);
   const menuRef = useRef(null);
   const [open, setOpen] = useState(false);
+
+  const close = (restore = true) => {
+    setOpen(false);
+    if (restore) triggerRef.current?.focus({ preventScroll: true });
+  };
+
+  useOverlayBack(open, () => ({ dismiss: () => close() }));
 
   useLayoutEffect(() => {
     if (!open || !triggerRef.current || !menuRef.current) return undefined;
@@ -64,8 +72,7 @@ export function RowActionsMenu({ label, actions = [] }) {
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      setOpen(false);
-      triggerRef.current?.focus({ preventScroll: true });
+      close();
       return;
     }
     const items = [...(menuRef.current?.querySelectorAll("button:enabled") || [])];
@@ -83,6 +90,13 @@ export function RowActionsMenu({ label, actions = [] }) {
     } else if (event.key === "End") {
       event.preventDefault();
       items[items.length - 1].focus();
+    }
+  }
+
+  function onBlur(event) {
+    const next = event.relatedTarget;
+    if (!next || (!menuRef.current?.contains(next) && !triggerRef.current?.contains(next))) {
+      setOpen(false);
     }
   }
 
@@ -108,6 +122,7 @@ export function RowActionsMenu({ label, actions = [] }) {
           tabIndex={-1}
           aria-label={label}
           onKeyDown={onKeyDown}
+          onBlur={onBlur}
         >
           {actions.map(action => (
             <button
@@ -117,8 +132,7 @@ export function RowActionsMenu({ label, actions = [] }) {
               data-danger={Boolean(action.danger)}
               disabled={action.disabled}
               onClick={() => {
-                setOpen(false);
-                triggerRef.current?.focus({ preventScroll: true });
+                close();
                 action.onSelect?.();
               }}
             >

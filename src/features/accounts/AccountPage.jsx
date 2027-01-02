@@ -12,6 +12,7 @@ import { Button, Progress, SelectField, TextField } from "../../design-system/co
 import { EmptyState, FinancePage } from "../../design-system/components/Finance";
 import { Modal } from "../../design-system/components/Modal";
 import { TabList } from "../../design-system/components/Tabs";
+import { useTheme } from "../../design-system/theme/ThemeProvider";
 import { cashTotals, cashUnit } from "../money/cashFlow";
 import "../money/money-compact.css";
 import StatementExport from "./StatementExport";
@@ -250,6 +251,7 @@ function Editor({ action, account, targets, choices, labels, save, close, month,
 }
 
 function Planning({ state, events, incomes, expenses, month, setMonth, unit, cash, open }) {
+  const privacyBlur = Boolean(useTheme()?.privacyBlur);
   const matches = row => cashUnit(row) === unit && getMonthValueFromEntry(row) === month;
   const totals = cashTotals(incomes.filter(matches), expenses.filter(matches));
   const { expense } = totals;
@@ -277,8 +279,9 @@ function Planning({ state, events, incomes, expenses, month, setMonth, unit, cas
         <strong className={remaining < 0 ? "wt-loss" : "wt-gain"}>{display(Math.abs(remaining), unit)}</strong></div>}
       {limit > 0 && expense !== null && (
         <Progress
-          label={"Monthly budget used (" + Math.max(0, Math.round((Math.round(expense * 100) / limit) * 100)) + "%)"}
+          label={privacyBlur ? "Monthly budget used" : "Monthly budget used (" + Math.max(0, Math.round((Math.round(expense * 100) / limit) * 100)) + "%)"}
           value={Math.max(0, Math.min(100, (Math.round(expense * 100) / limit) * 100))}
+          hidden={privacyBlur}
           milestones
         />
       )}

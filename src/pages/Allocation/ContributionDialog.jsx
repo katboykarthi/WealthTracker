@@ -56,10 +56,10 @@ export function ContributionDialog({ currency, holdings, plan, save, close }) {
     {preview ? <>
       {preview.rows.length > 0 && !original.plan.contributions?.length &&
         <p>Update WealthTracker on every device before saving. Older versions may be unable to open this workspace.</p>}
-      <h3>Monthly total / {display(preview.total, currency)}</h3>
+      <h3>Monthly total / <span className="money">{display(preview.total, currency)}</span></h3>
       {preview.rows.map((row, index) => <div key={index} className="wt-finance-preview">
         <b>{row.name} / {row.assetId === null ? "Custom" : "Holding"}</b>
-        <span>{display(row.amountMinor, currency)} / {(100 * row.amountMinor / preview.total).toFixed(1)}%</span>
+        <span className="money">{display(row.amountMinor, currency)} / {(100 * row.amountMinor / preview.total).toFixed(1)}%</span>
       </div>)}
       {!preview.rows.length && <p>This removes the saved monthly plan for {currency}.</p>}
       <Button variant="text" disabled={pending} onClick={() => { setPreview(null); setProblem(""); }}>Edit draft</Button>

@@ -60,10 +60,15 @@ export const ToastStack = styled.div({
 export const ToastChip = styled.div(({ $type }) => ({
   pointerEvents: "auto",
   touchAction: "pan-y",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: 8,
   minInlineSize: 240,
   maxInlineSize: "min(360px, 100vw - 2 * var(--gutter))",
   borderRadius: 18,
-  padding: "14px 16px",
+  padding: "6px 6px 6px 16px",
+  minBlockSize: 48,
   font: "var(--type-label)",
   background: $type === "error" ? "var(--md-sys-color-error-container)" : $type === "success" ? "var(--md-sys-color-success-container)" : "var(--md-sys-color-inverse-surface, var(--md-sys-color-surface-container-highest))",
   color: $type === "error" ? "var(--md-sys-color-on-error-container)" : $type === "success" ? "var(--md-sys-color-on-success-container)" : "var(--md-sys-color-inverse-on-surface)",
@@ -72,3 +77,16 @@ export const ToastChip = styled.div(({ $type }) => ({
   transition: "transform var(--motion-tab-ms) var(--motion-ease-enter), opacity var(--motion-tab-ms) var(--motion-ease-enter)",
   "@media (forced-colors: active)": { border: "1px solid CanvasText" },
 }));
+
+export const ToastClose = styled.button({
+  flex: "none",
+  display: "inline-grid",
+  placeItems: "center",
+  inlineSize: 44,
+  blockSize: 44,
+  border: 0,
+  borderRadius: "var(--radius-full)",
+  background: "transparent",
+  color: "inherit",
+  "&:hover": { background: "color-mix(in srgb, currentColor 12%, transparent)" },
+});

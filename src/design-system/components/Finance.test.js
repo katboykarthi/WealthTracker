@@ -48,3 +48,12 @@ test.each([
   expect(container.querySelector(".wt-meter > span").textContent).toBe(expectedText);
   expect(container.querySelector('[role="progressbar"]').getAttribute("aria-valuenow")).toBe(expectedValue);
 });
+
+test("masks Progress ARIA values when Meter is hidden", () => {
+  act(() => {
+    root.render(<Meter label="Goal progress" percent={42.5} hidden />);
+  });
+  const bar = container.querySelector('[role="progressbar"]');
+  expect(bar.getAttribute("aria-valuenow")).toBeNull();
+  expect(bar.getAttribute("aria-valuetext")).toBe("Hidden");
+});
