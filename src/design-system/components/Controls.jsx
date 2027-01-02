@@ -184,12 +184,16 @@ export function Slider({ label, min = 0, max = 100, step = 1, ...props }) {
   );
 }
 
-export function Progress({ label, value, milestones = false }) {
+export function Progress({ label, value, hidden = false, milestones = false }) {
   const raw = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
   const percent = Number.isFinite(raw) ? Math.min(100, Math.max(0, raw)) : 0;
   return (
     <div role="progressbar" className="wt-progress" data-milestones={milestones || undefined}
-      aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+      aria-label={label}
+      aria-valuemin={hidden ? undefined : 0}
+      aria-valuemax={hidden ? undefined : 100}
+      aria-valuenow={hidden ? undefined : percent}
+      aria-valuetext={hidden ? "Hidden" : undefined}>
       <span style={{ transform: "scaleX(" + percent / 100 + ")" }} />
       {milestones && (
         <span className="wt-progress-ticks" aria-hidden="true">

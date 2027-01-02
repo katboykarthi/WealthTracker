@@ -440,7 +440,7 @@ export default function Dashboard({
                               <span className="wt-goal-preview-name"><Icon name="target" size={18} /> {goal.name}</span>
                               <span className="wt-goal-preview-pct">{pctLabel}</span>
                             </div>
-                            <Progress label={goal.name} value={pct} milestones />
+                            <Progress label={goal.name} value={pct} hidden={privacyBlur} milestones />
                             {goal.trackBy === "asset" && !asset && <span className="wt-caption">Using fallback balance</span>}
                             <div className="wt-goal-preview-foot">
                               <span className="money">{formatCurrency(current, currency)}</span>

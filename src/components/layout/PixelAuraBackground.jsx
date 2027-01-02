@@ -123,7 +123,9 @@ function PixelLiveCanvas({ active }) {
     if (!ctx) return undefined;
 
     const motionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const transparencyQuery = window.matchMedia?.("(prefers-reduced-transparency: reduce)");
     let reduced = Boolean(motionQuery?.matches);
+    let reducedTransparency = Boolean(transparencyQuery?.matches);
     let pageHidden = Boolean(document.hidden);
     let rafId = null;
     let width = window.innerWidth || 1280;
@@ -131,6 +133,8 @@ function PixelLiveCanvas({ active }) {
     let palette = readThemePalette();
     const pointer = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5 };
     const startTime = performance.now();
+
+    const canAnimate = () => active && !reduced && !reducedTransparency && !pageHidden;
 
     const getThemeFlags = () => {
       const theme = document.documentElement.dataset.theme;
@@ -149,11 +153,11 @@ function PixelLiveCanvas({ active }) {
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawNow(performance.now() - startTime);
+      drawNow(canAnimate() ? performance.now() - startTime : 0);
     };
 
     const onPointerMove = event => {
-      if (!active || reduced || pageHidden || event.pointerType === "touch") return;
+      if (!canAnimate() || event.pointerType === "touch") return;
       pointer.tx = event.clientX / Math.max(1, width);
       pointer.ty = event.clientY / Math.max(1, height);
     };
@@ -162,7 +166,7 @@ function PixelLiveCanvas({ active }) {
       pointer.x += (pointer.tx - pointer.x) * 0.03;
       pointer.y += (pointer.ty - pointer.y) * 0.03;
       drawNow(now - startTime);
-      if (active && !reduced && !pageHidden) {
+      if (canAnimate()) {
         rafId = requestAnimationFrame(renderLoop);
       } else {
         rafId = null;
@@ -176,29 +180,34 @@ function PixelLiveCanvas({ active }) {
       }
     };
 
+    const syncLoop = (redrawStatic = false) => {
+      if (canAnimate()) {
+        if (rafId == null) rafId = requestAnimationFrame(renderLoop);
+      } else {
+        stopLoop();
+        if (redrawStatic) drawNow(0);
+      }
+    };
+
     const onMotionChange = event => {
       reduced = Boolean(event.matches);
-      if (reduced) {
-        stopLoop();
-        drawNow(0);
-      } else if (active && !pageHidden && rafId == null) {
-        rafId = requestAnimationFrame(renderLoop);
-      }
+      syncLoop(reduced);
+    };
+
+    const onTransparencyChange = event => {
+      reducedTransparency = Boolean(event.matches);
+      syncLoop(reducedTransparency);
     };
 
     const onVisibilityChange = () => {
       pageHidden = Boolean(document.hidden);
-      if (pageHidden) {
-        stopLoop();
-      } else if (active && !reduced && rafId == null) {
-        rafId = requestAnimationFrame(renderLoop);
-      }
+      syncLoop(false);
     };
 
     const themeObserver = typeof MutationObserver === "function"
       ? new MutationObserver(() => {
         palette = readThemePalette();
-        drawNow(reduced ? 0 : performance.now() - startTime);
+        drawNow(canAnimate() ? performance.now() - startTime : 0);
       })
       : null;
     themeObserver?.observe(document.documentElement, {
@@ -216,11 +225,10 @@ function PixelLiveCanvas({ active }) {
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     document.addEventListener("visibilitychange", onVisibilityChange);
     motionQuery?.addEventListener?.("change", onMotionChange);
+    transparencyQuery?.addEventListener?.("change", onTransparencyChange);
 
     resize();
-    if (active && !reduced && !pageHidden) {
-      rafId = requestAnimationFrame(renderLoop);
-    }
+    syncLoop(false);
 
     return () => {
       stopLoop();
@@ -228,6 +236,7 @@ function PixelLiveCanvas({ active }) {
       window.removeEventListener("pointermove", onPointerMove);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       motionQuery?.removeEventListener?.("change", onMotionChange);
+      transparencyQuery?.removeEventListener?.("change", onTransparencyChange);
       resizeObserver?.disconnect();
       themeObserver?.disconnect();
     };
