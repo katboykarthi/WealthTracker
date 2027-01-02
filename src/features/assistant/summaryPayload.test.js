@@ -101,4 +101,55 @@ describe("summaryPayload privacy and rounding", () => {
       },
     });
   });
+
+  test("excludes all Gmail-derived records from AI totals, counts, and holdings", () => {
+    const payload = buildAssistantSummary({
+      wealth: {
+        currency: "INR",
+        totalAssets: 500000,
+        totalLiabilities: 120000,
+        netWorth: 380000,
+        assets: [
+          { id: "manual-1", typeId: "stocks", currency: "INR", amountMinor: 10000000 },
+          { id: "gmail-1", source: "gmail", typeId: "cash", currency: "INR", amountMinor: 40000000 },
+        ],
+        holdings: [
+          { id: "manual-1", currency: "INR", value: 100000 },
+          { id: "gmail-usd", source: "gmail", currency: "USD", value: 5000 },
+        ],
+        liabilities: [
+          { id: "loan-1", amountMinor: 2000000 },
+          { id: "card-gmail", sourceMeta: { kind: "gmail_statement" }, amountMinor: 10000000 },
+        ],
+      },
+      cash: {
+        currency: "INR",
+        incomes: [
+          { id: "inc-manual", name: "Manual Salary", amount: "50000.00" },
+          { id: "inc-gmail", source: "gmail", name: "Gmail Refund", amount: "99000.00" },
+        ],
+        expenses: [
+          { id: "exp-manual", name: "Manual Rent", amount: "20000.00" },
+          { id: "exp-gmail-1", source: "gmail", name: "HDFC Alert", amount: "15000.00" },
+          { id: "exp-gmail-2", statement: { source: "gmail" }, name: "ICICI Statement", amount: "8000.00" },
+        ],
+      },
+      goals: [],
+      allocation: { draft: {} },
+    });
+
+    expect(payload.holdingCount).toBe(1);
+    expect(payload.usdHoldingsCount).toBe(0);
+    expect(payload.liabilityCount).toBe(1);
+    expect(payload.roundedTotalAssets).toBe(100000);
+    expect(payload.roundedTotalLiabilities).toBe(20000);
+    expect(payload.roundedNetWorth).toBe(80000);
+    expect(payload.cashFlow).toEqual({
+      currency: "INR",
+      roundedIncome: 50000,
+      roundedExpenses: 20000,
+      roundedNet: 30000,
+      savingsRatePercent: 60,
+    });
+  });
 });

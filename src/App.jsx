@@ -106,6 +106,7 @@ export default function App() {
 
   const renderedPage = renderAppRoute({
     isDemo,
+    authUser,
     activeNav,
     dashboardTab,
     statementAccountId,

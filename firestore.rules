@@ -14,6 +14,24 @@ rules_version = '2';
 //     - createdAt: timestamp (required on create, == request.time), immutable after create
 //     - updatedAt: timestamp (required on create and when changed on update, == request.time)
 //
+//   Collection: gmailSecrets/{userId} (doc ID == Firebase Auth UID; server-only)
+//     - Encrypted refresh tokens, encrypted PDF passwords, OAuth identity metadata, tokenStatus
+//   Collection: gmailOAuthStates/{stateHash} (doc ID == SHA-256 hex of CSRF state token; server-only)
+//     - Ephemeral OAuth state: uid, expectedEmail, createdAt, expiresAtMs
+//   Collection: gmailConnection/{userId} (doc ID == Firebase Auth UID; Admin SDK writes only)
+//     - status, accountEmail, scope, connectedAt, reconnectedAt, lastHistoryId,
+//       initialBackfillDays, backfillComplete, schedule, lastSyncAt, lastSuccessAt,
+//       lastErrorCode, updatedAt
+//   Collection: gmailUsers/{userId} (doc ID == Firebase Auth UID; parent container denied to clients)
+//     Subcollection: seenMessages/{messageIdHash} (server-only idempotency hashes)
+//       - messageIdHash, historyId, processedAt, outcome, parserId, attachmentCount
+//     Subcollection: syncRuns/{runId} (Admin SDK writes only)
+//       - id, mode, trigger, status, startedAt, finishedAt, message/candidate stats, safeErrorCodes
+//     Subcollection: candidates/{candidateId} (Admin SDK writes only)
+//       - Parsed candidate records awaiting user review/approval
+//     Subcollection: statementSnapshots/{snapshotId} (Admin SDK writes only)
+//       - Parsed statement snapshot summaries
+//
 // Access Matrix:
 //   - wealthtrackerUsers/{userId}:
 //       get: owner only (request.auth.uid == userId)
@@ -21,6 +39,22 @@ rules_version = '2';
 //       create: owner only, strict schema + types + size bounds + server timestamps
 //       update: owner only, only mutable tracker fields may change, immutable fields preserved, types + size bounds
 //       delete: denied (prevents accidental wipe of financial records from client)
+//   - gmailSecrets/{userId}: read/write denied (Admin SDK only)
+//   - gmailOAuthStates/{stateHash}: read/write denied (Admin SDK only)
+//   - gmailConnection/{userId}:
+//       get: owner with verified email (request.auth.uid == userId && request.auth.token.email_verified == true)
+//       list, create, update, delete: denied (Admin SDK writes only)
+//   - gmailUsers/{userId}: read/write denied (parent container; Admin SDK only)
+//   - gmailUsers/{userId}/seenMessages/{messageIdHash}: read/write denied (Admin SDK only)
+//   - gmailUsers/{userId}/syncRuns/{runId}:
+//       get, list: owner with verified email
+//       create, update, delete: denied (Admin SDK writes only)
+//   - gmailUsers/{userId}/candidates/{candidateId}:
+//       get, list: owner with verified email
+//       create, update, delete: denied (Admin SDK writes only)
+//   - gmailUsers/{userId}/statementSnapshots/{snapshotId}:
+//       get, list: owner with verified email
+//       create, update, delete: denied (Admin SDK writes only)
 //   - All other paths (including rehearsal /profiles/{uid}/**): denied
 
 service cloud.firestore {
@@ -135,6 +169,51 @@ service cloud.firestore {
         request.resource.data.get('updatedAt', null) == request.time;
 
       allow delete: if false;
+    }
+
+    // Encrypted refresh tokens and encrypted PDF passwords — server-only (Admin SDK)
+    match /gmailSecrets/{userId} {
+      allow read, write: if false;
+    }
+
+    // Ephemeral CSRF OAuth state — server-only (Admin SDK)
+    match /gmailOAuthStates/{stateHash} {
+      allow read, write: if false;
+    }
+
+    // Non-secret Gmail connection metadata — written exclusively by Admin SDK
+    match /gmailConnection/{userId} {
+      allow get: if isOwner(userId) && request.auth.token.email_verified == true;
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // Per-user Gmail sync namespace — parent doc denied; subcollections scoped explicitly
+    match /gmailUsers/{userId} {
+      allow read, write: if false;
+
+      // Server-only idempotency hashes
+      match /seenMessages/{messageIdHash} {
+        allow read, write: if false;
+      }
+
+      // Sync run audit logs — written exclusively by Admin SDK
+      match /syncRuns/{runId} {
+        allow get, list: if isOwner(userId) && request.auth.token.email_verified == true;
+        allow create, update, delete: if false;
+      }
+
+      // Parsed candidate records — written exclusively by Admin SDK
+      match /candidates/{candidateId} {
+        allow get, list: if isOwner(userId) && request.auth.token.email_verified == true;
+        allow create, update, delete: if false;
+      }
+
+      // Parsed statement snapshots — written exclusively by Admin SDK
+      match /statementSnapshots/{snapshotId} {
+        allow get, list: if isOwner(userId) && request.auth.token.email_verified == true;
+        allow create, update, delete: if false;
+      }
     }
 
     match /{document=**} {

@@ -29,25 +29,54 @@ export function roundPercent(numerator, denominator) {
   return Math.round((numerator / denominator) * 1000) / 10;
 }
 
+function isGmailDerived(record) {
+  if (!record || typeof record !== "object") return false;
+  if (record.source === "gmail") return true;
+  if (record.sourceMeta?.kind === "gmail_alert" || record.sourceMeta?.kind === "gmail_statement") return true;
+  if (record.statement?.source === "gmail") return true;
+  return false;
+}
+
 /**
  * Builds a strict allowlist JSON summary containing ONLY rounded totals,
  * counts, currency codes, and percentages. Never includes names, tickers,
- * account numbers, notes, transaction descriptions, dates, or emails.
+ * account numbers, notes, transaction descriptions, dates, emails, or any
+ * Gmail-derived record (even after user approval).
  */
 export function buildAssistantSummary({ wealth, cash, goals, allocation }) {
   const primary = wealth?.currency || "INR";
   const cashUnit = cash?.currency || primary;
-  const totalAssets = typeof wealth?.totalAssets === "number" ? wealth.totalAssets : null;
-  const totalLiabilities = typeof wealth?.totalLiabilities === "number" ? wealth.totalLiabilities : null;
-  const netWorth = typeof wealth?.netWorth === "number" ? wealth.netWorth : null;
+
+  const rawAssets = Array.isArray(wealth?.assets) ? wealth.assets : [];
+  const rawHoldings = Array.isArray(wealth?.holdings) ? wealth.holdings : [];
+  const rawLiabilities = Array.isArray(wealth?.liabilities) ? wealth.liabilities : [];
+  const rawIncomes = Array.isArray(cash?.incomes) ? cash.incomes : [];
+  const rawExpenses = Array.isArray(cash?.expenses) ? cash.expenses : [];
+
+  const excludedAssets = rawAssets.filter(isGmailDerived);
+  const excludedLiabilities = rawLiabilities.filter(isGmailDerived);
+  const assets = rawAssets.filter(item => !isGmailDerived(item));
+  const holdings = rawHoldings.filter(item => !isGmailDerived(item));
+  const liabilities = rawLiabilities.filter(item => !isGmailDerived(item));
+  const incomes = rawIncomes.filter(item => !isGmailDerived(item));
+  const expenses = rawExpenses.filter(item => !isGmailDerived(item));
+
+  const hasExcludedWealth = excludedAssets.length > 0 || excludedLiabilities.length > 0;
+  const totalAssets = hasExcludedWealth
+    ? assets.reduce((sum, asset) => (typeof asset?.amountMinor === "number" && Number.isFinite(asset.amountMinor) ? sum + asset.amountMinor / 100 : sum), 0)
+    : (typeof wealth?.totalAssets === "number" ? wealth.totalAssets : null);
+  const totalLiabilities = hasExcludedWealth
+    ? liabilities.reduce((sum, item) => (typeof item?.amountMinor === "number" && Number.isFinite(item.amountMinor) ? sum + item.amountMinor / 100 : sum), 0)
+    : (typeof wealth?.totalLiabilities === "number" ? wealth.totalLiabilities : null);
+  const netWorth = hasExcludedWealth
+    ? totalAssets - totalLiabilities
+    : (typeof wealth?.netWorth === "number" ? wealth.netWorth : null);
 
   const classTotals = new Map();
-  if (Array.isArray(wealth?.assets)) {
-    for (const asset of wealth.assets) {
-      if (typeof asset?.amountMinor !== "number" || !Number.isFinite(asset.amountMinor)) continue;
-      const typeId = TYPE_TO_CLASS.get(asset.typeId) || "other";
-      classTotals.set(typeId, (classTotals.get(typeId) || 0) + asset.amountMinor / 100);
-    }
+  for (const asset of assets) {
+    if (typeof asset?.amountMinor !== "number" || !Number.isFinite(asset.amountMinor)) continue;
+    const typeId = TYPE_TO_CLASS.get(asset.typeId) || "other";
+    classTotals.set(typeId, (classTotals.get(typeId) || 0) + asset.amountMinor / 100);
   }
 
   const allocationBreakdown = [...classTotals.entries()]
@@ -65,7 +94,7 @@ export function buildAssistantSummary({ wealth, cash, goals, allocation }) {
       };
     });
 
-  const totals = cashTotals(cash?.incomes ?? [], cash?.expenses ?? []);
+  const totals = cashTotals(incomes, expenses);
   const cashFlow = {
     currency: cashUnit,
     roundedIncome: roundAggregate(totals.income, cashUnit),
@@ -79,7 +108,7 @@ export function buildAssistantSummary({ wealth, cash, goals, allocation }) {
   let goalsWithData = 0;
   const goalList = Array.isArray(goals) ? goals : [];
   for (const goal of goalList) {
-    const progress = goalProgress(goal, wealth?.holdings ?? [], primary);
+    const progress = goalProgress(goal, holdings, primary);
     if (typeof goal?.target === "number" && Number.isFinite(goal.target) && goal.target > 0 &&
         typeof progress?.current === "number" && Number.isFinite(progress.current)) {
       goalTargetSum += goal.target;
@@ -88,9 +117,7 @@ export function buildAssistantSummary({ wealth, cash, goals, allocation }) {
     }
   }
 
-  const usdAssetsCount = Array.isArray(wealth?.holdings)
-    ? wealth.holdings.filter(row => row?.currency === "USD").length
-    : 0;
+  const usdAssetsCount = holdings.filter(row => row?.currency === "USD").length;
 
   return {
     scope: "aggregate_only_no_pii",
@@ -99,9 +126,9 @@ export function buildAssistantSummary({ wealth, cash, goals, allocation }) {
     roundedTotalAssets: roundAggregate(totalAssets, primary),
     roundedTotalLiabilities: roundAggregate(totalLiabilities, primary),
     debtToAssetPercent: roundPercent(totalLiabilities, totalAssets),
-    holdingCount: Array.isArray(wealth?.assets) ? wealth.assets.length : 0,
+    holdingCount: assets.length,
     usdHoldingsCount: usdAssetsCount,
-    liabilityCount: Array.isArray(wealth?.liabilities) ? wealth.liabilities.length : 0,
+    liabilityCount: liabilities.length,
     allocation: allocationBreakdown,
     cashFlow,
     goals: {

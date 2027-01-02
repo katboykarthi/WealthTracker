@@ -1,6 +1,6 @@
 import { loanMatches } from "../../features/wealth/loanExpenseReview";
 import { cashKey } from "../../features/accounts/book";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { ImportHistoryPanel } from "../../workflow-ui/imports/ImportHistoryPanel";
 import { Button, ChoiceGroup, FileInput, SelectField, TextField } from "../../design-system/components/Controls";
 import { EmptyState, FinancePage } from "../../design-system/components/Finance";
@@ -28,6 +28,10 @@ import { detectReport } from "../../features/imports/reports";
 import ReportMapping from "../../features/imports/ReportMapping";
 import LedgerReview from "../../features/imports/LedgerReview";
 import "./import.css";
+
+const GmailConnectionPanel = lazy(() => import("../../features/gmail/GmailConnectionPanel").catch(() => ({
+  default: () => <section className="wt-finance-panel"><p role="alert">Gmail import unavailable offline. Reload when connected.</p></section>,
+})));
 
 function UnlockFile({ locked, busy, cancel, submit }) {
   const input = useRef(null);
@@ -188,8 +192,15 @@ function History({ matchedKeys, batches, incomes, expenses, onUndo, assets, goal
   );
 }
 
-export default function ImportPage({ liabilities, initialAccountId, assets, goals, incomes, expenses, book, onImport, onUndoStatement, prepareBackup, onViewCash }) {
-  const [kind, setKind] = useState(initialAccountId ? "money" : "wealth");
+export default function ImportPage({ isDemo = false, authUser = null, liabilities, initialAccountId, assets, goals, incomes, expenses, book, onImport, onUndoStatement, prepareBackup, onViewCash }) {
+  const [kind, setKind] = useState(() => {
+    try {
+      if (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("gmail")) return "gmail";
+    } catch {
+      // Ignore query parse failures.
+    }
+    return initialAccountId ? "money" : "wealth";
+  });
   const [targetId, setTargetId] = useState(initialAccountId || "");
   const target = useMemo(() => {
     if (!targetId) return null;
@@ -326,15 +337,31 @@ export default function ImportPage({ liabilities, initialAccountId, assets, goal
         tabs={[
           { id: "wealth", label: "Assets" },
           { id: "money", label: "Income & Expenses" },
+          { id: "gmail", label: "Gmail" },
         ]}
         onSelect={next => {
           if (busy) return;
           setKind(next);
-          if (next === "wealth") setTargetId("");
+          if (next === "wealth" || next === "gmail") setTargetId("");
           setError("");
         }}
       />
     }>
+      {kind === "gmail" ? (
+        <div id="import-panel" role="tabpanel" aria-labelledby="import-kind-gmail">
+          <Suspense fallback={<section className="wt-finance-panel"><span role="status">Loading Gmail import…</span></section>}>
+            <GmailConnectionPanel
+              isDemo={isDemo}
+              authUser={authUser}
+              onAfterDisconnect={result => {
+                if (result?.purgedLedgerRows > 0 && typeof window !== "undefined") {
+                  window.location.reload();
+                }
+              }}
+            />
+          </Suspense>
+        </div>
+      ) : (
       <section id="import-panel" role="tabpanel" aria-labelledby={"import-kind-" + kind} className="wt-finance-panel">
         <h2>{mapped ? (wealth ? "Angel One reports" : "Map bank statement") : actions ? "Corporate actions" : trades ? "Broker trades" : wealth ? "Holdings report" : "Bank statement"}</h2>
         <div className="wt-form-row">
@@ -387,6 +414,7 @@ export default function ImportPage({ liabilities, initialAccountId, assets, goal
         {lastActions && <Button variant="tonal" disabled={busy} onClick={() => setUndoActions(true)}>Review undo of latest actions</Button>}
         {error && <div role="alert" ref={alert} tabIndex={-1}>{error}</div>}
       </section>
+      )}
       {locked?.failure ? <Modal title="Cannot import file" onDismiss={() => setLocked(null)}
         actions={<Button onClick={() => setLocked(null)}>Got it</Button>}>
         <p role="alert">{locked.failure}</p>
