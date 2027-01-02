@@ -1,9 +1,10 @@
 @font-face {
   font-family: 'Roboto Flex';
   font-weight: 100 1000;
+  font-stretch: 25% 151%;
   font-style: normal;
   font-display: swap;
-  src: url('@fontsource-variable/roboto-flex/files/roboto-flex-latin-wght-normal.woff2') format('woff2');
+  src: url('@fontsource-variable/roboto-flex/files/roboto-flex-latin-wdth-normal.woff2') format('woff2');
 }
 *, *::before, *::after { box-sizing: border-box; }
 html:has(.wt-workspace), body:has(.wt-workspace) { overflow: hidden; overscroll-behavior: none; }
@@ -28,7 +29,7 @@ option { color: var(--md-sys-color-on-surface); background: var(--md-sys-color-s
   white-space: nowrap;
   border: 0;
 }
-.money, [data-money], .tabular-nums, .wt-financial-row > strong, .wt-portfolio-total, .wt-goal-preview-pct, .wt-record-table [data-number="true"], .wt-meter > span, .wt-donut-center strong, .wt-alloc-legend-pct, .wt-finance-preview strong {
+.money, [data-money], .tabular-nums, .wt-financial-row > strong, .wt-portfolio-total, .wt-goal-preview-pct, .wt-record-table [data-number="true"], .wt-meter > span, .wt-donut-center strong, .wt-alloc-legend-pct, .wt-finance-preview strong, .wt-summary-value {
   font-variant-numeric: tabular-nums;
   letter-spacing: -.02em;
 }
@@ -45,6 +46,7 @@ option { color: var(--md-sys-color-on-surface); background: var(--md-sys-color-s
   .wt-goal-preview-pct,
   .wt-goal-preview-foot > span,
   .wt-kpi-value,
+  .wt-summary-value,
   .wt-hero-value,
   .wt-hero-delta .money,
   .wt-hero-ring-label strong,
@@ -64,17 +66,17 @@ option { color: var(--md-sys-color-on-surface); background: var(--md-sys-color-s
   transition: filter var(--motion-tab-ms, 200ms) ease var(--wt-blur-delay, 0ms);
   user-select: none;
 }
-[data-privacy-blur="true"] .wt-hero-value {
+[data-privacy-blur="true"] .wt-balance .wt-hero-value {
   filter: blur(14px);
 }
-[data-privacy-blur="true"] .wt-hero-ring-progress {
+[data-privacy-blur="true"] .wt-hero-ring-wrap .wt-hero-ring-progress {
   filter: blur(5px);
   opacity: 0.45;
 }
-[data-privacy-blur="true"] :is(.wt-kpi-card, .wt-holding-card, .wt-financial-row, .wt-record-table tbody tr):nth-child(2) { --wt-blur-delay: 25ms; }
-[data-privacy-blur="true"] :is(.wt-kpi-card, .wt-holding-card, .wt-financial-row, .wt-record-table tbody tr):nth-child(3) { --wt-blur-delay: 50ms; }
-[data-privacy-blur="true"] :is(.wt-kpi-card, .wt-holding-card, .wt-financial-row, .wt-record-table tbody tr):nth-child(4) { --wt-blur-delay: 75ms; }
-[data-privacy-blur="true"] :is(.wt-kpi-card, .wt-holding-card, .wt-financial-row, .wt-record-table tbody tr):nth-child(n+5) { --wt-blur-delay: 100ms; }
+[data-privacy-blur="true"] :is(.wt-kpi-card, .wt-summary-row, .wt-holding-card, .wt-financial-row, .wt-record-table tbody tr):nth-child(2) { --wt-blur-delay: 25ms; }
+[data-privacy-blur="true"] :is(.wt-kpi-card, .wt-summary-row, .wt-holding-card, .wt-financial-row, .wt-record-table tbody tr):nth-child(3) { --wt-blur-delay: 50ms; }
+[data-privacy-blur="true"] :is(.wt-kpi-card, .wt-summary-row, .wt-holding-card, .wt-financial-row, .wt-record-table tbody tr):nth-child(4) { --wt-blur-delay: 75ms; }
+[data-privacy-blur="true"] :is(.wt-kpi-card, .wt-summary-row, .wt-holding-card, .wt-financial-row, .wt-record-table tbody tr):nth-child(n+5) { --wt-blur-delay: 100ms; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-delay: 0s !important;

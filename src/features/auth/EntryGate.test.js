@@ -66,7 +66,15 @@ test("keeps auth loading, missing config, sign-in, cloud loading, failure and on
   expect(failedProps.handleSignOut).toHaveBeenCalledTimes(1);
 
   const readyProps = renderGate({ authUser: { uid: "demo" }, cloudHydrated: true });
+  expect(container.querySelector(".wt-entry-header .wt-entry-header-actions").textContent).toContain("Sign out");
+  expect(container.querySelector(".wt-entry-mini-bento")).not.toBeNull();
   act(() => [...container.querySelectorAll("button")].find(button => button.textContent === "Get started").click());
   expect(readyProps.onStart).toHaveBeenCalledTimes(1);
   expect(signInProps.handleGoogleSignIn).not.toHaveBeenCalled();
+
+  renderGate({ authUser: null });
+  expect(container.querySelector(".wt-entry-bento")).not.toBeNull();
+  expect(container.querySelectorAll(".wt-entry-tile")).toHaveLength(4);
+  expect(container.querySelectorAll(".wt-entry-cta button")).toHaveLength(1);
+  expect(container.querySelector(".wt-cinemagraph-streams")).not.toBeNull();
 });

@@ -220,7 +220,7 @@ async function checkFinance(context, out, errors, checks) {
       await load(width, "cash", theme);
       const unit = page.getByRole("combobox", { name: "Cash flow currency" });
       const cashRow = page.locator(".wt-financial-row").filter({ hasText: "Net cash flow" });
-      const cashKpi = page.locator(".wt-kpi-card").filter({ hasText: "All-time cash flow" });
+      const cashKpi = page.locator(".wt-summary-row").filter({ hasText: "All-time cash flow" });
       await cashRow.getByText("−₹0.01", { exact: true }).waitFor();
       await cashKpi.getByText("-3.3%").waitFor();
       await unit.selectOption("USD");

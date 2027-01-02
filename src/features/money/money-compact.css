@@ -4,11 +4,11 @@
   gap: 6px;
   padding: 10px var(--compact-card-pad, 12px);
   border-radius: var(--radius-group);
-  background: var(--wt-glass-bg);
-  backdrop-filter: var(--wt-glass-blur);
-  -webkit-backdrop-filter: var(--wt-glass-blur);
-  border: 1px solid var(--wt-glass-border);
-  box-shadow: var(--elevation-1);
+  background: var(--wt-glass-tier2-bg, var(--wt-glass-bg));
+  backdrop-filter: var(--wt-glass-tier2-blur, var(--wt-glass-blur));
+  -webkit-backdrop-filter: var(--wt-glass-tier2-blur, var(--wt-glass-blur));
+  border: none;
+  box-shadow: var(--wt-shadow-soft, var(--elevation-1));
 }
 
 .wt-money-hero-top {
@@ -151,7 +151,7 @@
   padding: 6px 8px;
   border-radius: var(--radius-md);
   background: var(--md-sys-color-surface-container-low);
-  border: 1px solid var(--wt-glass-border);
+  border: none;
   min-inline-size: 0;
 }
 
@@ -169,8 +169,11 @@
 
 .wt-money-accordion {
   border-radius: var(--radius-group);
-  background: var(--wt-glass-bg);
-  border: 1px solid var(--wt-glass-border);
+  background: var(--wt-glass-tier2-bg, var(--wt-glass-bg));
+  backdrop-filter: var(--wt-glass-tier2-blur, var(--wt-glass-blur));
+  -webkit-backdrop-filter: var(--wt-glass-tier2-blur, var(--wt-glass-blur));
+  border: none;
+  box-shadow: var(--wt-shadow-soft, var(--elevation-1));
   overflow: hidden;
 }
 
@@ -316,7 +319,16 @@
 
 .wt-money-chart-head h2 {
   font: var(--type-compact-section);
+  font-stretch: 84%;
   margin: 0;
+}
+
+@media (forced-colors: active) {
+  .wt-money-hero,
+  .wt-money-accordion,
+  .wt-insights-kpi {
+    border: 1px solid CanvasText;
+  }
 }
 
 .wt-money-notices {

@@ -5,9 +5,11 @@ export const seeds = {
   peach: "#f59e0b",
 };
 export const modes = ["system", "light", "dark", "amoled"];
-export const backdropModes = ["pixel-live", "rose", "market-grid", "matte"];
+export const backdropModes = ["pixel-live", "night-window", "teal-brass", "rose", "market-grid", "matte"];
 export const backdropCapabilities = {
   "pixel-live": { modes: ["system", "light", "dark", "amoled"], supportsPalette: true },
+  "night-window": { modes: ["system", "light", "dark", "amoled"], supportsPalette: true },
+  "teal-brass": { modes: ["system", "light", "dark", "amoled"], supportsPalette: true },
   rose: { modes: [], supportsPalette: false },
   "market-grid": { modes: ["system", "light", "dark", "amoled"], supportsPalette: true },
   matte: { modes: ["system", "light", "dark", "amoled"], supportsPalette: true },

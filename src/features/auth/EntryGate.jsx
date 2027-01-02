@@ -1,4 +1,4 @@
-import { ConnectedGroup, Button } from "../../design-system/components/Controls";
+import { Button } from "../../design-system/components/Controls";
 import Icon from "../../design-system/Icon";
 import { EntryLayout, EntryError } from "./EntryLayout";
 
@@ -18,12 +18,15 @@ export default function EntryGate({
 
   if (!authUser) {
     return (
-      <EntryLayout title="Track your net worth" description="See what you own, what you owe and how your savings change over time.">
+      <EntryLayout
+        showFeatures
+        title="Track your net worth"
+        description="Own the whole picture."
+      >
         <Button onClick={handleGoogleSignIn} disabled={signInBusy} aria-busy={signInBusy}>
           {signInBusy ? "Signing in…" : "Continue with Google"}
         </Button>
         {authError && <EntryError>{authError}</EntryError>}
-        <span className="wt-caption">Your records sync through Firebase using the Google account you choose.</span>
       </EntryLayout>
     );
   }
@@ -31,11 +34,11 @@ export default function EntryGate({
   if (!cloudHydrated) {
     if (cloudLoading) return (
       <EntryLayout loading title="Opening your tracker" description="Loading your saved records…">
-        <div aria-hidden="true" style={{ display: "grid", gap: 10 }}>
+        <div aria-hidden="true" className="wt-entry-skeletons">
           <div className="wt-skeleton-block" style={{ blockSize: 56 }} />
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
-            <div className="wt-skeleton-block" style={{ blockSize: 44 }} />
-            <div className="wt-skeleton-block" style={{ blockSize: 44 }} />
+          <div className="wt-entry-skeleton-row">
+            <div className="wt-skeleton-block" style={{ blockSize: 48 }} />
+            <div className="wt-skeleton-block" style={{ blockSize: 48 }} />
           </div>
           <div className="wt-skeleton-block" style={{ blockSize: 72 }} />
         </div>
@@ -53,15 +56,18 @@ export default function EntryGate({
   }
 
   return (
-    <EntryLayout title="Welcome to WealthTracker" description="Start with what you have today. Your dashboard uses Indian rupees.">
-      <ConnectedGroup>
-        <div className="wt-entry-row"><Icon name="wealth" />Add your assets and debts</div>
+    <EntryLayout
+      title="Welcome to WealthTracker"
+      description="Start with what you have today."
+      headerAction={<Button variant="text" onClick={handleSignOut}>Sign out</Button>}
+    >
+      <div className="wt-entry-mini-bento">
+        <div className="wt-entry-row" data-wide="true"><Icon name="wealth" />Add your assets and debts</div>
         <div className="wt-entry-row"><Icon name="money" />Record income and expenses</div>
         <div className="wt-entry-row"><Icon name="plan" />Set a savings goal</div>
-      </ConnectedGroup>
+      </div>
       {authError && <EntryError>{authError}</EntryError>}
       <Button onClick={onStart}>Get started</Button>
-      <Button variant="text" onClick={handleSignOut}>Sign out</Button>
     </EntryLayout>
   );
 }

@@ -88,8 +88,14 @@
   gap: 8px;
   padding: var(--space-3);
   border-radius: var(--radius-group);
-  background: var(--wt-glass-bg);
-  border: 1px solid var(--wt-glass-border);
+  background: var(--wt-glass-tier2-bg, var(--wt-glass-bg));
+  backdrop-filter: var(--wt-glass-tier2-blur, var(--wt-glass-blur));
+  -webkit-backdrop-filter: var(--wt-glass-tier2-blur, var(--wt-glass-blur));
+  border: none;
+  box-shadow: var(--wt-shadow-soft, var(--elevation-1));
+}
+@media (forced-colors: active) {
+  .wt-alloc-compare { border: 1px solid CanvasText; }
 }
 .wt-alloc-compare-row {
   display: grid;
