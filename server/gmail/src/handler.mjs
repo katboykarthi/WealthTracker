@@ -43,7 +43,11 @@ async function readJsonBody(req, maxBytes = 16 * 1024) {
 }
 
 function statusForError(err) {
-  if (!(err instanceof MailSourceError)) return 500;
+  if (!(err instanceof MailSourceError)) {
+    if (err?.code === "not_found") return 404;
+    if (err?.code === "already_reviewed") return 409;
+    return 500;
+  }
   switch (err.code) {
     case "email_not_allowed":
     case "email_unverified":
@@ -55,11 +59,15 @@ function statusForError(err) {
       return 401;
     case "sync_in_progress":
     case "not_connected":
+    case "already_reviewed":
       return 409;
+    case "not_found":
+      return 404;
     case "invalid_schedule":
     case "confirmation_required":
     case "invalid_json":
     case "oauth_invalid_callback":
+    case "invalid_candidate":
       return 400;
     case "payload_too_large":
       return 413;
@@ -71,9 +79,9 @@ function statusForError(err) {
 }
 
 /**
- * Platform-portable Node.js HTTP request handler for Phase 1 Gmail endpoints.
+ * Platform-portable Node.js HTTP request handler for Phase 1 & Phase 2 Gmail endpoints.
  */
-export function createRequestHandler({ config, service, verifyIdToken, logger }) {
+export function createRequestHandler({ config, service, reviewService = null, verifyIdToken, logger }) {
   return async function handleRequest(req, res) {
     const reqOrigin = String(req.headers?.origin || "");
     const allowLocalDev = /^http:\/\/localhost:\d+$/.test(reqOrigin);
@@ -196,10 +204,34 @@ export function createRequestHandler({ config, service, verifyIdToken, logger })
         return;
       }
 
+      if (reviewService) {
+        if (req.method === "GET" && path === "/api/gmail/candidates") {
+          const data = await reviewService.listCandidates({ uid });
+          sendJson(res, 200, data, corsOrigin);
+          return;
+        }
+        const actionMatch = /^\/api\/gmail\/candidates\/([a-zA-Z0-9_-]{1,64})\/(approve|reject|resolve-duplicate)$/.exec(path);
+        if (req.method === "POST" && actionMatch) {
+          const [, candidateId, action] = actionMatch;
+          const body = await readJsonBody(req);
+          if (action === "approve") {
+            const candidate = await reviewService.approveCandidate({ uid, candidateId, edits: body });
+            sendJson(res, 200, { candidate }, corsOrigin);
+          } else if (action === "reject") {
+            const candidate = await reviewService.rejectCandidate({ uid, candidateId });
+            sendJson(res, 200, { candidate }, corsOrigin);
+          } else {
+            const candidate = await reviewService.resolveDuplicate({ uid, candidateId });
+            sendJson(res, 200, { candidate }, corsOrigin);
+          }
+          return;
+        }
+      }
+
       sendJson(res, 404, { error: "not_found" }, corsOrigin);
     } catch (err) {
       const status = statusForError(err);
-      const code = err instanceof MailSourceError ? err.code : "internal_error";
+      const code = err instanceof MailSourceError ? err.code : (err?.code === "not_found" || err?.code === "already_reviewed" ? err.code : "internal_error");
       if (status >= 500) logger.error({ event: "request_error", status: "error", code });
       sendJson(res, status, { error: code }, corsOrigin);
     }

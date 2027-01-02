@@ -80,11 +80,40 @@ export function mapGmailError(code) {
       return "Connect your Gmail account first.";
     case "confirmation_required":
       return "Confirm disconnection before removing Gmail data.";
+    case "invalid_candidate":
+      return "Check the edited description, amount, date, and report treatment.";
+    case "already_reviewed":
+      return "This alert was already reviewed. Refresh to see the latest status.";
+    case "not_found":
+      return "This alert is no longer available. Refresh to update the list.";
     case "offline":
       return "You are offline. Reconnect to talk to the Gmail sync server.";
     default:
       return "Could not reach the Gmail sync server. Check the server URL and try again.";
   }
+}
+
+/**
+ * Formats integer minor units as an exact decimal string with locale grouping (no floats).
+ */
+export function formatMinorExact(amountMinor, currency = "INR", scale = 2) {
+  if (!Number.isSafeInteger(amountMinor)) return "—";
+  const neg = amountMinor < 0;
+  const abs = Math.abs(amountMinor);
+  const digits = String(abs).padStart(scale + 1, "0");
+  const whole = scale > 0 ? digits.slice(0, -scale) : digits;
+  const frac = scale > 0 ? digits.slice(-scale) : "";
+  const locale = currency === "INR" ? "en-IN" : "en-US";
+  const grouped = BigInt(whole).toLocaleString(locale);
+  const symbol = currency === "INR" ? "₹" : `${currency} `;
+  return `${neg ? "-" : ""}${symbol}${grouped}${frac ? `.${frac}` : ""}`;
+}
+
+export function minorToExactInput(amountMinor, scale = 2) {
+  if (!Number.isSafeInteger(amountMinor) || amountMinor < 0) return "";
+  if (scale === 0) return String(amountMinor);
+  const digits = String(amountMinor).padStart(scale + 1, "0");
+  return `${digits.slice(0, -scale)}.${digits.slice(-scale)}`;
 }
 
 export function createGmailClient({ baseUrl, getIdToken, fetchImpl = globalThis.fetch }) {
@@ -136,6 +165,19 @@ export function createGmailClient({ baseUrl, getIdToken, fetchImpl = globalThis.
     disconnect: () => call("/api/gmail/disconnect", {
       method: "POST",
       body: { confirmed: true },
+    }),
+    listCandidates: () => call("/api/gmail/candidates"),
+    approveCandidate: (id, edits = {}) => call(`/api/gmail/candidates/${encodeURIComponent(id)}/approve`, {
+      method: "POST",
+      body: edits,
+    }),
+    rejectCandidate: id => call(`/api/gmail/candidates/${encodeURIComponent(id)}/reject`, {
+      method: "POST",
+      body: {},
+    }),
+    resolveDuplicate: id => call(`/api/gmail/candidates/${encodeURIComponent(id)}/resolve-duplicate`, {
+      method: "POST",
+      body: {},
     }),
   };
 }

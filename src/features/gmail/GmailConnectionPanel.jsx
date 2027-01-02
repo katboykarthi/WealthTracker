@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Checkbox } from "../../design-system/components/Checkbox";
-import { Button, SelectField, TextField } from "../../design-system/components/Controls";
+import { Button, ChoiceGroup, SelectField, TextField } from "../../design-system/components/Controls";
 import { Modal } from "../../design-system/components/Modal";
 import { useOffline } from "../../hooks/useOffline";
 import { clearCachedTracker } from "../../services/database/readCache";
 import { StateNotice } from "../../workflow-ui/shared/StateNotice";
 import { StateView } from "../../workflow-ui/shared/StateView";
 import { StatusPill } from "../../workflow-ui/shared/StatusPill";
+import GmailReviewPanel from "./GmailReviewPanel";
 import {
   GMAIL_SCHEDULE_OPTIONS,
   createGmailClient,
@@ -83,6 +84,7 @@ export default function GmailConnectionPanel({
   const [scheduleDraft, setScheduleDraft] = useState("0");
   const [disconnectOpen, setDisconnectOpen] = useState(false);
   const [disconnectConfirmed, setDisconnectConfirmed] = useState(false);
+  const [view, setView] = useState("connection");
 
   const client = useMemo(() => {
     if (isDemo || !endpoint || !authUser) return null;
@@ -270,6 +272,21 @@ export default function GmailConnectionPanel({
       </form>
 
       {client && (
+        <ChoiceGroup
+          variant="tonal"
+          label="Gmail section"
+          value={view}
+          onChange={setView}
+          options={[
+            { id: "connection", label: "Connection & sync" },
+            { id: "review", label: "Review alerts" },
+          ]}
+        />
+      )}
+
+      {client && view === "review" ? (
+        <GmailReviewPanel client={client} offline={offline} onChanged={refreshStatus} />
+      ) : client && (
         <StateView
           state={state === "idle" ? "loading" : state}
           loadingLabel="Checking Gmail connection…"
