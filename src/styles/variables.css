@@ -86,6 +86,16 @@
   --wt-hero-cta-bg: #ffffff;
   --wt-hero-cta-color: #1f1616;
   --wt-ambient-warm: #f59e0b;
+  --wt-shadow-soft: 0 12px 32px -12px rgba(4, 16, 19, 0.34), 0 4px 12px -4px rgba(4, 16, 19, 0.22);
+  --wt-shadow-float: 0 28px 64px -20px rgba(4, 16, 19, 0.56), 0 8px 20px -8px rgba(4, 16, 19, 0.34);
+  --wt-teal-60: #0b2429;
+  --wt-teal-60-elevated: #11343b;
+  --wt-teal-60-deep: #07181c;
+  --wt-cream-30: #f5efe2;
+  --wt-cream-30-muted: rgba(245, 239, 226, 0.78);
+  --wt-mustard-10: #d9a426;
+  --wt-mustard-10-hover: #e5b338;
+  --wt-mustard-10-ink: #07181c;
   --wt-sidebar-bg: rgba(12, 15, 22, 0.72);
   --wt-sidebar-text: #f4f4f5;
   --wt-sidebar-muted: #a1a1aa;
@@ -99,6 +109,8 @@
 
   --font-family: 'Roboto Flex', Roboto, system-ui, sans-serif;
   --type-display: 760 clamp(2.25rem, 5vw, 3.5625rem)/1.12 var(--font-family);
+  --type-condensed-display: 850 clamp(2.5rem, 8.5vw, 5.5rem)/0.95 var(--font-family);
+  --type-condensed-heading: 820 clamp(1.5rem, 3.5vw, 2rem)/1.06 var(--font-family);
   --type-hero: 760 clamp(1.75rem, 7.5vw, 4.5rem)/1.04 var(--font-family);
   --type-tier-heading: 680 1.75rem/1.2 var(--font-family);
   --type-tier-body: 500 1rem/1.5 var(--font-family);
@@ -246,6 +258,48 @@
   --wt-hero-ring: #fbbf24;
   --wt-ambient-glow-primary: rgba(245, 158, 11, 0.18);
   --wt-ambient-glow-secondary: rgba(56, 189, 248, 0.12);
+}
+:root[data-backdrop="teal-brass"]:not([data-theme="light"]) {
+  --wt-bg-base: #0b2429;
+  --wt-glass-bg: rgba(17, 52, 59, 0.56);
+  --wt-glass-bg-hover: rgba(24, 68, 77, 0.72);
+  --wt-glass-tier1-bg: rgba(11, 36, 41, 0.74);
+  --wt-glass-tier1-blur: blur(24px) saturate(145%);
+  --wt-glass-tier2-bg: rgba(17, 52, 59, 0.52);
+  --wt-glass-tier2-blur: blur(16px) saturate(138%);
+  --wt-glass-border: rgba(245, 239, 226, 0.12);
+  --wt-glass-border-strong: rgba(245, 239, 226, 0.22);
+  --wt-hero-bg: linear-gradient(155deg, rgba(17, 52, 59, 0.88), rgba(7, 24, 28, 0.92));
+  --wt-hero-border: rgba(245, 239, 226, 0.14);
+  --wt-hero-color: #f5efe2;
+  --wt-hero-muted: rgba(245, 239, 226, 0.78);
+  --wt-hero-ring: #d9a426;
+  --wt-hero-cta-bg: #d9a426;
+  --wt-hero-cta-color: #07181c;
+  --wt-sidebar-bg: rgba(7, 24, 28, 0.86);
+  --wt-sidebar-text: #f5efe2;
+  --wt-sidebar-muted: rgba(245, 239, 226, 0.72);
+  --wt-sidebar-active-bg: rgba(217, 164, 38, 0.18);
+  --wt-sidebar-active-text: #f0c24b;
+  --wt-dock-bg: rgba(7, 24, 28, 0.78);
+  --wt-dock-border: rgba(245, 239, 226, 0.16);
+}
+:root[data-backdrop="teal-brass"][data-theme="amoled"] {
+  --wt-bg-base: #000000;
+  --wt-glass-tier1-bg: rgba(7, 20, 23, 0.88);
+  --wt-glass-tier2-bg: rgba(11, 30, 34, 0.72);
+}
+:root[data-backdrop="teal-brass"][data-theme="light"] {
+  --wt-bg-base: #f5efe2;
+  --wt-glass-tier1-bg: rgba(245, 239, 226, 0.88);
+  --wt-glass-tier2-bg: rgba(255, 252, 245, 0.78);
+  --wt-hero-bg: linear-gradient(155deg, #0f333a, #07181c);
+  --wt-hero-border: rgba(11, 36, 41, 0.24);
+  --wt-hero-color: #f5efe2;
+  --wt-hero-muted: rgba(245, 239, 226, 0.80);
+  --wt-hero-ring: #d9a426;
+  --wt-hero-cta-bg: #d9a426;
+  --wt-hero-cta-color: #07181c;
 }
 :root[data-backdrop="matte"]:not([data-theme="light"]):not([data-theme="amoled"]) {
   --wt-bg-base: #121214;

@@ -11,8 +11,8 @@ import "./appearance.css";
 const labels = { sage: "Sage", lavender: "Lavender", ocean: "Ocean", peach: "Peach", custom: "Custom" };
 const modeNames = { system: "System", light: "Light", dark: "Dark", amoled: "AMOLED" };
 const modeOptions = modes.map(id => ({ id, label: modeNames[id], icon: id }));
-const backdropNames = { "pixel-live": "Pixel Live", "night-window": "Night Window", rose: "Rose-Espresso", "market-grid": "Market Grid", matte: "Matte M3" };
-const backdropIcons = { "pixel-live": "pixelLive", "night-window": "dark", rose: "palette", "market-grid": "marketGrid", matte: "matte" };
+const backdropNames = { "pixel-live": "Pixel Live", "night-window": "Night Window", "teal-brass": "Teal & Mustard", rose: "Rose-Espresso", "market-grid": "Market Grid", matte: "Matte M3" };
+const backdropIcons = { "pixel-live": "pixelLive", "night-window": "dark", "teal-brass": "savings", rose: "palette", "market-grid": "marketGrid", matte: "matte" };
 const backdropOptions = backdropModes.map(id => ({ id, label: backdropNames[id], icon: backdropIcons[id] }));
 
 function placePopover(trigger, popover) {

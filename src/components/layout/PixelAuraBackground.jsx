@@ -246,6 +246,7 @@ function ambientPhaseForHour(hour = new Date().getHours()) {
  * Full-viewport fixed background supporting theme-synced modes:
  * - 'pixel-live': animated aurora canvas & ribbons tinted from active Material 3 roles
  * - 'night-window': zero-byte obsidian-midnight horizon glow with warm amber lighting
+ * - 'teal-brass': 60-30-10 dark teal & cream backdrop with mustard CTA accent
  * - 'rose': warm ambient espresso/rose-taupe/cream mesh gradient (Dashboard V63)
  * - 'market-grid': wireframe grid with theme-synced corner glows & polylines
  * - 'matte': flat surface background with zero blur/canvas overhead
@@ -256,6 +257,7 @@ export default function PixelAuraBackground({ mode = "pixel-live" }) {
     <div className="wt-pixel-aura" data-mode={mode} data-ambient-phase={ambientPhase} aria-hidden="true">
       {mode === "pixel-live" && <PixelLiveCanvas active />}
       {mode === "night-window" && <div className="wt-pixel-aura-window" />}
+      {mode === "teal-brass" && <div className="wt-pixel-aura-teal" />}
       {mode === "rose" && <div className="wt-pixel-aura-rose" />}
       {mode === "market-grid" && (
         <div className="wt-pixel-aura-grid">

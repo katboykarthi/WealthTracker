@@ -10,12 +10,12 @@
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--wt-glass-border-strong);
-  border-radius: var(--radius-xl);
-  background: var(--wt-glass-bg-elevated);
-  backdrop-filter: var(--wt-glass-blur-heavy);
-  -webkit-backdrop-filter: var(--wt-glass-blur-heavy);
+  border-radius: var(--wt-radius-card, var(--radius-xl));
+  background: var(--wt-glass-tier1-bg, var(--wt-glass-bg-elevated));
+  backdrop-filter: var(--wt-glass-tier1-blur, var(--wt-glass-blur-heavy));
+  -webkit-backdrop-filter: var(--wt-glass-tier1-blur, var(--wt-glass-blur-heavy));
   color: var(--md-sys-color-on-surface);
-  box-shadow: var(--elevation-2);
+  box-shadow: var(--wt-shadow-float, var(--elevation-2));
   font: var(--type-body);
   transform-origin: top right;
 }

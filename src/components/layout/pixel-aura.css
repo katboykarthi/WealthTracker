@@ -146,11 +146,40 @@
     radial-gradient(ellipse 68% 48% at 82% 20%, var(--wt-ambient-glow-secondary, rgba(56, 189, 248, 0.12)), transparent 62%),
     linear-gradient(180deg, #ede7de 0%, var(--wt-bg-base, #f5f2ed) 58%, var(--wt-bg-base, #f5f2ed) 100%);
 }
+.wt-pixel-aura-teal {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 84% 58% at 18% 8%, rgba(245, 239, 226, 0.08), transparent 62%),
+    radial-gradient(ellipse 72% 52% at 88% 88%, rgba(217, 164, 38, 0.12), transparent 64%),
+    linear-gradient(160deg, #0e2e34 0%, #0b2429 52%, #07181c 100%);
+}
+.wt-pixel-aura[data-mode="teal-brass"] {
+  background: #0b2429;
+}
+.wt-pixel-aura[data-mode="teal-brass"] .wt-pixel-aura-grain {
+  opacity: 0.03;
+}
+:root[data-theme="light"] .wt-pixel-aura[data-mode="teal-brass"] .wt-pixel-aura-teal {
+  background:
+    radial-gradient(ellipse 80% 54% at 14% 10%, rgba(11, 36, 41, 0.06), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 88% 86%, rgba(217, 164, 38, 0.10), transparent 60%),
+    linear-gradient(160deg, #f8f3e8 0%, #f5efe2 56%, #ebe3d1 100%);
+}
 :root[data-theme="amoled"] .wt-pixel-aura,
 :root[data-theme="amoled"] .wt-pixel-aura-grid,
 :root[data-theme="amoled"] .wt-pixel-aura[data-mode="matte"],
-:root[data-theme="amoled"] .wt-pixel-aura[data-mode="night-window"] {
+:root[data-theme="amoled"] .wt-pixel-aura[data-mode="night-window"],
+:root[data-theme="amoled"] .wt-pixel-aura[data-mode="teal-brass"] {
   background: #000000;
+}
+:root[data-theme="amoled"] .wt-pixel-aura[data-mode="teal-brass"] .wt-pixel-aura-teal {
+  background:
+    radial-gradient(ellipse 76% 48% at 50% 0%, rgba(17, 52, 59, 0.42), transparent 64%),
+    #000000;
 }
 :root[data-theme="amoled"] .wt-pixel-aura[data-mode="night-window"] .wt-pixel-aura-window {
   background:

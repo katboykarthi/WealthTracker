@@ -43,7 +43,7 @@ const PanelCard = ({ children, className = "", style }) => (
   <section className={"wt-panel " + className} style={style}>{children}</section>
 );
 
-const PanelTitle = styled.h2({ marginBlock: "0 6px", marginInline: 0, font: "var(--type-title)", color: "var(--md-sys-color-on-surface)" });
+const PanelTitle = styled.h2({ marginBlock: "0 8px", marginInline: 0, font: "var(--type-title)", fontStretch: "84%", color: "var(--md-sys-color-on-surface)" });
 const PanelHint = styled.div({ font: "var(--type-caption)", color: "var(--md-sys-color-on-surface-variant)", marginBlockEnd: 14 });
 
 function deferredChart(load) {
@@ -554,40 +554,43 @@ export default function Dashboard({
               <CashCurrency cash={cash} />
               <span className="wt-caption">All-time totals in {cash.currency} · Snapshot timeframe only applies to Overview.</span>
             </div>
-            <div className="wt-kpi-grid">
-              <div className="wt-kpi-card wt-card-spotlight wt-v63-stagger" style={{ "--i": 0 }} {...spotlight}>
-                <div className="wt-kpi-head">
-                  <span>Income</span>
-                  <span className="wt-kpi-icon" aria-hidden="true"><Icon name="income" size={18} /></span>
-                </div>
-                <p className="wt-kpi-value money"><AnimatedValue locale={localeForCurrency(cash.currency)} value={formatBalance(income, cash.currency)} /></p>
-                <span className="wt-kpi-detail">All time · {cash.currency}</span>
+            <section className="wt-balance wt-v63-stagger" style={{ "--i": 0 }}>
+              <div className="wt-hero-main">
+                <h2 className="wt-hero-badge" style={{ margin: 0 }}>
+                  <span className="wt-hero-dot" aria-hidden="true" />
+                  Net cash flow · {cash.currency}
+                </h2>
+                <div className="wt-hero-value money"><AnimatedValue locale={localeForCurrency(cash.currency)} value={formatBalance(net, cash.currency, true)} /></div>
+                <p className="wt-hero-delta">All time · Transfers excluded · After marked refunds</p>
               </div>
-              <div className="wt-kpi-card wt-card-spotlight wt-v63-stagger" style={{ "--i": 1 }} {...spotlight}>
-                <div className="wt-kpi-head">
-                  <span>Expenses</span>
-                  <span className="wt-kpi-icon" data-tone="error" aria-hidden="true"><Icon name="expense" size={18} /></span>
+            </section>
+
+            <section className="wt-summary-sheet wt-v63-stagger" aria-label="Cash flow summary" style={{ "--i": 1 }}>
+              <div className="wt-summary-row">
+                <span className="wt-summary-icon" aria-hidden="true"><Icon name="income" size={18} /></span>
+                <div className="wt-summary-copy">
+                  <span className="wt-summary-label">Income</span>
+                  <span className="wt-summary-meta">All time · {cash.currency}</span>
                 </div>
-                <p className="wt-kpi-value money"><AnimatedValue locale={localeForCurrency(cash.currency)} value={formatBalance(expense, cash.currency)} /></p>
-                <span className="wt-kpi-detail">After marked refunds</span>
+                <strong className="wt-summary-value money"><AnimatedValue locale={localeForCurrency(cash.currency)} value={formatBalance(income, cash.currency)} /></strong>
               </div>
-              <div className="wt-kpi-card wt-card-spotlight wt-v63-stagger" style={{ "--i": 2 }} {...spotlight}>
-                <div className="wt-kpi-head">
-                  <span>Net cash flow</span>
-                  <span className="wt-kpi-icon" data-tone="secondary" aria-hidden="true"><Icon name="up" size={18} /></span>
+              <div className="wt-summary-row">
+                <span className="wt-summary-icon" data-tone="error" aria-hidden="true"><Icon name="expense" size={18} /></span>
+                <div className="wt-summary-copy">
+                  <span className="wt-summary-label">Expenses</span>
+                  <span className="wt-summary-meta">After marked refunds</span>
                 </div>
-                <p className="wt-kpi-value money"><AnimatedValue locale={localeForCurrency(cash.currency)} value={formatBalance(net, cash.currency, true)} /></p>
-                <span className="wt-kpi-detail">Transfers excluded</span>
+                <strong className="wt-summary-value money"><AnimatedValue locale={localeForCurrency(cash.currency)} value={formatBalance(expense, cash.currency)} /></strong>
               </div>
-              <div className="wt-kpi-card wt-card-spotlight wt-v63-stagger" style={{ "--i": 3 }} {...spotlight}>
-                <div className="wt-kpi-head">
-                  <span>Savings rate</span>
-                  <span className="wt-kpi-icon" aria-hidden="true"><Icon name="savings" size={18} /></span>
+              <div className="wt-summary-row">
+                <span className="wt-summary-icon" data-tone="secondary" aria-hidden="true"><Icon name="savings" size={18} /></span>
+                <div className="wt-summary-copy">
+                  <span className="wt-summary-label">Savings rate</span>
+                  <span className="wt-summary-meta">{income > 0 ? "Net / income" : "No income yet"}</span>
                 </div>
-                <p className="wt-kpi-value tabular-nums"><AnimatedValue locale={localeForCurrency(cash.currency)} value={rate} /></p>
-                <span className="wt-kpi-detail">{income > 0 ? "Net / income" : "No income yet"}</span>
+                <strong className="wt-summary-value tabular-nums"><AnimatedValue locale={localeForCurrency(cash.currency)} value={rate} /></strong>
               </div>
-            </div>
+            </section>
 
             <PanelCard className="wt-v63-stagger" style={{ "--i": 4 }}>
               <PanelTitle>Monthly cash flow</PanelTitle>

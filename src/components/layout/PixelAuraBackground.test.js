@@ -76,6 +76,15 @@ describe("PixelAuraBackground", () => {
     expect(el.querySelector(".wt-pixel-aura-window")).not.toBeNull();
     expect(el.querySelector(".wt-pixel-aura-grain")).not.toBeNull();
   });
+
+  test("renders Teal & Mustard 60-30-10 backdrop layer with grain overlay and no canvas", () => {
+    act(() => root.render(<PixelAuraBackground mode="teal-brass" />));
+    const el = container.querySelector(".wt-pixel-aura");
+    expect(el.dataset.mode).toBe("teal-brass");
+    expect(el.querySelector("canvas")).toBeNull();
+    expect(el.querySelector(".wt-pixel-aura-teal")).not.toBeNull();
+    expect(el.querySelector(".wt-pixel-aura-grain")).not.toBeNull();
+  });
 });
 
 describe("backdrop and privacy blur preferences", () => {
@@ -86,7 +95,9 @@ describe("backdrop and privacy blur preferences", () => {
     expect(readBackdrop()).toBe("market-grid");
     expect(saveBackdrop("night-window")).toBe(true);
     expect(readBackdrop()).toBe("night-window");
-    expect(localStorage.getItem("wealthtracker.theme.backdrop")).toBe("night-window");
+    expect(saveBackdrop("teal-brass")).toBe(true);
+    expect(readBackdrop()).toBe("teal-brass");
+    expect(localStorage.getItem("wealthtracker.theme.backdrop")).toBe("teal-brass");
 
     expect(readPrivacyBlur()).toBe(false);
     expect(savePrivacyBlur(true)).toBe(true);
