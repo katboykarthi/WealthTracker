@@ -3,6 +3,8 @@ import { loadConfig } from "./config.mjs";
 import { createLogger } from "./logger.mjs";
 import { createFirestoreStore } from "./store.mjs";
 import { createGmailSyncService } from "./syncService.mjs";
+import { createAlertProcessor } from "./alerts/pipeline.mjs";
+import { createReviewService } from "./reviewService.mjs";
 import { createRequestHandler } from "./handler.mjs";
 
 async function main() {
@@ -13,8 +15,10 @@ async function main() {
   const { getAuth } = await import("firebase-admin/auth");
   const verifyIdToken = token => getAuth().verifyIdToken(token, true);
 
-  const service = createGmailSyncService({ config, store, logger });
-  const handler = createRequestHandler({ config, service, verifyIdToken, logger });
+  const onMessage = createAlertProcessor({ store });
+  const service = createGmailSyncService({ config, store, logger, onMessage });
+  const reviewService = createReviewService({ store, logger });
+  const handler = createRequestHandler({ config, service, reviewService, verifyIdToken, logger });
   const server = http.createServer(handler);
 
   let schedulerTimer = null;

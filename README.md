@@ -58,7 +58,7 @@ Click **[Try Me — Interactive Demo](https://katboykarthi.github.io/WealthTrack
 | **Wealth** | Fractional positions, deposit estimates, liability balances, EMI schedules, stock/MF price updates (`mfapi.in`, Twelve Data, Frankfurter), net worth history |
 | **Money** | Compact income, expenses, accounts, transfer exclusions, refunds, recurring schedules (weekly & multi-month), category limits, monthly insights |
 | **Plan** | Goal contributions, withdrawals, asset links, completion bursts, saved allocation targets, geography exposure, monthly contribution plans |
-| **Tools** | Bank & broker statement imports (CSV, XLSX, PDF), profile backup/compare/restore, local report export, read-only Gmail connection & sync (Phase 1; see [docs/GMAIL_SETUP.md](docs/GMAIL_SETUP.md)) |
+| **Tools** | Bank & broker statement imports (CSV, XLSX, PDF), profile backup/compare/restore, local report export, read-only Gmail import (Phases 1–2: connect/sync + deterministic HDFC Bank, HDFC RuPay CC, Millennia CC/DC & Amazon ICICI CC alert review; see [docs/GMAIL_SETUP.md](docs/GMAIL_SETUP.md)) |
 | **AI Assistant** | Opt-in read-only explanations in **Money → Insights** via Firebase AI Logic + App Check (rounded aggregate JSON only, strictly excluding all Gmail-derived records; preview readable in Demo Mode) |
 
 ---

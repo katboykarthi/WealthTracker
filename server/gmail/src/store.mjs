@@ -76,8 +76,45 @@ export function createInMemoryStore({ initialTrackerDocs = {} } = {}) {
     async saveCandidate(uid, candidateId, data) {
       subMap(uid, "candidates").set(candidateId, structuredClone({ id: candidateId, ...data }));
     },
+    async getCandidate(uid, candidateId) {
+      const doc = subMap(uid, "candidates").get(candidateId);
+      return doc ? structuredClone(doc) : null;
+    },
+    async updateCandidate(uid, candidateId, patch) {
+      const map = subMap(uid, "candidates");
+      const prev = map.get(candidateId);
+      if (!prev) return null;
+      const next = structuredClone({ ...prev, ...patch });
+      map.set(candidateId, next);
+      return structuredClone(next);
+    },
     async listCandidates(uid) {
-      return [...subMap(uid, "candidates").values()].map(row => structuredClone(row));
+      return [...subMap(uid, "candidates").values()]
+        .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.createdAt || "").localeCompare(String(a.createdAt || "")))
+        .map(row => structuredClone(row));
+    },
+    async getTrackerDoc(uid) {
+      const doc = trackerDocs.get(uid);
+      return doc ? structuredClone(doc) : null;
+    },
+    async approveCandidateToLedger(uid, candidateId, { collection, record, candidatePatch }) {
+      const map = subMap(uid, "candidates");
+      const existing = map.get(candidateId);
+      if (!existing) throw Object.assign(new Error("Candidate not found."), { code: "not_found" });
+      if (existing.status !== "pending") throw Object.assign(new Error("Candidate already reviewed."), { code: "already_reviewed" });
+      const current = trackerDocs.get(uid) || { phase: "app", assets: [], liabilities: [], incomes: [], expenses: [], goals: [], snapshots: [] };
+      const list = Array.isArray(current[collection]) ? current[collection] : [];
+      if (list.some(row => row?.id === record.id)) {
+        throw Object.assign(new Error("Ledger entry already exists."), { code: "already_reviewed" });
+      }
+      trackerDocs.set(uid, {
+        ...current,
+        [collection]: [...list, structuredClone(record)],
+        updatedAt: new Date().toISOString(),
+      });
+      const updated = structuredClone({ ...existing, ...candidatePatch, ledgerRecordRef: { collection, id: record.id } });
+      map.set(candidateId, updated);
+      return updated;
     },
     async purgeUserGmailData(uid) {
       let purgedDocs = 0;
@@ -208,9 +245,48 @@ export async function createFirestoreStore({ projectId } = {}) {
     async saveCandidate(uid, candidateId, data) {
       await db.collection("gmailUsers").doc(uid).collection("candidates").doc(candidateId).set({ id: candidateId, ...data });
     },
+    async getCandidate(uid, candidateId) {
+      const snap = await db.collection("gmailUsers").doc(uid).collection("candidates").doc(candidateId).get();
+      return snap.exists ? { id: snap.id, ...snap.data() } : null;
+    },
+    async updateCandidate(uid, candidateId, patch) {
+      const ref = db.collection("gmailUsers").doc(uid).collection("candidates").doc(candidateId);
+      await ref.set(patch, { merge: true });
+      const snap = await ref.get();
+      return snap.exists ? { id: snap.id, ...snap.data() } : null;
+    },
     async listCandidates(uid) {
       const snap = await db.collection("gmailUsers").doc(uid).collection("candidates").limit(500).get();
-      return snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      return snap.docs
+        .map(doc => ({ id: doc.id, ...doc.data() }))
+        .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+    },
+    async getTrackerDoc(uid) {
+      const snap = await db.collection("wealthtrackerUsers").doc(uid).get();
+      return snap.exists ? snap.data() : null;
+    },
+    async approveCandidateToLedger(uid, candidateId, { collection, record, candidatePatch }) {
+      const candRef = db.collection("gmailUsers").doc(uid).collection("candidates").doc(candidateId);
+      const userRef = db.collection("wealthtrackerUsers").doc(uid);
+      return db.runTransaction(async tx => {
+        const [candSnap, userSnap] = await Promise.all([tx.get(candRef), tx.get(userRef)]);
+        if (!candSnap.exists) throw Object.assign(new Error("Candidate not found."), { code: "not_found" });
+        const existing = candSnap.data();
+        if (existing.status !== "pending") throw Object.assign(new Error("Candidate already reviewed."), { code: "already_reviewed" });
+        if (!userSnap.exists) throw Object.assign(new Error("Tracker profile not found."), { code: "not_found" });
+        const tracker = userSnap.data();
+        const list = Array.isArray(tracker[collection]) ? tracker[collection] : [];
+        if (list.some(row => row?.id === record.id)) {
+          throw Object.assign(new Error("Ledger entry already exists."), { code: "already_reviewed" });
+        }
+        tx.update(userRef, {
+          [collection]: [...list, record],
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        const nextCand = { ...existing, ...candidatePatch, ledgerRecordRef: { collection, id: record.id } };
+        tx.set(candRef, nextCand, { merge: true });
+        return { id: candidateId, ...nextCand };
+      });
     },
     async purgeUserGmailData(uid) {
       let purgedDocs = 0;
