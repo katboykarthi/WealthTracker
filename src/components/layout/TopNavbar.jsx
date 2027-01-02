@@ -151,6 +151,7 @@ const QuickJumpTrigger = styled.button({
 const isApplePlatform = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || "");
 
 export default function TopNavbar({
+  isDemo = false,
   privacy,
   privacyBlur = false,
   onTogglePrivacyBlur,
@@ -162,6 +163,7 @@ export default function TopNavbar({
   onDashboardClick,
   onSignOut,
 }) {
+  const exitLabel = isDemo ? "Exit demo" : "Sign out";
   const blurLabel = privacyBlur ? "Show currency amounts" : "Blur currency amounts";
   const blurTitle = privacyBlur
     ? "Show amounts on screen (visual blur only; use Hide financial details in Appearance to hide from assistive tech)"
@@ -206,8 +208,8 @@ export default function TopNavbar({
           </BlurToggle>
         )}
         <ThemePicker privacy={privacy} />
-        <TextAction type="button" $mobile={isMobile} aria-label="Sign out" title="Sign out" onClick={onSignOut}>
-          {isMobile ? <Icon name="logout" /> : "Sign out"}
+        <TextAction type="button" $mobile={isMobile} aria-label={exitLabel} title={exitLabel} onClick={onSignOut}>
+          {isMobile ? <Icon name="logout" /> : exitLabel}
         </TextAction>
       </Actions>
     </Header>

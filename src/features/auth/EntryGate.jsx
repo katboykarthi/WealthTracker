@@ -4,7 +4,7 @@ import { EntryLayout, EntryError } from "./EntryLayout";
 
 export default function EntryGate({
   authLoading, isFirebaseConfigured, handleSignOut, handleGoogleSignIn, signInBusy,
-  authError, authUser, cloudLoading, cloudHydrated, onStart,
+  authError, authUser, cloudLoading, cloudHydrated, onStart, onEnterDemo, demoBusy = false,
 }) {
   if (authLoading) return <EntryLayout loading title="Checking sign-in" description="Verifying your Google session…" />;
 
@@ -12,6 +12,11 @@ export default function EntryGate({
     return (
       <EntryLayout title="Set up WealthTracker" description="Google sign-in needs a Firebase project.">
         <EntryError>Firebase settings are missing. Copy .env.example to .env.local, fill in the project settings and restart the app.</EntryError>
+        {onEnterDemo && (
+          <Button variant="tonal" onClick={onEnterDemo} disabled={demoBusy} aria-busy={demoBusy}>
+            {demoBusy ? "Loading demo…" : "Try interactive demo"}
+          </Button>
+        )}
       </EntryLayout>
     );
   }
@@ -23,9 +28,19 @@ export default function EntryGate({
         title="Track your net worth"
         description="Own the whole picture."
       >
-        <Button onClick={handleGoogleSignIn} disabled={signInBusy} aria-busy={signInBusy}>
+        <Button onClick={handleGoogleSignIn} disabled={signInBusy || demoBusy} aria-busy={signInBusy}>
           {signInBusy ? "Signing in…" : "Continue with Google"}
         </Button>
+        {onEnterDemo && (
+          <Button variant="tonal" onClick={onEnterDemo} disabled={signInBusy || demoBusy} aria-busy={demoBusy}>
+            {demoBusy ? "Loading demo…" : "Try interactive demo"}
+          </Button>
+        )}
+        {onEnterDemo && (
+          <span className="wt-caption">
+            Explore full sample data saved only in this browser. No sign-in required.
+          </span>
+        )}
         {authError && <EntryError>{authError}</EntryError>}
       </EntryLayout>
     );

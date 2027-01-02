@@ -15,7 +15,16 @@ Use synthetic fixtures only. Never test against a real account or production dat
 | Rehearsal ledger rules (`qa/firestore.rules`) | `npm --prefix qa run firestore` (isolated `demo-wealthtracker` emulator; never deploy to production) |
 | Local MCP integration | `npm ci --prefix integrations --ignore-scripts && npm --prefix integrations test` |
 
-## Current verified snapshot (`feat/editorial-landing-teal`, 2027-01-02)
+## Interactive Demo Mode branch (`feat/interactive-demo-mode`, 2027-01-02)
+
+| Check | Result | Notes |
+| --- | --- | --- |
+| `node qa/ui-audit.cjs` | **PASS** | All `7/7` static UI rules clean (`page-shell`, `title`, `tabs`, `tablist`, `motion`, `numbers`, `color`) |
+| Transitive Firebase import walk (`src/features/demo/*`) | **PASS** | `59` reachable files checked; `0` static or dynamic `firebase/*` / `services/database/cloud` imports (lazy `demoData.js` import preserved) |
+| Demo seed schema & FX math static check | **PASS** | All asset, liability, goal (`savingsEvents`), and snapshot keys match `restore.js` / `security.js`; FX quote rounds `8500000 INR paise × 0.0117647` to `100000 USD cents`; date-order invariants hold across `6` edge dates; `0` email patterns |
+| `npm run lint`, Jest (IST & LA), Vite build, `dashboard-size.cjs`, `pwa.cjs`, Playwright/`axe-core` | **UNVERIFIED (local)** | `npm ci` blocked in this remote VM by `EALLOWREMOTE` (`xlsx` remote tarball). Must be verified by GitHub Actions CI on the PR |
+
+## Prior verified snapshot (`feat/editorial-landing-teal`, 2027-01-02)
 
 | Check | Result | Notes |
 | --- | --- | --- |

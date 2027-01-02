@@ -36,6 +36,8 @@ export function CommandPalette({
   onTogglePrivacyBlur,
   privateView = false,
   onTogglePrivateView,
+  onResetDemo,
+  onExitDemo,
 }) {
   if (!open) return null;
   return (
@@ -49,6 +51,8 @@ export function CommandPalette({
       onTogglePrivacyBlur={onTogglePrivacyBlur}
       privateView={privateView}
       onTogglePrivateView={onTogglePrivateView}
+      onResetDemo={onResetDemo}
+      onExitDemo={onExitDemo}
     />
   );
 }
@@ -63,6 +67,8 @@ function CommandPaletteDialog({
   onTogglePrivacyBlur,
   privateView,
   onTogglePrivateView,
+  onResetDemo,
+  onExitDemo,
 }) {
   const inputRef = useRef(null);
   const listboxId = useId();
@@ -107,8 +113,30 @@ function CommandPaletteDialog({
         run: () => onTogglePrivateView(),
       });
     }
+    if (onResetDemo) {
+      actions.push({
+        id: "action:demo-reset",
+        group: "Demo",
+        label: "Reset demo data",
+        meta: "Restore sample portfolio",
+        icon: "undo",
+        keywords: "demo reset restore sample default data",
+        run: () => onResetDemo(),
+      });
+    }
+    if (onExitDemo) {
+      actions.push({
+        id: "action:demo-exit",
+        group: "Demo",
+        label: "Exit demo mode",
+        meta: "Return to sign-in",
+        icon: "logout",
+        keywords: "demo exit leave sign in google",
+        run: () => onExitDemo(),
+      });
+    }
     return [...pages, ...actions];
-  }, [navSections, activeNav, onSelectPage, privacyBlur, onTogglePrivacyBlur, privateView, onTogglePrivateView]);
+  }, [navSections, activeNav, onSelectPage, privacyBlur, onTogglePrivacyBlur, privateView, onTogglePrivateView, onResetDemo, onExitDemo]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();

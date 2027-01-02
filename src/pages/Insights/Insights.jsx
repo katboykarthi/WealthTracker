@@ -58,7 +58,7 @@ function DistributionList({ items, money }) {
   );
 }
 
-export default function InsightsPage({ cash, wealth, goals, allocation, book, shortcut }) {
+export default function InsightsPage({ isDemo = false, cash, wealth, goals, allocation, book, shortcut }) {
   const [activity, setActivity] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [chartExpanded, setChartExpanded] = useState(false);
@@ -112,7 +112,7 @@ export default function InsightsPage({ cash, wealth, goals, allocation, book, sh
     }>
       {assistantOpen && (
         <Suspense fallback={<div role="status" className="wt-finance-panel">Loading AI assistant…</div>}>
-          <AssistantPanel wealth={wealth} cash={cash} goals={goals} allocation={allocation} />
+          <AssistantPanel isDemo={isDemo} wealth={wealth} cash={cash} goals={goals} allocation={allocation} />
         </Suspense>
       )}
 

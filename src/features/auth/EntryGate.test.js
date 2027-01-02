@@ -72,9 +72,17 @@ test("keeps auth loading, missing config, sign-in, cloud loading, failure and on
   expect(readyProps.onStart).toHaveBeenCalledTimes(1);
   expect(signInProps.handleGoogleSignIn).not.toHaveBeenCalled();
 
-  renderGate({ authUser: null });
+  const missingProps = renderGate({ isFirebaseConfigured: false, onEnterDemo: jest.fn() });
+  expect(container.querySelector('[role="alert"]').textContent).toContain("Firebase settings are missing");
+  act(() => [...container.querySelectorAll("button")].find(button => button.textContent === "Try interactive demo").click());
+  expect(missingProps.onEnterDemo).toHaveBeenCalledTimes(1);
+
+  const demoLanding = renderGate({ authUser: null, onEnterDemo: jest.fn() });
   expect(container.querySelector(".wt-entry-bento")).not.toBeNull();
   expect(container.querySelectorAll(".wt-entry-tile")).toHaveLength(4);
-  expect(container.querySelectorAll(".wt-entry-cta button")).toHaveLength(1);
+  expect(container.querySelectorAll(".wt-entry-cta button")).toHaveLength(2);
   expect(container.querySelector(".wt-cinemagraph-streams")).not.toBeNull();
+  act(() => [...container.querySelectorAll("button")].find(button => button.textContent === "Try interactive demo").click());
+  expect(demoLanding.onEnterDemo).toHaveBeenCalledTimes(1);
+  expect(demoLanding.handleGoogleSignIn).not.toHaveBeenCalled();
 });

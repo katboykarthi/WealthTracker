@@ -1,6 +1,7 @@
 import { useStockSession } from "../features/wealth/useStockSession";
 import { useCallback, useMemo } from "react";
 import { selectCash } from "../features/money/cashFlow";
+import { useDemoTracker } from "../features/demo/useDemoTracker";
 import { useIsMobile } from "./useWindowSize";
 import { useNavigationModel } from "./useNavigationModel";
 import { useTrackerCloudSync } from "./useTrackerCloudSync";
@@ -48,28 +49,27 @@ export function useTrackerRuntime() {
     resetTrackerState,
   } = useTrackerState();
 
-  const {
-    allocation,
-    moneyPlan,
-    matchPayment,
-    savePlan,
-    accountBook,
-    savePastSnapshot,
-    saveEvent,
-    prepareBackup,
-    saveImport,
-    conflict,
-    resolveConflict,
-    retrySave,
-    authUser,
-    authLoading,
-    cloudLoading,
-    cloudHydrated,
-    signInBusy,
-    authError,
-    handleGoogleSignIn,
-    handleSignOut,
-  } = useTrackerCloudSync({
+  const demo = useDemoTracker({
+    phase,
+    assets,
+    liabilities,
+    incomes,
+    expenses,
+    goals,
+    snapshots,
+    setPhase,
+    setAssets,
+    setLiabilities,
+    setIncomes,
+    setExpenses,
+    setGoals,
+    setSnapshots,
+    resetTrackerState,
+    pushToast,
+  });
+
+  const cloud = useTrackerCloudSync({
+    paused: demo.active,
     phase,
     assets,
     liabilities,
@@ -87,7 +87,25 @@ export function useTrackerRuntime() {
     resetTrackerState,
   });
 
-  const stockSession = useStockSession(cloudHydrated && phase === "app" ? authUser?.uid : null, assets, currency);
+  const isDemo = demo.active;
+  const allocation = isDemo ? demo.allocation : cloud.allocation;
+  const moneyPlan = isDemo ? demo.moneyPlan : cloud.moneyPlan;
+  const matchPayment = isDemo ? demo.matchPayment : cloud.matchPayment;
+  const savePlan = isDemo ? demo.savePlan : cloud.savePlan;
+  const accountBook = isDemo ? demo.accountBook : cloud.accountBook;
+  const savePastSnapshot = isDemo ? demo.savePastSnapshot : cloud.savePastSnapshot;
+  const saveEvent = isDemo ? demo.saveEvent : cloud.saveEvent;
+  const prepareBackup = isDemo ? demo.prepareBackup : cloud.prepareBackup;
+  const saveImport = isDemo ? demo.saveImport : cloud.saveImport;
+  const authUser = isDemo ? demo.user : cloud.authUser;
+  const authLoading = isDemo ? false : cloud.authLoading;
+  const cloudLoading = isDemo ? demo.loading : cloud.cloudLoading;
+  const cloudHydrated = isDemo ? demo.hydrated : cloud.cloudHydrated;
+  const authError = isDemo ? demo.error : cloud.authError;
+  const handleSignOut = isDemo ? demo.exitDemo : cloud.handleSignOut;
+
+  // Never run automatic Twelve Data quote polling in Demo Mode.
+  const stockSession = useStockSession(!isDemo && cloudHydrated && phase === "app" ? authUser?.uid : null, assets, currency);
 
   const {
     wealth,
@@ -143,17 +161,28 @@ export function useTrackerRuntime() {
     setHeaderScrolled((prev) => (prev === nextScrolled ? prev : nextScrolled));
   }, [setHeaderScrolled]);
 
+  const resetDemo = useCallback(async () => {
+    await demo.resetDemo();
+    setActiveNav("dashboard");
+  }, [demo, setActiveNav]);
 
-  const syncMessage = authError
+  const syncMessage = !isDemo && authError
     ? {
         text: authError,
-        conflict,
-        resolveConflict,
-        retrySave,
+        conflict: cloud.conflict,
+        resolveConflict: cloud.resolveConflict,
+        retrySave: cloud.retrySave,
       }
     : null;
 
   return {
+    isDemo,
+    demoStorageWarning: demo.storageWarning,
+    demoOtherTabChanged: demo.otherTabChanged,
+    enterDemo: demo.enterDemo,
+    exitDemo: demo.exitDemo,
+    resetDemo,
+    reloadDemo: demo.reloadDemo,
     stockSession,
     isMobile,
     currency,
@@ -207,9 +236,9 @@ export function useTrackerRuntime() {
     authLoading,
     cloudLoading,
     cloudHydrated,
-    signInBusy,
+    signInBusy: cloud.signInBusy,
     authError,
-    handleGoogleSignIn,
+    handleGoogleSignIn: cloud.handleGoogleSignIn,
     handleSignOut,
     navSections,
     activeSection,

@@ -19,7 +19,7 @@ const QUICK_PROMPTS = [
   "Comment on my debt-to-asset ratio and overall goal progress.",
 ];
 
-export default function AssistantPanel({ wealth, cash, goals, allocation }) {
+export default function AssistantPanel({ isDemo = false, wealth, cash, goals, allocation }) {
   const offline = useOffline();
   const appCheck = getAppCheckConfig();
   const [optedIn, setOptedIn] = useState(false);
@@ -40,7 +40,7 @@ export default function AssistantPanel({ wealth, cash, goals, allocation }) {
 
   async function submit(event) {
     event.preventDefault();
-    if (!optedIn || busy || offline || !appCheck.configured || !modelValid) return;
+    if (isDemo || !optedIn || busy || offline || !appCheck.configured || !modelValid) return;
     setBusy(true);
     setError("");
     try {
@@ -67,7 +67,14 @@ export default function AssistantPanel({ wealth, cash, goals, allocation }) {
         aggregate JSON previewed below — never names, account numbers, tickers, notes, or transactions.
       </p>
 
-      {!appCheck.configured && (
+      {isDemo && (
+        <p className="wt-ai-warning" role="status">
+          AI requests are disabled in Demo Mode. Sign in with Google to use opt-in explanations. You can still
+          inspect the rounded aggregate JSON preview below.
+        </p>
+      )}
+
+      {!isDemo && !appCheck.configured && (
         <p className="wt-ai-error" role="status">
           App Check is not configured in this build, so AI requests stay disabled. Set{" "}
           <code>REACT_APP_FIREBASE_APPCHECK_SITE_KEY</code> after enabling Firebase AI Logic and App Check in
@@ -81,7 +88,7 @@ export default function AssistantPanel({ wealth, cash, goals, allocation }) {
         </p>
       )}
 
-      <Checkbox checked={optedIn} onChange={next => { setOptedIn(next); setError(""); }}>
+      <Checkbox checked={optedIn} disabled={isDemo} onChange={next => { setOptedIn(next); setError(""); }}>
         I understand free-tier data may be used by Google and reviewed by humans, and I want to opt in for this session.
       </Checkbox>
 
@@ -90,7 +97,7 @@ export default function AssistantPanel({ wealth, cash, goals, allocation }) {
         <pre className="wt-ai-preview">{JSON.stringify(summary, null, 2)}</pre>
       </details>
 
-      {optedIn && (
+      {!isDemo && optedIn && (
         <form className="wt-form" onSubmit={submit}>
           <SelectField label="Model" value={model} onChange={e => setModel(e.target.value)} disabled={busy}>
             {PRESET_AI_MODELS.map(id => (

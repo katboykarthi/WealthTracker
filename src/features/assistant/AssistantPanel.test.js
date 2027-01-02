@@ -45,4 +45,21 @@ describe("AssistantPanel", () => {
     expect(container.textContent).toContain("gemini-3.5-flash-lite");
     expect(container.querySelector('button[type="submit"]').disabled).toBe(true);
   });
+
+  test("disables AI opt-in and requests in Demo Mode while preserving aggregate JSON preview", () => {
+    render(
+      <AssistantPanel
+        isDemo
+        wealth={{ currency: "INR", totalAssets: 100000, totalLiabilities: 0, netWorth: 100000, assets: [], holdings: [], liabilities: [] }}
+        cash={{ currency: "INR", incomes: [], expenses: [] }}
+        goals={[]}
+        allocation={{ draft: {} }}
+      />
+    );
+
+    expect(container.textContent).toContain("AI requests are disabled in Demo Mode");
+    expect(container.querySelector('input[type="checkbox"]').disabled).toBe(true);
+    expect(container.querySelector(".wt-ai-preview")).not.toBeNull();
+    expect(container.querySelector("form")).toBeNull();
+  });
 });
