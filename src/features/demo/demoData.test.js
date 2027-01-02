@@ -1,3 +1,5 @@
+/** @jest-environment node */
+import { Blob as NodeBlob } from "buffer";
 import { readBook } from "../accounts/book";
 import { validTargets } from "../allocation/targets";
 import { makeBackup } from "../backup/archive";
@@ -9,6 +11,8 @@ import { readTracker } from "../../services/database/profile";
 import { profileSize } from "../../services/database/capacity";
 import { validateDataIntegrity } from "../../utils/security";
 import { buildDemoProfile } from "./demoData";
+
+global.Blob = NodeBlob;
 
 describe("buildDemoProfile", () => {
   test.each([

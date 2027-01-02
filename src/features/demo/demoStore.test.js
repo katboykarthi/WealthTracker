@@ -1,3 +1,4 @@
+import { Blob as NodeBlob } from "buffer";
 import { makeBackup, readBackup } from "../backup/archive";
 import { buildDemoProfile } from "./demoData";
 import {
@@ -13,6 +14,16 @@ import {
   saveDemoProfile,
   setDemoActive,
 } from "./demoStore";
+
+const originalBlob = global.Blob;
+
+beforeAll(() => {
+  global.Blob = NodeBlob;
+});
+
+afterAll(() => {
+  global.Blob = originalBlob;
+});
 
 beforeEach(() => {
   localStorage.clear();
