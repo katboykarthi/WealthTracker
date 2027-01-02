@@ -253,136 +253,100 @@ export default function Dashboard({
       <div role="tabpanel" id="dashboard-panel"
         aria-labelledby={DASHBOARD_TABS.some(tab => tab.id === activeTab) ? "dashboard-view-" + activeTab : undefined} tabIndex={0}>
 
-        {/* ── Overview tab (V63 Asymmetric Bento) ──────────────────────────── */}
+        {/* ── Overview tab (Editorial Hero + Secondary Summary List) ────────── */}
         {activeTab === "overview" && (
           <div key="overview" className="wt-v63-panel">
-            <div className="wt-v63-hero-grid">
-              <section className="wt-balance wt-v63-stagger" style={{ "--i": 0 }}>
-                <div className="wt-hero-main">
-                  <h2 className="wt-hero-badge" style={{ margin: 0 }}>
-                    <span className="wt-hero-dot" aria-hidden="true" />
-                    Net worth · {currency}
-                  </h2>
-                  <div className="wt-hero-value money"><AnimatedValue locale={localeForCurrency(currency)} value={formatBalance(netWorth, currency)} /></div>
-                  <p className="wt-hero-delta">
-                    {periodDelta ? (
-                      <span className="money">
-                        {formatBalance(periodDelta.diff, currency, true)}
-                        {periodDelta.pct !== null ? ` (${periodDelta.pct >= 0 ? "+" : ""}${periodDelta.pct.toFixed(2)}%)` : ""}
-                        {` · ${timeframe} change`}
-                      </span>
-                    ) : (
-                      "Save two snapshots to track period change."
-                    )}
-                  </p>
-                  <div className="wt-actions">
-                    <Button variant="tonal" icon="snapshot" disabled={netWorth === null} onClick={() => setShowSnapshotModal(true)}>Take snapshot</Button>
-                    <Button variant="tonal" onClick={() => onNavigate?.("dashboard", "cashflow")}>View cash flow</Button>
-                  </div>
+            <section className="wt-balance wt-v63-stagger" style={{ "--i": 0 }}>
+              <div className="wt-hero-main">
+                <h2 className="wt-hero-badge" style={{ margin: 0 }}>
+                  <span className="wt-hero-dot" aria-hidden="true" />
+                  Net worth · {currency}
+                </h2>
+                <div className="wt-hero-value money"><AnimatedValue locale={localeForCurrency(currency)} value={formatBalance(netWorth, currency)} /></div>
+                <p className="wt-hero-delta">
+                  {periodDelta ? (
+                    <span className="money">
+                      {formatBalance(periodDelta.diff, currency, true)}
+                      {periodDelta.pct !== null ? ` (${periodDelta.pct >= 0 ? "+" : ""}${periodDelta.pct.toFixed(2)}%)` : ""}
+                      {` · ${timeframe} change`}
+                    </span>
+                  ) : (
+                    "Save two snapshots to track period change."
+                  )}
+                </p>
+                <div className="wt-actions">
+                  <Button variant="tonal" icon="snapshot" disabled={netWorth === null} onClick={() => setShowSnapshotModal(true)}>Take snapshot</Button>
+                  <Button variant="tonal" onClick={() => onNavigate?.("dashboard", "cashflow")}>View cash flow</Button>
                 </div>
-
-                <div className="wt-hero-ring-wrap" role="img"
-                  aria-label={privacyBlur ? "Savings indicator hidden while privacy blur is active" : ringRawPct !== null ? `${ringLabel} ${ringDisplayText}` : ringLabel}>
-                  <svg viewBox="0 0 120 120">
-                    <circle cx="60" cy="60" r={RING_RADIUS} fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="10" />
-                    <circle
-                      ref={ringRef}
-                      className="wt-hero-ring-progress"
-                      cx="60" cy="60" r={RING_RADIUS} fill="none"
-                      stroke={ringStroke} strokeWidth="10" strokeLinecap="round"
-                      strokeDasharray={RING_CIRCUMFERENCE}
-                      strokeDashoffset={ringOffset}
-                    />
-                  </svg>
-                  <div className="wt-hero-ring-label">
-                    <strong className="tabular-nums">{ringDisplayText}</strong>
-                    <span>{ringLabel}</span>
-                  </div>
-                </div>
-              </section>
-
-              <PanelCard className="wt-v63-stagger" style={{ "--i": 1 }}>
-                <PanelTitle>Active goals</PanelTitle>
-                <PanelHint>Track your financial targets.</PanelHint>
-                {goals && goals.length > 0 ? (
-                  <div className="wt-goal-preview-list">
-                    {goals.slice(0, 3).map((goal, index) => {
-                      const { asset, current, percent: pct } = goalProgress(goal, wealth.holdings, currency);
-                      const pctLabel = Number.isFinite(pct) ? pct.toFixed(1) + "%" : "—";
-                      return (
-                        <div key={goal.id ?? index} className="wt-goal-preview-card">
-                          <div className="wt-goal-preview-head">
-                            <span className="wt-goal-preview-name"><Icon name="target" size={18} /> {goal.name}</span>
-                            <span className="wt-goal-preview-pct">{pctLabel}</span>
-                          </div>
-                          <Progress label={goal.name} value={pct} milestones />
-                          {goal.trackBy === "asset" && !asset && <span className="wt-caption">Using fallback balance</span>}
-                          <div className="wt-goal-preview-foot">
-                            <span className="money">{formatCurrency(current, currency)}</span>
-                            <span className="money">{formatCurrency(goal.target, currency)}</span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                    {goals.length > 3 && <div className="wt-goal-preview-more">+ {goals.length - 3} more goals</div>}
-                  </div>
-                ) : (
-                  <div className="wt-dashboard-empty wt-dashboard-empty-compact">
-                    <Icon name="target" size={28} />
-                    <span>No active goals yet.</span>
-                  </div>
-                )}
-                <Button variant="tonal" onClick={() => onNavigate?.("goals")}>Manage goals</Button>
-              </PanelCard>
-            </div>
-
-            {/* ── 4-Column KPI Row ─────────────────────────────────────────── */}
-            <div className="wt-kpi-grid">
-              <div className="wt-kpi-card wt-card-spotlight wt-v63-stagger" style={{ "--i": 2 }} {...spotlight}>
-                <div className="wt-kpi-head">
-                  <span>Total assets</span>
-                  <span className="wt-kpi-icon" aria-hidden="true"><Icon name="wallet" size={18} /></span>
-                </div>
-                <p className="wt-kpi-value money"><AnimatedValue locale={localeForCurrency(currency)} value={formatBalance(totalAssets, currency)} /></p>
-                <span className="wt-kpi-detail">{assets.length} {assets.length === 1 ? "holding" : "holdings"} tracked</span>
               </div>
 
-              <div className="wt-kpi-card wt-card-spotlight wt-v63-stagger" style={{ "--i": 3 }} {...spotlight}>
-                <div className="wt-kpi-head">
-                  <span>Total invested</span>
-                  <span className="wt-kpi-icon" data-tone="secondary" aria-hidden="true"><Icon name="up" size={18} /></span>
+              <div className="wt-hero-ring-wrap" role="img"
+                aria-label={privacyBlur ? "Savings indicator hidden while privacy blur is active" : ringRawPct !== null ? `${ringLabel} ${ringDisplayText}` : ringLabel}>
+                <svg viewBox="0 0 120 120">
+                  <circle cx="60" cy="60" r={RING_RADIUS} fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="10" />
+                  <circle
+                    ref={ringRef}
+                    className="wt-hero-ring-progress"
+                    cx="60" cy="60" r={RING_RADIUS} fill="none"
+                    stroke={ringStroke} strokeWidth="10" strokeLinecap="round"
+                    strokeDasharray={RING_CIRCUMFERENCE}
+                    strokeDashoffset={ringOffset}
+                  />
+                </svg>
+                <div className="wt-hero-ring-label">
+                  <strong className="tabular-nums">{ringDisplayText}</strong>
+                  <span>{ringLabel}</span>
                 </div>
-                <p className="wt-kpi-value money"><AnimatedValue locale={localeForCurrency(currency)} value={formatBalance(cost, currency)} /></p>
-                <span className="wt-kpi-detail">
-                  {gain != null ? <span className="money">{formatBalance(gain, currency, true)} gain</span> : "Cost basis unavailable"}
-                </span>
+              </div>
+            </section>
+
+            {/* ── Demoted Secondary Summary Sheet (Tier-1 Glass List) ────────── */}
+            <section className="wt-summary-sheet wt-v63-stagger" aria-label="Account summary" style={{ "--i": 1 }}>
+              <div className="wt-summary-row">
+                <span className="wt-summary-icon" aria-hidden="true"><Icon name="wallet" size={18} /></span>
+                <div className="wt-summary-copy">
+                  <span className="wt-summary-label">Total assets</span>
+                  <span className="wt-summary-meta">{assets.length} {assets.length === 1 ? "holding" : "holdings"} tracked</span>
+                </div>
+                <strong className="wt-summary-value money"><AnimatedValue locale={localeForCurrency(currency)} value={formatBalance(totalAssets, currency)} /></strong>
               </div>
 
-              <div className="wt-kpi-card wt-card-spotlight wt-v63-stagger" style={{ "--i": 4 }} {...spotlight}>
-                <div className="wt-kpi-head">
-                  <span>All-time cash flow</span>
-                  <span className="wt-kpi-icon" aria-hidden="true"><Icon name="savings" size={18} /></span>
+              <div className="wt-summary-row">
+                <span className="wt-summary-icon" data-tone="secondary" aria-hidden="true"><Icon name="up" size={18} /></span>
+                <div className="wt-summary-copy">
+                  <span className="wt-summary-label">Total invested</span>
+                  <span className="wt-summary-meta">
+                    {gain != null ? <span className="money">{formatBalance(gain, currency, true)} gain</span> : "Cost basis unavailable"}
+                  </span>
                 </div>
-                <p className="wt-kpi-value money"><AnimatedValue locale={localeForCurrency(cash.currency)} value={formatBalance(net, cash.currency, true)} /></p>
-                <span className="wt-kpi-detail">{income > 0 ? <><span className="money">{rate}</span>{` savings rate · ${cash.currency}`}</> : `No income · ${cash.currency}`}</span>
+                <strong className="wt-summary-value money"><AnimatedValue locale={localeForCurrency(currency)} value={formatBalance(cost, currency)} /></strong>
               </div>
 
-              <div className="wt-kpi-card wt-card-spotlight wt-v63-stagger" style={{ "--i": 5 }} {...spotlight}>
-                <div className="wt-kpi-head">
-                  <span>Total liabilities</span>
-                  <span className="wt-kpi-icon" data-tone="error" aria-hidden="true"><Icon name="card" size={18} /></span>
+              <div className="wt-summary-row">
+                <span className="wt-summary-icon" aria-hidden="true"><Icon name="savings" size={18} /></span>
+                <div className="wt-summary-copy">
+                  <span className="wt-summary-label">All-time cash flow</span>
+                  <span className="wt-summary-meta">{income > 0 ? <><span className="money">{rate}</span>{` savings rate · ${cash.currency}`}</> : `No income · ${cash.currency}`}</span>
                 </div>
-                <p className="wt-kpi-value money"><AnimatedValue locale={localeForCurrency(currency)} value={formatBalance(totalLiabilities, currency)} /></p>
-                <span className="wt-kpi-detail">
-                  {debtRatio === null ? "Debt ratio unavailable" : <>Debt ratio <span className="money">{debtRatio.toFixed(1)}%</span></>}
-                </span>
+                <strong className="wt-summary-value money"><AnimatedValue locale={localeForCurrency(cash.currency)} value={formatBalance(net, cash.currency, true)} /></strong>
               </div>
-            </div>
 
-            {/* ── Main Split Row: Trend + Allocation Donut ─────────────────── */}
+              <div className="wt-summary-row">
+                <span className="wt-summary-icon" data-tone="error" aria-hidden="true"><Icon name="card" size={18} /></span>
+                <div className="wt-summary-copy">
+                  <span className="wt-summary-label">Total liabilities</span>
+                  <span className="wt-summary-meta">
+                    {debtRatio === null ? "Debt ratio unavailable" : <>Debt ratio <span className="money">{debtRatio.toFixed(1)}%</span></>}
+                  </span>
+                </div>
+                <strong className="wt-summary-value money"><AnimatedValue locale={localeForCurrency(currency)} value={formatBalance(totalLiabilities, currency)} /></strong>
+              </div>
+            </section>
+
+            {/* ── Main Split Row: Trend/Cash flow + Allocation/Goals (Tier-2) ─ */}
             <div className="wt-panel-grid">
               <div className="wt-bento-col">
-                <PanelCard className="wt-v63-stagger" style={{ "--i": 6 }}>
+                <PanelCard className="wt-v63-stagger" style={{ "--i": 2 }}>
                   <PanelTitle>Net worth history</PanelTitle>
                   <PanelHint>Based on saved {currency} snapshots ({timeframe}).</PanelHint>
                   {snapshotChartData.length < 2 ? (
@@ -423,7 +387,7 @@ export default function Dashboard({
                   )}
                 </PanelCard>
 
-                <PanelCard className="wt-v63-stagger" style={{ "--i": 7 }}>
+                <PanelCard className="wt-v63-stagger" style={{ "--i": 4 }}>
                   <PanelTitle>Cash flow</PanelTitle>
                   {cashDetails}
                   <ConnectedGroup>
@@ -437,7 +401,7 @@ export default function Dashboard({
               </div>
 
               <div className="wt-bento-col">
-                <PanelCard className="wt-v63-stagger" style={{ "--i": 7 }}>
+                <PanelCard className="wt-v63-stagger" style={{ "--i": 3 }}>
                   <PanelTitle>Allocation</PanelTitle>
                   <PanelHint>Holdings by asset class.</PanelHint>
                   {allocationData.length === 0 ? (
@@ -460,6 +424,40 @@ export default function Dashboard({
                       </ul>
                     </>
                   )}
+                </PanelCard>
+
+                <PanelCard className="wt-v63-stagger" style={{ "--i": 5 }}>
+                  <PanelTitle>Active goals</PanelTitle>
+                  <PanelHint>Track your financial targets.</PanelHint>
+                  {goals && goals.length > 0 ? (
+                    <div className="wt-goal-preview-list">
+                      {goals.slice(0, 3).map((goal, index) => {
+                        const { asset, current, percent: pct } = goalProgress(goal, wealth.holdings, currency);
+                        const pctLabel = Number.isFinite(pct) ? pct.toFixed(1) + "%" : "—";
+                        return (
+                          <div key={goal.id ?? index} className="wt-goal-preview-card">
+                            <div className="wt-goal-preview-head">
+                              <span className="wt-goal-preview-name"><Icon name="target" size={18} /> {goal.name}</span>
+                              <span className="wt-goal-preview-pct">{pctLabel}</span>
+                            </div>
+                            <Progress label={goal.name} value={pct} milestones />
+                            {goal.trackBy === "asset" && !asset && <span className="wt-caption">Using fallback balance</span>}
+                            <div className="wt-goal-preview-foot">
+                              <span className="money">{formatCurrency(current, currency)}</span>
+                              <span className="money">{formatCurrency(goal.target, currency)}</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {goals.length > 3 && <div className="wt-goal-preview-more">+ {goals.length - 3} more goals</div>}
+                    </div>
+                  ) : (
+                    <div className="wt-dashboard-empty wt-dashboard-empty-compact">
+                      <Icon name="target" size={28} />
+                      <span>No active goals yet.</span>
+                    </div>
+                  )}
+                  <Button variant="tonal" onClick={() => onNavigate?.("goals")}>Manage goals</Button>
                 </PanelCard>
               </div>
             </div>

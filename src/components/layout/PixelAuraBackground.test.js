@@ -66,6 +66,16 @@ describe("PixelAuraBackground", () => {
     expect(el.querySelector(".wt-pixel-aura-rose")).not.toBeNull();
     expect(el.querySelector(".wt-pixel-aura-grain")).not.toBeNull();
   });
+
+  test("renders Night Window zero-byte horizon glow with ambient phase and grain overlay", () => {
+    act(() => root.render(<PixelAuraBackground mode="night-window" />));
+    const el = container.querySelector(".wt-pixel-aura");
+    expect(el.dataset.mode).toBe("night-window");
+    expect(["day", "dusk", "night"]).toContain(el.dataset.ambientPhase);
+    expect(el.querySelector("canvas")).toBeNull();
+    expect(el.querySelector(".wt-pixel-aura-window")).not.toBeNull();
+    expect(el.querySelector(".wt-pixel-aura-grain")).not.toBeNull();
+  });
 });
 
 describe("backdrop and privacy blur preferences", () => {
@@ -74,7 +84,9 @@ describe("backdrop and privacy blur preferences", () => {
     expect(saveBackdrop("invalid")).toBe(false);
     expect(saveBackdrop("market-grid")).toBe(true);
     expect(readBackdrop()).toBe("market-grid");
-    expect(localStorage.getItem("wealthtracker.theme.backdrop")).toBe("market-grid");
+    expect(saveBackdrop("night-window")).toBe(true);
+    expect(readBackdrop()).toBe("night-window");
+    expect(localStorage.getItem("wealthtracker.theme.backdrop")).toBe("night-window");
 
     expect(readPrivacyBlur()).toBe(false);
     expect(savePrivacyBlur(true)).toBe(true);
