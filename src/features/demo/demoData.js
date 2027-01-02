@@ -596,7 +596,7 @@ export function buildDemoProfile(today = localDay()) {
   const currentNetWorth = inrAssets - inrLiabilities;
   const snapshots = [];
   for (let i = 11; i >= 0; i--) {
-    const snapDate = i === 0 ? shiftDays(today, -1) : shiftMonths(today, -i, 28);
+    const snapDate = i === 0 ? today : shiftMonths(today, -i, 28);
     const ratioAssets = 0.79 + (11 - i) * (0.21 / 11) + (i % 3 === 1 ? -0.012 : 0);
     const snapAssets = i === 0 ? inrAssets : Math.round(inrAssets * Math.min(1, ratioAssets));
     const snapLiabilities = i === 0 ? inrLiabilities : Math.round(inrLiabilities + i * 24000);
