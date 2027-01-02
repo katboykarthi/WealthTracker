@@ -216,3 +216,38 @@ test("ignores settled async deletion failure if dialog was cancelled", async () 
 
   expect(document.body.querySelector("dialog")).toBeNull();
 });
+
+test("compactRows hides compact checkboxes until Select mode and opens detail on tap", () => {
+  const onOpenDetail = jest.fn();
+  const onDelete = jest.fn();
+  renderRecords({
+    onDelete,
+    compactRows: true,
+    onOpenDetail,
+    renderCompactRow: row => <span>{row.name}</span>,
+  });
+
+  const compactList = container.querySelector("ul.wt-compact-list");
+  expect(compactList).not.toBeNull();
+  expect(compactList.querySelectorAll("input[type='checkbox']")).toHaveLength(0);
+  expect(container.querySelector(".wt-compact-select-page input[type='checkbox']")).not.toBeNull();
+
+  act(() => compactList.querySelector(".wt-compact-row-btn").click());
+  expect(onOpenDetail).toHaveBeenCalledTimes(1);
+  expect(onOpenDetail).toHaveBeenCalledWith(rows[0]);
+
+  const selectBtn = container.querySelector(".wt-compact-select-btn");
+  expect(selectBtn.textContent).toBe("Select");
+  act(() => selectBtn.click());
+  expect(selectBtn.textContent).toBe("Done");
+  expect(container.querySelector(".wt-compact-select-page")).toBeNull();
+  expect(compactList.querySelectorAll("input[type='checkbox']")).toHaveLength(2);
+
+  act(() => compactList.querySelector(".wt-compact-row-btn").click());
+  expect(compactList.querySelector("input[type='checkbox']").checked).toBe(true);
+  expect(onOpenDetail).toHaveBeenCalledTimes(1);
+
+  act(() => selectBtn.click());
+  expect(selectBtn.textContent).toBe("Select");
+  expect(compactList.querySelectorAll("input[type='checkbox']")).toHaveLength(0);
+});

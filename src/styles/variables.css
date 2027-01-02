@@ -79,6 +79,8 @@
   --wt-hero-color: #f8fafc;
   --wt-hero-muted: rgba(248, 250, 252, 0.78);
   --wt-hero-ring: var(--md-sys-color-primary);
+  --wt-hero-cta-bg: #ffffff;
+  --wt-hero-cta-color: #1f1616;
   --wt-sidebar-bg: rgba(12, 15, 22, 0.72);
   --wt-sidebar-text: #f4f4f5;
   --wt-sidebar-muted: #a1a1aa;
@@ -98,6 +100,15 @@
   --type-label: 650 .875rem/1.4 var(--font-family);
   --type-caption: 480 .8125rem/1.4 var(--font-family);
   --type-money: 720 clamp(1.375rem, 3vw, 1.75rem)/1.2 var(--font-family);
+  --type-compact-total: 720 1.5rem/1.2 var(--font-family);
+  --type-compact-page: 680 1rem/1.25 var(--font-family);
+  --type-compact-section: 660 0.875rem/1.3 var(--font-family);
+  --type-compact-row: 600 0.8125rem/1.3 var(--font-family);
+  --type-compact-amount: 680 0.875rem/1.3 var(--font-family);
+  --type-compact-meta: 480 0.6875rem/1.3 var(--font-family);
+  --compact-card-pad: 12px;
+  --compact-row-min: 56px;
+  --compact-chart-h: 176px;
   --gap-join: 2px;
   --space-1: 4px;
   --space-2: 8px;

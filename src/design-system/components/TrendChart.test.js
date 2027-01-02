@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
-import TrendChart, { computeYAxis } from "./TrendChart";
+import TrendChart, { computeYAxis, formatCompactMonthTick } from "./TrendChart";
 
 let mockPrivacyBlur = false;
 const mockComposedProps = jest.fn();
@@ -71,6 +71,17 @@ describe("computeYAxis", () => {
     );
     expect(negative.domain[0]).toBeLessThan(0);
   });
+
+  test("uses rounded nice-step intervals for Y-axis ticks", () => {
+    const axis = computeYAxis(
+      [{ income: 189000, expense: 42000, net: 147000 }],
+      ["income", "expense", "net"],
+      "INR",
+      { anchorZero: true }
+    );
+    expect(axis.domain).toEqual([0, 200000]);
+    expect(axis.ticks).toEqual([0, 50000, 100000, 150000, 200000]);
+  });
 });
 
 describe("TrendChart accessibility", () => {
@@ -106,5 +117,14 @@ describe("TrendChart accessibility", () => {
     const chart = screen.getByTestId("composed-chart");
     expect(chart).toHaveAttribute("data-a11y", "false");
     expect(chart.querySelector("title")?.textContent).toBe("Chart hidden");
+  });
+});
+
+describe("formatCompactMonthTick", () => {
+  test("shortens month-year labels for narrow X-axis spacing", () => {
+    expect(formatCompactMonthTick("Jul 2025")).toBe("Jul '25");
+    expect(formatCompactMonthTick("November 2025")).toBe("Nov '25");
+    expect(formatCompactMonthTick("2026-06")).toBe("Jun '26");
+    expect(formatCompactMonthTick("Q1")).toBe("Q1");
   });
 });

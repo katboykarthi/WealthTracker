@@ -126,6 +126,7 @@
 }
 .wt-balance .wt-hero-value {
   font: var(--type-display);
+  font-variant-numeric: tabular-nums;
   margin: 0;
   letter-spacing: -.035em;
   overflow-wrap: anywhere;
@@ -146,8 +147,8 @@
   padding-block-start: var(--space-2);
 }
 .wt-balance .wt-button[data-variant="filled"] {
-  background: #ffffff;
-  color: #1f1616;
+  background: var(--wt-hero-cta-bg, var(--wt-hero-color));
+  color: var(--wt-hero-cta-color, var(--md-sys-color-on-primary));
 }
 .wt-balance .wt-button[data-variant="tonal"] {
   background: rgba(255, 255, 255, 0.14);

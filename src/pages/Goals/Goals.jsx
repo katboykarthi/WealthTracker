@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { Button, ChoiceGroup, SelectField, TextField } from "../../design-system/components/Controls";
+import { Button, ChoiceGroup, Progress, SelectField, TextField } from "../../design-system/components/Controls";
 import { EmptyState, FinancePage, Meter } from "../../design-system/components/Finance";
 import { fireGoalBurst } from "../../design-system/motion/gsapMotion";
 import { Modal } from "../../design-system/components/Modal";
@@ -11,6 +11,7 @@ import { SavingsDialog, SavingsHistory } from "../../features/goals/SavingsDialo
 import { parsePaise } from "../../utils/amounts";
 import { formatBalance } from "../../utils/formatting";
 import { sanitizeInput } from "../../utils/security";
+import "../../features/money/money-compact.css";
 
 // Keep the existing template IDs, defaults and stored icon values for older clients.
 const GOAL_TEMPLATES = [
@@ -130,14 +131,30 @@ const sorts = [
   ...recordSorts(goal => goal.target),
 ];
 
+function goalInitial(goal) {
+  if (goal.icon) return goal.icon;
+  const match = String(goal.name || "").trim().match(/[A-Za-z0-9]/);
+  return match ? match[0].toUpperCase() : "G";
+}
+
 export default function GoalsPage({ assets, goals, setGoals, currency }) {
   const [editor, setEditor] = useState(null);
+  const [detail, setDetail] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const pageRef = useRef(null);
   const close = () => setEditor(null);
   const rows = useMemo(() => goals.map(goal => ({
     ...goal, ...goalProgress(goal, assets, currency), record: goal,
   })), [goals, assets, currency]);
   const money = amount => formatBalance(amount, currency);
+
+  const summaryTotals = useMemo(() => {
+    const totalSaved = rows.reduce((sum, row) => sum + (Number.isFinite(row.current) ? row.current : 0), 0);
+    const totalTarget = rows.reduce((sum, row) => sum + (Number.isFinite(row.target) ? row.target : 0), 0);
+    const pct = totalTarget > 0 ? Math.max(0, Math.min(100, (totalSaved / totalTarget) * 100)) : null;
+    const completed = rows.filter(row => row.percent >= 100).length;
+    return { totalSaved, totalTarget, pct, completed };
+  }, [rows]);
 
   function save(goal) {
     const prevPct = editor?.goal ? goalProgress(editor.goal, assets, currency).percent : 0;
@@ -165,16 +182,61 @@ export default function GoalsPage({ assets, goals, setGoals, currency }) {
     } },
   ];
 
+  const renderCompactRow = goal => {
+    const days = daysUntil(goal.targetDate);
+    const sourceLabel = goal.trackBy === "asset" ? goal.asset?.name || "Using fallback balance"
+      : goal.trackBy === "savings" ? "Savings" : "Manual";
+    const dueLabel = days == null ? "" : goal.percent >= 100 ? "Achieved" : days < 0 ? "Overdue" : days === 0 ? "Due today" : days + "d left";
+    const meta = [sourceLabel, dueLabel].filter(Boolean).join(" · ");
+    return (
+      <>
+        <span className="wt-compact-avatar" aria-hidden="true">{goalInitial(goal)}</span>
+        <span className="wt-compact-main">
+          <span className="wt-compact-name">{goal.name}</span>
+          <span className="wt-compact-meta">{meta}</span>
+          <span className="wt-compact-progress">
+            <Progress label={goal.name} value={goal.percent} milestones />
+          </span>
+        </span>
+        <span className="wt-compact-right">
+          <span className="wt-compact-stack">
+            <strong className="money">{money(goal.current)}</strong>
+            <span className="wt-compact-sub">{goal.percent.toFixed(1)}% of {money(goal.target)}</span>
+          </span>
+          <span className="wt-compact-chevron" aria-hidden="true">›</span>
+        </span>
+      </>
+    );
+  };
+
+  const detailDays = detail ? daysUntil(detail.targetDate) : null;
+
   return (
     <div ref={pageRef}>
-      <FinancePage title="Goals" action={<Button icon="add" onClick={() => setEditor({})}>New goal</Button>}>
+      <FinancePage title="Goals" hideTitle action={<Button icon="add" onClick={() => setEditor({})}>New goal</Button>}>
         {rows.length === 0
           ? <EmptyState icon="target" title="No goals yet">
               <span>Set a target and track your savings or link an asset.</span>
               <Button variant="tonal" icon="add" onClick={() => setEditor({})}>New goal</Button>
             </EmptyState>
           : <>
+              <section className="wt-money-hero" aria-label="Goals summary">
+                <div className="wt-money-hero-summary">
+                  <span className="wt-money-hero-label">Total saved</span>
+                  <p className="wt-money-hero-value money wt-gain">{money(summaryTotals.totalSaved)}</p>
+                  <span className="wt-money-hero-meta">
+                    of {money(summaryTotals.totalTarget)} · {rows.length} {rows.length === 1 ? "goal" : "goals"}
+                    {summaryTotals.completed > 0 ? ` · ${summaryTotals.completed} achieved` : ""}
+                  </span>
+                </div>
+                {summaryTotals.pct != null && (
+                  <Progress label="Overall goal progress" value={summaryTotals.pct} milestones />
+                )}
+              </section>
               <RecordBrowser records={rows} label="goals" columns={columns} sorts={sorts}
+                compactFilters toolbarTitle="Targets" compactRows renderCompactRow={renderCompactRow}
+                onOpenDetail={row => setDetail(row)}
+                getSearchText={goal => [goal.name, goal.trackBy, goal.asset?.name].filter(Boolean).join(" ")}
                 rowKey={row => rows.indexOf(row)} selectionKey={row => row.record}
                 describe={goal => goal.name + " · " + money(goal.target)}
                 rowActions={goal => canAdjust(goal, currency)
@@ -185,6 +247,53 @@ export default function GoalsPage({ assets, goals, setGoals, currency }) {
               <span className="wt-caption">Status reflects the share saved. The monthly estimate divides the remaining amount
                 into 30-day periods, counting a partial period as one.</span>
             </>}
+        {detail && (
+          <Modal title={detail.name} onDismiss={() => setDetail(null)}>
+            <p className="wt-detail-amount money wt-gain">{money(detail.current)}</p>
+            <Meter label={detail.name} percent={detail.percent.toFixed(1)} milestones />
+            <dl className="wt-detail-dl">
+              <div className="wt-detail-row"><dt>Target</dt><dd className="money">{money(detail.target)}</dd></div>
+              <div className="wt-detail-row"><dt>Remaining</dt><dd className="money">{money(detail.remaining)}</dd></div>
+              <div className="wt-detail-row"><dt>Status</dt><dd>{detail.status}</dd></div>
+              <div className="wt-detail-row">
+                <dt>Tracking</dt>
+                <dd>{detail.trackBy === "asset" ? detail.asset?.name || "Using fallback balance"
+                  : detail.trackBy === "savings" ? "Savings" : "Manual"}</dd>
+              </div>
+              {detail.targetDate && (
+                <div className="wt-detail-row"><dt>Target date</dt><dd>{detail.targetDate}</dd></div>
+              )}
+              {detailDays > 0 && (
+                <div className="wt-detail-row"><dt>Per month</dt><dd className="money">{money(detail.remaining / Math.ceil(detailDays / 30))}</dd></div>
+              )}
+            </dl>
+            <SavingsHistory goal={detail.record} />
+            <div className="wt-detail-actions">
+              {canAdjust(detail, currency) && (
+                <Button variant="tonal" onClick={() => { setDetail(null); setEditor({ goal: detail.record, savings: true }); }}>Update savings</Button>
+              )}
+              <Button variant="tonal" onClick={() => { setDetail(null); setEditor({ goal: detail.record }); }}>Edit</Button>
+              <Button variant="danger" onClick={() => {
+                const target = detail.record;
+                setDetail(null);
+                setDeleteTarget(target);
+              }}>Delete</Button>
+            </div>
+          </Modal>
+        )}
+        {deleteTarget && (
+          <Modal title="Delete goal?" onDismiss={() => setDeleteTarget(null)} actions={
+            <>
+              <Button variant="text" onClick={() => setDeleteTarget(null)}>Cancel</Button>
+              <Button variant="danger" onClick={() => {
+                setGoals(previous => previous.filter(goal => goal !== deleteTarget));
+                setDeleteTarget(null);
+              }}>Delete</Button>
+            </>
+          }>
+            <span>{deleteTarget.name} · {money(deleteTarget.target)}</span>
+          </Modal>
+        )}
         {editor && (editor.savings
           ? <SavingsDialog goal={editor.goal} currency={currency} close={close} onSave={save} />
           : <GoalEditor goal={editor.goal} currency={currency} assets={assets} close={close} onSave={save} />)}

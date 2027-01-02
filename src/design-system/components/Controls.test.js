@@ -172,4 +172,12 @@ describe("Button", () => {
     expect(btn.querySelector(".wt-btn-check")).not.toBeNull();
     expect(btn.querySelector(".wt-btn-spinner")).toBeNull();
   });
+
+  test("preserves wt-button when a custom className is passed", () => {
+    render(<Button className="wt-compact-select-btn" variant="text">Select</Button>);
+    const btn = container.querySelector("button");
+    expect(btn.classList.contains("wt-button")).toBe(true);
+    expect(btn.classList.contains("wt-compact-select-btn")).toBe(true);
+    expect(btn.getAttribute("data-variant")).toBe("text");
+  });
 });

@@ -59,6 +59,28 @@ export default function CurrentAllocation({ assets, total, targets, currency }) 
         <section className="wt-finance-section">
           <h2>Current vs target</h2>
           <span className="wt-caption">Gaps are in percentage points (pp). Amounts show the change to reach each target at the current portfolio value. Gaps up to 0.5 pp count as on target.</span>
+          <div className="wt-alloc-compare" role="list" aria-label="Actual versus target allocation">
+            {rows.filter(row => row.currValue || row.tgtPct).map(row => (
+              <div key={row.id} className="wt-alloc-compare-row" role="listitem">
+                <div className="wt-alloc-compare-head">
+                  <span>{row.label}</span>
+                  <span className="tabular-nums wt-caption">
+                    {percent(row.currPct)}% / {row.tgtPct}% ({row.gapPct > 0 ? "+" : ""}{percent(row.gapPct)} pp)
+                  </span>
+                </div>
+                <div className="wt-alloc-compare-track" aria-hidden="true">
+                  <span
+                    className="wt-alloc-compare-fill"
+                    style={{ inlineSize: `${Math.max(0, Math.min(100, row.currPct))}%`, background: row.color }}
+                  />
+                  <span
+                    className="wt-alloc-compare-marker"
+                    style={{ insetInlineStart: `${Math.max(0, Math.min(100, row.tgtPct))}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
           <Records label="Allocation gaps" rows={rows.filter(row => row.currValue || row.tgtPct)} columns={[
             { label: "Category", render: row => row.label },
             { label: "Current", numeric: true, render: row =>

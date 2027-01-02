@@ -3,9 +3,9 @@ import Icon from "../../design-system/Icon";
 import ThemePicker from "../../features/settings/appearance/ThemePicker";
 
 const Header = styled.header(({ $isMobile, $scrolled }) => ({
-  minBlockSize: $isMobile ? 60 : 64,
-  padding: $isMobile ? "0 12px" : "0 20px",
-  marginBlockStart: $isMobile ? "calc(8px + env(safe-area-inset-top, 0px))" : 12,
+  minBlockSize: $isMobile ? 52 : 60,
+  padding: $isMobile ? "0 10px" : "0 18px",
+  marginBlockStart: $isMobile ? "calc(6px + env(safe-area-inset-top, 0px))" : 10,
   marginInline: $isMobile ? 8 : 12,
   borderRadius: "var(--wt-radius-card, 22px)",
   boxShadow: $scrolled ? "0 14px 32px rgba(0, 0, 0, 0.22)" : "0 18px 40px rgba(0, 0, 0, 0.16)",
@@ -40,25 +40,25 @@ const Brand = styled.button({
 });
 const Mark = styled.span({
   flexShrink: 0,
-  inlineSize: 34,
-  blockSize: 34,
-  borderRadius: 11,
+  inlineSize: 32,
+  blockSize: 32,
+  borderRadius: 10,
   display: "grid",
   placeItems: "center",
   background: "var(--md-sys-color-primary-container)",
   color: "var(--md-sys-color-on-primary-container)",
   border: "1px solid var(--wt-glass-border-strong)",
   font: "var(--type-title)",
-  "@media (max-width: 360px)": { inlineSize: 30, blockSize: 30, borderRadius: 9 },
+  "@media (max-width: 360px)": { inlineSize: 28, blockSize: 28, borderRadius: 9 },
 });
 const Title = styled.span({
-  font: "var(--type-title)",
+  font: "var(--type-compact-page)",
   fontWeight: 760,
   letterSpacing: "-.02em",
   whiteSpace: "nowrap",
   overflow: "hidden",
   textOverflow: "ellipsis",
-  "@media (max-width: 360px)": { fontSize: "1rem", letterSpacing: "-.03em" },
+  "@media (max-width: 360px)": { fontSize: "0.95rem", letterSpacing: "-.03em" },
 });
 const Actions = styled.div({
   display: "inline-flex",
@@ -164,14 +164,15 @@ export default function TopNavbar({
 }) {
   const blurLabel = privacyBlur ? "Show currency amounts" : "Blur currency amounts";
   const blurTitle = privacyBlur
-    ? "Show amounts on screen (visual blur only, not data encryption)"
-    : "Blur amounts on screen (visual privacy only, not data encryption)";
+    ? "Show amounts on screen (visual blur only; use Hide financial details in Appearance to hide from assistive tech)"
+    : "Blur amounts on screen (visual blur only; use Hide financial details in Appearance to hide from assistive tech)";
   const shortcutLabel = isApplePlatform ? "⌘K" : "Ctrl K";
+  const brandIcon = sectionLabel ? sectionLabel.toLowerCase() : "up";
   return (
     <Header $isMobile={isMobile} $scrolled={headerScrolled}>
       {isMobile ? (
         <Brand type="button" onClick={onDashboardClick} aria-label={`${pageLabel || "WealthTracker"} — go to Dashboard`}>
-          <Mark aria-hidden="true"><Icon name="up" size={18} /></Mark>
+          <Mark aria-hidden="true"><Icon name={brandIcon} size={18} /></Mark>
           <Title $isMobile={isMobile}>{pageLabel || "WealthTracker"}</Title>
         </Brand>
       ) : (

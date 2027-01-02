@@ -83,3 +83,42 @@
   .wt-allocation-overview { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
   .wt-targets { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-3); }
 }
+.wt-alloc-compare {
+  display: grid;
+  gap: 8px;
+  padding: var(--space-3);
+  border-radius: var(--radius-group);
+  background: var(--wt-glass-bg);
+  border: 1px solid var(--wt-glass-border);
+}
+.wt-alloc-compare-row {
+  display: grid;
+  gap: 4px;
+}
+.wt-alloc-compare-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font: var(--type-compact-row);
+}
+.wt-alloc-compare-track {
+  position: relative;
+  block-size: 8px;
+  border-radius: var(--radius-full);
+  background: var(--md-sys-color-surface-container-highest);
+  overflow: visible;
+}
+.wt-alloc-compare-fill {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+}
+.wt-alloc-compare-marker {
+  position: absolute;
+  inset-block: -3px;
+  inline-size: 2px;
+  border-radius: 1px;
+  background: var(--md-sys-color-on-surface);
+  transform: translateX(-1px);
+}

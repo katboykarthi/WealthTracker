@@ -44,8 +44,10 @@ export function reportGroups(incomes, expenses) {
   const earnings = incomes.filter(row => !["transfer", "refund"].includes(row.cashTreatment));
   const refunds = incomes.filter(row => row.cashTreatment === "refund");
   const purchases = expenses.filter(row => row.cashTreatment !== "transfer");
-  const transfers = incomes.length + expenses.length - earnings.length - purchases.length - refunds.length;
-  return { earnings, purchases, refunds, transfers };
+  const incomeTransfers = incomes.length - earnings.length - refunds.length;
+  const expenseTransfers = expenses.length - purchases.length;
+  const transfers = incomeTransfers + expenseTransfers;
+  return { earnings, purchases, refunds, transfers, incomeTransfers, expenseTransfers };
 }
 
 function sumMinor(rows, currency) {

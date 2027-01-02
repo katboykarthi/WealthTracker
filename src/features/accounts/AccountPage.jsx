@@ -8,11 +8,12 @@ import AccountSetupForm from "./AccountSetupForm";
 import { bankDetails, bankEvent } from "./bankAccount";
 import { useMemo, useRef, useState } from "react";
 import { CURRENCIES } from "../../constants";
-import { Button, SelectField, TextField } from "../../design-system/components/Controls";
+import { Button, Progress, SelectField, TextField } from "../../design-system/components/Controls";
 import { EmptyState, FinancePage } from "../../design-system/components/Finance";
 import { Modal } from "../../design-system/components/Modal";
 import { TabList } from "../../design-system/components/Tabs";
 import { cashTotals, cashUnit } from "../money/cashFlow";
+import "../money/money-compact.css";
 import StatementExport from "./StatementExport";
 import ReportExport from "../money/ReportExport";
 import { getMonthValueFromEntry } from "../../utils/dateFilters";
@@ -273,7 +274,14 @@ function Planning({ state, events, incomes, expenses, month, setMonth, unit, cas
       <div>Net cash flow <strong>{totals.net === null ? "Review amounts" : display(Math.round(totals.net * 100) || 0, unit)}</strong></div>
       <div>Budget <strong>{limit ? display(limit, unit) : "No limit set"}</strong></div>
       {Number.isSafeInteger(remaining) && <div>{remaining < 0 ? "Over budget" : "Available"}
-        <strong>{display(Math.abs(remaining), unit)}</strong></div>}
+        <strong className={remaining < 0 ? "wt-loss" : "wt-gain"}>{display(Math.abs(remaining), unit)}</strong></div>}
+      {limit > 0 && expense !== null && (
+        <Progress
+          label={"Monthly budget used (" + Math.max(0, Math.round((Math.round(expense * 100) / limit) * 100)) + "%)"}
+          value={Math.max(0, Math.min(100, (Math.round(expense * 100) / limit) * 100))}
+          milestones
+        />
+      )}
     </div>
     <div className="wt-form-row">
       <Button variant="tonal" onClick={() => open("budget")}>Set budget</Button>
@@ -331,7 +339,7 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
   }, [book]);
   const sources = useMemo(() => availableCash({ incomes, expenses }, state?.linked), [incomes, expenses, state]);
   const labels = useMemo(() => cashLabels({ incomes, expenses }, sources), [incomes, expenses, sources]);
-  if (!state || !save) return <FinancePage title="Accounts"><div className="wt-finance-panel"><span role="alert">Account history unavailable. Saving is paused.</span></div></FinancePage>;
+  if (!state || !save) return <FinancePage title="Accounts" hideTitle><div className="wt-finance-panel"><span role="alert">Account history unavailable. Saving is paused.</span></div></FinancePage>;
   const rows = [...state.accounts.values()].sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
   const totals = currencyBalances(rows, { grouped: true });
   const current = state.accounts.get(selected) ?? rows.find(row => !row.archived) ?? rows[0];
@@ -369,6 +377,7 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
   };
   return <FinancePage
     title="Accounts"
+    hideTitle
     tabs={rows.length > 0 && (
       <TabList
         id="accounts-view"
@@ -436,9 +445,12 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
             {row.group && row.group + " · "}{row.name} · {row.currency}{row.archived && " · Archived"}
           </option>)}
         </SelectField>
-        <div className="wt-finance-preview">
-          <div>{current.type} · {current.archived ? "Archived" : "Current balance"}<strong>{display(current.balance, current.currency)}</strong></div>
-          <div>Opening · {current.date}<strong>{display(current.history[0].delta, current.currency)}</strong></div>
+        <div className="wt-money-hero" aria-label="Selected account balance">
+          <div className="wt-money-hero-summary">
+            <span className="wt-money-hero-label">{current.type} · {current.archived ? "Archived" : "Current balance"}</span>
+            <p className="wt-money-hero-value money">{display(current.balance, current.currency)}</p>
+            <span className="wt-money-hero-meta">Opening ({current.date}) · <span className="money">{display(current.history[0].delta, current.currency)}</span></span>
+          </div>
         </div>
         <div className="wt-form-actions" style={{ justifyContent: "flex-start" }}>
           {openStatement && canReceive(current) &&
@@ -510,21 +522,26 @@ export default function AccountPage({ book, save, incomes, expenses, cash, openS
               const reversed = state.undone.has(event.id);
               return <div className="wt-finance-preview" key={event.id}>
                 <div>
-                  {summaryParts.join(" · ")}
-                  {checkAmount && <>{summaryParts.length > 0 ? " · " : ""}<span className="money">{checkAmount}</span></>}
-                  {reversed && " · Reversed"}
-                  <strong>{postedAmount}</strong>
-                </div>
-                {fx && <>
                   <span>
-                    <span className="money">{sentLabel}</span>{" · "}
-                    <span className="money">{receivedLabel}</span>{" · "}
-                    <span className="money">{rateLabel}</span>{" · "}
-                    {[fx.source, fx.date].join(" · ")}
+                    {summaryParts.join(" · ")}
+                    {checkAmount && <>{summaryParts.length > 0 ? " · " : ""}<span className="money">{checkAmount}</span></>}
+                    {reversed && " · Reversed"}
                   </span>
-                  <div>Received minus quote <strong>{display(event.received - fx.quotedMinor, fx.to)}</strong></div>
-                  {fx.residual !== "0" && <span className="wt-caption">Quote rounding · <span className="money">{fx.to} {fx.residual}</span></span>}
-                </>}
+                  <strong className="money">{postedAmount}</strong>
+                </div>
+                {fx && (
+                  <details className="wt-caption">
+                    <summary>FX quote details ({fx.from} → {fx.to})</summary>
+                    <div>
+                      <span className="money">{sentLabel}</span>{" · "}
+                      <span className="money">{receivedLabel}</span>{" · "}
+                      <span className="money">{rateLabel}</span>{" · "}
+                      {[fx.source, fx.date].join(" · ")}
+                    </div>
+                    <div>Received minus quote <strong>{display(event.received - fx.quotedMinor, fx.to)}</strong></div>
+                    {fx.residual !== "0" && <div>Quote rounding · <span className="money">{fx.to} {fx.residual}</span></div>}
+                  </details>
+                )}
                 <div><span>Balance after posting · <span className="money">{display(balance, current.currency)}</span></span>
                   {!current.archived && !reversed && ["link", "transfer", "adjust", "trade"].includes(event.kind) &&
                     <Button variant="text" onClick={() => open("undo", event)}>Reverse entry</Button>}</div>

@@ -5,11 +5,26 @@ import { useTheme } from "../theme/ThemeProvider";
 import { formatBalance, formatCurrency } from "../../utils/formatting";
 
 const axis = {
-  tick: { fontSize: 12, fill: "var(--md-sys-color-on-surface-variant)" },
+  tick: { fontSize: 11, fill: "var(--md-sys-color-on-surface-variant)" },
   axisLine: false,
   tickLine: false,
-  minTickGap: 18,
+  minTickGap: 22,
 };
+
+export function formatCompactMonthTick(raw) {
+  const text = String(raw ?? "").trim();
+  const match = text.match(/^([A-Za-z]{3})[a-z]*\s+(\d{4})$/);
+  if (match) return `${match[1]} '${match[2].slice(2)}`;
+  const iso = text.match(/^(\d{4})-(\d{2})$/);
+  if (iso) {
+    const d = new Date(Number(iso[1]), Number(iso[2]) - 1, 1);
+    if (Number.isFinite(d.getTime())) {
+      const month = d.toLocaleDateString("en-US", { month: "short" });
+      return `${month} '${iso[1].slice(2)}`;
+    }
+  }
+  return text;
+}
 
 function hasDuplicateLabels(ticks, format) {
   const seen = new Set();
@@ -21,9 +36,21 @@ function hasDuplicateLabels(ticks, format) {
   return false;
 }
 
+function niceStep(rawStep) {
+  if (!Number.isFinite(rawStep) || rawStep <= 0) return 1;
+  const exp = Math.floor(Math.log10(rawStep));
+  const base = Math.pow(10, exp);
+  const fraction = rawStep / base;
+  if (fraction <= 1) return 1 * base;
+  if (fraction <= 2) return 2 * base;
+  if (fraction <= 2.5) return 2.5 * base;
+  if (fraction <= 5) return 5 * base;
+  return 10 * base;
+}
+
 /**
- * Computes a clean Y-axis domain, evenly spaced distinct ticks, and tick formatter
- * so flat, single-value, or narrow datasets never display repeated rounded labels.
+ * Computes a clean Y-axis domain, evenly spaced rounded distinct ticks, and tick formatter
+ * so flat, single-value, or narrow datasets never display repeated or awkward decimal labels.
  */
 export function computeYAxis(data, keys, currency, { anchorZero = false } = {}) {
   const values = [];
@@ -58,11 +85,16 @@ export function computeYAxis(data, keys, currency, { anchorZero = false } = {}) 
   }
 
   const range = max - min;
-  const pad = range * 0.1;
-  const low = anchorZero && min >= 0 ? 0 : (min >= 0 && min - pad < 0 ? 0 : min - pad);
-  const high = max + pad;
-  const steps = 4;
-  const ticks = Array.from({ length: steps + 1 }, (_, i) => low + ((high - low) * i) / steps);
+  const step = niceStep((anchorZero && min >= 0 ? max : range) / 4);
+  const low = anchorZero && min >= 0 ? 0 : Math.floor(min / step) * step;
+  const clampedLow = min >= 0 && low < 0 ? 0 : low;
+  const high = Math.ceil(max / step) * step;
+  const ticks = [];
+  for (let tick = clampedLow; tick <= high + step * 1e-6; tick += step) {
+    // Eliminate IEEE-754 drift (e.g. 0.30000000000000004)
+    ticks.push(Math.round(tick / step) * step);
+    if (ticks.length > 8) break;
+  }
 
   let formatter = value => formatCurrency(value, currency);
   if (hasDuplicateLabels(ticks, formatter)) {
@@ -88,7 +120,7 @@ export function computeYAxis(data, keys, currency, { anchorZero = false } = {}) 
       uniqueTicks.push(tick);
     }
   }
-  return { domain: [low, high], ticks: uniqueTicks, formatter };
+  return { domain: [clampedLow, high], ticks: uniqueTicks, formatter };
 }
 
 export default function TrendChart({ data, currency, cashFlow = false, label, height = 240 }) {
@@ -137,15 +169,20 @@ export default function TrendChart({ data, currency, cashFlow = false, label, he
     <div role="region" aria-label={ariaLabel} style={{ minWidth: 0, font: "var(--type-caption)" }}>
       <ResponsiveContainer width="100%" height={height}>
         <ComposedChart data={data} barSize={cashFlow && data.length === 1 ? 36 : undefined}
-          accessibilityLayer={!privacyBlur} margin={{ top: 12, right: 12, left: 4 }}>
+          accessibilityLayer={!privacyBlur} margin={{ top: 12, right: 14, left: 6 }}>
           <title>{privacyBlur ? "Chart hidden" : label}</title>
           <desc>{ariaLabel}</desc>
           <CartesianGrid vertical={false} strokeDasharray="3 4" stroke="var(--md-sys-color-outline-variant)" />
           <XAxis {...axis} dataKey={cashFlow ? "month" : "chartKey"}
-            tickFormatter={cashFlow ? undefined : (key => data.find(row => row.chartKey === key)?.chartTick ?? key)} />
+            interval={cashFlow && data.length <= 6 ? 0 : "preserveStartEnd"}
+            minTickGap={cashFlow && data.length <= 6 ? 8 : 24}
+            padding={cashFlow ? { left: 10, right: 10 } : { left: 16, right: 16 }}
+            tickFormatter={cashFlow
+              ? formatCompactMonthTick
+              : (key => data.find(row => row.chartKey === key)?.chartTick ?? key)} />
           <YAxis
             {...axis}
-            width={currency === "INR" ? 84 : 96}
+            width={currency === "INR" ? 76 : 88}
             domain={yAxis.domain}
             ticks={yAxis.ticks}
             tickFormatter={value => privacyBlur ? "•••" : yAxis.formatter(value)}

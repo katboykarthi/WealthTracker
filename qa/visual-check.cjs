@@ -24,7 +24,7 @@ const selectionOnly = process.argv.includes("--selection");
 const engine = process.argv.includes("--firefox") ? firefox : process.argv.includes("--webkit") ? webkit : chromium;
 const out = path.join(root, "artifacts", "v2", engine === chromium ? "" : engine.name(),
   workspaceOnly ? "workspace" : selectionOnly ? "selection" : controlsOnly ? "controls" : navigationOnly ? "navigation" : syncOnly ? "sync" : importOnly ? "imports" : financeOnly ? "finance" : baseline ? "before" : "current");
-const widths = [320, 360, 390, 412, 768, 1024, 1440, 1920];
+const widths = [320, 360, 390, 412, 430, 768, 1024, 1440, 1920];
 const sections = {
   Overview: ["Dashboard"], Wealth: ["Assets", "Liabilities", "Net worth"],
   Money: ["Income", "Expenses", "Insights", "Accounts"], Plan: ["Goals", "Allocation"], Tools: ["Import"]

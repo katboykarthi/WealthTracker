@@ -40,3 +40,10 @@ test("quick filters intersect with search without mutating or cloning selected r
   expect(matchingRecords(rows, [], []).reverse()).toEqual([three, two, one]);
   expect(rows).toEqual([one, two, three]);
 });
+
+test("search matches manual displayName, original name, and optional shortened text", () => {
+  const txn = { name: "UPI-SWIGGY-987654", displayName: "Team lunch", notes: "" };
+  expect(matchingRecords([txn], ["team"], [])).toEqual([txn]);
+  expect(matchingRecords([txn], ["987654"], [])).toEqual([txn]);
+  expect(matchingRecords([txn], ["swiggy"], [], row => row.name.includes("SWIGGY") ? "Swiggy" : "")).toEqual([txn]);
+});
