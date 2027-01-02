@@ -3,15 +3,21 @@
   inline-size: 100%;
   max-inline-size: var(--wt-page-max-width, 1180px);
   margin-inline: auto;
-  padding: var(--space-5) var(--gutter);
+  padding: var(--space-3) var(--gutter);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
+  gap: var(--space-3);
   color: var(--md-sys-color-on-surface);
   overflow-wrap: anywhere;
 }
 [data-has-section-tabs="true"] .wt-finance {
-  padding-block-start: var(--space-4);
+  padding-block-start: var(--space-3);
+}
+@media (min-width: 768px) {
+  .wt-finance {
+    padding: var(--space-4) var(--gutter);
+    gap: var(--space-4);
+  }
 }
 .wt-finance > header, .wt-form-actions {
   display: flex;

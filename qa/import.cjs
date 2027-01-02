@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const XLSX = require("xlsx");
 const { audit } = require("./appearance.cjs");
-const { rowAction } = require("./row-action.cjs");
+const { rowAction, waitRowAction } = require("./row-action.cjs");
 const archive = require("./archive.cjs");
 
 async function checkAngelUnlock(page, width, out, errors, checks) {
@@ -95,7 +95,21 @@ async function checkImportedCash(page, width, out, errors, checks) {
   const tab = name => page.getByRole("tab", { name, exact: true }).click();
   const period = page.getByRole("combobox", { name: "Reporting period" });
   const currency = page.getByRole("combobox", { name: "Cash flow currency" });
-  const totals = () => page.locator(".wt-summary strong.money").allTextContents();
+  const totals = async () => {
+    const hero = page.locator(".wt-money-hero");
+    const label = (await hero.locator(".wt-money-hero-label").innerText()).trim();
+    const primary = (await hero.locator(".wt-money-hero-value").innerText()).trim();
+    const more = hero.locator("details.wt-money-hero-details");
+    if ((await more.getAttribute("open")) === null) await more.locator("summary").click();
+    const other = (await more.locator("dd.money").first().innerText()).trim();
+    const net = (await more.locator("dd.money").nth(1).innerText()).trim();
+    return /income/i.test(label) ? [primary, other, net] : [other, primary, net];
+  };
+  const rowCount = name => {
+    const menu = button("Actions for " + name);
+    const compact = page.locator(".wt-compact-list:visible .wt-compact-row-btn").filter({ hasText: name });
+    return menu.or(compact).count();
+  };
   await page.goto("https://fixture.test/?records=empty");
   await button("Tools").click();
   await page.getByRole("tab", { name: "Income & Expenses", exact: true }).click();
@@ -107,7 +121,7 @@ async function checkImportedCash(page, width, out, errors, checks) {
   await page.getByText("Saved 3 records.").waitFor();
   await button("View expenses").waitFor();
   await button("View income").press("Enter");
-  await button("Actions for Winter credit").waitFor();
+  await waitRowAction(page, "Winter credit");
   await button("Overview").click();
   await button("View full insights").waitFor();
   const dashboard = page.locator(".wt-dashboard .wt-financial-row");
@@ -118,16 +132,16 @@ async function checkImportedCash(page, width, out, errors, checks) {
   assert.equal(await period.inputValue(), "all");
   const expected = ["₹152.35", "₹15.75", "+₹136.60"];
   assert.deepEqual(await totals(), expected);
-  await button("Actions for Winter credit").waitFor();
-  await button("Actions for January pay").waitFor();
+  await waitRowAction(page, "Winter credit");
+  await waitRowAction(page, "January pay");
   await period.selectOption("2024-01");
   assert.deepEqual(await totals(), ["₹32.10", "₹15.75", "+₹16.35"]);
-  assert.equal(await button("Actions for Winter credit").count(), 0);
+  assert.equal(await rowCount("Winter credit"), 0);
   await button("Show all time").click();
   assert.deepEqual(await totals(), expected);
   await tab("Expenses");
   assert.equal(await period.inputValue(), "all");
-  await button("Actions for Bus fare").waitFor();
+  await waitRowAction(page, "Bus fare");
   assert.deepEqual(await totals(), expected);
   await audit(page, "CSV expenses", errors, checks);
   await page.screenshot({ path: path.join(out, width + "-ImportedExpenses.png") });
@@ -135,9 +149,9 @@ async function checkImportedCash(page, width, out, errors, checks) {
   await page.getByText("No expense entries").waitFor();
   assert.deepEqual(await totals(), ["₹120.25", "₹0.00", "+₹120.25"]);
   await button("Show all time").click();
-  await button("Actions for Bus fare").waitFor();
+  await waitRowAction(page, "Bus fare");
   await currency.selectOption("USD");
-  assert.equal(await button("Actions for Bus fare").count(), 0);
+  assert.equal(await rowCount("Bus fare"), 0);
   await button("Tools").click();
   await page.getByRole("tab", { name: "Income & Expenses", exact: true }).click();
   await page.locator('input[type="file"]').setInputFiles({
@@ -148,7 +162,7 @@ async function checkImportedCash(page, width, out, errors, checks) {
   await button("View expenses").waitFor();
   assert.equal(await button("View income").count(), 0);
   await button("View expenses").click();
-  await button("Actions for Parking").waitFor();
+  await waitRowAction(page, "Parking");
   assert.equal(await currency.inputValue(), "INR");
   assert.deepEqual(await totals(), ["₹152.35", "₹17.85", "+₹134.50"]);
 }
@@ -449,16 +463,32 @@ async function checkStatement(page, width, out, errors, checks) {
   await button("Import 1").click();
   await button("Wealth").click();
   await page.getByRole("tab", { name: "Assets", exact: true }).click();
-  const assets = page.locator(".wt-record-table");
+  const assets = page.locator(".wt-record-table:visible, .wt-compact-list:visible");
   await assets.getByText("₹888.25", { exact: true }).waitFor();
-  await assets.getByRole("rowheader", { name: /^Mint/ }).waitFor();
-  assert.equal(await assets.getByRole("rowheader", { name: /^Sample equity/ }).count(), 1);
-  await assets.getByText("Original report").click();
-  await assets.getByText("Unit price INR 111.03125", { exact: true }).waitFor();
-  await assets.getByText("As of 2024-02-29").waitFor();
-  await assets.getByText("Current unit price INR 111.03125", { exact: true }).waitFor();
-  await page.screenshot({ path: path.join(out, width + "-Report.png") });
-  await audit(page, "original report", errors, checks);
+  const compactAssets = await page.locator(".wt-compact-list:visible").count() > 0;
+  const assetRow = name => compactAssets
+    ? page.locator(".wt-compact-list:visible .wt-compact-name").filter({ hasText: name })
+    : assets.getByRole("rowheader", { name });
+  await assetRow(/^Mint/).waitFor();
+  assert.equal(await assetRow(/^Sample equity/).count(), 1);
+  if (compactAssets) {
+    await assetRow(/^Sample equity/).click();
+    const detail = page.getByRole("dialog", { name: "Sample equity" });
+    await detail.getByText("Original report").click();
+    await detail.getByText("Unit price INR 111.03125", { exact: true }).waitFor();
+    await detail.getByText("As of 2024-02-29").waitFor();
+    await detail.getByText("Current unit price INR 111.03125", { exact: true }).waitFor();
+    await page.screenshot({ path: path.join(out, width + "-Report.png") });
+    await audit(page, "original report", errors, checks);
+    await detail.press("Escape");
+  } else {
+    await assets.getByText("Original report").click();
+    await assets.getByText("Unit price INR 111.03125", { exact: true }).waitFor();
+    await assets.getByText("As of 2024-02-29").waitFor();
+    await assets.getByText("Current unit price INR 111.03125", { exact: true }).waitFor();
+    await page.screenshot({ path: path.join(out, width + "-Report.png") });
+    await audit(page, "original report", errors, checks);
+  }
   await button("Tools").click();
   const undo = page.getByRole("dialog", { name: "Undo holdings import" });
   const reviewUndo = async account => {
@@ -491,7 +521,7 @@ async function checkStatement(page, width, out, errors, checks) {
   await button("Wealth").click();
   await page.getByRole("tab", { name: "Assets", exact: true }).click();
   await assets.getByText("₹812.75", { exact: true }).waitFor();
-  assert.equal(await assets.getByRole("rowheader", { name: /^Mint/ }).count(), 0);
+  assert.equal(await assetRow(/^Mint/).count(), 0);
 
   await button("Buy stock").click();
   const buy = page.getByRole("dialog", { name: "Buy a new stock" });

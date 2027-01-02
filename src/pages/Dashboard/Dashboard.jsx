@@ -20,6 +20,7 @@ import { SnapshotDialog, ValuationNotes } from "../../features/wealth/ValuationN
 import { snapshotTrend } from "../../features/wealth/valuation";
 import { holdingFilters } from "../../features/wealth/holdingFilters";
 import { buildSnapshotChartData, formatBalance, localeForCurrency } from "../../utils/formatting";
+import { buildMonthlyTrendData } from "../../utils/dateFilters";
 import { EmptyState, FinancePage } from "../../design-system/components/Finance";
 import { RecordBrowser, Records, recordSorts } from "../../design-system/components/Records";
 import { goalProgress } from "../../features/goals/progress";
@@ -66,44 +67,6 @@ function filterByTimeframe(series, timeframeId) {
     return Number.isFinite(ms) && ms >= cutoff;
   });
   return filtered.length >= 2 ? filtered : series.slice(-2);
-}
-
-function buildMonthlyBars(incomes, expenses) {
-  const map = new Map();
-  const add = (rows, key) => {
-    for (const row of rows) {
-      if (row?.cashTreatment) continue;
-      const month = String(row?.month || row?.date || "").slice(0, 7);
-      if (!/^\d{4}-\d{2}$/.test(month)) continue;
-      const amt = cashAmount(row);
-      if (!Number.isFinite(amt) || amt <= 0) continue;
-      const bucket = map.get(month) || { month, income: 0, expense: 0 };
-      bucket[key] += amt;
-      map.set(month, bucket);
-    }
-  };
-  add(incomes, "income");
-  add(expenses, "expense");
-  const keys = [...map.keys()].sort();
-  if (!keys.length) return [];
-  // Fill zero-activity months chronologically between first and latest (capped to last 6 months).
-  const [ey, em] = keys[keys.length - 1].split("-").map(Number);
-  const [sy, sm] = keys[0].split("-").map(Number);
-  const totalSpan = Math.max(0, (ey - sy) * 12 + (em - sm));
-  const startOffset = Math.min(totalSpan, 5);
-  const result = [];
-  for (let back = startOffset; back >= 0; back--) {
-    const d = new Date(ey, em - 1 - back, 1);
-    const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-    result.push(map.get(ym) || { month: ym, income: 0, expense: 0 });
-  }
-  return result;
-}
-
-function formatMonthLabel(ym) {
-  const [y, m] = ym.split("-");
-  const date = new Date(Number(y), Number(m) - 1, 1);
-  return Number.isNaN(date.getTime()) ? ym : date.toLocaleDateString("en-IN", { month: "short" });
 }
 
 export default function Dashboard({
@@ -168,22 +131,19 @@ export default function Dashboard({
     return rows.sort((a, b) => (b.amount ?? -1) - (a.amount ?? -1));
   }, [incomes, expenses]);
 
-  const monthlyBars = useMemo(() => buildMonthlyBars(incomes, expenses), [incomes, expenses]);
+  const monthlyBars = useMemo(() => buildMonthlyTrendData(incomes, expenses), [incomes, expenses]);
   const cashFlowTrend = useMemo(
     () => monthlyBars.map(bucket => ({
       monthKey: bucket.month,
-      month: formatMonthLabel(bucket.month),
+      month: bucket.month,
       tooltipLabel: bucket.month,
       income: bucket.income,
       expense: bucket.expense,
-      net: bucket.income - bucket.expense,
+      net: bucket.net,
     })),
     [monthlyBars]
   );
-  const maxBarValue = useMemo(
-    () => monthlyBars.reduce((max, row) => Math.max(max, row.income, row.expense), 0),
-    [monthlyBars]
-  );
+  const cashFlowInvalid = cashFlowTrend.some(bucket => bucket.net === null);
 
   const allSnapshots = useMemo(() => snapshotTrend(buildSnapshotChartData(snapshots), currency), [snapshots, currency]);
   const snapshotChartData = useMemo(() => filterByTimeframe(allSnapshots, timeframe), [allSnapshots, timeframe]);
@@ -207,8 +167,8 @@ export default function Dashboard({
   }, [goals, wealth.holdings, currency]);
   const ringRawPct = rawSavingsPct !== null ? rawSavingsPct : firstGoalPct;
   const ringVisualPct = ringRawPct !== null ? Math.max(0, Math.min(100, ringRawPct)) : 0;
-  const ringLabel = rawSavingsPct !== null ? "Savings" : firstGoalPct !== null ? "Top Goal" : "No Target Yet";
-  const ringDisplayText = rawSavingsPct !== null ? rate : firstGoalPct !== null ? `${Math.round(firstGoalPct)}%` : "—";
+  const ringLabel = rawSavingsPct !== null ? "Savings" : firstGoalPct !== null ? "Top Goal" : "No Cash Flow";
+  const ringDisplayText = privacyBlur ? "••" : rawSavingsPct !== null ? rate : firstGoalPct !== null ? `${Math.round(firstGoalPct)}%` : "—";
   const ringStroke = rawSavingsPct !== null && rawSavingsPct < 0
     ? "var(--md-sys-color-error)"
     : rawSavingsPct === 0
@@ -259,6 +219,7 @@ export default function Dashboard({
     <FinancePage
       className="wt-dashboard"
       title={`Dashboard · ${currency}`}
+      hideTitle
       tabs={
         <TabList id="dashboard-view" panelId="dashboard-panel" label="Dashboard views" tabs={DASHBOARD_TABS} active={activeTab}
           onSelect={tab => onNavigate("dashboard", tab)} />
@@ -432,8 +393,8 @@ export default function Dashboard({
                     </div>
                   ) : (
                     <>
-                      <Suspense fallback={<SkeletonFrame height={200} label="Loading history chart…" />}>
-                        <TrendChart data={snapshotChartData} currency={currency} height={200}
+                      <Suspense fallback={<SkeletonFrame height={180} label="Loading history chart…" />}>
+                        <TrendChart data={snapshotChartData} currency={currency} height={180}
                           label="Net worth by snapshot. Expand the table below or open snapshot history for all amounts." />
                       </Suspense>
                       <details className="wt-chart-table-toggle">
@@ -632,17 +593,19 @@ export default function Dashboard({
 
             <PanelCard className="wt-v63-stagger" style={{ "--i": 4 }}>
               <PanelTitle>Monthly cash flow</PanelTitle>
-              <PanelHint>Income, expenses and net across recent months ({cash.currency}).</PanelHint>
-              {monthlyBars.length === 0 || maxBarValue <= 0 ? (
+              <PanelHint>Income, expenses (net of refunds) and net cash flow ({cash.currency}). Transfers excluded.</PanelHint>
+              {monthlyBars.length === 0 ? (
                 <EmptyState compact>Add dated income and expense entries to see monthly bars.</EmptyState>
+              ) : cashFlowInvalid ? (
+                <EmptyState compact>Check missing or invalid amounts in Insights to restore the chart.</EmptyState>
               ) : (
                 <figure className="wt-chart-figure">
-                  <Suspense fallback={<SkeletonFrame height={240} label="Loading monthly cash flow chart…" />}>
+                  <Suspense fallback={<SkeletonFrame height={180} label="Loading monthly cash flow chart…" />}>
                     <TrendChart
                       data={cashFlowTrend}
                       currency={cash.currency}
                       cashFlow
-                      height={240}
+                      height={180}
                       label="Monthly income, expenses and net cash flow. Expand the table below for exact totals."
                     />
                   </Suspense>

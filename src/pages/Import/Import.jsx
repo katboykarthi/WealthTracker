@@ -70,7 +70,7 @@ function FilePicker({ busy, choose, bank }) {
           <span aria-hidden="true" />
         </div>
       )}
-      <span className="wt-caption">Or drop a CSV, TSV, XLS or XLSX file{bank && " or a text-based PDF"} here · up to 10 MB</span>
+      <span className="wt-caption">Or drop a CSV, TSV, XLS or XLSX file{bank && " or a text-based PDF"} here · up to 10{"\u00a0"}MB</span>
       <span className="wt-caption">You can also choose a ZIP containing one CSV or TSV. If locked, you’ll be asked for the file password.</span>
     </div>
   );
@@ -317,7 +317,7 @@ export default function ImportPage({ liabilities, initialAccountId, assets, goal
   }
 
   return (
-    <FinancePage title="Import" tabs={
+    <FinancePage title="Import" hideTitle tabs={
       <TabList
         id="import-kind"
         panelId="import-panel"

@@ -24,7 +24,7 @@ export default function AssetAllocation({ assets, currency, allocation, saveRegi
   const canPlan = allocation.draft && ["INR", "USD"].includes(unit) && summary.totalMinor > 0;
 
   return (
-    <FinancePage title="Allocation" action={
+    <FinancePage title="Allocation" hideTitle action={
       canPlan ? (
         <Button icon="target" disabled={Boolean(allocation.conflict || Object.keys(allocation.invalidInputs ?? {}).length)}
           onClick={() => setPreview(true)}>Preview rebalancing</Button>

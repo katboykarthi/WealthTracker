@@ -86,6 +86,11 @@ async function checkSelection(context, isolate, out, errors, checks, touch) {
       console.log("Selection", key, dims);
       assert.equal(dims[3], 1);
       if (zoom !== 1) assert(Math.abs(dims[2] - zoom) < .02 && dims[0] <= 1320 / zoom);
+      const selectBtn = page.locator(".wt-compact-select-btn:visible");
+      await page.locator(".wt-record-table:visible, .wt-compact-list:visible").first().waitFor();
+      if (await selectBtn.count() > 0 && (await selectBtn.innerText()).trim() === "Select") {
+        await selectBtn.click();
+      }
       const all = page.getByRole("checkbox", { name: "Select page" });
       const first = page.getByRole("checkbox", { name: /^Select Example savings/ });
       await first.press("Space");
@@ -93,6 +98,7 @@ async function checkSelection(context, isolate, out, errors, checks, touch) {
       assert.match(await all.ariaSnapshot(), /\[checked=mixed\]/);
       await page.keyboard.press("Shift+Tab");
       await page.keyboard.press("Shift+Tab");
+      if (await selectBtn.isVisible()) await page.keyboard.press("Shift+Tab");
       await focused(all);
       await capture("Partial");
       if (chrome && key === "390") {
@@ -140,6 +146,10 @@ async function checkSelection(context, isolate, out, errors, checks, touch) {
 
       await scenario("linked");
       await button("Wealth").click();
+      await page.locator(".wt-record-table:visible, .wt-compact-list:visible").first().waitFor();
+      if (await selectBtn.count() > 0 && (await selectBtn.innerText()).trim() === "Select") {
+        await selectBtn.click();
+      }
       await page.getByRole("checkbox", { name: "Select Rainy day" }).press("Space");
       await button("Delete (1)").click();
       await page.evaluate(() => sessionStorage.setItem("fixture.device", "link"));

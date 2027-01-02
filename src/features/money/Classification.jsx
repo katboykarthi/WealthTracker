@@ -5,8 +5,14 @@ import { CategoryManagerPanel } from "../../workflow-ui/categories-rules/Categor
 import { CategorizationRulesPanel } from "../../workflow-ui/categories-rules/CategorizationRulesPanel";
 import { rulePreview } from "./rulePreview";
 
-export function Classification({ cash, initialKind, compact = false }) {
-  const [open, setOpen] = useState(false);
+export function Classification({ cash, initialKind, compact = false, open: controlledOpen, onOpenChange, hideTrigger = false }) {
+  const [localOpen, setLocalOpen] = useState(false);
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : localOpen;
+  const setOpen = next => {
+    if (!isControlled) setLocalOpen(next);
+    onOpenChange?.(next);
+  };
   const [kind, setKind] = useState(initialKind);
   const [name, setName] = useState("");
   const [draft, setDraft] = useState({ pattern: "", direction: initialKind, categoryId: "" });
@@ -66,9 +72,11 @@ export function Classification({ cash, initialKind, compact = false }) {
   }
 
   return <>
-    <Button variant="tonal" icon="category" disabled={pending} aria-expanded={open} onClick={() => setOpen(!open)}>
-      {open ? "Hide categories" : "Manage categories"}
-    </Button>
+    {!hideTrigger && (
+      <Button variant="tonal" icon="category" disabled={pending} aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? "Hide categories" : "Manage categories"}
+      </Button>
+    )}
     {open && <Modal wide title="Manage categories & rules" onDismiss={() => setOpen(false)}>
       <CategoryManagerPanel categories={categories} activeKind={kind} disabled={pending}
         status={feedback.panel === "categories" ? feedback.status : "idle"} statusMessage={feedback.statusMessage}

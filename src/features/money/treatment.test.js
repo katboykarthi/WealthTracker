@@ -15,7 +15,16 @@ test("explicit transfer legs leave earnings, spending and net unchanged, even ac
   expect(cashTotals([incoming], [outgoing])).toEqual({ income: 0, expense: 0, net: 0 });
   expect(buildMonthlyTrendData([incoming], [outgoing])).toEqual([]);
   expect(cashTotals([incoming, entry(credit)], [{ amount: 7 }])).toEqual({ income: 500.01, expense: 7, net: 493.01 });
-  expect(reportGroups([incoming], [outgoing]).transfers).toBe(2);
+  expect(reportGroups([incoming], [outgoing])).toMatchObject({
+    transfers: 2,
+    incomeTransfers: 1,
+    expenseTransfers: 1,
+  });
+  expect(reportGroups([], [outgoing])).toMatchObject({
+    transfers: 1,
+    incomeTransfers: 0,
+    expenseTransfers: 1,
+  });
 });
 
 test("a credit refund offsets spending on its own date, without inflating income", () => {

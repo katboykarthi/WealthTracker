@@ -121,3 +121,36 @@ test("ignores Enter while IME composition is active", () => {
   expect(search.value).toBe("beta");
   expect(container.querySelector('button[aria-label="Remove search term beta"]')).toBeNull();
 });
+
+test("compactFilters collapses search and filters until toggled and matches getSearchText", () => {
+  act(() => {
+    root.render(
+      <RecordBrowser
+        records={sample}
+        label="transactions"
+        sorts={sorts}
+        filter={filter}
+        compactFilters
+        toolbarTitle="Transactions"
+        getSearchText={row => row.id === 1 ? "Swiggy" : ""}
+        columns={columns}
+      />
+    );
+  });
+
+  expect(container.querySelector('input[type="search"]')).toBeNull();
+  expect(container.querySelector(".wt-filters")).toBeNull();
+
+  const searchToggle = container.querySelector('button[aria-label="Search transactions"]');
+  act(() => searchToggle.click());
+  const search = container.querySelector('input[type="search"]');
+  expect(search).not.toBeNull();
+
+  setInput(search, "swiggy");
+  expect(container.querySelectorAll("tbody tr")).toHaveLength(1);
+  expect(container.querySelector("tbody th").textContent).toBe("Alpha Equity Fund");
+
+  const filterToggle = container.querySelector('button[aria-label="Filter and sort transactions"]');
+  act(() => filterToggle.click());
+  expect(container.querySelector("select")).not.toBeNull();
+});

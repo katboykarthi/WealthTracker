@@ -25,6 +25,9 @@ const Rail = styled.aside(({ $collapsed }) => ({
   border: "1px solid var(--wt-sidebar-border, var(--wt-glass-border))",
   boxShadow: "0 18px 40px rgba(0, 0, 0, 0.16)",
   transition: "inline-size var(--motion-rail) var(--motion-ease-enter), background 0.26s ease, border-color 0.26s ease",
+  "@media (max-height: 500px)": {
+    marginBlock: 6,
+  },
 }));
 const RailTop = styled.div(({ $collapsed }) => ({
   minBlockSize: 64,
@@ -34,6 +37,10 @@ const RailTop = styled.div(({ $collapsed }) => ({
   justifyContent: $collapsed ? "center" : "space-between",
   gap: 8,
   borderBlockEnd: "1px solid color-mix(in srgb, var(--wt-sidebar-text, var(--md-sys-color-on-surface)) 8%, transparent)",
+  "@media (max-height: 500px)": {
+    minBlockSize: 48,
+    padding: $collapsed ? "2px 6px" : "2px 8px 2px 12px",
+  },
 }));
 const BrandRow = styled.div(({ $collapsed }) => ({
   display: "flex",
@@ -98,7 +105,12 @@ const Nav = styled.nav({
   gap: 4,
   padding: "12px 10px",
   overflowY: "auto",
+  scrollbarWidth: "thin",
   flex: 1,
+  "@media (max-height: 500px)": {
+    gap: 2,
+    padding: "4px 6px",
+  },
 });
 const NavHeading = styled.span({
   paddingInline: 12,
@@ -109,6 +121,9 @@ const NavHeading = styled.span({
   textTransform: "uppercase",
   color: "var(--wt-sidebar-muted, var(--md-sys-color-on-surface-variant))",
   opacity: 1,
+  "@media (max-height: 500px)": {
+    display: "none",
+  },
 });
 const ActiveHighlight = styled.span(({ $collapsed }) => ({
   position: "absolute",
@@ -152,6 +167,14 @@ const MenuButton = styled.button(({ $active, $collapsed }) => ({
   font: $collapsed ? "600 0.75rem/1.15 var(--font-family)" : "var(--type-label)",
   fontWeight: $active ? 720 : 560,
   transition: "transform var(--motion-press-curve, var(--motion-hover-ms)) var(--motion-ease-enter), background var(--motion-hover-ms) var(--motion-ease-enter), color var(--motion-tab-ms) var(--motion-ease-enter)",
+  "@media (max-height: 500px)": {
+    minBlockSize: 44,
+    padding: $collapsed ? "3px 2px" : "0 10px",
+    gap: $collapsed ? 1 : 10,
+    fontSize: $collapsed ? "0.6875rem" : undefined,
+    lineHeight: $collapsed ? 1.05 : undefined,
+    borderRadius: $collapsed ? 12 : 12,
+  },
   "& > span:first-of-type": {
     transition: "transform var(--motion-hover-ms) var(--motion-ease-enter)",
   },
@@ -231,6 +254,12 @@ const UserChip = styled.div(({ $collapsed }) => ({
   minInlineSize: 0,
   flexShrink: 0,
   transition: "background var(--motion-hover-ms) var(--motion-ease-enter), border-color var(--motion-hover-ms) var(--motion-ease-enter)",
+  "@media (max-height: 500px)": {
+    margin: $collapsed ? "4px auto" : "4px 8px",
+    padding: $collapsed ? 4 : "6px 8px",
+    inlineSize: $collapsed ? 44 : "auto",
+    blockSize: $collapsed ? 44 : "auto",
+  },
   "@media (hover: hover)": $collapsed ? {
     "&:hover": {
       background: "color-mix(in srgb, var(--wt-sidebar-text, var(--md-sys-color-on-surface)) 8%, transparent)",

@@ -7,10 +7,11 @@ import {
 } from "../../utils/dateFilters";
 import { cashTotals, reportGroups } from "./cashFlow";
 
-const ranges = [
+export const PERIOD_RANGES = [
   ["this_month", "This month"], ["last_month", "Last month"], ["3m", "Last 3 months"],
   ["6m", "Last 6 months"], ["12m", "Last 12 months"], ["all", "All time"],
 ];
+const ranges = PERIOD_RANGES;
 
 export function usePeriod(incomes, expenses, initial = "this_month") {
   const [period, setPeriod] = useState(initial);

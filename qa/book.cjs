@@ -383,7 +383,8 @@ module.exports = async function checkBook(context, out, errors, checks) {
         await page.getByText(/Coffee \/ Ref TWO.*Reversed/).waitFor();
       }
       await page.getByRole("tab", { name: "Expenses", exact: true }).click();
-      await button("Manage categories").click();
+      await button("More actions").click();
+      await page.getByRole("menuitem", { name: "Manage categories", exact: true }).click();
       await page.getByRole("textbox", { name: /Category name/ }).fill("Travel");
       await button("Add category").click();
       await page.getByText("Travel", { exact: true }).first().waitFor();
@@ -456,7 +457,8 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await button("Confirm skip").click();
       await button("Skipped").waitFor();
       await page.getByRole("tab", { name: "Expenses", exact: true }).click();
-      await button("Manage categories").click();
+      await button("More actions").click();
+      await page.getByRole("menuitem", { name: "Manage categories", exact: true }).click();
       await button("Review Sample fare for Travel").click();
       assert(await button("Apply to 0 selected").isDisabled());
       await field("Description contains").fill("Ticket");
@@ -588,7 +590,11 @@ module.exports = async function checkBook(context, out, errors, checks) {
       assert.equal(result.assets[0].shares, 1.5);
       assert.equal(result.expenses.length, 2);
       await button("Wealth").click();
-      await page.getByRole("checkbox", { name: "Select Oak" }).check();
+      const oakSelectBtn = page.getByRole("button", { name: "Select", exact: true });
+      const oakCheck = page.getByRole("checkbox", { name: "Select Oak" });
+      await oakSelectBtn.or(oakCheck).first().waitFor();
+      if (await oakSelectBtn.isVisible()) await oakSelectBtn.click();
+      await oakCheck.check();
       await button("Delete (1)").click();
       await dialog.getByText(/Reverse the linked cash entries/).waitFor();
       assert(await button("Delete permanently").isDisabled());
@@ -717,7 +723,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await field("Date").fill("2024-04-01");
       await save();
       await page.getByText(/2024-04-01 .*Transfer .*Reversed/).waitFor();
-      await page.getByText(/Current balance/).getByText("INR 200.00", { exact: true }).waitFor();
+      await page.getByLabel("Selected account balance").locator(".wt-money-hero-value").getByText("INR 200.00", { exact: true }).waitFor();
       await page.goto("https://fixture.test/?book-fx");
       await button("Money").click();
       await page.getByRole("tab", { name: "Accounts", exact: true }).click();
@@ -743,6 +749,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await page.getByText("189.95", { exact: true }).waitFor();
       await page.getByText("3.111", { exact: true }).waitFor();
       await search.fill("Example bank");
+      await page.locator("summary").filter({ hasText: /FX quote details/ }).first().click();
       await page.getByText(/Quote rounding .*KWD 0.0005/).waitFor();
       await button("Reverse entry").scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(out, width + "-Exchange.png") });
@@ -756,6 +763,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await button("Money").click();
       const tab = name => page.getByRole("tab", { name, exact: true }).click();
       const cash = page.getByRole("combobox", { name: "Cash flow currency" });
+      await cash.waitFor();
       assert.deepEqual(await cash.locator("option").allTextContents(), ["INR only", "USD only"]);
       await button("Add income").click();
       await field("Income source").fill("Consulting");
@@ -885,7 +893,18 @@ module.exports = async function checkBook(context, out, errors, checks) {
       const lenderBalance = rateDialog.getByRole("textbox", { name: /Outstanding balance/ });
       await lenderBalance.fill("725.25");
       await button("Save liability").click();
-      await button("Schedule for Variable").click();
+      const openVariableSchedule = async () => {
+        if (await page.locator(".wt-compact-list:visible").count() > 0) {
+          await page.locator(".wt-compact-list:visible .wt-compact-name").filter({ hasText: /^Variable/ }).click();
+          const detail = page.getByRole("dialog", { name: "Variable" });
+          await detail.locator("summary").filter({ hasText: /EMI schedule/ }).click();
+          await detail.getByRole("button", { name: "Schedule for Variable" }).click();
+          return true;
+        }
+        await button("Schedule for Variable").click();
+        return false;
+      };
+      const usedCompact1 = await openVariableSchedule();
       await rateDialog.getByText("15 days", { exact: true }).waitFor();
       await rateDialog.getByText("45 days", { exact: true }).waitFor();
       await rateDialog.getByText("2024-03-31", { exact: true }).waitFor();
@@ -894,6 +913,7 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await page.screenshot({ path: path.join(out, width + "-VariableLoan.png") });
       await audit(page, width + "-variable-loan", errors, checks);
       await button("Done").click();
+      if (usedCompact1) await page.keyboard.press("Escape");
       await rowAction(page, "Variable", "Edit");
       assert.equal(await lenderBalance.inputValue(), "725.25");
       assert.equal(await field("First EMI month 1").inputValue(), "2024-03");
@@ -905,12 +925,13 @@ module.exports = async function checkBook(context, out, errors, checks) {
       await field("Rate effective date 1").fill("2024-02-10");
       await field("New annual rate (%) 1").fill("24");
       await button("Save changes").click();
-      await button("Schedule for Variable").click();
+      const usedCompact2 = await openVariableSchedule();
       await rateDialog.getByText("12% for 10 days", { exact: true }).waitFor();
       await rateDialog.getByText("24% for 5 days", { exact: true }).waitFor();
       await page.screenshot({ path: path.join(out, width + "-DatedRates.png") });
       await audit(page, width + "-dated-rates", errors, checks);
       await button("Done").click();
+      if (usedCompact2) await page.keyboard.press("Escape");
       await rowAction(page, "Variable", "Edit");
       assert.equal(await field("Rate effective date 1").inputValue(), "2024-02-10");
       await field("First EMI date").fill("");

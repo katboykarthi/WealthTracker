@@ -18,7 +18,10 @@ import "./records.css";
 
 const pageSize = 10;
 
-export function RecordBrowser({ records, label, sorts, filter, quickFilters = [], ...props }) {
+export function RecordBrowser({
+  records, label, sorts, filter, quickFilters = [], getSearchText,
+  compactFilters = false, toolbarTitle, ...props
+}) {
   const search = useRef(null);
   const emptyRef = useRef(null);
   const [query, setQuery] = useState("");
@@ -26,9 +29,11 @@ export function RecordBrowser({ records, label, sorts, filter, quickFilters = []
   const [active, setActive] = useState([]);
   const [sort, setSort] = useState(sorts[0].label);
   const [category, setCategory] = useState("all");
+  const [filtersOpen, setFiltersOpen] = useState(!compactFilters);
+  const [searchOpen, setSearchOpen] = useState(!compactFilters);
   const checks = quickFilters.filter(item => active.includes(item.id)).map(item => item.matches);
   if (category !== "all") checks.push(row => filter.value(row) === category);
-  const rows = matchingRecords(records, [...terms, query], checks)
+  const rows = matchingRecords(records, [...terms, query], checks, getSearchText)
     .sort(sorts.find(option => option.label === sort).compare);
   const filtered = Boolean(checks.length || terms.length || query.trim());
   const available = quickFilters.filter(item => active.includes(item.id) || records.some(item.matches));
@@ -36,6 +41,10 @@ export function RecordBrowser({ records, label, sorts, filter, quickFilters = []
   useEffect(() => {
     if (rows.length === 0 && emptyRef.current) animateEmptyStateRise(emptyRef.current);
   }, [rows.length]);
+
+  useEffect(() => {
+    if (compactFilters && searchOpen) search.current?.focus({ preventScroll: true });
+  }, [compactFilters, searchOpen]);
 
   function keepTerm(event) {
     if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
@@ -49,34 +58,62 @@ export function RecordBrowser({ records, label, sorts, filter, quickFilters = []
     setActive([]);
     setCategory("all");
     setQuery("");
-    search.current.focus();
+    search.current?.focus();
   }
+
+  const showSearch = !compactFilters || searchOpen || Boolean(query.trim() || terms.length);
+  const showFilterBar = !compactFilters || filtersOpen || active.length > 0 || category !== "all";
 
   return (
     <div className="wt-browser">
-      <div className="wt-filters" data-pair={!filter}>
-        <TextField ref={search} label={"Search " + label} type="search" value={query}
-          hint={query.trim() ? "Press Enter to keep this term and add another." : undefined}
-          enterKeyHint="search" onKeyDown={keepTerm}
-          onChange={event => setQuery(event.target.value)} />
-        {filter && (
-          <SelectField label={filter.label} value={category} onChange={event => setCategory(event.target.value)}>
-            <option value="all">All types</option>
-            {filter.options.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
-          </SelectField>
-        )}
-        <ChoiceMenu label="Sort by" value={sort} onChange={setSort}
-          options={sorts.map(({ label }) => ({ id: label, label }))} />
-      </div>
-      {(available.length > 0 || filtered) && (
+      {compactFilters && (
+        <div className="wt-compact-toolbar">
+          <h2 className="wt-compact-toolbar-title">{toolbarTitle || "Transactions"}</h2>
+          <div className="wt-compact-toolbar-actions">
+            <IconButton
+              icon="search"
+              label={showSearch ? "Hide search" : "Search " + label}
+              aria-expanded={showSearch}
+              onClick={() => setSearchOpen(open => !open)}
+            />
+            <IconButton
+              icon="filter"
+              label={showFilterBar ? "Hide filters" : "Filter and sort " + label}
+              aria-expanded={showFilterBar}
+              onClick={() => setFiltersOpen(open => !open)}
+            />
+          </div>
+        </div>
+      )}
+      {(showSearch || showFilterBar) && (
+        <div className="wt-filters" data-pair={!filter || !showFilterBar}>
+          {showSearch && (
+            <TextField ref={search} label={"Search " + label} type="search" value={query}
+              hint={query.trim() ? "Press Enter to keep this term and add another." : undefined}
+              enterKeyHint="search" onKeyDown={keepTerm}
+              onChange={event => setQuery(event.target.value)} />
+          )}
+          {showFilterBar && filter && (
+            <SelectField label={filter.label} value={category} onChange={event => setCategory(event.target.value)}>
+              <option value="all">All types</option>
+              {filter.options.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+            </SelectField>
+          )}
+          {showFilterBar && (
+            <ChoiceMenu label="Sort by" value={sort} onChange={setSort}
+              options={sorts.map(({ label }) => ({ id: label, label }))} />
+          )}
+        </div>
+      )}
+      {((showFilterBar && available.length > 0) || filtered) && (
         <div className="wt-chips" role="group" aria-label={"Filter " + label}>
-          {available.map(item => (
+          {showFilterBar && available.map(item => (
             <FilterChip key={item.id} label={item.label} icon={item.icon} selected={active.includes(item.id)}
               onChange={next => setActive(next ? [...active, item.id] : active.filter(id => id !== item.id))} />
           ))}
           {terms.map(term => (
             <InputChip key={"term-" + term} label={term} removeLabel={"Remove search term " + term}
-              onRemove={() => { setTerms(terms.filter(entry => entry !== term)); search.current.focus(); }} />
+              onRemove={() => { setTerms(terms.filter(entry => entry !== term)); search.current?.focus(); }} />
           ))}
           {filtered && <Button variant="text" onClick={clear}>Clear filters</Button>}
         </div>
@@ -103,9 +140,11 @@ export function recordSorts(amount, extra = []) {
 
 // The same column definitions and cells supply the table and narrow card views.
 export function Records({ rows, label, columns, onEdit, onDelete, rowActions, filterKey, rowKey = row => JSON.stringify(row.id),
-  selectionKey = row => row.id, describe = row => row.name, canDelete = () => true }) {
+  selectionKey = row => row.id, describe = row => row.name, canDelete = () => true,
+  compactRows = false, renderCompactRow, onOpenDetail }) {
   const [current, setCurrent] = useState(1);
   const [ids, setIds] = useState(new Set());
+  const [selecting, setSelecting] = useState(false);
   const [pending, setPending] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
@@ -129,6 +168,7 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowActions, fi
   const changed = pending && (selected.length !== pending.length || pending.some((row, i) => row !== selected[i]));
   const blocked = pending?.some(row => !canDelete(row));
   const hasActionCol = Boolean(onEdit || rowActions);
+  const showMobileChecks = !compactRows || selecting || selected.length > 0;
 
   useEffect(() => {
     if (prevFilterRef.current !== filterKey) {
@@ -325,10 +365,26 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowActions, fi
   }
 
   return (
-    <div className="wt-records">
+    <div className="wt-records" data-compact={compactRows ? "true" : undefined}>
       <div className="wt-record-status" tabIndex={-1} ref={status}>
-        {onDelete && <Checkbox checked={checked} mixed={count > 0 && !checked}
-          onChange={next => toggle(visible, !next)}>Select page</Checkbox>}
+        {onDelete && (
+          <span className={compactRows && !showMobileChecks ? "wt-compact-select-page" : undefined}>
+            <Checkbox checked={checked} mixed={count > 0 && !checked}
+              onChange={next => toggle(visible, !next)}>Select page</Checkbox>
+          </span>
+        )}
+        {onDelete && compactRows && (
+          <Button className="wt-compact-select-btn" variant="text" onClick={() => {
+            if (showMobileChecks) {
+              setSelecting(false);
+              setIds(new Set());
+            } else {
+              setSelecting(true);
+            }
+          }}>
+            {showMobileChecks ? "Done" : "Select"}
+          </Button>
+        )}
         <span role="status" dir="ltr">
           {pages > 1 ? (start + 1) + "–" + (start + visible.length) + " of " + rows.length
             : rows.length + (rows.length === 1 ? " record" : " records")}
@@ -341,6 +397,47 @@ export function Records({ rows, label, columns, onEdit, onDelete, rowActions, fi
           </div>
         )}
       </div>
+      {compactRows && renderCompactRow && (
+        <ul className="wt-compact-list" aria-label={label}>
+          {(() => {
+            const seenKeys = new Map();
+            return visible.map((row, rowIndex) => {
+              const raw = String(rowKey(row) ?? rowIndex);
+              const seen = seenKeys.get(raw) || 0;
+              seenKeys.set(raw, seen + 1);
+              const key = seen === 0 ? raw : `${raw}#${seen}`;
+              const isSelected = ids.has(selectionKey(row));
+              return (
+                <li key={key}>
+                  <div
+                    className="wt-compact-row"
+                    data-selected={isSelected ? "true" : undefined}
+                    onPointerDown={event => onRowPointerDown(event, row)}
+                    onPointerMove={onRowPointerMove}
+                    onPointerUp={onRowPointerEnd}
+                    onPointerCancel={onRowPointerEnd}
+                  >
+                    {onDelete && showMobileChecks && (
+                      <Checkbox checked={isSelected} label={"Select " + row.name}
+                        onChange={next => toggle([row], !next)} />
+                    )}
+                    <button
+                      type="button"
+                      className="wt-compact-row-btn"
+                      onClick={() => {
+                        if (showMobileChecks && onDelete) toggle([row], isSelected);
+                        else onOpenDetail?.(row);
+                      }}
+                    >
+                      {renderCompactRow(row)}
+                    </button>
+                  </div>
+                </li>
+              );
+            });
+          })()}
+        </ul>
+      )}
       <table className="wt-record-table" aria-label={label}
         data-selectable={Boolean(onDelete)} data-editable={hasActionCol}>
         <thead>

@@ -8,6 +8,7 @@ import { reviewStatement, statementBatch } from "./statement";
 import { invalidNickname } from "./history";
 import { runningBalances } from "./runningBalances";
 import { BalanceCheck, RunningBalanceNotice } from "./BalanceCheck";
+import { readableDescription } from "../money/readableDescription";
 
 const format = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
 
@@ -79,21 +80,30 @@ export default function StatementReview({ initialAccountId, rows, incomes, expen
       <RunningBalanceNotice check={check} />
       {needsReview && <span className="wt-caption">Rows start unchecked. Compare the file before selecting entries.</span>}
       <BalanceCheck check={check} key={accountId ? "bank-" + accountId : "cash-" + nickname} credit={credit} debit={debit} omitted={entries.length - selected.length} />
-      <ReviewRows review={review}>{row => <>
-        <span>
-          {pdf && <span className="wt-caption">PDF page {row.page}</span>}
-          <strong>{row.name || "Row " + row.line}</strong>
-          <span className="wt-caption">{[row.date, row.reference && "Ref " + row.reference].filter(Boolean).join(" · ")}</span>
-          {check && Number.isSafeInteger(row.balanceMinor) && <span className="wt-caption">
-            Row {row.line} · Balance {format.format(row.balanceMinor / 100)}
-            {differences.has(row.line) && <strong>Expected {format.format(differences.get(row.line) / 100)}</strong>}
-          </span>}
-          {row.duplicate && <span className="wt-caption">{row.openingDay ? "Check opening balance before selecting" : "Possible duplicate"}</span>}
-          {row.missingReference && <span className="wt-caption">Same date, description and amount. One bank reference is missing.</span>}
-          {row.error && <span className="wt-caption">Row {row.line} · {row.error}</span>}
-        </span>
-        {Boolean(row.minor) && <span className="money">{format.format(row.minor / 100)}</span>}
-      </>}</ReviewRows>
+      <ReviewRows review={review}>{row => {
+        const desc = readableDescription(row.name || ("Row " + row.line));
+        return <>
+          <span>
+            {pdf && <span className="wt-caption">PDF page {row.page}</span>}
+            <strong>{desc.title}</strong>
+            <span className="wt-caption">{[row.date, row.reference && "Ref " + row.reference].filter(Boolean).join(" · ")}</span>
+            {desc.simplified && desc.raw && (
+              <details className="wt-caption">
+                <summary>Original description</summary>
+                <span>{desc.raw}</span>
+              </details>
+            )}
+            {check && Number.isSafeInteger(row.balanceMinor) && <span className="wt-caption">
+              Row {row.line} · Balance {format.format(row.balanceMinor / 100)}
+              {differences.has(row.line) && <strong>Expected {format.format(differences.get(row.line) / 100)}</strong>}
+            </span>}
+            {row.duplicate && <span className="wt-caption wt-loss">{row.openingDay ? "Check opening balance before selecting" : "Possible duplicate"}</span>}
+            {row.missingReference && <span className="wt-caption">Same date, description and amount. One bank reference is missing.</span>}
+            {row.error && <span className="wt-caption wt-loss">Row {row.line} · {row.error}</span>}
+          </span>
+          {Boolean(row.minor) && <span className={"money " + (row.minor > 0 ? "wt-gain" : "wt-loss")}>{format.format(row.minor / 100)}</span>}
+        </>;
+      }}</ReviewRows>
       <span className="wt-caption">Selected entries, nicknames and references sync with your tracker. The file stays on this device. Undo is available in Import history while these records remain.</span>
     </ImportReview>
   );

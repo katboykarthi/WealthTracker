@@ -12,7 +12,7 @@ export const incomeTypes = [
   ["dividend", "Dividend"], ["interest", "Interest"], ["business", "Business"], ["other", "Other"],
 ];
 
-export function buildCashRecord({ record, currency, name, amount, month, paidOn, notes, incomeType, treatment, credit,
+export function buildCashRecord({ record, currency, name, displayName, amount, month, paidOn, notes, incomeType, treatment, credit,
   linkedAssetId = record?.linkedAssetId, holdings = [] }) {
   const cleanName = name === record?.name ? name : sanitizeInput(name);
   if (!cleanName?.trim()) return { error: "Enter a name." };
@@ -34,6 +34,11 @@ export function buildCashRecord({ record, currency, name, amount, month, paidOn,
     ...record, id: record?.id ?? Date.now(), name: cleanName, currency: record?.currency || currency,
     amount: paise / 100, notes: notes === record?.notes && notes != null ? notes : sanitizeInput(notes),
   };
+  if (displayName !== undefined) {
+    const cleanDisplay = sanitizeInput(displayName).trim();
+    if (cleanDisplay) entry.displayName = cleanDisplay;
+    else delete entry.displayName;
+  }
   if (!sameMonth || (paidOn !== undefined && paidOn !== record?.date)) {
     entry.month = month;
     entry.date = paidOn ?? month + "-01";

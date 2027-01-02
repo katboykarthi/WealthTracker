@@ -125,7 +125,7 @@ async function checkSync(context, out, errors, checks) {
   page.on("pageerror", error => { errors.push(error.message); console.error(error.message); });
   const button = name => page.getByRole("button", { name, exact: true });
   const review = page.getByRole("dialog", { name: "Review changes" });
-  const table = page.locator(".wt-record-table");
+  const table = page.locator(".wt-record-table:visible, .wt-compact-list:visible");
   const event = value => page.evaluate(value => sessionStorage.setItem("fixture.device", value), value);
   const saved = () => page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.written")));
   const load = async scenario => {
@@ -184,7 +184,8 @@ async function checkSync(context, out, errors, checks) {
       await event("compete");
       await button("Save changes").click();
       await button("Review changes").waitFor();
-      await table.getByText("₹175.50", { exact: true }).waitFor();
+      const amt = value => (width < 768 ? "−" : "") + value;
+      await table.getByText(amt("₹175.50"), { exact: true }).waitFor();
       assert.equal(await saved(), null);
       await page.getByText("Expense updated successfully").waitFor({ state: "hidden" });
       await page.screenshot({ path: path.join(out, width + "-SyncAlert.png") });
@@ -217,15 +218,16 @@ async function checkSync(context, out, errors, checks) {
       assert(await review.getByRole("radio", { name: "Cloud", exact: true }).isChecked());
       await audit(page, width + "-sync-retry", errors, checks);
       await button("Apply changes").click();
-      await table.getByText("₹195.00", { exact: true }).waitFor();
+      await table.getByText(amt("₹195.00"), { exact: true }).waitFor();
       await table.getByText("Cloud addition").waitFor();
       assert.equal(await saved(), null);
       assert.equal(await button("Review changes").count(), 0);
 
       await load("same-id&mode=" + theme);
       await button("Save changes").click();
-      await table.getByText("₹175.50", { exact: true }).waitFor();
-      await table.getByText("₹35.00", { exact: true }).waitFor();
+      await table.getByText(amt("₹175.50"), { exact: true }).waitFor();
+      await table.getByText(amt("₹35.00"), { exact: true }).waitFor();
+      if (width < 768) await button("Select").click();
       await page.getByRole("checkbox", { name: "Select Lunch" }).check();
       await button("Delete (1)").click();
       await button("Delete permanently").click();
@@ -274,9 +276,15 @@ async function checkSync(context, out, errors, checks) {
       await page.evaluate(() => sessionStorage.removeItem("fixture.written"));
       await button("Money").click();
       await page.getByRole("tab", { name: "Expenses", exact: true }).click();
+      await button("Filter and sort expenses").click();
       await button("Possible duplicates").press("Enter");
-      await page.getByRole("button", { name: "Actions for Lunch", exact: true }).waitFor({ state: "hidden" });
-      assert.equal(await table.getByText("Possible duplicate. Same date, name and amount.").count(), 2);
+      if (width < 768) {
+        await page.locator(".wt-compact-list:visible .wt-compact-row-btn").filter({ hasText: "Lunch" }).waitFor({ state: "hidden" });
+        assert.equal(await table.getByText(/Duplicate\?/).count(), 2);
+      } else {
+        await page.getByRole("button", { name: "Actions for Lunch", exact: true }).waitFor({ state: "hidden" });
+        assert.equal(await table.getByText("Possible duplicate. Same date, name and amount.").count(), 2);
+      }
       await page.screenshot({ path: path.join(out, width + "-DuplicateExpenses.png") });
       await button("Clear filters").click();
       await waitRowAction(page, "Lunch");
@@ -285,13 +293,18 @@ async function checkSync(context, out, errors, checks) {
       await page.goto("https://fixture.test/?scenario=duplicates&mode=" + theme);
       const profile = () => page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture.profile")));
       const remove = async name => {
+        const selectBtn = page.getByRole("button", { name: "Select", exact: true });
+        if (await selectBtn.isVisible()) await selectBtn.click();
         await table.getByRole("checkbox", { name: "Select " + name }).check();
         await button("Delete (1)").click();
         await button("Delete permanently").click();
-        await page.getByRole("button", { name: "Actions for " + name, exact: true }).waitFor({ state: "hidden" });
+        const gone = width < 768
+          ? page.locator(".wt-compact-list:visible .wt-compact-name").filter({ hasText: new RegExp("^" + name + "$") })
+          : page.getByRole("button", { name: "Actions for " + name, exact: true });
+        await gone.waitFor({ state: "hidden" });
       };
       await button("Plan").click();
-      await table.getByText("Using fallback balance").waitFor();
+      await table.getByText(/Using fallback balance/).waitFor();
       await rowAction(page, "First goal", "Edit");
       const linked = page.getByRole("combobox", { name: "Linked asset" });
       await linked.waitFor();
@@ -318,12 +331,16 @@ async function checkSync(context, out, errors, checks) {
       await remove("Second debt");
       assert.deepEqual((await profile()).liabilities.map(row => [row.id, row.name]), [[8, "Study loan"]]);
       await button("Plan").click();
-      await table.getByText("Using fallback balance").waitFor();
+      await table.getByText(/Using fallback balance/).waitFor();
       await audit(page, width + "-duplicate-ids", errors, checks);
 
       await page.goto("https://fixture.test/?scenario=linked&mode=" + theme);
       await button("Wealth").click();
-      await table.getByRole("checkbox", { name: "Select Rainy day" }).check();
+      const linkedSelectBtn = page.getByRole("button", { name: "Select", exact: true });
+      const rainyCheck = table.getByRole("checkbox", { name: "Select Rainy day" });
+      await linkedSelectBtn.or(rainyCheck).first().waitFor();
+      if (await linkedSelectBtn.isVisible()) await linkedSelectBtn.click();
+      await rainyCheck.check();
       await button("Delete (1)").click();
       await event("link");
       await button("Delete permanently").click();

@@ -28,4 +28,20 @@ describe("readableDescription", () => {
       simplified: false,
     });
   });
+
+  test("simplifies common prose transaction descriptions and preserves manual overrides", () => {
+    expect(readableDescription("UPI payment to Swiggy").title).toBe("Swiggy");
+    expect(readableDescription("Amazon Seller Services Pvt Ltd").title).toBe("Amazon");
+    expect(readableDescription("Monthly salary credited").title).toBe("Salary");
+    expect(readableDescription("Savings account interest paid").title).toBe("Interest");
+    expect(readableDescription("Dividend payment received").title).toBe("Dividend");
+    expect(readableDescription("Zomato online order").title).toBe("Zomato");
+    expect(readableDescription("Electricity board payment").title).toBe("Electricity");
+    expect(readableDescription("UPI-SWIGGY-123456@OKAXIS", "Lunch order")).toEqual({
+      title: "Lunch order",
+      raw: "UPI-SWIGGY-123456@OKAXIS",
+      simplified: true,
+      custom: true,
+    });
+  });
 });

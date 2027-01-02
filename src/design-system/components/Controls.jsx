@@ -3,12 +3,12 @@ import Icon from "../Icon";
 import { animateValidationError } from "../motion/gsapMotion";
 import "./controls.css";
 
-export function Button({ icon, variant = "filled", loading = false, success = false, disabled, children, ...props }) {
+export function Button({ icon, variant = "filled", loading = false, success = false, disabled, className, children, ...props }) {
   const showCheck = !loading && success;
   return (
     <button
       type="button"
-      className="wt-button"
+      className={["wt-button", className].filter(Boolean).join(" ")}
       data-variant={variant}
       data-loading={loading || undefined}
       data-success={showCheck || undefined}
