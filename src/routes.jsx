@@ -250,7 +250,7 @@ function routeContent(props) {
 
     case "import":
       return (
-        <ImportPage liabilities={liabilities} initialAccountId={statementAccountId}
+        <ImportPage isDemo={props.isDemo} authUser={props.authUser} liabilities={liabilities} initialAccountId={statementAccountId}
           book={accountBook}
           assets={assets}
           goals={goals}
