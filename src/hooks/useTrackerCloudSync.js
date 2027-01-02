@@ -179,7 +179,7 @@ export function useTrackerCloudSync({
       sessionRef.current = null;
       unsubscribe();
     };
-  }, [initializeAllocation, resetTrackerState, setPhase, setAssets, setLiabilities, setIncomes, setExpenses, setGoals, setSnapshots]);
+  }, [paused, initializeAllocation, resetTrackerState, setPhase, setAssets, setLiabilities, setIncomes, setExpenses, setGoals, setSnapshots]);
 
   useEffect(() => {
     const warnBeforeLeaving = event => {

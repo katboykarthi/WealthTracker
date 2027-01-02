@@ -98,7 +98,7 @@ describe("demoStore", () => {
     const text = await prepared.file.text();
     expect(JSON.parse(text).owner).toBe(DEMO_OWNER);
     expect(() => readBackup(text, "real-firebase-uid-123")).toThrow();
-    expect(readBackup(text, DEMO_OWNER).owner).toBe(DEMO_OWNER);
+    expect(readBackup(text, DEMO_OWNER).phase).toBe("app");
 
     const direct = makeBackup(DEMO_OWNER, profile);
     expect(direct.owner).toBe(DEMO_OWNER);
