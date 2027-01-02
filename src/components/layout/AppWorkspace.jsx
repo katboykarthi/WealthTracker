@@ -13,9 +13,16 @@ import BottomTabbar from "./BottomTabbar";
 import PageContainer from "./PageContainer";
 import PixelAuraBackground from "./PixelAuraBackground";
 import { CommandPalette } from "../../features/navigation/CommandPalette";
+import { DemoBanner, DemoResetModal } from "../../features/demo/DemoBanner";
 import { AppShell, OfflineBanner, SkipLink, ToastStack, ToastChip, ToastClose } from "./AppShellStyles";
 
 export default function AppWorkspace({
+  isDemo = false,
+  demoStorageWarning = "",
+  demoOtherTabChanged = false,
+  onResetDemo,
+  onExitDemo,
+  onReloadDemo,
   isMobile,
   activeSection,
   navigateToSection,
@@ -48,6 +55,18 @@ export default function AppWorkspace({
   });
   const [temporary, setTemporary] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [demoResetOpen, setDemoResetOpen] = useState(false);
+  const [demoResetBusy, setDemoResetBusy] = useState(false);
+  const confirmDemoReset = useCallback(async () => {
+    if (demoResetBusy || !onResetDemo) return;
+    setDemoResetBusy(true);
+    try {
+      await onResetDemo();
+      setDemoResetOpen(false);
+    } finally {
+      setDemoResetBusy(false);
+    }
+  }, [demoResetBusy, onResetDemo]);
   const changePrivacy = useCallback(hidden => {
     setPrivateView(hidden);
     try {
@@ -152,6 +171,7 @@ export default function AppWorkspace({
         scrolled={headerScrolled}
         topBar={(
           <TopNavbar
+            isDemo={isDemo}
             privacy={{ privateView, changePrivacy, temporary }}
             privacyBlur={privacyBlur}
             onTogglePrivacyBlur={() => setPrivacyBlur(!privacyBlur)}
@@ -181,6 +201,15 @@ export default function AppWorkspace({
           />
         )}
       >
+        {isDemo && (
+          <DemoBanner
+            storageWarning={demoStorageWarning}
+            otherTabChanged={demoOtherTabChanged}
+            onResetDemo={onResetDemo ? () => setDemoResetOpen(true) : undefined}
+            onExitDemo={onExitDemo}
+            onReloadDemo={onReloadDemo}
+          />
+        )}
         {privateView && <section className="wt-finance-panel">
           <h2>Financial details hidden</h2>
           <p>Anyone using this screen can reveal the current page.</p>
@@ -200,7 +229,18 @@ export default function AppWorkspace({
         onTogglePrivacyBlur={() => setPrivacyBlur(!privacyBlur)}
         privateView={privateView}
         onTogglePrivateView={() => changePrivacy(!privateView)}
+        onResetDemo={isDemo && onResetDemo ? () => setDemoResetOpen(true) : undefined}
+        onExitDemo={isDemo ? onExitDemo : undefined}
       />
+
+      {isDemo && (
+        <DemoResetModal
+          open={demoResetOpen}
+          busy={demoResetBusy}
+          onConfirm={confirmDemoReset}
+          onCancel={() => setDemoResetOpen(false)}
+        />
+      )}
 
       {offline && (
         <OfflineBanner role="status" aria-live="polite">

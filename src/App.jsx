@@ -9,6 +9,13 @@ const AppWorkspace = lazy(() => import("./components/layout/AppWorkspace"));
 
 export default function App() {
   const {
+    isDemo,
+    demoStorageWarning,
+    demoOtherTabChanged,
+    enterDemo,
+    exitDemo,
+    resetDemo,
+    reloadDemo,
     stockSession,
     isMobile,
     currency,
@@ -74,11 +81,15 @@ export default function App() {
     syncMessage,
   } = useTrackerRuntime();
 
-  if (authLoading || !isFirebaseConfigured || !authUser || !cloudHydrated || phase === "onboarding") {
+  const needsEntry = isDemo
+    ? !cloudHydrated
+    : authLoading || !isFirebaseConfigured || !authUser || !cloudHydrated || phase === "onboarding";
+
+  if (needsEntry) {
     return (
       <EntryGate
         authLoading={authLoading}
-        isFirebaseConfigured={isFirebaseConfigured}
+        isFirebaseConfigured={isDemo ? true : isFirebaseConfigured}
         handleSignOut={handleSignOut}
         handleGoogleSignIn={handleGoogleSignIn}
         signInBusy={signInBusy}
@@ -87,11 +98,14 @@ export default function App() {
         cloudLoading={cloudLoading}
         cloudHydrated={cloudHydrated}
         onStart={() => setPhase("app")}
+        onEnterDemo={enterDemo}
+        demoBusy={isDemo && cloudLoading}
       />
     );
   }
 
   const renderedPage = renderAppRoute({
+    isDemo,
     activeNav,
     dashboardTab,
     statementAccountId,
@@ -137,10 +151,16 @@ export default function App() {
   });
 
   return (
-    <QuoteContext.Provider value={stockSession}>
-    <Suspense fallback={<EntryGate authLoading isFirebaseConfigured={isFirebaseConfigured} handleSignOut={handleSignOut} handleGoogleSignIn={handleGoogleSignIn} signInBusy={false} authError="" authUser={authUser} cloudLoading={false} cloudHydrated={false} onStart={() => {}} />}>
+    <QuoteContext.Provider value={isDemo ? null : stockSession}>
+    <Suspense fallback={<EntryGate authLoading isFirebaseConfigured={isDemo ? true : isFirebaseConfigured} handleSignOut={handleSignOut} handleGoogleSignIn={handleGoogleSignIn} signInBusy={false} authError="" authUser={authUser} cloudLoading={false} cloudHydrated={false} onStart={() => {}} />}>
     <AppWorkspace
       key={authUser.uid}
+      isDemo={isDemo}
+      demoStorageWarning={demoStorageWarning}
+      demoOtherTabChanged={demoOtherTabChanged}
+      onResetDemo={resetDemo}
+      onExitDemo={exitDemo}
+      onReloadDemo={reloadDemo}
       isMobile={isMobile}
       activeSection={activeSection}
       navigateToSection={navigateToSection}

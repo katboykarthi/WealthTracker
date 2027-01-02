@@ -6,8 +6,10 @@ import { formatBalance } from "../../utils/formatting";
 import { QuoteFreshness } from "./QuoteFreshness";
 import { fundCode, latestFund, olderQuote, savedPriceInfo, updatePrice } from "./priceUpdates";
 import { listingFor, quoteTiming, stockProvider, validListing } from "./stockQuotes";
+import { isDemoActive } from "../demo/demoStore";
 
 export default function PriceUpdateDialog({ rows, save, close }) {
+  const demoMode = isDemoActive();
   const [quotes, setQuotes] = useState([]);
   const [message, setMessage] = useState("");
   const [fetching, setFetching] = useState(false);
@@ -30,6 +32,7 @@ export default function PriceUpdateDialog({ rows, save, close }) {
     setMessage("");
   }
   async function loadQuotes(stocks) {
+    if (stocks && demoMode) return setMessage("Stock quote API keys are disabled in Demo Mode.");
     const keys = stocks ? listings : funds;
     const codes = blankCodes(keys);
     const key = stocks ? keyInput.current.value.trim() : "";
@@ -118,6 +121,11 @@ export default function PriceUpdateDialog({ rows, save, close }) {
       <span className="wt-caption">Enter today’s prices per share or unit. Leave a field blank to keep its saved price.</span>
       {rows.some(row => row.typeId === "stocks") && <details>
         <summary className="wt-history-toggle">Fetch stock quotes</summary>
+        {demoMode ? (
+          <span className="wt-caption" role="status">
+            Twelve Data API key entry is disabled in Demo Mode. Edit stock prices manually below or sign in with Google.
+          </span>
+        ) : (
         <div className="wt-form">
           <span className="wt-caption">Use {currency === "USD" ? "NASDAQ:AAPL or NYSE:IBM" : "NSE:INFY or BSE:INFY"}.
             Use the provider’s listed symbol rather than a numeric BSE code. Clear a listing to skip it.
@@ -131,10 +139,11 @@ export default function PriceUpdateDialog({ rows, save, close }) {
           <Button variant="tonal" disabled={fetching || !blankCodes(listings).length}
             onClick={() => loadQuotes(true)}>Fetch stock prices</Button>
         </div>
+        )}
       </details>}
       {rows.some(fundCode) && <>
         <Button variant="tonal" disabled={fetching || !blankCodes(funds).length} onClick={() => loadQuotes(false)}>Fetch fund NAVs</Button>
-        <span className="wt-caption">Sends scheme codes to MFapi.in to fill blank fields. NAVs can be delayed.</span>
+        <span className="wt-caption">Optional read-only lookup: sends scheme codes to MFapi.in to fill blank fields (no user data sent). NAVs can be delayed.</span>
       </>}
       {message && <span role="status">{message}</span>}
       <form id="prices" className="wt-form" onSubmit={preview}>

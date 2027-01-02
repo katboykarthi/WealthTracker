@@ -13,6 +13,7 @@ jest.mock("../../design-system/components/controls.css", () => ({}));
 jest.mock("../../design-system/components/tabs.css", () => ({}));
 jest.mock("../../design-system/components/modal.css", () => ({}));
 jest.mock("../../features/navigation/command-palette.css", () => ({}));
+jest.mock("../../features/demo/demo.css", () => ({}));
 jest.mock("../../design-system/Icon", () => () => null);
 jest.mock("../../features/settings/appearance/ThemePicker", () => () => null);
 jest.mock("../../features/sync/SyncNotice", () => () => null);
@@ -177,6 +178,51 @@ test("Sidebar and BottomTabbar mark active destinations and Sidebar toggles aria
 
   act(() => root.render(<BottomTabbar isMobile sections={sections} activeSection="Wealth" onSelectSection={onNavigate} />));
   expect(container.querySelector('button[aria-current="page"]').textContent).toBe("Wealth");
+});
+
+test("AppWorkspace shows Demo banner, Exit demo label, and opens reset confirmation modal", () => {
+  const originalState = window.history.state;
+  const onResetDemo = jest.fn();
+  const onExitDemo = jest.fn();
+  const hadShowModal = typeof HTMLDialogElement.prototype.showModal === "function";
+  if (!hadShowModal) {
+    HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
+    HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
+  }
+  try {
+    act(() => root.render(
+      <AppWorkspace
+        isDemo
+        onResetDemo={onResetDemo}
+        onExitDemo={onExitDemo}
+        isMobile={false}
+        activeSection="Overview"
+        navigateToSection={jest.fn()}
+        handleSignOut={onExitDemo}
+        headerScrolled={false}
+        setActiveNav={jest.fn()}
+        syncMessage={null}
+        activeSectionItems={sections[0].items}
+        activeNav="dashboard"
+        dashboardTab="overview"
+        handleMainScroll={jest.fn()}
+        navSections={sections}
+        renderedPage={<p>Demo Content</p>}
+        user={{ uid: "demo-local", displayName: "Demo Workspace", email: "Local sample data" }}
+      />
+    ));
+    const banner = container.querySelector('[aria-label="Demo mode notice"]');
+    expect(banner).not.toBeNull();
+    expect(banner.textContent).toContain("Demo mode");
+    expect(container.querySelector('button[aria-label="Exit demo"]')).not.toBeNull();
+
+    const resetBtn = [...banner.querySelectorAll("button")].find(b => b.textContent.includes("Reset data"));
+    act(() => resetBtn.click());
+    expect(document.body.textContent).toContain("Reset demo data?");
+    expect(onResetDemo).not.toHaveBeenCalled();
+  } finally {
+    window.history.replaceState(originalState, "");
+  }
 });
 
 test("Sidebar renders Install WealthTracker directly above user chip when prompted", () => {

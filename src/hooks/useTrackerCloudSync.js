@@ -13,6 +13,7 @@ import { readPlan, emptyPlan } from "../features/money/plan";
 import { clearCachedTracker, readCachedTracker, writeCachedTracker } from "../services/database/readCache";
 
 export function useTrackerCloudSync({
+  paused = false,
   phase,
   assets,
   liabilities,
@@ -81,6 +82,10 @@ export function useTrackerCloudSync({
   };
 
   useEffect(() => {
+    if (paused) {
+      setAuthLoading(false);
+      return;
+    }
     if (!isFirebaseConfigured || !auth) {
       setAuthLoading(false);
       return;
@@ -234,7 +239,7 @@ export function useTrackerCloudSync({
         else setAuthError(getFirestoreErrorMessage(error, "Changes could not be saved. Check your connection and retry."));
       }
     });
-  }, [authUser, cloudHydrated, phase, assets, liabilities, incomes, expenses, goals, snapshots, retry]);
+  }, [paused, authUser, cloudHydrated, phase, assets, liabilities, incomes, expenses, goals, snapshots, retry]);
 
   async function resolveConflict(selections, confirmDetach = false) {
     const session = sessionRef.current;
